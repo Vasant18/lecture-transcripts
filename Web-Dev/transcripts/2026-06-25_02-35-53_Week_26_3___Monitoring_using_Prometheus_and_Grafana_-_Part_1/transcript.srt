@@ -1,0 +1,2960 @@
+1
+00:00:00,000 --> 00:00:05,240
+ the offline video on Prometheus and Grafana. We've already done a live video on this, but I'll be
+
+2
+00:00:05,240 --> 00:00:09,720
+ going from the top on all of these slides one by one. We understand number one, what is Prometheus?
+
+3
+00:00:09,940 --> 00:00:13,620
+ What do you use it for until here? Then we'll understand what is Grafana? What do you use
+
+4
+00:00:13,620 --> 00:00:18,540
+ Grafana for? Why are both of these the popular stack to do monitoring compared to New Relic?
+
+5
+00:00:18,820 --> 00:00:22,120
+ If you remember in one of our offline videos last week, sorry, online videos, live videos,
+
+6
+00:00:22,660 --> 00:00:27,340
+ we understood about monitoring, logging, and New Relic. New Relic is a paid service. It's a very
+
+7
+00:00:27,340 --> 00:00:31,280
+ big company. Datadog is another such company that let you do monitoring out of the house. What do I
+
+8
+00:00:31,280 --> 00:00:36,020
+ mean by out of the house? I mean, you go to their website, newrelic.com, or you go to datadog.com.
+
+9
+00:00:36,300 --> 00:00:40,960
+ And once you go here, you log in, you get some secret, and you start to integrate this into your
+
+10
+00:00:40,960 --> 00:00:45,600
+ application. This is how you do monitoring from a paid service. But what if you want to host all of
+
+11
+00:00:45,600 --> 00:00:49,800
+ this on your own systems? What if you want something like this, prome.hunderefs.com or
+
+12
+00:00:49,800 --> 00:00:54,400
+ grafana.hunderefs.com? What if you want to self-host monitoring? That is what we'll be learning today.
+
+13
+00:00:54,400 --> 00:00:58,780
+ How can you use two open source libraries to do monitoring in-house? The first one we
+
+14
+00:00:58,780 --> 00:01:02,880
+ focus on is Prometheus. Before we get there, let's quickly revise monitoring. What does monitoring
+
+15
+00:01:02,880 --> 00:01:07,060
+ mean, as the name suggests? It's graphs like these that you can look at, which tell you,
+
+16
+00:01:07,320 --> 00:01:11,420
+ what is the CPU usage of my machine? How much storage of my machine am I using? What were
+
+17
+00:01:11,420 --> 00:01:15,440
+ the latest logs on my machine? What were the total number of error logs that appeared on
+
+18
+00:01:15,440 --> 00:01:20,260
+ my machine? As these counts go up, for example, let's say this specific graph goes up to 90%,
+
+19
+00:01:20,260 --> 00:01:24,760
+ you can alert yourself. You can message yourself, email yourself, hey, 90% of the storage is full.
+
+20
+00:01:24,880 --> 00:01:28,980
+ You probably want to clean up your machine. That is what monitoring means. The name itself says
+
+21
+00:01:28,980 --> 00:01:34,100
+ monitoring. You are putting a monitor on top of your machines, on top of your processes and making
+
+22
+00:01:34,100 --> 00:01:38,940
+ sure if there are too many errors, you send out an email. The CPU usage is really high or the storage
+
+23
+00:01:38,940 --> 00:01:42,640
+ on the machine is almost full. You're sending out alerts. But what is the problem with a service
+
+24
+00:01:42,640 --> 00:01:48,320
+ like New Relic? It is paid, so you can't self-host it ever. They own your data. Your data exists in the
+
+25
+00:01:48,320 --> 00:01:52,460
+ database of the New Relic folks. So, you know, if they want, they can misuse it. No one does it.
+
+26
+00:01:52,640 --> 00:01:57,000
+ But, you know, if you want to really own your data, you will need to self-host. Self-host is a new term
+
+27
+00:01:57,000 --> 00:02:01,600
+ here. Basically means, all of these monitoring dashboards, all of this data, which is effectively,
+
+28
+00:02:01,740 --> 00:02:06,320
+ you know, some data stored in a database. The CPU usage was 30% at this time and then 4% at this
+
+29
+00:02:06,320 --> 00:02:10,740
+ time, so on and so forth. All of this data is being stored on your own machines, on your own
+
+30
+00:02:10,740 --> 00:02:15,600
+ Postgres databases. That is what self-hosting means. That is what owning your data means.
+
+31
+00:02:15,920 --> 00:02:19,020
+ And it's very hard to move away from it. Once you have extremely complex dashboards here,
+
+32
+00:02:19,320 --> 00:02:22,760
+ you have written all the queries for it. It will be very hard for you to move in-house, which is why
+
+33
+00:02:22,760 --> 00:02:27,660
+ it's usually a good idea to just start with the Promhitheus and Grafana stack. That is what we'll be
+
+34
+00:02:27,660 --> 00:02:32,720
+ going through next. Firstly, let's understand the architecture of Promhitheus. It has been written
+
+35
+00:02:32,720 --> 00:02:37,380
+ in a very ingenious and counter-intuitive way. You would not think your monitoring system is built
+
+36
+00:02:37,380 --> 00:02:40,700
+ like this. So let's understand this architecture. Let's spend some time over here.
+
+37
+00:02:40,740 --> 00:02:45,820
+ To understand how is Promhitheus built under the hood. Prometheus is a time series database and it can
+
+38
+00:02:45,820 --> 00:02:50,720
+ monitor your processes. For example, your node.js process. If you've written node index.js, it can
+
+39
+00:02:50,720 --> 00:02:55,340
+ monitor it. It can tell you here, what are the latest logs on this index.js file. Things like
+
+40
+00:02:55,340 --> 00:02:59,640
+ these. It can monitor your hosts. It can tell you here, the CPU usage was this much, the storage was
+
+41
+00:02:59,640 --> 00:03:03,320
+ this much. So whatever New Relic can do, Prometheus can do as well. It can do a bunch of other things.
+
+42
+00:03:03,320 --> 00:03:07,000
+ It can also monitor databases. If you have a database, you want to monitor the number of reads that are
+
+43
+00:03:07,000 --> 00:03:11,160
+ happening, writes that are happening, CPU usage over there. You can do that as well. This is the general
+
+44
+00:03:11,160 --> 00:03:16,240
+ architecture of Prometheus plus Grafana. In the end, you have one instance of Prometheus
+
+45
+00:03:16,240 --> 00:03:21,620
+ and you have a process. For example, if I'm here locally, I can run Prometheus, let's say. You have
+
+46
+00:03:21,620 --> 00:03:26,220
+ one such process running, dot slash Prometheus. You have a single Prometheus process running. That is
+
+47
+00:03:26,220 --> 00:03:31,420
+ the core of your application. That is the core of your monitoring. This, the job of this guy is to gather data
+
+48
+00:03:31,420 --> 00:03:35,580
+ from everywhere. What is happening on New Relic? It is gathering data from your host machine, from
+
+49
+00:03:35,580 --> 00:03:39,540
+ your Node.js process, right? The same thing needs to be done by this guy. So the first thing that is
+
+50
+00:03:39,540 --> 00:03:44,940
+ happening is, you are running Prometheus and you have given it a bunch of targets. You have told it,
+
+51
+00:03:45,200 --> 00:03:48,560
+ okay, bro, you need to monitor this AWS machine. Let's say there's an AWS machine where you are
+
+52
+00:03:48,560 --> 00:03:52,980
+ currently hosting app.100xstabs.com. There's an AWS machine where all of this code is hosted.
+
+53
+00:03:52,980 --> 00:03:57,560
+ So you tell Prometheus, okay, this AWS machine, say you need to get all the stats. You need to get the
+
+54
+00:03:57,560 --> 00:04:01,860
+ CPU usage, storage, so on and so forth. You can tell Prometheus that there is a Node.js
+
+55
+00:04:01,860 --> 00:04:05,860
+ process running. From here also, you need to get all the stats. You need to get the number of times
+
+56
+00:04:05,860 --> 00:04:09,520
+ a specific endpoint was hit, the number of times an exception was thrown, things like these. You need
+
+57
+00:04:09,520 --> 00:04:13,920
+ to grab from a Node.js process. And let's say there is a Golang process that is also running on the same
+
+58
+00:04:13,920 --> 00:04:18,660
+ Linux machine. Then you can tell Prometheus that, hey, please pull the metrics from the Golang
+
+59
+00:04:18,660 --> 00:04:23,660
+ process as well. What are metrics? Or at a global level for the Linux machine, the metrics are things like
+
+60
+00:04:23,660 --> 00:04:29,400
+ CPU usage, storage, things like these. At a process level, it can be any custom metric you want.
+
+61
+00:04:29,400 --> 00:04:32,760
+ It can be the number of times the slash user endpoint was hit, the number of times an error
+
+62
+00:04:32,760 --> 00:04:37,560
+ was thrown. It really depends on you, okay, what you want to expose as metrics in your Node.js
+
+63
+00:04:37,560 --> 00:04:42,260
+ application or your Golang application. Let's look at a quick example of this. If you look at
+
+64
+00:04:42,260 --> 00:04:47,720
+ projects.100xstabs.com and app.100xstabs.com, both of these websites are hosted on the same
+
+65
+00:04:47,720 --> 00:04:53,160
+ Linux machine. If I SSH into that Linux machine, SSH-ing means I'm trying to connect to that Linux
+
+66
+00:04:53,160 --> 00:04:57,620
+ machine. Then over here, I can see the CPU usage like this. As you can see, it's hovering around
+
+67
+00:04:57,620 --> 00:05:04,860
+ 1%, 2%. So this specific pull that you see over here, Prometheus pulling my stats, it is pulling
+
+68
+00:05:04,860 --> 00:05:08,460
+ this CPU usage, let's say every 15 seconds, okay. How much is the CPU usage right now? It's right,
+
+69
+00:05:08,460 --> 00:05:13,120
+ it's 5%. And then after 15 seconds, how much is the CPU usage right now? It's right, it's 6%. So it will every few
+
+70
+00:05:13,120 --> 00:05:18,160
+ seconds pull these stats. What else will it pull? It'll pull how much space I have. As you can see,
+
+71
+00:05:18,460 --> 00:05:24,300
+ I have 15 GB available, sorry, used, 5 GB available, 20 GB total size, which means 75% of my machine is
+
+72
+00:05:24,300 --> 00:05:29,320
+ full. That is another stat that Prometheus can get from my machine. That is machine level stats. That
+
+73
+00:05:29,320 --> 00:05:33,200
+ is this arrow right here. And what are the other stats it can get? I have multiple processes running
+
+74
+00:05:33,200 --> 00:05:37,080
+ over here. As I said, if you look at the folder structure, it has chess over here. It has CMS. It has
+
+75
+00:05:37,080 --> 00:05:41,680
+ daily code. It has a bunch of my applications running on this server. I can pull the data from these
+
+76
+00:05:41,680 --> 00:05:46,520
+ applications. As long as of course, these applications expose that data. As long as I've written some code in
+
+77
+00:05:46,520 --> 00:05:51,720
+ let's say the chess repository or the CMS repository to expose some metrics, I can import those metrics into
+
+78
+00:05:51,720 --> 00:05:57,060
+ Prometheus. So what does Prometheus do? It pulls stats from everywhere. It pulls metrics from everywhere and
+
+79
+00:05:57,060 --> 00:06:02,780
+ stores them in a time series format. What does time series format mean? It means something like this.
+
+80
+00:06:02,940 --> 00:06:08,960
+ CPU usage was 30% at this time, 20% at this time, 5% at this time, so on and so forth. That is this part of the
+
+81
+00:06:08,960 --> 00:06:13,800
+ architecture. Notice Prometheus is a pull based system. What does pull based system
+
+82
+00:06:13,800 --> 00:06:18,640
+ means? It means Prometheus in its own time, when it thinks this is the right time for me to get the
+
+83
+00:06:18,640 --> 00:06:23,480
+ stats from the machine or from a process. These stats are never pushed to Prometheus. You don't tell
+
+84
+00:06:23,480 --> 00:06:27,480
+ the Node.js process that here is the Prometheus server URL, push the stats here. No. You tell
+
+85
+00:06:27,480 --> 00:06:33,480
+ Prometheus that this is the URL from where you can get the machine stats, this is the URL from which you can
+
+86
+00:06:33,480 --> 00:06:38,480
+ get the Node.js app stats, so on and so forth. A good example here is I have this small Node.js
+
+87
+00:06:38,480 --> 00:06:46,320
+ process running at prom.100xtevs.com. Sorry, not prom.100xtevs.com. I have a small Node.js process running. Let's see.
+
+88
+00:06:46,320 --> 00:07:04,880
+ There you go. On week-25.100xtevs.com. On week-25.100xtevs.com, I have a simple express application running. If I go to
+
+89
+00:07:04,880 --> 00:07:10,640
+ slash user, you will see it gives me back some dummy user information. A simple Node.js application hosted there,
+
+90
+00:07:10,920 --> 00:07:14,880
+ hosted again on this specific machine. In this folder right here, I have the code for it. If I go into this
+
+91
+00:07:14,880 --> 00:07:21,280
+ folder, you will see if I cat source slash index.ts, it is a simple express application, which has a slash
+
+92
+00:07:21,280 --> 00:07:25,420
+ user endpoint, where I'm returning, you know, a dummy user, let's say. This is the get user endpoint. It returns
+
+93
+00:07:25,420 --> 00:07:31,240
+ John Doe, age 25. That is exactly what comes over here. But this specific Node.js process, along with the
+
+94
+00:07:31,240 --> 00:07:37,040
+ normal things it exports, the slash user endpoint, for example, also exports a metrics endpoint, slash
+
+95
+00:07:37,040 --> 00:07:45,480
+ metrics. What does this log, what do you see over here? It says, that our slash user was hit seven
+
+96
+00:07:45,480 --> 00:07:50,900
+ times when it returned a status code of 200. It is like a very big log of all my endpoints that have
+
+97
+00:07:50,900 --> 00:07:54,860
+ been hit. In fact, you can see, you know, some people are trying to hack my systems. They're trying
+
+98
+00:07:54,860 --> 00:08:00,660
+ to send a request to slash.aws slash credentials. They're sending a request to week25.100xtevs.com
+
+99
+00:08:00,660 --> 00:08:04,900
+ slash dot aws slash credentials. These are bots that keep on running from China most of the times
+
+100
+00:08:04,900 --> 00:08:09,500
+ that try to, you know, attack your systems on some common vulnerabilities. A lot of times people have
+
+101
+00:08:09,500 --> 00:08:14,800
+ this exposed over the internet. That is why a bot hit this. There are a bunch of such dummy endpoints
+
+102
+00:08:14,800 --> 00:08:18,840
+ that were hit, for example, slash config.xml, slash server.key. This was hit once. This was hit
+
+103
+00:08:18,840 --> 00:08:24,220
+ once. Slash robot.txt was hit thrice, so on and so forth. All of these I have in a single place
+
+104
+00:08:24,220 --> 00:08:30,040
+ on an endpoint called slash metrics, and that endpoint is what Prometheus is pulling. This part
+
+105
+00:08:30,040 --> 00:08:34,380
+ of Prometheus hitting my Node.js process and getting back the stats, the process over here
+
+106
+00:08:34,380 --> 00:08:38,120
+ that it's hitting, the endpoint that it's hitting is this. So what is happening? Every five minutes,
+
+107
+00:08:38,200 --> 00:08:43,060
+ let's say, Prometheus that I'm running somewhere is pulling this. What does pulling means? It is just
+
+108
+00:08:43,060 --> 00:08:48,740
+ hitting this and storing, the slash user endpoint was hit seven times until this time. And then after
+
+109
+00:08:48,740 --> 00:08:51,880
+ five minutes when it hits, let's say this number goes up to nine. And then let's say after 20 minutes
+
+110
+00:08:51,880 --> 00:08:56,800
+ if it hits, this number goes up to 15. So that is how Prometheus gathers stats. It's a pull-based
+
+111
+00:08:56,800 --> 00:09:00,940
+ system. You can tell it to gather stats from multiple places. That is what this side of the
+
+112
+00:09:00,940 --> 00:09:06,380
+ graph means. But in Prometheus, if you really want, you can also push stats to Prometheus.
+
+113
+00:09:06,960 --> 00:09:10,600
+ A good example of this might be, if you have a short-lived job, if you have a job that starts up,
+
+114
+00:09:10,600 --> 00:09:14,540
+ does something and then eventually dies in like, let's say 20 seconds, then you can't
+
+115
+00:09:14,540 --> 00:09:18,680
+ wait for Prometheus to pull it. Prometheus polling interval might be 50 seconds. Here,
+
+116
+00:09:18,740 --> 00:09:22,620
+ once every 50 seconds, it gathers data from here, from here, from here. Since it is happening
+
+117
+00:09:22,620 --> 00:09:27,060
+ once every 50 seconds, the process might come up and die before Prometheus can ever pull it.
+
+118
+00:09:27,540 --> 00:09:32,220
+ And hence, if you have a short-lived job, you can push data to Prometheus. It isn't ideal.
+
+119
+00:09:32,640 --> 00:09:36,120
+ Ideally, you want Prometheus to pull data from various sources. You don't want any process
+
+120
+00:09:36,120 --> 00:09:39,160
+ pushing it. But you know, if you have a short-lived job, Prometheus provides a way
+
+121
+00:09:39,160 --> 00:09:43,520
+ called the Push Gateway for you to be able to push stats to Prometheus as well. We won't be doing
+
+122
+00:09:43,520 --> 00:09:46,620
+ any of this. This is just good to know. Even though Prometheus is a pull-based system,
+
+123
+00:09:46,740 --> 00:09:51,080
+ it pulls metrics from everywhere, you can also, if needed, push stats to it using the Push Gateway.
+
+124
+00:09:51,980 --> 00:09:56,280
+ Lastly, right now we had three hard-coded services, a Golang service, a Node.js process,
+
+125
+00:09:56,440 --> 00:10:01,920
+ and the machine-level stats. Prometheus can also discover a bunch of pods in your Kubernetes
+
+126
+00:10:01,920 --> 00:10:05,300
+ cluster. Now, we haven't done Kubernetes at all, so don't worry about this. But the whole point,
+
+127
+00:10:05,300 --> 00:10:09,080
+ my point here is, if you have an auto-scaling group, if you have servers that are starting and stopping
+
+128
+00:10:09,080 --> 00:10:12,660
+ really quickly, let's say this node comes up, and then this node dies as well, and then another node
+
+129
+00:10:12,660 --> 00:10:16,580
+ comes up, you can use something called service discovery. So Prometheus can easily discover
+
+130
+00:10:16,580 --> 00:10:20,300
+ that this is node 1, and this is node 2, and start to pull stats from it. So it's not like you always
+
+131
+00:10:20,300 --> 00:10:24,520
+ need a hard-coded URL. You have v25.hundex.com slash metrics, where you will get the stats.
+
+132
+00:10:24,760 --> 00:10:28,800
+ No. If you have a bunch of servers that scale up, scale down, for example, we have covered auto-scaling
+
+133
+00:10:28,800 --> 00:10:33,260
+ groups in AWS. If you have an auto-scaling group where a server comes up, and then goes down,
+
+134
+00:10:33,260 --> 00:10:36,340
+ and then another server comes up, Prometheus can automatically discover these as well using
+
+135
+00:10:36,340 --> 00:10:39,800
+ something called service discovery. This also we won't be doing today. So, you know, this part
+
+136
+00:10:39,800 --> 00:10:44,260
+ of the architecture you can totally ignore for today. The main part is Prometheus having a bunch
+
+137
+00:10:44,260 --> 00:10:49,380
+ of endpoints to pull, it's pulling them and storing them, storing all of their data in a time series
+
+138
+00:10:49,380 --> 00:10:54,200
+ format here. I repeat, Prometheus will be pulling a bunch of processes. Pulling means hitting them
+
+139
+00:10:54,200 --> 00:10:59,720
+ once every 15 seconds, once every 20 seconds, and storing here. Here, I hit the Node.js process on the
+
+140
+00:10:59,720 --> 00:11:05,540
+ slash metrics endpoint, and the slash user route has been hit seven times at this timestamp.
+
+141
+00:11:05,960 --> 00:11:08,860
+ And then if we hit it again, it will be like a set has been hit eight times at this timestamp,
+
+142
+00:11:08,940 --> 00:11:14,360
+ so on and so forth. It will store the data here in a time series fashion. That is the general
+
+143
+00:11:14,360 --> 00:11:19,520
+ architecture of Prometheus. Once you have this very long database, which stores the user's
+
+144
+00:11:19,520 --> 00:11:24,180
+ endpoint was hit X times, something else was hit Y times. You can always query this time series data
+
+145
+00:11:24,180 --> 00:11:29,120
+ by using the Prometheus UI or something else. So this is the last part of this architecture.
+
+146
+00:11:29,740 --> 00:11:33,660
+ This is the database that's storing your data. You can always build a UI on top of it to query the
+
+147
+00:11:33,660 --> 00:11:38,040
+ data, to get back, hey, to get back a graph that looks like this basically. If you ever want
+
+148
+00:11:38,040 --> 00:11:44,140
+ a graph that looks like this, you can query Prometheus and, you know, show the user a very
+
+149
+00:11:44,140 --> 00:11:47,900
+ nice UI. Let me show you some of these components deployed on the internet right now.
+
+150
+00:11:48,520 --> 00:11:53,400
+ This metrics endpoint, you just saw over here. If I go to week25.redextefs.com slash metrics,
+
+151
+00:11:53,640 --> 00:11:57,280
+ you will see it is exposing a bunch of these endpoints. We'll eventually be seeing how you
+
+152
+00:11:57,280 --> 00:12:03,140
+ create it, but all of these stats are being exposed right now on this specific endpoint. That is this
+
+153
+00:12:03,140 --> 00:12:08,060
+ Node.js process right here. Prometheus is running on my server over here. If I do a Docker PS, I think
+
+154
+00:12:08,060 --> 00:12:13,700
+ it is running using Docker. If I do a pseudo Docker PS, you will see this thing is running. I started it
+
+155
+00:12:13,700 --> 00:12:18,860
+ four days ago. Prometheus slash prom slash prometheus is the name of the image. And to this image,
+
+156
+00:12:18,860 --> 00:12:25,020
+ I've already told, okay, you are supposed to pull this Node.js process. So that is this Docker
+
+157
+00:12:25,020 --> 00:12:30,460
+ process on my machine is Prometheus over here. And lastly, the Prometheus UI is also running on this
+
+158
+00:12:30,460 --> 00:12:36,340
+ machine and is currently hosted on prom.hundredextefs.com. So if you go here to prom.hundredextefs.com,
+
+159
+00:12:36,560 --> 00:12:41,480
+ this is a UI that I can, you know, hit to get back, let's say, total, the total number of
+
+160
+00:12:41,480 --> 00:12:45,700
+ HTTP requests that have happened in the last two days, one day, and showed in a graphical format. For
+
+161
+00:12:45,700 --> 00:12:51,120
+ example, if I click on slash user, it will show you the number of requests have been nine for a while.
+
+162
+00:12:51,240 --> 00:12:55,580
+ I can increase the time duration here to, you know, let's say two years or maybe slightly lesser, one
+
+163
+00:12:55,580 --> 00:12:59,760
+ week or four weeks. And I can see the number of requests have been going up over time. That is what
+
+164
+00:12:59,760 --> 00:13:04,740
+ prom.hundredextefs.com, this part right here. So what have we seen? This is hosted on prom.hundredextefs.com.
+
+165
+00:13:05,060 --> 00:13:09,600
+ This is currently running in Docker on my machine. And this is a simple Node.js process that is
+
+166
+00:13:09,600 --> 00:13:15,400
+ also running here on my AWS machine. Let's understand how can you write number one, a Node.js
+
+167
+00:13:15,400 --> 00:13:19,640
+ process. After you've written it, how can you start a Prometheus instance that is constantly
+
+168
+00:13:19,640 --> 00:13:23,320
+ pulling it. And then we'll understand how can you create a UI and start to see some graphs
+
+169
+00:13:23,320 --> 00:13:28,300
+ on top of the data that the Node.js process is exporting. Let's get into adding raw metrics
+
+170
+00:13:28,300 --> 00:13:32,460
+ to your Node.js process. Let's understand this part. How can you create a Node.js process similar
+
+171
+00:13:32,460 --> 00:13:36,100
+ to mine, which has a page like this that can be pulled by Prometheus.
+
+172
+00:13:36,600 --> 00:13:42,400
+ Alright, before we proceed, let's talk about the various types of metrics when it comes
+
+173
+00:13:42,400 --> 00:13:48,860
+ to Prometheus. Prometheus roughly lets you store three types of metrics. The first one is called a
+
+174
+00:13:48,860 --> 00:13:54,800
+ counter. The second one is called a gauge. And the third one is called a histogram. We'll be focusing
+
+175
+00:13:54,800 --> 00:13:59,000
+ on the first two right now. Eventually, we'll reach histograms. But counters and gauges are actually
+
+176
+00:13:59,000 --> 00:14:03,780
+ fairly straightforward of things that you might want to track. What do you usually track in a Node.js
+
+177
+00:14:03,780 --> 00:14:09,580
+ process? You might track the number of requests. How many people are currently sending you a request?
+
+178
+00:14:09,580 --> 00:14:14,240
+ And this number will always go up. It will never go down. As time goes by, the number of requests on
+
+179
+00:14:14,240 --> 00:14:18,140
+ your system will keep on increasing. Another good example might be the number of exceptions on your
+
+180
+00:14:18,140 --> 00:14:23,100
+ server. The number of times an exception is thrown on your server is another metric that will only go up
+
+181
+00:14:23,100 --> 00:14:26,480
+ over time, right? You might have none for a while, but then one might come, then none for a while,
+
+182
+00:14:26,480 --> 00:14:29,740
+ then one might come, so on and so forth. It will never go down. This is what a counter is.
+
+183
+00:14:29,740 --> 00:14:35,320
+ Something that can only increase over time, but cannot decrease. Now, the rate of requests might
+
+184
+00:14:35,320 --> 00:14:39,680
+ go down. The rate of exceptions might go down. What do I mean by rate? I mean the number of requests
+
+185
+00:14:39,680 --> 00:14:42,920
+ change per second. Yeah, initially there were a lot of requests, then there were lesser number of
+
+186
+00:14:42,920 --> 00:14:46,980
+ requests, then there were more number of requests. This might go up and down. The slope of this thing
+
+187
+00:14:46,980 --> 00:14:50,780
+ might go up and down. You might have extremely high slope first, then you might have very minimal
+
+188
+00:14:50,780 --> 00:14:55,380
+ slope, then you might have extremely high slope. So over time, you might be focused on the slope of these
+
+189
+00:14:55,380 --> 00:14:59,500
+ metrics. Yeah, I don't want to know the total number of requests. I want to know the number of
+
+190
+00:14:59,500 --> 00:15:04,280
+ requests per second, for example. Now, requests per second can go up and down, but total number of
+
+191
+00:15:04,280 --> 00:15:09,700
+ requests will always go up. Hence, what do you use a counter for? You use a counter to store
+
+192
+00:15:09,700 --> 00:15:14,080
+ things like total number of requests. So, what about the requests per second? What about this thing?
+
+193
+00:15:14,440 --> 00:15:20,940
+ The rate of requests? And the answer is, this you can always derive from this. If you have the
+
+194
+00:15:20,940 --> 00:15:25,420
+ total number of requests per second, you can always find the slope of it at various points to figure out
+
+195
+00:15:25,420 --> 00:15:31,760
+ the number of requests per second. So, what do you usually store in your metrics table? You store counters,
+
+196
+00:15:32,200 --> 00:15:38,120
+ they are the number of requests per second, have been going up like this. That is one metric that we
+
+197
+00:15:38,120 --> 00:15:43,760
+ are tracking. And let's say the number of exceptions that have come up over time. Since let's say, you
+
+198
+00:15:43,760 --> 00:15:46,960
+ know, you started this application two years ago, and then this is the current rate. This is the number
+
+199
+00:15:46,960 --> 00:15:52,380
+ of exceptions that have happened. This number is only going up over time. The second type is a gauge.
+
+200
+00:15:52,380 --> 00:15:58,240
+ And the difference between a counter and a gauge is, a gauge is used to attack something that can go both
+
+201
+00:15:58,240 --> 00:16:06,540
+ up as well as down. A good example is the number of the memory usage on your system or the, you know,
+
+202
+00:16:06,540 --> 00:16:11,840
+ CPU usage on your system. This number can go up, it can go down. So, if there is something that can
+
+203
+00:16:11,840 --> 00:16:16,420
+ both increase and decrease, you store it in a gauge. If there is something that can only go up, you store
+
+204
+00:16:16,420 --> 00:16:20,060
+ it in a counter. CPU usage is another example. You might have 3% usage, then you might have 80% usage,
+
+205
+00:16:20,160 --> 00:16:23,740
+ then it might go down to 2%, so on and so forth. Since this can go both up as well as down,
+
+206
+00:16:24,120 --> 00:16:28,260
+ you will store it in a gauge. If this could only go up, then you store it in a counter.
+
+207
+00:16:28,820 --> 00:16:31,680
+ Why do I need counters? Then I can only use gauge. Sure, you can only use gauge.
+
+208
+00:16:32,140 --> 00:16:37,320
+ You can even store the number of requests. In a gauge, only you will never call the decrement
+
+209
+00:16:37,320 --> 00:16:41,500
+ function over there. You will never decrease it, you will only increase it. Gauge sort of covers the
+
+210
+00:16:41,500 --> 00:16:48,980
+ use case of counters as well. So, that is what are the two popular types of metrics. If we go back to the
+
+211
+00:16:48,980 --> 00:16:53,640
+ slides, let me quickly open slides on my side. The types of metrics in Prometheus include
+
+212
+00:16:53,640 --> 00:16:57,220
+ a counter, a gauge, and a histogram. We will be coming to this later on. But what is a counter?
+
+213
+00:16:57,400 --> 00:17:01,460
+ A counter is the cumulative metric that only increases. What does cumulative mean? It means
+
+214
+00:17:01,460 --> 00:17:05,720
+ you keep adding up the total number of requests as time goes by. If your application has been up for
+
+215
+00:17:05,720 --> 00:17:10,120
+ a year, you will have this number go up to 1 million, for example. Example, counting the number
+
+216
+00:17:10,120 --> 00:17:14,360
+ of HTTP requests. What is a gauge? A gauge is a metric that can go both up and down. It can be used to
+
+217
+00:17:14,360 --> 00:17:18,740
+ measure values that fluctuate, such as the current number of active users or the total memory usage
+
+218
+00:17:18,740 --> 00:17:22,600
+ that your server has. Example, measuring the CPU usage, memory usage, the storage on your machine.
+
+219
+00:17:22,960 --> 00:17:26,480
+ Let's look at just these two metrics. How do you track them? How do you expose them from your
+
+220
+00:17:26,480 --> 00:17:30,180
+ application? How does Prometheus pull them and store them? Eventually, we will reach histograms as well.
+
+221
+00:17:31,020 --> 00:17:37,200
+ Let's kick things off with routers. Now, we will have a simple XPS application where along with all of our
+
+222
+00:17:37,200 --> 00:17:41,380
+ other routes, we will also be exposing a new route for the metrics. If you remember,
+
+223
+00:17:42,780 --> 00:17:47,620
+ our week25.herdexsteps.com was exposing some standard endpoints. For example, the slash user endpoint.
+
+224
+00:17:48,020 --> 00:17:51,980
+ This could be the slash to-dos endpoint. It will expose these. But amongst all your user routes,
+
+225
+00:17:52,080 --> 00:17:57,240
+ it will expose one extra route, the slash metrics route. Let's see how you can expose this and how this
+
+226
+00:17:57,240 --> 00:18:01,420
+ endpoint correctly calculates here the number of requests that have come to slash metrics is this much,
+
+227
+00:18:01,660 --> 00:18:04,400
+ the number of requests that have come to the landing page is this much, so on and so forth.
+
+228
+00:18:05,580 --> 00:18:08,720
+ Firstly, you have to create a simple XPS application. Let me do that really quickly.
+
+229
+00:18:09,300 --> 00:18:13,540
+ You will find the instructions to do this in slide number three. You can also create, you know,
+
+230
+00:18:13,540 --> 00:18:17,020
+ an XPS application on your own. By following these steps, you know, just create a simple one yourself.
+
+231
+00:18:27,240 --> 00:18:29,920
+ I'm going to open this in Visual Studio Code.
+
+232
+00:18:35,120 --> 00:18:38,660
+ And now I'll start to initialize the project. npm init-y to create a package.json.
+
+233
+00:18:38,660 --> 00:18:44,960
+ npxtsc-init to create a psconfig.json. Change rootdir to be dot slash source. Change outdir to be
+
+234
+00:18:44,960 --> 00:18:51,520
+ dot slash dist. Create a source folder inside which we have a index.es file. Add express and
+
+235
+00:18:51,520 --> 00:18:58,080
+ add types slash express as dependencies and then write your simple express code. You can also copy
+
+236
+00:18:58,080 --> 00:19:02,680
+ it from the slides if need be. We have like a basic express application over here. What does the
+
+237
+00:19:02,680 --> 00:19:07,380
+ application look like? We have imported express as the library. Const app equal to express is creating
+
+238
+00:19:07,380 --> 00:19:13,660
+ an instance of the express HTTP server. App.use express.json. If you want to keep it simple,
+
+239
+00:19:13,800 --> 00:19:17,220
+ you know, feel free to get rid of this endpoint as well as this, even though this is simple stuff if
+
+240
+00:19:17,220 --> 00:19:21,440
+ you've gone through express until now. Let's stick to a very simple express application. It has a single
+
+241
+00:19:21,440 --> 00:19:27,740
+ slash user endpoint which returns a hard coded user to whoever is requesting. If I do a tsc-d to compile
+
+242
+00:19:27,740 --> 00:19:34,880
+ the code and then node dist slash index.js, if I try to go to localhost:3000, you will see slash user,
+
+243
+00:19:34,880 --> 00:19:41,700
+ you will see I get back name John Doe, age 25. So I've created a simple HTTP server which is not yet
+
+244
+00:19:41,700 --> 00:19:47,780
+ exposing any metrics. If I go to the slash metrics endpoint, I see nothing over here. If I go back to
+
+245
+00:19:47,780 --> 00:19:52,220
+ the architecture, what does it say? Here you have to, your Node.js application along with the other things it
+
+246
+00:19:52,220 --> 00:19:56,580
+ does, needs to expose a slash metrics endpoint. And hence, with all the code that we've written here,
+
+247
+00:19:56,580 --> 00:20:01,760
+ we also have to write the code to expose a slash metrics endpoint. Now this endpoint needs to follow a
+
+248
+00:20:01,760 --> 00:20:07,840
+ certain format. I can't simply do this. app.get slash metrics. I will just write whatever code
+
+249
+00:20:07,840 --> 00:20:16,080
+ I want. Res.send metrics argdis. No. The final set of metrics need to follow a certain format. If you go to
+
+250
+00:20:17,840 --> 00:20:22,800
+ week25.100xreps.com/metrics, you will see it follows a certain format. Okay, this is the name of the metric,
+
+251
+00:20:22,800 --> 00:20:27,680
+ the total number of HTTP requests. This is the method that this specific route was hit with. The slash
+
+252
+00:20:27,680 --> 00:20:34,000
+ metrics route was hit with the get request and got back a status code of 200, 31,104 times. So this
+
+253
+00:20:34,000 --> 00:20:38,640
+ format is what I need to follow. And let's say I need to tack the number of requests to the slash
+
+254
+00:20:38,640 --> 00:20:44,160
+ user endpoint. How can I do this? Is there a library that I can use? Can I do this in-house? You can
+
+255
+00:20:44,160 --> 00:20:47,920
+ totally do this in-house. You can create your own, you know, counter class or Prometheus class that
+
+256
+00:20:47,920 --> 00:20:53,920
+ tracks all of this. Or you can use a library like PromClient. Now we're on to slide number five.
+
+257
+00:20:53,920 --> 00:20:58,400
+ A library like PromClient, which stands for Prometheus Client that abstracts all of this from
+
+258
+00:20:58,400 --> 00:21:03,360
+ you. And you know, you just give it a counter, it exposes it automatically on the slash metrics
+
+259
+00:21:03,360 --> 00:21:07,520
+ endpoint. So we're going to use the PromClient library. Should you? Yes. Can you do this yourself?
+
+260
+00:21:07,520 --> 00:21:12,560
+ You can, but don't do this yourself. Use the official Prometheus client that is available to you in
+
+261
+00:21:12,560 --> 00:21:18,640
+ Node.js. And you know, use this to track all of your metrics. After doing an npm install PromClient,
+
+262
+00:21:18,640 --> 00:21:21,440
+ what is the next thing we have to do? Hakirath, we need to track the total number
+
+263
+00:21:21,440 --> 00:21:25,920
+ of requests that come to the slash user endpoint. I need something like this. Let counter equal to
+
+264
+00:21:25,920 --> 00:21:30,240
+ zero and then counter plus, plus. Anytime a request comes, I do counter plus, plus. And whenever
+
+265
+00:21:30,240 --> 00:21:35,840
+ someone asks for metrics, I can do something like this. Okay. HTTP number of requests is counter.
+
+266
+00:21:36,480 --> 00:21:40,000
+ You want something like this. If someone hits, let me, let's try this out. What have I done?
+
+267
+00:21:40,000 --> 00:21:44,160
+ Defined a variable initialized to zero. Anytime my request comes to slash user, I did a counter plus,
+
+268
+00:21:44,160 --> 00:21:49,360
+ plus. And anytime a request comes to slash metrics, I return in a certain format, the total number of HTTP
+
+269
+00:21:49,360 --> 00:21:53,920
+ requests is this much. I have not written anything fancy, like, you know, method equal to get or other
+
+270
+00:21:53,920 --> 00:21:57,360
+ labels that you saw on the main website. If you go here, you'll see, you know, we did not just have
+
+271
+00:21:57,360 --> 00:22:02,640
+ HTTP total requests equal to 31,000. We had HTTP total requests with these labels equal to 31,000.
+
+272
+00:22:02,640 --> 00:22:06,320
+ And hence we are creating a simpler version right now, just a manual version that simply prints
+
+273
+00:22:06,320 --> 00:22:10,640
+ HTTP total requests is this much. If I go here and try to read on the application.
+
+274
+00:22:13,520 --> 00:22:18,320
+ If I now try to go to localhost:3000/metrics, you will see it says number of HTTP requests, zero.
+
+275
+00:22:18,320 --> 00:22:22,640
+ If I go to the slash user endpoint, let's say a few times, then if I go here, it says HTTP requests,
+
+276
+00:22:22,640 --> 00:22:28,000
+ nine. So I was sort of able to create a counter, something that is going up as time goes by.
+
+277
+00:22:28,000 --> 00:22:32,480
+ If I hit this a few more times, this will go up to 12, so on and so forth without using any external
+
+278
+00:22:32,480 --> 00:22:37,920
+ library. I have not used the prom client over here. As you can see, I'm doing a very raw in-house
+
+279
+00:22:37,920 --> 00:22:44,320
+ approach without using any external library. You can totally do this or you can use a counter
+
+280
+00:22:45,360 --> 00:22:50,560
+ from the prom-client library. The prom-client library exposes a counter variable
+
+281
+00:22:50,560 --> 00:22:58,400
+ and rather than initializing an integer, you can initialize counter, you know, number of requests
+
+282
+00:22:58,400 --> 00:23:05,040
+ counter equal to new counter with let's say the name being HTTP requests total, something like this.
+
+283
+00:23:05,040 --> 00:23:09,520
+ It gives me an error. Help is missing. You also have to give some help text along.
+
+284
+00:23:10,160 --> 00:23:13,600
+ This counts the number of HTTP requests. Rather than doing let counter equal to zero,
+
+285
+00:23:13,600 --> 00:23:19,520
+ I have done this. You can also call it counter. Let counter equal to new counter with a capital C,
+
+286
+00:23:19,520 --> 00:23:24,400
+ basically initializing an object of this counter class which comes from prom-client.
+
+287
+00:23:24,400 --> 00:23:27,440
+ Why are we doing all of these fancy things? Why could I not simply do let counter equal to zero?
+
+288
+00:23:27,440 --> 00:23:31,600
+ And the answer is because, you know, creating this in-house as the number of metrics increases is
+
+289
+00:23:31,600 --> 00:23:35,280
+ going to be really difficult and hence, you should just use a library like this. Then, you know,
+
+290
+00:23:35,280 --> 00:23:39,120
+ trying to figure out this is what I have to write or send back over here. You can just use a counter
+
+291
+00:23:39,120 --> 00:23:43,280
+ and rather than doing a counter plus plus, you can do a counter dot increment over here.
+
+292
+00:23:43,280 --> 00:23:46,560
+ Here, a request came to slash user endpoint, increase the counter by one. Another request came,
+
+293
+00:23:46,560 --> 00:23:51,760
+ increase the counter by one. Lastly, here on an app dot get slash metrics, you don't have to do this.
+
+294
+00:23:51,760 --> 00:23:56,640
+ You don't have to figure out what is the current value of the counter. You can simply do this.
+
+295
+00:23:56,640 --> 00:24:08,240
+ You can import client, which is the default export of prom-client and you can say anytime a request
+
+296
+00:24:08,240 --> 00:24:13,040
+ comes to slash metrics, I will not create the metrics myself. I will not do, you know, rest dot send.
+
+297
+00:24:14,400 --> 00:24:18,880
+ Total requests is some variable. I will not do this or even if you want to make it easier, I will not do
+
+298
+00:24:21,040 --> 00:24:27,520
+ this. This is something you were doing before. Now we can just tell the client library, "KR, I created
+
+299
+00:24:27,520 --> 00:24:31,360
+ some metrics on you, right? I created a counter variable using the prompt client library. I've been
+
+300
+00:24:31,360 --> 00:24:37,600
+ increasing it over time. Just tell me the current metrics. Client dot register dot metrics would return
+
+301
+00:24:37,600 --> 00:24:42,400
+ you all the metrics in textual format. You can simply send them back to the user by using rest dot end.
+
+302
+00:24:45,360 --> 00:24:49,440
+ You don't have to figure this out yourself. You don't have to, you know, maintain a counter
+
+303
+00:24:49,440 --> 00:24:52,800
+ variable which is an integer and then you have to figure out what the final structure of the
+
+304
+00:24:52,800 --> 00:24:57,840
+ slash metrics endpoint should look like. The Prometheus client library has already written
+
+305
+00:24:57,840 --> 00:25:02,480
+ the code to take all of your counters and convert it into the required format on the slash metrics
+
+306
+00:25:02,480 --> 00:25:09,360
+ endpoint. If I run this and try to go to localhost.com 3000 slash user a few times,
+
+307
+00:25:09,360 --> 00:25:13,760
+ then I go to slash metrics. You will see it looks very similar to how we had created a while back,
+
+308
+00:25:13,760 --> 00:25:19,120
+ but now it is tracking these metrics using the prompt client library. I'm not myself maintaining
+
+309
+00:25:19,120 --> 00:25:23,840
+ integers. The prompt client library gives me a counter variable. I've been increasing that counter
+
+310
+00:25:23,840 --> 00:25:28,080
+ variable as time goes by and anytime a request comes to slash metrics, again, the client library
+
+311
+00:25:28,080 --> 00:25:31,840
+ knows, the prompt client library knows you had a counter that you'd be increasing. You can just simply
+
+312
+00:25:31,840 --> 00:25:35,680
+ call client dot register dot metrics, get back all the metrics and return them to the user. This
+
+313
+00:25:35,680 --> 00:25:39,200
+ metrics variable that you see over here, if I log it and try to read on this,
+
+314
+00:25:40,800 --> 00:25:45,760
+ you will see that metrics variable has all of your final metrics in the right format. This is the
+
+315
+00:25:45,760 --> 00:25:49,920
+ format that Prometheus understands. This is the endpoint that Prometheus would eventually be
+
+316
+00:25:49,920 --> 00:25:55,200
+ polling. If we go back a few slides, Prometheus would be polling our slash metrics endpoint,
+
+317
+00:25:55,200 --> 00:25:58,560
+ and this is the format it understands. Right now we have a very basic application, which is why, you know,
+
+318
+00:25:59,520 --> 00:26:03,520
+ you have a very simple slash metrics endpoint, but of course, as time goes by and we'll be writing
+
+319
+00:26:03,520 --> 00:26:09,040
+ some more code, your metrics endpoint will become something like this. It'll be much more complex. It will have
+
+320
+00:26:09,840 --> 00:26:14,080
+ labels along with what is being tracked. Right now we're just tracking the number of requests,
+
+321
+00:26:14,080 --> 00:26:18,080
+ but we might want to track here how many requests happened with the get method on this specific route
+
+322
+00:26:18,080 --> 00:26:22,320
+ that return the status code. You might want to get more granule. What does granule mean? It means
+
+323
+00:26:22,320 --> 00:26:26,880
+ you might want to add more detail. The total request is this plus, this plus, this plus, this plus, this,
+
+324
+00:26:26,880 --> 00:26:30,800
+ if you can keep adding them, you'll get the total number of requests. I also want individually, how many
+
+325
+00:26:30,800 --> 00:26:33,840
+ get requests happen. I can add all the get requests over here. How many requests happen to the slash
+
+326
+00:26:33,840 --> 00:26:38,880
+ metrics endpoint? I can add all the HTTP requests that have come to the slash metrics endpoint. To recap, what have we
+
+327
+00:26:38,880 --> 00:26:43,200
+ done until now? We have created this simple application, literally a single index.ts file,
+
+328
+00:26:43,200 --> 00:26:47,520
+ where we say, here, anytime a request comes to slash user, I'm going to increment my counter,
+
+329
+00:26:48,160 --> 00:26:52,560
+ which I've defined over here. Where does this counter variable come from? It is an instance of the
+
+330
+00:26:52,560 --> 00:26:56,960
+ counter class that Prometheus client exposes. Anytime a user comes to the slash metrics endpoint,
+
+331
+00:26:56,960 --> 00:27:01,040
+ I calculate the metrics by again using a function that this prom client library exposes to me,
+
+332
+00:27:01,040 --> 00:27:06,160
+ client.register.metrics. And I return that to the user. That is how you create a very basic metrics endpoint.
+
+333
+00:27:06,160 --> 00:27:12,640
+ One thing that's missing here is dimensions. Prometheus lets you store more granular data.
+
+334
+00:27:12,640 --> 00:27:16,320
+ Right now, we're just tracking the number of slash user requests. If I have another endpoint called
+
+335
+00:27:16,320 --> 00:27:20,480
+ slash to-dos, then I will have to create a separate counter for it called to-do counter.
+
+336
+00:27:20,480 --> 00:27:22,320
+ And then, you know, increment that. And then finally, we have
+
+337
+00:27:23,440 --> 00:27:27,040
+ two different metrics over here, total number of user requests, total number of to-do requests.
+
+338
+00:27:27,040 --> 00:27:31,120
+ We don't want that. We want the variable name to be total number of requests, but we need to add more
+
+339
+00:27:31,120 --> 00:27:37,600
+ dimensions to it. We want it to look something like this. Here, the name of the metric is still
+
+340
+00:27:37,600 --> 00:27:42,000
+ this, but you can attach labels to them. Okay. Get request, metrics endpoint, status code, so on and so
+
+341
+00:27:42,000 --> 00:27:47,280
+ forth. Let's understand how can you add dimensions to the metrics that you are exposing. All right.
+
+342
+00:27:47,280 --> 00:27:51,520
+ This is what our code looks like right now. We have a single counter, which we implement anytime
+
+343
+00:27:51,520 --> 00:27:57,120
+ request comes to slash user, or even if a request comes to slash to-dos. What if I could do something like
+
+344
+00:27:57,120 --> 00:28:04,320
+ this label names route, which means we are going to add another dimension to our metrics. We will
+
+345
+00:28:04,320 --> 00:28:10,000
+ still have a single counter, but that counter will have various rows in the final endpoint based on
+
+346
+00:28:10,000 --> 00:28:17,360
+ the route that is being hit. For example, here I can be like route is slash user, increment by one for
+
+347
+00:28:17,360 --> 00:28:23,200
+ the slash user route, and here I can be like increment by one for the slash to-dos endpoint. If I now run this
+
+348
+00:28:23,200 --> 00:28:28,560
+ code again, you will see initially I have nothing. Let me go to the user endpoint a few times and the
+
+349
+00:28:28,560 --> 00:28:36,560
+ to-dos endpoint a few times. And now if I go here, I have two separators. One stating I hit the slash
+
+350
+00:28:36,560 --> 00:28:41,760
+ user endpoint four times. I hit the slash to-dos endpoint four times. I can still add them up and be like,
+
+351
+00:28:41,760 --> 00:28:51,360
+ yeah, the total number of HTTP requests is eight, but now I have more granularity. I have more detail.
+
+352
+00:28:51,360 --> 00:28:54,880
+ I can now check what were the number of requests to slash user or what were the number of requests to
+
+353
+00:28:54,880 --> 00:29:00,000
+ slash to-dos. This is called adding dimensions to your metrics. You can make them more and more
+
+354
+00:29:00,000 --> 00:29:05,200
+ granular. For example, as I showed you in our final website, if you go to week25.100xdams.com/metrics,
+
+355
+00:29:05,200 --> 00:29:09,520
+ we have not just the method, not just the route, but also the method that was hit with. Was it a get
+
+356
+00:29:09,520 --> 00:29:14,400
+ request? Was it a post request? We also have the status code that was finally written. Was it a 200 status
+
+357
+00:29:14,400 --> 00:29:20,640
+ code? Was it a 404 status code? So on and so forth. Again, you can totally add all of these up to get the total number of requests.
+
+358
+00:29:22,080 --> 00:29:26,000
+ You can totally add all of these up where the method is get to get all of the get requests,
+
+359
+00:29:26,000 --> 00:29:29,280
+ so on and so forth. But adding more detail like this, lets you finally query,
+
+360
+00:29:30,720 --> 00:29:33,360
+ how many times was the metrics endpoint hit? How many times was the
+
+361
+00:29:51,360 --> 00:30:21,340
+ Thank you.
+
+362
+00:30:21,360 --> 00:30:51,340
+ Thank you.
+
+363
+00:30:51,360 --> 00:30:53,360
+ Thank you.
+
+364
+00:30:53,360 --> 00:30:53,360
+ Thank you.
+
+365
+00:31:21,360 --> 00:31:28,240
+ Can I do something like this, app.use some request count middleware and the goal of the request
+
+366
+00:31:28,240 --> 00:31:32,360
+ count middleware is to increment counter based on the current route.
+
+367
+00:31:32,360 --> 00:31:35,360
+ So I can do, let me just ignore this because you'll see some errors.
+
+368
+00:31:35,360 --> 00:31:38,360
+ We'll eventually see how to fix them as well.
+
+369
+00:31:38,360 --> 00:31:42,360
+ I'm saying, can I want to increase the counter for which route request.path.
+
+370
+00:31:42,360 --> 00:31:47,360
+ I don't have to individually go here and do your counter.inc for the slash user endpoint.
+
+371
+00:31:47,360 --> 00:31:52,360
+ And then again here, I'm simply saying this middleware should be called for all of my routes.
+
+372
+00:31:52,360 --> 00:31:53,360
+ And what am I doing inside the middleware?
+
+373
+00:31:53,360 --> 00:31:56,360
+ I'm increasing it for the current route that way.
+
+374
+00:31:56,360 --> 00:32:01,360
+ I don't have to, even if I introduce a third endpoint now slash user to this user to endpoint
+
+375
+00:32:01,360 --> 00:32:04,360
+ also before control reaches here, the control will go to the middleware.
+
+376
+00:32:04,360 --> 00:32:07,360
+ Middleware, if you remember what middlewares are, if you do a quick refresher of middlewares,
+
+377
+00:32:07,360 --> 00:32:10,360
+ what does app.use a function name do?
+
+378
+00:32:10,360 --> 00:32:13,360
+ It basically makes the control reach here first.
+
+379
+00:32:13,360 --> 00:32:16,360
+ And only if next is called, does the control reach the actual endpoint.
+
+380
+00:32:16,360 --> 00:32:19,360
+ Whenever the user is hitting the slash user endpoint now, control will not directly reach here.
+
+381
+00:32:19,360 --> 00:32:24,360
+ It will first go to the request count middleware, this function and increment would happen on the counter.
+
+382
+00:32:24,360 --> 00:32:28,360
+ And only then would next get called and you know, the control would actually reach here.
+
+383
+00:32:28,360 --> 00:32:30,360
+ If this feels charring, then you haven't gone through middlewares well.
+
+384
+00:32:30,360 --> 00:32:34,360
+ So go back to week three, week four, where we've covered middlewares in a little more detail.
+
+385
+00:32:34,360 --> 00:32:38,360
+ Now I have three endpoints and inside the body, I'm not doing any fancy counter.inc.
+
+386
+00:32:38,360 --> 00:32:40,360
+ The body is just doing its thing.
+
+387
+00:32:40,360 --> 00:32:44,360
+ I have created a middleware that is incrementing with the current route that the user has hit.
+
+388
+00:32:44,360 --> 00:32:47,360
+ Thankfully, the request object here gives us the current route that is being hit.
+
+389
+00:32:47,360 --> 00:32:50,360
+ And that is why if I now try to run this, restart it.
+
+390
+00:32:51,360 --> 00:32:53,360
+ And let me go to my browser and refresh.
+
+391
+00:32:53,360 --> 00:32:56,360
+ Initially, as you can see, it is tracking the number of times.
+
+392
+00:32:56,360 --> 00:32:58,360
+ Even the slash metrics endpoint is being hit.
+
+393
+00:32:58,360 --> 00:33:00,360
+ As I go here, this count keeps going up.
+
+394
+00:33:00,360 --> 00:33:05,360
+ If I go to some slash user endpoint or slash user two endpoint and hit it a few times,
+
+395
+00:33:05,360 --> 00:33:06,360
+ all of these will keep on getting added.
+
+396
+00:33:06,360 --> 00:33:11,360
+ And I don't have to individually write the counter.inc at the top of every round.
+
+397
+00:33:11,360 --> 00:33:14,360
+ I can simply create a middleware that does a counter.inc element.
+
+398
+00:33:14,360 --> 00:33:17,360
+ If I refresh this, you will see metrics is being hit 25 times.
+
+399
+00:33:17,360 --> 00:33:18,360
+ User is being hit one time.
+
+400
+00:33:18,360 --> 00:33:19,360
+ User two has been hit eight times.
+
+401
+00:33:19,360 --> 00:33:22,360
+ If I go back here and refresh twice, you will see this becomes 10.
+
+402
+00:33:22,360 --> 00:33:26,360
+ That is how you add more dimensions in a more generic way.
+
+403
+00:33:26,360 --> 00:33:27,360
+ What do I mean by generic?
+
+404
+00:33:27,360 --> 00:33:29,360
+ Generic means I don't have to individually write this again and again.
+
+405
+00:33:29,360 --> 00:33:33,360
+ I've created a generic solution, a common solution for all of my endpoints.
+
+406
+00:33:33,360 --> 00:33:36,360
+ All of my endpoints will now have their individual counters incremented.
+
+407
+00:33:36,360 --> 00:33:41,360
+ Whenever that specific endpoint is hit without me having any logic over here to increase the counter.
+
+408
+00:33:41,360 --> 00:33:44,360
+ That is a more generic way to do counters.
+
+409
+00:33:44,360 --> 00:33:47,360
+ If you go to the slides, you will see here, so we have done something even better.
+
+410
+00:33:47,360 --> 00:33:50,360
+ In the slides, our endpoint, our middleware, sorry.
+
+411
+00:33:50,360 --> 00:33:57,360
+ Firstly, in our slides, our labels are not just the route, but also the method and also the status code that is returned from the request.
+
+412
+00:33:57,360 --> 00:34:03,360
+ And in our middleware, we do a res.onfinish, ignore the start time and the end time.
+
+413
+00:34:03,360 --> 00:34:05,360
+ This is just for logging how much time did the request take.
+
+414
+00:34:05,360 --> 00:34:06,360
+ So ignore this and this.
+
+415
+00:34:06,360 --> 00:34:15,360
+ In the middleware, I say res.onfinish, which means whenever this response finishes, whenever the user takes back response, I increment the counter with not just the route.
+
+416
+00:34:15,360 --> 00:34:17,360
+ Don't worry about why this is so complicated.
+
+417
+00:34:17,360 --> 00:34:19,360
+ Feel free to replace this with route equal to rec.path.
+
+418
+00:34:19,360 --> 00:34:21,360
+ Don't worry about the ternary operator over here.
+
+419
+00:34:21,360 --> 00:34:27,360
+ So route is rec.path, method is rec.method, which could be a get, could be a post and status code is res.statuscode.
+
+420
+00:34:27,360 --> 00:34:30,360
+ This way, I add three dimensions to my response.
+
+421
+00:34:30,360 --> 00:34:31,360
+ Let's try that out.
+
+422
+00:34:31,360 --> 00:34:36,360
+ Let's replace the dimensions we have here with not just the route, but also the method and the status code.
+
+423
+00:34:36,360 --> 00:34:44,360
+ And whenever we're doing counter.increment, before incrementing, let's wait for the response to finish because we won't have access to the status code.
+
+424
+00:34:44,360 --> 00:34:46,360
+ Until the response has finished.
+
+425
+00:34:46,360 --> 00:34:47,360
+ What does the status code mean?
+
+426
+00:34:47,360 --> 00:34:50,360
+ It means you have the request to send back a 200 status code.
+
+427
+00:34:50,360 --> 00:34:54,360
+ If I do a .status404, then the request will send back a 404 status code.
+
+428
+00:34:54,360 --> 00:34:58,360
+ But this request needs to finish for us to know the current status code is this.
+
+429
+00:34:58,360 --> 00:35:00,360
+ Hence, we first wait for the request to finish.
+
+430
+00:35:00,360 --> 00:35:03,360
+ And once it finishes, let me remove all of this logic.
+
+431
+00:35:03,360 --> 00:35:11,360
+ We do a counter.increment with not just the path, but also with the method and the final status code.
+
+432
+00:35:11,360 --> 00:35:13,360
+ Notice the method comes from the request object.
+
+433
+00:35:13,360 --> 00:35:14,360
+ The path comes from the request object.
+
+434
+00:35:14,360 --> 00:35:15,360
+ The path comes from the request object.
+
+435
+00:35:15,360 --> 00:35:17,360
+ But the status code comes from the response object.
+
+436
+00:35:17,360 --> 00:35:23,360
+ Because whenever you return back to the user, this is your body and this is your status code is when, you know, you get access to it on the response object.
+
+437
+00:35:23,360 --> 00:35:26,360
+ The request, user can never tell you this is the status code I want.
+
+438
+00:35:26,360 --> 00:35:27,360
+ You respond back with, everything was fine.
+
+439
+00:35:27,360 --> 00:35:28,360
+ So there you go.
+
+440
+00:35:28,360 --> 00:35:29,360
+ There is a 200 status code.
+
+441
+00:35:29,360 --> 00:35:30,360
+ There was an error.
+
+442
+00:35:30,360 --> 00:35:33,360
+ Then you tell them, sorry, there was a 404 or let's say 511 status code.
+
+443
+00:35:33,360 --> 00:35:38,360
+ So the status code depends on the response object, which is why number one, we need to wait for the response to finish.
+
+444
+00:35:38,360 --> 00:35:42,360
+ Number two, status code we will grab, not from the request object, but from the response object.
+
+445
+00:35:42,360 --> 00:35:47,360
+ If I rerun this now, go to brave and then do metrics.
+
+446
+00:35:47,360 --> 00:35:55,360
+ You will see, I see nothing, but then I see here on the slash metrics route with the get method, with the response of 200, there have been 12 requests.
+
+447
+00:35:55,360 --> 00:36:02,360
+ If I go to slash user, slash user to refresh, it says here 511 Valley on the slash user endpoint, there have been four requests.
+
+448
+00:36:02,360 --> 00:36:05,360
+ I can go to the same endpoint and send a post request.
+
+449
+00:36:05,360 --> 00:36:09,360
+ Rather than sending a get request to slash user, let me send a post request to slash user.
+
+450
+00:36:09,360 --> 00:36:10,360
+ Let me send it a few times.
+
+451
+00:36:10,360 --> 00:36:15,360
+ It returns an error because there is no handler for the post endpoint on slash user, but you will still see it here now.
+
+452
+00:36:15,360 --> 00:36:22,360
+ You will see, yeah, the slash user post request count is four, the slash user get request count is also four.
+
+453
+00:36:22,360 --> 00:36:26,360
+ So total requests that have come to the slash user endpoint is four plus four equal to eight.
+
+454
+00:36:26,360 --> 00:36:29,360
+ That is how you have multidimensional counters.
+
+455
+00:36:29,360 --> 00:36:31,360
+ You can still count the total number of requests.
+
+456
+00:36:31,360 --> 00:36:32,360
+ It's 14 plus four plus four plus four.
+
+457
+00:36:32,360 --> 00:36:34,360
+ You can still count the total number of get requests.
+
+458
+00:36:34,360 --> 00:36:35,360
+ It's 14 plus four plus four.
+
+459
+00:36:35,360 --> 00:36:36,360
+ You can count the number of post requests.
+
+460
+00:36:36,360 --> 00:36:40,360
+ You can count the number of requests that have returned the 511 status code, so on and so forth.
+
+461
+00:36:40,360 --> 00:36:44,360
+ That is how you have a more generic HTTP request pool.
+
+462
+00:36:44,360 --> 00:36:47,360
+ And now if I go to the production website, if you remember, what did the production website have?
+
+463
+00:36:47,360 --> 00:36:49,360
+ It is being hit by so many bots.
+
+464
+00:36:49,360 --> 00:36:51,360
+ It has to be slash about endpoint was hit once by bot.
+
+465
+00:36:51,360 --> 00:36:52,360
+ Slash dot VS code.
+
+466
+00:36:52,360 --> 00:36:53,360
+ I have not hit any of these endpoints.
+
+467
+00:36:53,360 --> 00:36:55,360
+ You guys haven't hit this specific endpoint.
+
+468
+00:36:55,360 --> 00:36:56,360
+ Some random bot is polling our server.
+
+469
+00:36:56,360 --> 00:37:00,360
+ You know, trying to get, for example, the git history, trying to get config slash production dot JSON.
+
+470
+00:37:00,360 --> 00:37:01,360
+ It's trying its best to get back something.
+
+471
+00:37:01,360 --> 00:37:04,360
+ It won't because our backend isn't vulnerable, but you know, you can clearly track.
+
+472
+00:37:04,360 --> 00:37:06,360
+ It's trying to get the Laravel dot ENV file.
+
+473
+00:37:06,360 --> 00:37:07,360
+ Laravel is a web framework in PHP.
+
+474
+00:37:07,360 --> 00:37:09,360
+ It's trying to get my send grid environment variables.
+
+475
+00:37:09,360 --> 00:37:11,360
+ It's just tying out, of course, nothing exists here.
+
+476
+00:37:11,360 --> 00:37:14,360
+ So even if a user goes to slash send grid dot dev, they will not see anything.
+
+477
+00:37:14,360 --> 00:37:16,360
+ But you know, it doesn't stop bots from polling.
+
+478
+00:37:16,360 --> 00:37:18,360
+ There's a bot that's trying to hit this again and again.
+
+479
+00:37:18,360 --> 00:37:19,360
+ And thankfully I can track that over here.
+
+480
+00:37:19,360 --> 00:37:20,360
+ Eight times this was hit.
+
+481
+00:37:20,360 --> 00:37:21,360
+ One time it was hit before.
+
+482
+00:37:21,360 --> 00:37:23,360
+ And you know, I hit it a few more times right now.
+
+483
+00:37:23,360 --> 00:37:24,360
+ So now I have a track of all of these.
+
+484
+00:37:24,360 --> 00:37:27,360
+ And given these metrics, I can do so many things with it.
+
+485
+00:37:27,360 --> 00:37:30,360
+ I can go to, eventually you will see how you can do this locally on your site as well.
+
+486
+00:37:30,360 --> 00:37:32,360
+ But I can go here to my Prometheus UI.
+
+487
+00:37:32,360 --> 00:37:34,360
+ If I go back to the slides, what was the architecture like?
+
+488
+00:37:34,360 --> 00:37:37,360
+ The architecture stated, you have a Node.js application.
+
+489
+00:37:37,360 --> 00:37:39,360
+ You have Prometheus pulling it from time to time.
+
+490
+00:37:39,360 --> 00:37:44,360
+ And you have a Prometheus UI through which you can get the graphs, the time series data, so on and so forth.
+
+491
+00:37:44,360 --> 00:37:47,360
+ So given we have all of this, I can always go to graphs and be like,
+
+492
+00:37:47,360 --> 00:37:49,360
+ what is the total number of HTTP requests?
+
+493
+00:37:49,360 --> 00:37:52,360
+ HTTP requests total over the last one hour or let's say last one day.
+
+494
+00:37:52,360 --> 00:37:55,360
+ And as you can see, it's now has been going up straight line.
+
+495
+00:37:55,360 --> 00:37:57,360
+ Can you guess why it's been going up straight line?
+
+496
+00:37:57,360 --> 00:38:01,360
+ Who is hitting our week 25.100stabs.com/ this specific backend?
+
+497
+00:38:01,360 --> 00:38:02,360
+ Why is it up in the air?
+
+498
+00:38:02,360 --> 00:38:03,360
+ Why is it so constant up in the air?
+
+499
+00:38:03,360 --> 00:38:04,360
+ Can you guess?
+
+500
+00:38:04,360 --> 00:38:05,360
+ Puzzle question for you.
+
+501
+00:38:05,360 --> 00:38:07,360
+ The first day we were testing, you know, the slope is something.
+
+502
+00:38:07,360 --> 00:38:10,360
+ But then, you know, Sunday was a slide class after which it's been constantly up.
+
+503
+00:38:10,360 --> 00:38:12,360
+ Who is hitting this specific service?
+
+504
+00:38:12,360 --> 00:38:14,360
+ And the answer is, it is Prometheus itself.
+
+505
+00:38:14,360 --> 00:38:19,360
+ If you look at it, the slash metrics endpoint has been hit 3, 1, 2, 2, 4, 8 times.
+
+506
+00:38:19,360 --> 00:38:22,360
+ Prometheus is scraping our backend.
+
+507
+00:38:22,360 --> 00:38:25,360
+ Every 15 seconds it hits it, which is why, you know, there's a constant slope.
+
+508
+00:38:25,360 --> 00:38:27,360
+ Because slash metrics endpoint is being hit every 15 seconds.
+
+509
+00:38:27,360 --> 00:38:29,360
+ Then, you know, the number of requests are going up.
+
+510
+00:38:29,360 --> 00:38:34,360
+ I can actually confirm that by doing, you know, route equal to slash metrics.
+
+511
+00:38:34,360 --> 00:38:37,360
+ If I search this, you can see it's a, you know, totally up in the air line.
+
+512
+00:38:37,360 --> 00:38:39,360
+ So the slash metrics endpoint is what is being hit so much.
+
+513
+00:38:39,360 --> 00:38:40,360
+ It's not a slash user endpoint.
+
+514
+00:38:40,360 --> 00:38:43,360
+ If I do a slash user endpoint, you will see it just got hit once and then, you know, constant and then once more maybe recently.
+
+515
+00:38:43,360 --> 00:38:46,360
+ But slash metrics is being hit constantly.
+
+516
+00:38:46,360 --> 00:38:48,360
+ And who is hitting it?
+
+517
+00:38:48,360 --> 00:38:49,360
+ Prometheus itself is hitting it.
+
+518
+00:38:49,360 --> 00:38:50,360
+ We will see this well soon.
+
+519
+00:38:50,360 --> 00:38:51,360
+ We have just done this part right now.
+
+520
+00:38:51,360 --> 00:38:52,360
+ We still have to do this part.
+
+521
+00:38:52,360 --> 00:38:53,360
+ We still have to do this part.
+
+522
+00:38:53,360 --> 00:38:54,360
+ We're just showing up front.
+
+523
+00:38:54,360 --> 00:38:55,360
+ You know, this is the power of this endpoint.
+
+524
+00:38:55,360 --> 00:38:56,360
+ Given you have this endpoint, you can keep.
+
+525
+00:38:56,360 --> 00:38:57,360
+ And this is the power of dimensions.
+
+526
+00:38:57,360 --> 00:38:58,360
+ You can filter.
+
+527
+00:38:58,360 --> 00:39:03,360
+ If I did not have dimensions, if I had a single HTTP request total, then I would have been able to get a total HTTP requests.
+
+528
+00:39:03,360 --> 00:39:05,360
+ I would not have been able to filter based on slash metrics.
+
+529
+00:39:05,360 --> 00:39:13,360
+ But since I've added dimensions like these, I can check how many of my requests are failing with the status code of, let's say, you know, whatever, 404.
+
+530
+00:39:13,360 --> 00:39:17,360
+ And it's telling you that these are all the number of requests that are failing with the status code of 404.
+
+531
+00:39:17,360 --> 00:39:19,360
+ How many of them are failing with the status code of 511?
+
+532
+00:39:19,360 --> 00:39:20,360
+ Thankfully, none.
+
+533
+00:39:20,360 --> 00:39:22,360
+ So that is why dimensions are super helpful.
+
+534
+00:39:22,360 --> 00:39:25,360
+ To recap, we have discussed about counters specifically.
+
+535
+00:39:25,360 --> 00:39:28,360
+ How do you add counters to your Node.js application?
+
+536
+00:39:28,360 --> 00:39:32,360
+ We created a middleware, which is being called before every request.
+
+537
+00:39:32,360 --> 00:39:33,360
+ And what does the middleware do?
+
+538
+00:39:33,360 --> 00:39:40,360
+ It increments the counter with various dimensions.
+
+539
+00:39:40,360 --> 00:39:45,360
+ And we also exposed a /metrics endpoint, which Prometheus will be pulling eventually.
+
+540
+00:39:45,360 --> 00:39:51,360
+ And here we used client.register.metrics, where client comes from, prompt client, to return the metrics to the user.
+
+541
+00:39:51,360 --> 00:39:53,360
+ This library is what we used here as well.
+
+542
+00:39:53,360 --> 00:39:55,360
+ And that is exactly why it has access to the counter.
+
+543
+00:39:55,360 --> 00:39:58,360
+ It knows you have created a HTTP total request counter that has been used over here.
+
+544
+00:39:58,360 --> 00:40:01,360
+ Next up, let's understand gauges.
+
+545
+00:40:01,360 --> 00:40:05,360
+ Let's understand why do you need a gauge, a use case for it, and how is it different from counters?
+
+546
+00:40:05,360 --> 00:40:07,360
+ Alright, let's get into gauges next.
+
+547
+00:40:07,360 --> 00:40:09,360
+ What was the difference between a gauge and a counter?
+
+548
+00:40:09,360 --> 00:40:13,360
+ A gauge can both go up as well as go down, its value can be decreased as well.
+
+549
+00:40:13,360 --> 00:40:18,360
+ A good example or a good use case for this might be the current number of active requests on your HTTP server.
+
+550
+00:40:18,360 --> 00:40:24,360
+ If you ever have an HTTP server that a lot of people are hitting, some of them are currently in the middle of the request.
+
+551
+00:40:24,360 --> 00:40:27,360
+ They have sent the request and haven't yet gotten the response.
+
+552
+00:40:27,360 --> 00:40:34,360
+ A good gauge on your server can be or your node.js process can be how many people are currently in the process of sending a request but haven't yet gotten back the response.
+
+553
+00:40:34,360 --> 00:40:36,360
+ In this diagram, that number is 2.
+
+554
+00:40:36,360 --> 00:40:40,360
+ Whenever this request succeeds, the user is able to get back the response, the number should go down to 1.
+
+555
+00:40:40,360 --> 00:40:43,360
+ If this guy succeeds as well, the number should go down to 0.
+
+556
+00:40:43,360 --> 00:40:45,360
+ How can we maintain a gauge like this?
+
+557
+00:40:45,360 --> 00:40:48,360
+ I've reverted the code to be fairly simple again.
+
+558
+00:40:48,360 --> 00:40:51,360
+ A simple endpoint for /user and a simple endpoint for /metrics.
+
+559
+00:40:51,360 --> 00:40:53,360
+ What do we need to track now?
+
+560
+00:40:53,360 --> 00:40:56,360
+ We need to track the active user requests.
+
+561
+00:40:56,360 --> 00:40:57,360
+ How can we do that?
+
+562
+00:40:57,360 --> 00:41:00,360
+ Firstly, we need to import a gauge from prom-glant.
+
+563
+00:41:00,360 --> 00:41:07,360
+ Then we need to initialize the gauge, active user gauge equal to new gauge.
+
+564
+00:41:07,360 --> 00:41:08,360
+ We need to give it a name.
+
+565
+00:41:08,360 --> 00:41:13,360
+ Let's call it active users and some help text, which is just some description for this specific gauge.
+
+566
+00:41:13,360 --> 00:41:16,360
+ The question is, when should this number go up?
+
+567
+00:41:16,360 --> 00:41:17,360
+ When should this number go down?
+
+568
+00:41:17,360 --> 00:41:19,360
+ Akirat, it should be something like this.
+
+569
+00:41:19,360 --> 00:41:22,360
+ Active user gauge should increment.
+
+570
+00:41:22,360 --> 00:41:25,360
+ Anytime the control reaches here, then the request should do its thing.
+
+571
+00:41:25,360 --> 00:41:27,360
+ If there is a database call, that should happen.
+
+572
+00:41:27,360 --> 00:41:30,360
+ You should respond back to the user and then you should do a dot decrement.
+
+573
+00:41:30,360 --> 00:41:33,360
+ This should be how we increase and decrease the gauge.
+
+574
+00:41:33,360 --> 00:41:35,360
+ What is this gauge supposed to do?
+
+575
+00:41:35,360 --> 00:41:37,360
+ Anytime a request comes, it should go back.
+
+576
+00:41:37,360 --> 00:41:38,360
+ It should go up by one.
+
+577
+00:41:38,360 --> 00:41:40,360
+ It means there is a currently active request.
+
+578
+00:41:40,360 --> 00:41:42,360
+ Then the request should do its thing.
+
+579
+00:41:42,360 --> 00:41:43,360
+ We are doing something very simple over here.
+
+580
+00:41:43,360 --> 00:41:48,360
+ But if we had a database call here or, you know, a redis call here, that might take one second, two seconds.
+
+581
+00:41:48,360 --> 00:41:50,360
+ Whenever that succeeds, we return back to the user.
+
+582
+00:41:50,360 --> 00:41:51,360
+ Okay.
+
+583
+00:41:51,360 --> 00:41:52,360
+ Hey, this is the response.
+
+584
+00:41:52,360 --> 00:41:53,360
+ And we decrease the value of the gauge.
+
+585
+00:41:53,360 --> 00:41:55,360
+ That is one way of doing this.
+
+586
+00:41:55,360 --> 00:41:56,360
+ This totally works.
+
+587
+00:41:56,360 --> 00:42:00,360
+ You can totally keep doing this and, you know, have a gauge that goes up and down on the slash user endpoint.
+
+588
+00:42:00,360 --> 00:42:01,360
+ But you probably want what?
+
+589
+00:42:01,360 --> 00:42:02,360
+ You want a global gauge.
+
+590
+00:42:02,360 --> 00:42:03,360
+ Yeah.
+
+591
+00:42:03,360 --> 00:42:04,360
+ The request could come here.
+
+592
+00:42:04,360 --> 00:42:05,360
+ It could come to the slash metrics endpoint.
+
+593
+00:42:05,360 --> 00:42:06,360
+ It could come to a third endpoint.
+
+594
+00:42:06,360 --> 00:42:09,360
+ I want to capture all of these requests.
+
+595
+00:42:09,360 --> 00:42:11,360
+ I want the active user gauge to go up.
+
+596
+00:42:11,360 --> 00:42:13,360
+ If a request comes here or if it comes here, so on and so forth.
+
+597
+00:42:13,360 --> 00:42:14,360
+ So what can we do?
+
+598
+00:42:14,360 --> 00:42:16,360
+ We can create a middleware again.
+
+599
+00:42:16,360 --> 00:42:19,360
+ And this time, what will this middleware do?
+
+600
+00:42:19,360 --> 00:42:21,360
+ It will first increase the gauge.
+
+601
+00:42:21,360 --> 00:42:23,360
+ So it will be something like active user gauge dot increment.
+
+602
+00:42:23,360 --> 00:42:28,360
+ And then it will call next.
+
+603
+00:42:28,360 --> 00:42:33,360
+ Along with that, whenever the request finishes is when we can decrement the gauge.
+
+604
+00:42:33,360 --> 00:42:38,360
+ That way, any time a request comes, doesn't matter if it comes to this endpoint or a different one.
+
+605
+00:42:38,360 --> 00:42:42,360
+ Since this middleware has been attached to all the routes, the gauge will go up.
+
+606
+00:42:42,360 --> 00:42:46,360
+ And then next function would make sure that the route proceeds and does its thing.
+
+607
+00:42:46,360 --> 00:42:51,360
+ Whenever the response goes back to the user, control would reach this on click handler or on finish handler.
+
+608
+00:42:51,360 --> 00:42:54,360
+ And you would decrement the gauge by one.
+
+609
+00:42:54,360 --> 00:42:57,360
+ Let's make this specific request slightly slower.
+
+610
+00:42:57,360 --> 00:43:07,360
+ Let's add a delay of 10 seconds to simulate a database call.
+
+611
+00:43:07,360 --> 00:43:10,360
+ Let's say, or you know, a redis call that is taking a long time.
+
+612
+00:43:10,360 --> 00:43:13,360
+ So that whenever a user hits the slash user endpoint, control first reaches here.
+
+613
+00:43:13,360 --> 00:43:14,360
+ The gauge increments by one.
+
+614
+00:43:14,360 --> 00:43:16,360
+ Next gets called control reaches here.
+
+615
+00:43:16,360 --> 00:43:19,360
+ For the next 10 seconds, the gauge does not decrease.
+
+616
+00:43:19,360 --> 00:43:20,360
+ This doesn't get called.
+
+617
+00:43:20,360 --> 00:43:22,360
+ After 10 seconds, we return back to the user.
+
+618
+00:43:22,360 --> 00:43:24,360
+ Control reaches here and the gauge decrements.
+
+619
+00:43:24,360 --> 00:43:26,360
+ That way we can simulate the number of active requests.
+
+620
+00:43:26,360 --> 00:43:28,360
+ If I don't add this line of code, which what does this line of code do?
+
+621
+00:43:28,360 --> 00:43:32,360
+ This is a common way to await for like 10 seconds.
+
+622
+00:43:32,360 --> 00:43:34,360
+ 10,000 over here means 10 into 1000.
+
+623
+00:43:34,360 --> 00:43:36,360
+ That's 10,000 milliseconds.
+
+624
+00:43:36,360 --> 00:43:39,360
+ That is 10,000 milliseconds, which is equivalent to 10 seconds.
+
+625
+00:43:39,360 --> 00:43:42,360
+ This line of code waits for 10 seconds before control reaches here.
+
+626
+00:43:42,360 --> 00:43:47,360
+ And hence, now we have simulated the slash user endpoint to be an expensive endpoint.
+
+627
+00:43:47,360 --> 00:43:50,360
+ It takes 10 seconds before the user gets back any response.
+
+628
+00:43:50,360 --> 00:43:52,360
+ In these 10 seconds, we want the gauge to go up by one.
+
+629
+00:43:52,360 --> 00:43:55,360
+ And of course, whenever this response back, we want the gauge to go back down by one.
+
+630
+00:43:55,360 --> 00:44:05,360
+ If I compile this code and run it, and if I go to localhost:3000/user, you will notice the request remains hung for 10 seconds.
+
+631
+00:44:05,360 --> 00:44:08,360
+ Let's wait for a little bit more.
+
+632
+00:44:08,360 --> 00:44:10,360
+ And then you finally get back the response.
+
+633
+00:44:10,360 --> 00:44:14,360
+ Let's go to the metrics and see, it says active user is one.
+
+634
+00:44:14,360 --> 00:44:16,360
+ Which is this one active request?
+
+635
+00:44:16,360 --> 00:44:18,360
+ It is the request to the slash metrics endpoint itself.
+
+636
+00:44:18,360 --> 00:44:21,360
+ So this is not the any user on the slash user endpoint.
+
+637
+00:44:21,360 --> 00:44:24,360
+ This is the currently active request that you have sent over here.
+
+638
+00:44:24,360 --> 00:44:28,360
+ So it will always remain one whenever you're trying to scrape the slash metrics endpoint.
+
+639
+00:44:28,360 --> 00:44:30,360
+ That is you or your active request over here.
+
+640
+00:44:30,360 --> 00:44:33,360
+ And then if someone hit the user endpoint, let's say there's an active user now.
+
+641
+00:44:33,360 --> 00:44:34,360
+ As you can see, it's loading over here.
+
+642
+00:44:34,360 --> 00:44:36,360
+ It means the user is currently in the middle of getting a request.
+
+643
+00:44:36,360 --> 00:44:38,360
+ This gauge goes up to two.
+
+644
+00:44:38,360 --> 00:44:41,360
+ After this succeeds, this gauge goes back down to one.
+
+645
+00:44:41,360 --> 00:44:43,360
+ So now we have created another metric that goes up also.
+
+646
+00:44:43,360 --> 00:44:44,360
+ That goes down also.
+
+647
+00:44:44,360 --> 00:44:45,360
+ When does it go up?
+
+648
+00:44:45,360 --> 00:44:46,360
+ When there is an active request.
+
+649
+00:44:46,360 --> 00:44:47,360
+ There's an active request here.
+
+650
+00:44:47,360 --> 00:44:48,360
+ And let's say here.
+
+651
+00:44:48,360 --> 00:44:49,360
+ And let's say here.
+
+652
+00:44:49,360 --> 00:44:50,360
+ In three tabs, I have active requests.
+
+653
+00:44:50,360 --> 00:44:52,360
+ So the active user goes up to two only.
+
+654
+00:44:55,360 --> 00:44:56,360
+ All right.
+
+655
+00:44:56,360 --> 00:45:00,360
+ You'll learn something new today, which is just how weird browsers behave sometimes.
+
+656
+00:45:00,360 --> 00:45:05,360
+ Right now, I have just one active request over here in this specific browser.
+
+657
+00:45:05,360 --> 00:45:09,360
+ If I go to the metrics endpoint, anytime I refresh the metrics endpoint, it says active user one.
+
+658
+00:45:09,360 --> 00:45:10,360
+ What is this active user?
+
+659
+00:45:10,360 --> 00:45:11,360
+ It is this request itself.
+
+660
+00:45:11,360 --> 00:45:14,360
+ The request that you're sending to slash metrics is increasing the gauge by one.
+
+661
+00:45:14,360 --> 00:45:15,360
+ And that is what you see over here.
+
+662
+00:45:15,360 --> 00:45:18,360
+ As I keep visiting this, you will see active user remains one.
+
+663
+00:45:18,360 --> 00:45:19,360
+ Who is this active user?
+
+664
+00:45:19,360 --> 00:45:20,360
+ It is this request right here.
+
+665
+00:45:20,360 --> 00:45:25,360
+ But if I go to slash user in two different tabs, you will notice it only goes up by one.
+
+666
+00:45:25,360 --> 00:45:27,360
+ Ideally it should go up by two.
+
+667
+00:45:27,360 --> 00:45:28,360
+ There's one user that's here.
+
+668
+00:45:28,360 --> 00:45:30,360
+ Then there's another user request that's here.
+
+669
+00:45:30,360 --> 00:45:33,360
+ But the browser prevents the second request from going out.
+
+670
+00:45:33,360 --> 00:45:38,360
+ The second request doesn't even go out to the backend until you have another tab, which is trying to visit the same endpoint.
+
+671
+00:45:38,360 --> 00:45:40,360
+ So our browser is acting a little weird over here.
+
+672
+00:45:40,360 --> 00:45:43,360
+ The browser doesn't even send the second request until the first one succeeds.
+
+673
+00:45:43,360 --> 00:45:46,360
+ Now that the first one has succeeded, the browser sends the second request.
+
+674
+00:45:46,360 --> 00:45:48,360
+ And after 10 seconds, this would succeed as well.
+
+675
+00:45:48,360 --> 00:45:55,360
+ That is why this number only goes up to two, even though it should go up to three because you have two new active users other than the main active user.
+
+676
+00:45:55,360 --> 00:45:57,360
+ So if I go to slash metrics again, it is down to one.
+
+677
+00:45:57,360 --> 00:45:59,360
+ But now let's run another experiment.
+
+678
+00:45:59,360 --> 00:46:02,360
+ Let's go to the slash user endpoint once from Prom and once from Brave.
+
+679
+00:46:02,360 --> 00:46:07,360
+ So now this number should go up to three and it does because Prom does send out one request.
+
+680
+00:46:07,360 --> 00:46:09,360
+ Brave also does send out the other request.
+
+681
+00:46:09,360 --> 00:46:11,360
+ And hence this active user goes up to three.
+
+682
+00:46:11,360 --> 00:46:14,360
+ If I open Postman and try to send another request from here, let's say to the same endpoint.
+
+683
+00:46:14,360 --> 00:46:15,360
+ Okay.
+
+684
+00:46:15,360 --> 00:46:16,360
+ Let me refresh this.
+
+685
+00:46:16,360 --> 00:46:18,360
+ This is at one and then go here, go here.
+
+686
+00:46:18,360 --> 00:46:20,360
+ And then Postman will send the third request.
+
+687
+00:46:20,360 --> 00:46:23,360
+ Now if I refresh metrics, it goes up by five because I refresh this as well by mistake.
+
+688
+00:46:23,360 --> 00:46:24,360
+ But you get the idea.
+
+689
+00:46:24,360 --> 00:46:30,360
+ If you send a bunch of requests in the browser, unfortunately, you know, the browser doesn't send the next one until this one has succeeded.
+
+690
+00:46:30,360 --> 00:46:32,360
+ But if you send it from different clients, it works.
+
+691
+00:46:32,360 --> 00:46:34,360
+ This is just, you know, a weird edge case that we have hit.
+
+692
+00:46:34,360 --> 00:46:35,360
+ Our logic is perfect.
+
+693
+00:46:35,360 --> 00:46:38,360
+ Our logic, which, you know, increases the cause by one.
+
+694
+00:46:38,360 --> 00:46:40,360
+ Anytime you hit an endpoint is working correctly.
+
+695
+00:46:40,360 --> 00:46:47,360
+ We were just not able to test it correctly because if you send a request to slash user multiple times in the same browser until this one has succeeded,
+
+696
+00:46:47,360 --> 00:46:49,360
+ the browser itself doesn't send out the second request.
+
+697
+00:46:49,360 --> 00:46:50,360
+ This has succeeded.
+
+698
+00:46:50,360 --> 00:46:51,360
+ Now the browser is sending out this request.
+
+699
+00:46:51,360 --> 00:46:53,360
+ When this will succeed, then the browser will send out this request.
+
+700
+00:46:53,360 --> 00:46:54,360
+ So on and so forth.
+
+701
+00:46:54,360 --> 00:47:00,360
+ That is why the gauge isn't going up at the pace as it should, even though there are one, two, three, four, five, six active requests.
+
+702
+00:47:00,360 --> 00:47:05,360
+ Let's say the number only says four because the browser is preventing some of these requests from going out.
+
+703
+00:47:05,360 --> 00:47:06,360
+ Is our logic correct though?
+
+704
+00:47:06,360 --> 00:47:07,360
+ Our logic is perfect.
+
+705
+00:47:07,360 --> 00:47:08,360
+ Okay.
+
+706
+00:47:08,360 --> 00:47:10,360
+ Anytime a request comes, how did I debug this output?
+
+707
+00:47:10,360 --> 00:47:12,360
+ Like an increase and a decrease there and I realize control never reaches here.
+
+708
+00:47:12,360 --> 00:47:15,360
+ If you open, you know, multiple tabs in the same browser.
+
+709
+00:47:15,360 --> 00:47:17,360
+ What does the logic do again to quickly revise?
+
+710
+00:47:17,360 --> 00:47:21,360
+ The logic introduces a new middleware, which first increases this gauge.
+
+711
+00:47:21,360 --> 00:47:24,360
+ And when the request succeeds, whenever the response finishes, it decreases this gauge.
+
+712
+00:47:24,360 --> 00:47:25,360
+ There is still some problem here.
+
+713
+00:47:25,360 --> 00:47:27,360
+ This is not the best way to figure out if response has been finished.
+
+714
+00:47:27,360 --> 00:47:30,360
+ A lot of times this callback doesn't get called because the request hasn't finished.
+
+715
+00:47:30,360 --> 00:47:31,360
+ The user just canceled the request.
+
+716
+00:47:31,360 --> 00:47:36,360
+ You should probably be listening on, you know, other, close is probably a better thing to look at rather than finish.
+
+717
+00:47:36,360 --> 00:47:39,360
+ Or, you know, if the user cancels a request, in that case also you should decrease the gauge.
+
+718
+00:47:39,360 --> 00:47:40,360
+ Either way, hopefully you get the idea.
+
+719
+00:47:40,360 --> 00:47:45,360
+ Okay, a gauge is nothing but a counter whose value can increase and the value can decrease as well.
+
+720
+00:47:45,360 --> 00:47:48,360
+ Now we're done with the first two important metrics.
+
+721
+00:47:48,360 --> 00:47:53,360
+ If I go back to the slides, we're done with counters and we're done with gauges.
+
+722
+00:47:53,360 --> 00:47:58,360
+ If you go through all the slides, we create like a very full stack application in which, you know, we structure things much better.
+
+723
+00:47:58,360 --> 00:48:00,360
+ We have both a counter and a gauge in the same place.
+
+724
+00:48:00,360 --> 00:48:03,360
+ I've just explained it in a slightly more toned down, easy to understand.
+
+725
+00:48:03,360 --> 00:48:05,360
+ You've done counters separately, you've done gauges separately.
+
+726
+00:48:05,360 --> 00:48:11,360
+ But if you go through the slides, you will notice, you know, basically by the end of it, you're able to create code that looks like this,
+
+727
+00:48:11,360 --> 00:48:18,360
+ which has multiple middlewares defined and active request middleware, which, you know, looks something like a single middleware,
+
+728
+00:48:18,360 --> 00:48:22,360
+ which increases the gauge also, which decreases the gauge also when the request goes down.
+
+729
+00:48:22,360 --> 00:48:26,360
+ It increases the counter also, and it also does one more thing that we'll be discussing next.
+
+730
+00:48:26,360 --> 00:48:31,360
+ If you want to go through, you know, all of this done together in the same repository, the code of that is here in week 26 Prometheus.
+
+731
+00:48:31,360 --> 00:48:33,360
+ Specifically, this is the file you want to look at.
+
+732
+00:48:33,360 --> 00:48:36,360
+ In fact, this is the middleware that we use in index.ts, which does what?
+
+733
+00:48:36,360 --> 00:48:40,360
+ It first increases the gauge and then whenever the request succeeds, it decreases the gauge.
+
+734
+00:48:40,360 --> 00:48:42,360
+ Whenever the request succeeds, it also increases the counter.
+
+735
+00:48:42,360 --> 00:48:44,360
+ It also does one more thing which we'll eventually get to.
+
+736
+00:48:44,360 --> 00:48:47,360
+ But other than that, if you want to do both the things together, this is how you write the code for it.
+
+737
+00:48:47,360 --> 00:48:52,360
+ If you go to source/index.ts, you will see this metrics middleware is what we register over here.
+
+738
+00:48:52,360 --> 00:48:59,360
+ With that, let's move to histograms, the third type of metric that is very properly used and also is very confusing to understand.
+
+739
+00:48:59,360 --> 00:49:02,360
+ Let's understand histograms next.
+
+740
+00:49:03,360 --> 00:49:04,360
+ Let's see.
+

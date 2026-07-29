@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RAG — Part 2: Vector Databases &amp; Pipelines — Knowledge Base</title>
+<meta name="description" content="RAG Part 2: Vector Databases, similarity search, chunking strategies, reranking, context pipeline design, and full RAG pipeline code. Week 10 AI/ML lecture." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 10 &middot; RAG Part 2</div>
+  <h1>RAG &mdash; Part 2: Vector Databases &amp; Pipelines</h1>
+  <p class="sub">How retrieval actually scales: vector databases, approximate nearest-neighbour search, chunking strategies, reranking, context-window management, and a full end-to-end RAG pipeline in Python. Week 10 lecture (23 Mar 2026).</p>
+  <div class="badges">
+    <span class="badge">Week 10 &mdash; AI/ML</span>
+    <span class="badge">Date: 23 Mar 2026</span>
+    <span class="badge">Prereq: <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a></span>
+    <span class="badge">Topics: Vector DBs &middot; ANN &middot; Reranking &middot; Context Window</span>
+    <span class="badge">Reading time: ~70 min</span>
+    <span class="badge">Note: code blocks are illustrative — not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Orientation</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Content</h2>
+  <a href="#recap">Recap — RAG Part 1</a>
+  <a href="#similarity-search">Similarity Search</a>
+  <a href="#vector-databases">Vector Databases</a>
+  <a href="#retrieval-strategies">Chunking &amp; Retrieval Strategies</a>
+  <a href="#context-pipeline">Context Pipeline Design</a>
+  <a href="#full-rag-code">Full RAG with Vector DB (Code)</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>RAG Part 2</strong>: how retrieval-augmented generation actually scales from a toy demo to a production system. The lecture begins with the insight that LLMs do not treat all tokens equally — performance degrades as context length grows, a phenomenon measured by the Needle-in-a-Haystack (NIAH) benchmark and researched by the Chroma team. Understanding that limitation is the motivation for everything that follows.</p>
+  <p>From that foundation the lecture covers: <strong>similarity search</strong> (cosine similarity and why naive O(n) scan is unusable at scale); <strong>vector databases</strong> as purpose-built stores for embeddings with approximate nearest-neighbour (ANN) search; <strong>retrieval strategies</strong> including chunking, metadata filtering, hybrid search (keyword + vector), reranking, and query transformation (HyDE); <strong>context-pipeline design</strong> and the tradeoff between smart retrieval vs long-context models; a <strong>full end-to-end RAG pipeline in Python</strong>; and advanced variants including Graph RAG, RAPTOR, and PageIndex (vector-less RAG via document tree navigation).</p>
+  <div class="callout warn">
+    <strong>Note on code snippets:</strong> All Python code blocks in this document are illustrative. They have not been executed or runtime-verified — no Python, PyTorch, or GPU environment is available during build. Treat them as accurate pseudocode / reference implementations that follow standard library APIs.
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h4>Key Concepts</h4>
+      <ul>
+        <li>Context rot &amp; LLM U-shaped attention</li>
+        <li>Needle-in-a-Haystack evaluation</li>
+        <li>Cosine similarity / dot product search</li>
+        <li>Vector databases (Chroma, Pinecone, pgvector, FAISS)</li>
+        <li>Approximate Nearest Neighbour (ANN / HNSW)</li>
+        <li>Chunking, overlap, metadata filtering</li>
+        <li>Reranking (two-stage retrieval)</li>
+        <li>Hybrid search (BM25 + semantic)</li>
+        <li>Query transformation / HyDE</li>
+        <li>Context window management</li>
+        <li>Graph RAG &amp; RAPTOR</li>
+        <li>PageIndex — vector-less RAG</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Why This Matters</h4>
+      <ul>
+        <li>Naive RAG (top-k cosine) breaks at scale without a proper vector DB</li>
+        <li>Context rot means more context ≠ better answers</li>
+        <li>Reranking dramatically improves precision of retrieved chunks</li>
+        <li>Hybrid search handles queries that embeddings alone miss</li>
+        <li>PageIndex shows a trajectory away from chunking toward structure-aware retrieval</li>
+        <li>These patterns appear in every serious production AI system (Harvey, Snapchat, enterprise search)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this knowledge base you should be able to:</p>
+  <ol class="flow">
+    <li>Explain why LLM performance degrades with context length and what NIAH measures (including its improved semantic variant)</li>
+    <li>Compute cosine similarity between two vectors by hand and explain why it measures semantic closeness</li>
+    <li>Distinguish a vector database from a relational database and describe what ANN indexes (HNSW, IVF) do</li>
+    <li>Choose chunk size, overlap, and metadata strategy for a given document corpus</li>
+    <li>Design a two-stage retrieval pipeline: broad top-k retrieval followed by reranking</li>
+    <li>Implement hybrid search combining BM25 keyword scores with semantic vector scores</li>
+    <li>Apply query transformation (HyDE) to improve retrieval for vague user queries</li>
+    <li>Reason about context-window budgets and decide when RAG is preferable to a long-context model</li>
+    <li>Write a full end-to-end RAG pipeline: embed → upsert → query → rerank → prompt → LLM generate</li>
+    <li>Sketch Graph RAG (entity + relationship storage) and RAPTOR (hierarchical summarization) at a high level</li>
+    <li>Describe how PageIndex navigates a document tree without vector search and when it outperforms naive RAG</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <p>This knowledge base is a direct continuation of <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a>. The following concepts are assumed and will not be re-derived:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>From RAG Part 1</h4>
+      <ul>
+        <li>What an embedding is (dense vector representation of meaning)</li>
+        <li>How an embedding model converts text to a fixed-length vector</li>
+        <li>The basic RAG pipeline: chunk → embed → store → query → retrieve → generate</li>
+        <li>Why semantic search outperforms keyword search for meaning-based queries</li>
+        <li>OpenAI / Anthropic embedding API basics</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Supporting Knowledge</h4>
+      <ul>
+        <li>Python (lists, dicts, functions, async) — <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents KB</a></li>
+        <li>Basic linear algebra: vectors, dot product, magnitude</li>
+        <li>SQL / database indexing concepts — <a href="Database-Indexing-Sharding-Knowledge-Base.html">Database Indexing &amp; Sharding KB</a></li>
+        <li>How transformer attention works (keys, queries, values)</li>
+        <li>LLM API basics (chat completions, system prompt, tokens)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p class="lead">RAG Part 2 is about making retrieval work at production scale. Part 1 gave you the mental model; Part 2 gives you the engineering.</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["User Query"] --> B["Query Transformation<br/>(HyDE — optional)"]
+  B --> C["Embed Query<br/>(embedding model)"]
+  C --> D["Vector DB: ANN Search<br/>(top-k candidates)"]
+  D --> E["Reranker<br/>(second-pass scoring)"]
+  E --> F["Context Assembly<br/>(fit context window)"]
+  F --> G["LLM Generate<br/>(GPT-4 / Claude / etc.)"]
+  G --> H["Answer to User"]
+  subgraph IDX ["Offline Indexing Pipeline"]
+    I["Raw Documents"] --> J["Chunking + Metadata"]
+    J --> K["Embed Each Chunk"]
+    K --> L["Upsert to Vector DB"]
+  end
+  style IDX fill:#2c2e31,stroke:#3a3c40
+    </div>
+    <figcaption>Full RAG pipeline with vector DB. The offline indexing pipeline (bottom) runs once (or on document updates). The online query pipeline (top) runs on every user request.</figcaption>
+  </figure>
+  <p>The central theme of this lecture is a tension:</p>
+  <ul>
+    <li><strong>Context windows are growing</strong> (128K → 1M+ tokens), which tempts engineers to just "throw everything in".</li>
+    <li><strong>Context rot is real</strong>: LLMs pay unequal attention to tokens; performance degrades toward the middle of long contexts. The effective useful window is much smaller than the advertised maximum.</li>
+    <li><strong>Therefore, smart retrieval still matters</strong> — even with huge context windows. Carefully selecting the most relevant chunks is better than pasting everything in.</li>
+  </ul>
+  <div class="callout analogy">
+    <strong>Analogy — The Cluttered Desk:</strong> Your context window is a physical desk. A 1-million-token window is a very large desk, but if you pile it with papers, you still struggle to find and use the right sheet. A well-designed RAG system is like a smart assistant who pulls only the five most relevant folders and lays them open in front of you — not every document in the archive.
+  </div>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>Understanding RAG Part 2 fully requires these prior concepts, roughly in dependency order:</p>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Embeddings<br/>(Part 1)"] --> B["Similarity Search"]
+  B --> C["Vector Databases"]
+  C --> D["Chunking Strategy"]
+  D --> E["Hybrid Search"]
+  D --> F["Reranking"]
+  E --> G["Query Transformation"]
+  F --> G
+  G --> H["Context Pipeline"]
+  H --> I["Full RAG Code"]
+  C --> J["Graph RAG"]
+  H --> K["PageIndex<br/>(Vector-less RAG)"]
+  L["DB Indexing<br/>(ANN / HNSW)"] --> C
+  M["LLM Attention<br/>/ Context Rot"] --> H
+    </div>
+    <figcaption>Concept dependency graph. Arrows mean "required to understand". Start from embeddings (Part 1) and work right.</figcaption>
+  </figure>
+</section>
+
+<section id="recap">
+  <h2>Recap — RAG Part 1</h2>
+  <p>Before diving into Part 2, the instructor recapped what was established in <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a> and introduced the central problem that motivates everything in this lecture.</p>
+
+  <h3>The Naive RAG Pipeline</h3>
+  <p>Naive RAG (production reality, "nothing fancy") follows these steps:</p>
+  <ol class="flow">
+    <li><strong>Ingest:</strong> Break source documents into chunks (e.g., 512-token windows with overlap)</li>
+    <li><strong>Embed:</strong> Run each chunk through an embedding model to get a dense vector</li>
+    <li><strong>Store:</strong> Persist vectors (and metadata + original text) in a vector store</li>
+    <li><strong>Query:</strong> At runtime, embed the user's question into a vector</li>
+    <li><strong>Retrieve:</strong> Find the top-k most similar stored vectors (cosine similarity)</li>
+    <li><strong>Generate:</strong> Pass the retrieved chunks + user question to the LLM as context</li>
+  </ol>
+
+  <h3>The Context Rot Problem</h3>
+  <p>The key insight the lecture opens with: <strong>LLMs do not treat all tokens in their context equally</strong>. Research (including the Chroma blog the instructor references) shows a consistent pattern:</p>
+  <ul>
+    <li>LLMs pay most attention to tokens at the <strong>beginning</strong> and <strong>end</strong> of the context — a <strong>U-shaped attention pattern</strong>.</li>
+    <li>Information buried in the <strong>middle</strong> of a long context receives less attention and is more likely to be missed or misused.</li>
+    <li>As input token count increases, LLM task performance measurably <strong>decreases</strong> — even for models advertised as having 1M-token windows.</li>
+  </ul>
+  <div class="callout warn">
+    <strong>Context Window Reality Check:</strong> The instructor explicitly notes: "It's not exactly 1 million window. It's said to be 1 million, but effective stays around 300–400K. Post that the context becomes bad — as context gets added, the LLM starts not giving equal importance to every token." Context engineering is about working within this reality, not pretending it doesn't exist.
+  </div>
+
+  <h3>Needle in a Haystack (NIAH) — The Evaluation Standard</h3>
+  <p>The Chroma research team developed an improved version of the <strong>Needle in a Haystack</strong> benchmark to quantify context rot:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>The Haystack</h4>
+      <p>A large document (1 page, 10 pages, 100 pages…) filled with <strong>distractors</strong> — paragraphs that look relevant but aren't. The context window grows by adding more irrelevant and near-miss content.</p>
+    </div>
+    <div class="card">
+      <h4>The Needle</h4>
+      <p>A single passage containing the answer to a specific question. The needle stays <em>the same</em> across all context lengths; only the surrounding haystack grows. The question is: can the model still find it?</p>
+    </div>
+  </div>
+  <p><strong>Original NIAH flaw:</strong> Early versions used lexical needles — the question words appeared verbatim near the answer. A simple keyword search could solve it without real comprehension.</p>
+  <p><strong>Chroma's improvement — Semantic NIAH:</strong> The needle is now <em>lexically different</em> from the question. Example:</p>
+  <div class="card" style="margin:12px 0">
+    <p><strong>Question:</strong> "Which character has been to Helsinki?"</p>
+    <p><strong>Needle (in the haystack):</strong> "Yuki lives next to the Kiyama museum."</p>
+    <p><strong>Required reasoning:</strong> The model must know that the Kiyama museum is in Helsinki — a two-hop inference, not a word match. The distractor: "Alice visited Helsinki last year" — but Alice is not the answer.</p>
+  </div>
+  <p>Evaluating Claude, GPT-4, Qwen, Gemini and others on this improved benchmark, the Chroma graph shows a clear downward curve: as input length increases along the X-axis, the Levenshtein-based accuracy score on the Y-axis falls. The U-shaped attention pattern hurts all models.</p>
+
+  <h3>ChatGPT's Memory Architecture — No RAG</h3>
+  <p>The instructor posed a misconception-buster: <em>Does ChatGPT use RAG for memory?</em> 80% of students guessed yes. The answer is no. ChatGPT's memory has four layers, none of which involve vector retrieval:</p>
+  <table>
+    <thead><tr><th>Layer</th><th>Contents</th><th>Mechanism</th></tr></thead>
+    <tbody>
+      <tr><td>Session metadata</td><td>Device, IP, subscription tier, usage quota</td><td>Injected via API at session start</td></tr>
+      <tr><td>Explicit facts (<code>facts.md</code>)</td><td>Name, job, age, habits, preferences you've told it</td><td>Markdown file — small, token-efficient, updated on explicit tells</td></tr>
+      <tr><td>Conversation summaries</td><td>Summaries of the last ~15–20 chat sessions</td><td>LLM-generated summaries stored and re-injected</td></tr>
+      <tr><td>Current chat context</td><td>The ongoing conversation (sliding window)</td><td>Full message history in context</td></tr>
+    </tbody>
+  </table>
+  <p>No embeddings. No vector search. No vector database. The reason: for most users the <code>facts.md</code> is small enough to fit efficiently in context, and OpenAI does not want the operational overhead of a vector DB per user. This is a deliberate engineering trade-off — not an oversight.</p>
+  <div class="callout analogy">
+    <strong>When RAG IS the right choice:</strong> Companies like Harvey (legal AI) cannot summarize court cases the way ChatGPT summarizes casual conversations. Legal details are too minute and too similar — a 15-chat-session summary would collapse critical distinctions. For these high-stakes domains, a precise RAG pipeline with a vector DB is worth the engineering cost.
+  </div>
+</section>
+
+<section id="similarity-search">
+  <h2>Similarity Search</h2>
+  <p class="lead">The core operation in RAG is finding which stored chunks are most semantically similar to a query. Similarity search is how we implement that — and it is the bottleneck that motivates vector databases.</p>
+
+  <article class="concept">
+    <h3>Intuition: The Angle Between Meanings</h3>
+    <div class="callout analogy">
+      <strong>Analogy — The Arrow in Meaning-Space:</strong> Each piece of text is converted into a high-dimensional arrow pointing in a unique direction. Two pieces of text that mean similar things point in similar directions (small angle between them). Two completely unrelated texts point in perpendicular or opposite directions. Similarity search asks: which stored arrows point most closely to the query arrow?
+    </div>
+    <p>Embeddings turn text into vectors — lists of numbers, typically 768 to 3072 dimensions. The numerical values encode <em>meaning</em>. The key insight: <strong>texts with similar meaning have vectors that are geometrically close</strong>. We measure that closeness with similarity metrics.</p>
+  </article>
+
+  <h3>Cosine Similarity</h3>
+  <p>The most common metric for comparing embedding vectors is <strong>cosine similarity</strong>, which measures the angle between two vectors — not their absolute distance.</p>
+  <div class="formula">
+cos(θ) = (A · B) / (‖A‖ × ‖B‖)
+
+where:
+  A · B  = dot product = Σ(Aᵢ × Bᵢ)
+  ‖A‖    = magnitude of A = √(Σ Aᵢ²)
+  ‖B‖    = magnitude of B = √(Σ Bᵢ²)
+
+Range: −1 (opposite) to +1 (identical direction)
+For normalized embedding vectors: equivalent to dot product (‖A‖=‖B‖=1)
+  </div>
+
+  <h4>Worked Numeric Example (2D, toy vectors)</h4>
+  <p>Suppose our embedding model produces 2-dimensional vectors (real models use 768–3072 dims, but the math is the same):</p>
+  <pre class="art">
+  Query Q = "machine learning model"  →  vector A = [0.8, 0.6]
+  Chunk 1  = "neural network training" →  vector B = [0.9, 0.4]
+  Chunk 2  = "stock market prediction" →  vector C = [0.1, 0.99]
+
+  Compute cosine(A, B):
+    A · B  = (0.8 × 0.9) + (0.6 × 0.4) = 0.72 + 0.24 = 0.96
+    ‖A‖    = √(0.8² + 0.6²) = √(0.64 + 0.36) = √1.00 = 1.00
+    ‖B‖    = √(0.9² + 0.4²) = √(0.81 + 0.16) = √0.97 ≈ 0.985
+    cos(θ) = 0.96 / (1.00 × 0.985) ≈ 0.975  ← HIGH similarity ✓
+
+  Compute cosine(A, C):
+    A · C  = (0.8 × 0.1) + (0.6 × 0.99) = 0.08 + 0.594 = 0.674
+    ‖A‖    = 1.00
+    ‖C‖    = √(0.01 + 0.9801) = √0.9901 ≈ 0.995
+    cos(θ) = 0.674 / (1.00 × 0.995) ≈ 0.677  ← LOWER similarity ✗
+
+  → Retrieval returns Chunk 1 (neural networks) over Chunk 2 (stocks) ✓
+  </pre>
+
+  <h4>Cosine vs Euclidean Distance</h4>
+  <table>
+    <thead><tr><th>Property</th><th>Cosine Similarity</th><th>Euclidean Distance</th></tr></thead>
+    <tbody>
+      <tr><td>Measures</td><td>Angle between vectors</td><td>Straight-line distance</td></tr>
+      <tr><td>Scale-invariant?</td><td>Yes — direction only</td><td>No — affected by magnitude</td></tr>
+      <tr><td>Range</td><td>−1 to +1 (or 0 to 1 for embeddings)</td><td>0 to ∞</td></tr>
+      <tr><td>Best for embeddings?</td><td>Yes — embeddings encode direction of meaning</td><td>Only if vectors are L2-normalised</td></tr>
+      <tr><td>When equal?</td><td colspan="2">When all vectors are unit-normalised (‖v‖=1), cosine similarity = 1 − (Euclidean²/2)</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <strong>Embedding models usually produce normalised vectors</strong> (magnitude ≈ 1), so cosine similarity and dot product give the same ranking. Always check the model card. OpenAI's <code>text-embedding-3-small</code> outputs normalised vectors by default.
+  </div>
+
+  <h3>The Naive O(n) Scan Problem</h3>
+  <p>The simplest approach to similarity search is to compare the query vector against <em>every</em> stored vector and return the top-k. This is called an <strong>exact nearest-neighbour (ENN) search</strong> or brute-force scan.</p>
+  <pre class="art">
+  1 million documents × 1536-dimensional vectors
+  = 1,536,000,000 floating-point multiplications PER QUERY
+
+  At 10,000 queries/second → 15.36 × 10¹² FLOPs/second
+  → This does not scale. Latency spikes to seconds per query.
+  </pre>
+  <div class="callout danger">
+    <strong>Common Mistake:</strong> Starting with a brute-force similarity scan works fine for 10K documents. At 1M+ documents it becomes unacceptably slow. You need an ANN index (see Vector Databases section) before going to production.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy — Checking Every Book in the Library:</strong> Exact nearest-neighbour search is like a librarian who, when you ask for a book on "Italian cooking", physically picks up and reads the first page of every single book in the library before deciding which ones to hand you. A vector database with an ANN index is a librarian who has memorised the catalogue, knows the layout by section, and goes straight to the right shelf.
+  </div>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  subgraph NAIVE ["Naive O(n) — Brute Force"]
+    QV1["Query Vector"] --> S1["Compare vs chunk 1"]
+    QV1 --> S2["Compare vs chunk 2"]
+    QV1 --> S3["Compare vs chunk 3"]
+    QV1 --> S4["Compare vs … N chunks"]
+    S1 & S2 & S3 & S4 --> R1["Sort → top-k"]
+  end
+  subgraph ANN ["ANN Index — Sub-linear"]
+    QV2["Query Vector"] --> I1["Navigate Index<br/>(HNSW graph)"]
+    I1 --> I2["Probe a small<br/>candidate set"]
+    I2 --> R2["Approx. top-k<br/>(fast)"]
+  end
+  style NAIVE fill:#2c2e31,stroke:#d98a8a
+  style ANN fill:#2c2e31,stroke:#b9bdc2
+    </div>
+    <figcaption>Brute-force (left) touches every chunk. ANN (right) navigates a pre-built index structure and touches only a fraction. The trade-off: ANN may occasionally miss the absolute #1 nearest neighbour, but is orders of magnitude faster.</figcaption>
+  </figure>
+</section>
+
+<section id="vector-databases">
+  <h2>Vector Databases</h2>
+  <p class="lead">A vector database is a storage and search system purpose-built for embedding vectors. It stores vectors alongside metadata and original text, and provides fast <strong>Approximate Nearest Neighbour (ANN)</strong> search so you can retrieve the top-k most similar vectors to a query in milliseconds — not seconds.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Meaning-Aware Librarian:</strong> A regular database is a librarian who finds books only by exact title, author, or ISBN. A vector database is a librarian who has read every book and can find you books by <em>what they mean</em>. Ask for "books about Italian cooking" and she knows to fetch both "The Art of Italian Cuisine" and "Nonna's Kitchen Secrets" — even though neither title contains the word "cooking."
+  </div>
+
+  <h3>What a Vector DB Stores Per Record</h3>
+  <table>
+    <thead><tr><th>Field</th><th>Type</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td>string / UUID</td><td><code>"doc_abc_chunk_3"</code></td></tr>
+      <tr><td><code>vector</code></td><td>float array [dim]</td><td><code>[0.12, -0.85, 0.33, …]</code> (1536 dims)</td></tr>
+      <tr><td><code>metadata</code></td><td>JSON object</td><td><code>{"source": "contract_2024.pdf", "page": 7, "section": "Liabilities"}</code></td></tr>
+      <tr><td><code>document</code></td><td>string (optional)</td><td>The raw text of the chunk (for retrieval and display)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Major Vector Databases</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4><span class="tag tech">Managed Cloud</span> Pinecone</h4>
+      <p>Fully managed, serverless. Simple REST API. Excellent for production at scale. No infrastructure to manage. Supports metadata filtering, namespaces, hybrid search. The instructor's reference for "a vector DB" throughout the lecture.</p>
+    </div>
+    <div class="card">
+      <h4><span class="tag tech">Open Source</span> Chroma</h4>
+      <p>Open-source, easy local setup. Great for development and prototyping. Runs in-process (no server needed) or as a persistent DB. Also the team whose <strong>context-rot research and NIAH blog</strong> the instructor references.</p>
+    </div>
+    <div class="card">
+      <h4><span class="tag tech">Open Source</span> Weaviate</h4>
+      <p>Open-source, schema-driven. Native hybrid search (BM25 + vectors). Modular ML integrations. Often used when you need both vector and structured queries in one system.</p>
+    </div>
+    <div class="card">
+      <h4><span class="tag tech">Extension</span> pgvector</h4>
+      <p>A PostgreSQL extension that adds a <code>vector</code> column type and HNSW/IVFFlat indexes. Use when your data already lives in Postgres and you want to avoid a separate service. Great for smaller scale (&lt;10M vectors).</p>
+    </div>
+    <div class="card">
+      <h4><span class="tag tech">Library</span> FAISS</h4>
+      <p>Facebook AI Similarity Search — a C++ library (Python bindings) for in-memory ANN. Not a database (no persistence, no metadata). Best for: research, offline batch processing, embedding into a custom system.</p>
+    </div>
+    <div class="card">
+      <h4><span class="tag tech">Open Source</span> Qdrant</h4>
+      <p>Rust-based, fast, payload filtering integrated into ANN search. Good for high-performance use cases where metadata filtering at query time matters. Increasingly popular in production RAG stacks.</p>
+    </div>
+  </div>
+
+  <h3>Why Not a Regular (SQL/NoSQL) Database?</h3>
+  <table>
+    <thead><tr><th>Question</th><th>Regular DB</th><th>Vector DB</th></tr></thead>
+    <tbody>
+      <tr><td>Primary index type</td><td>B-Tree (exact match, range)</td><td>HNSW / IVF (approximate nearest neighbour)</td></tr>
+      <tr><td>"Find me the closest match"</td><td>Only by exact field value</td><td>Native operation — that's its whole purpose</td></tr>
+      <tr><td>Store high-dim float arrays</td><td>Possible (BLOB) but no index support</td><td>First-class citizen</td></tr>
+      <tr><td>Semantic search over text</td><td>Full-text search only (BM25-like)</td><td>Semantic (meaning-based) search</td></tr>
+      <tr><td>Scale to 100M+ vectors</td><td>Very slow without a custom solution</td><td>Designed for this</td></tr>
+    </tbody>
+  </table>
+  <div class="callout analogy">
+    <strong>Analogy — The Phone Book vs the Concierge:</strong> A SQL database is a phone book — it finds exactly what you asked for by precise name. A vector database is a hotel concierge who can recommend a great Italian restaurant even when you just say "something cosy and warm, not too fancy." The phone book can't do that. The concierge understands meaning.
+  </div>
+
+  <h3>How ANN Indexes Work: HNSW</h3>
+  <p><strong>Hierarchical Navigable Small World (HNSW)</strong> is the dominant ANN algorithm used in production vector databases (Pinecone, Chroma, Weaviate, pgvector all support it).</p>
+  <p>Intuition: HNSW builds a multi-layer graph of vectors. Each layer is a subgraph with progressively fewer nodes. To find nearest neighbours of a query:</p>
+  <ol>
+    <li>Start at the top layer (sparse — few nodes, long-range connections)</li>
+    <li>Greedily navigate toward the query vector using graph edges</li>
+    <li>Drop down to the next layer and repeat with finer resolution</li>
+    <li>At the bottom (densest) layer, collect the nearest candidates</li>
+  </ol>
+  <pre class="art">
+  HNSW Multi-Layer Structure (schematic):
+
+  Layer 2 (sparse):  A ——— E ——— I
+  Layer 1:           A — C — E — G — I
+  Layer 0 (dense):   A-B-C-D-E-F-G-H-I-J-K
+
+  Query Q enters at Layer 2, navigates toward Q's region
+  → drops to Layer 1 for finer navigation
+  → drops to Layer 0 for exact local candidates
+  → returns top-k from local neighbourhood
+  </pre>
+  <p><strong>Key parameters:</strong></p>
+  <ul>
+    <li><code>M</code> — number of connections per node (higher = better recall, more memory)</li>
+    <li><code>ef_construction</code> — search width during index build (higher = better quality, slower build)</li>
+    <li><code>ef_search</code> — search width at query time (tune recall vs latency tradeoff)</li>
+  </ul>
+  <div class="callout analogy">
+    <strong>Analogy — Highway vs Side Streets:</strong> HNSW navigates meaning-space like a GPS. The top layers are the motorway — fast, coarse navigation to the right city. Lower layers are the local streets — precise navigation to the exact address. You only drive the local streets near your destination, not everywhere.
+  </div>
+
+  <h3>Upsert and Query — Core Operations</h3>
+  <p>Every vector DB supports two fundamental operations:</p>
+  <ul>
+    <li><strong>Upsert:</strong> Insert a vector (or update it if the ID already exists). Typically called during indexing.</li>
+    <li><strong>Query:</strong> Given a query vector, return the top-k nearest neighbours (plus their metadata and scores).</li>
+  </ul>
+
+  <details>
+    <summary>Python — Chroma: Upsert + Query (illustrative)</summary>
+    <pre><code># Install: pip install chromadb openai
+import chromadb
+import openai
+
+# --- Setup ---
+client = chromadb.Client()                          # in-memory; use chromadb.PersistentClient(path="./db") for disk
+collection = client.get_or_create_collection(
+    name="rag_chunks",
+    metadata={"hnsw:space": "cosine"}              # cosine similarity metric
+)
+
+openai_client = openai.OpenAI()                    # uses OPENAI_API_KEY env var
+
+def embed(texts: list[str]) -&gt; list[list[float]]:
+    """Embed a batch of texts using OpenAI text-embedding-3-small."""
+    resp = openai_client.embeddings.create(
+        model="text-embedding-3-small",
+        input=texts
+    )
+    return [item.embedding for item in resp.data]  # list of 1536-dim float vectors
+
+# --- Indexing (offline) ---
+chunks = [
+    "HNSW is an algorithm for approximate nearest neighbour search.",
+    "Cosine similarity measures the angle between two vectors.",
+    "Context rot: LLM performance degrades as context length grows.",
+    "Reranking uses a cross-encoder to reorder top-k retrieved chunks.",
+]
+metadatas = [
+    {"source": "lecture_notes.pdf", "section": "vector_db",  "page": 1},
+    {"source": "lecture_notes.pdf", "section": "similarity",  "page": 2},
+    {"source": "lecture_notes.pdf", "section": "context",     "page": 3},
+    {"source": "lecture_notes.pdf", "section": "retrieval",   "page": 4},
+]
+ids = [f"chunk_{i}" for i in range(len(chunks))]
+vectors = embed(chunks)                             # batch embed all chunks
+
+collection.upsert(                                  # idempotent: updates if id exists
+    ids=ids,
+    embeddings=vectors,
+    documents=chunks,
+    metadatas=metadatas,
+)
+print(f"Upserted {len(chunks)} chunks")
+
+# --- Querying (online, per user request) ---
+user_query = "How does HNSW find nearest neighbours quickly?"
+query_vector = embed([user_query])[0]              # embed the query to a single vector
+
+results = collection.query(
+    query_embeddings=[query_vector],
+    n_results=3,                                   # top-k = 3
+    where={"section": "vector_db"},                # optional metadata filter
+    include=["documents", "metadatas", "distances"]
+)
+
+for doc, meta, dist in zip(
+    results["documents"][0],
+    results["metadatas"][0],
+    results["distances"][0],
+):
+    print(f"Score: {1 - dist:.3f} | Source: {meta['source']} | Text: {doc[:60]}…")</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>Setup:</strong> Create a Chroma collection with cosine similarity. The <code>hnsw:space</code> parameter controls the distance metric — use <code>"cosine"</code> for embedding vectors.</li>
+        <li><strong>embed():</strong> Calls OpenAI to get a 1536-dimensional float vector for each text. In production you'd batch this efficiently.</li>
+        <li><strong>upsert():</strong> Stores each chunk's ID, vector, raw text, and metadata atomically. If the ID already exists, the record is updated.</li>
+        <li><strong>query():</strong> At query time, the user's question is embedded to a vector and <code>n_results=3</code> asks for the 3 closest chunks. The optional <code>where</code> clause is a <strong>metadata filter</strong> — retrieval only searches within matching metadata.</li>
+        <li><strong>distances:</strong> Chroma returns cosine distances (0 = identical, 2 = opposite). Similarity = 1 − distance for normalised vectors.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Engineering Insight: Embedding Drift</h3>
+  <div class="callout warn">
+    <strong>Embedding model mismatch is a silent killer.</strong> If you index chunks using <code>text-embedding-3-small</code> but accidentally query with <code>text-embedding-ada-002</code>, the vectors live in different geometric spaces. Retrieved results will be random garbage — no error will be thrown. Always version-lock your embedding model and store the model name as metadata alongside every indexed document.
+  </div>
+</section>
+
+<section id="retrieval-strategies">
+  <h2>Chunking &amp; Retrieval Strategies</h2>
+  <p class="lead">The lecture covers several practical strategies for making retrieval more accurate: how you split documents, how you filter candidates, how you combine keyword and semantic search, how you reorder the results, and how you can transform vague queries into better ones before retrieval even starts.</p>
+
+  <h3>Chunking: Size, Overlap, and Strategy</h3>
+  <p>Every document must be split into chunks before embedding. The chunk is the atomic unit of retrieval — the smallest piece of text the system can surface as a result.</p>
+  <table>
+    <thead><tr><th>Parameter</th><th>Typical values</th><th>Trade-off</th></tr></thead>
+    <tbody>
+      <tr><td>Chunk size (tokens)</td><td>256 – 1024</td><td>Larger = more context per retrieved chunk, but less precision; smaller = more precise, but might truncate context</td></tr>
+      <tr><td>Overlap (tokens)</td><td>10–20% of chunk size</td><td>Overlap ensures sentences that straddle a boundary are captured in both adjacent chunks — at the cost of storing duplicate text</td></tr>
+      <tr><td>Split strategy</td><td>Fixed-size, sentence, paragraph, section header</td><td>Semantic/header splits preserve structure; fixed-size is simpler but can break mid-sentence</td></tr>
+    </tbody>
+  </table>
+  <div class="callout analogy">
+    <strong>Analogy — Cutting a Research Paper:</strong> If you cut a paper into 100-word blocks at arbitrary points, some blocks will start mid-sentence and have no context. If you cut at paragraph boundaries (semantic chunks), each block is a complete thought. The trade-off: paragraph chunks vary in size, which requires variable-length context management.
+  </div>
+
+  <h3>Metadata Filtering</h3>
+  <p>Metadata filtering applies a structured <em>pre-filter</em> before (or during) ANN search, restricting which vectors are even eligible for the similarity comparison. Example use cases:</p>
+  <ul>
+    <li><code>{"source": "contract_2024.pdf"}</code> — only search within this document</li>
+    <li><code>{"date": {"$gte": "2024-01-01"}}</code> — only recent documents</li>
+    <li><code>{"department": "legal"}</code> — only legal documents for a legal query</li>
+  </ul>
+  <p>Without metadata filtering, a query like "summarise Q4 results" might retrieve Q1, Q2, Q3 chunks with high similarity — because they all look similar to a financial results query. The filter eliminates irrelevant candidates before the ANN search even runs.</p>
+  <div class="callout danger">
+    <strong>Common Mistake — No Metadata Filtering:</strong> Indexing a corpus that contains documents from multiple domains, clients, or time periods without metadata, and then wondering why retrieval returns irrelevant chunks. Always plan metadata schema at indexing time — retrofitting is painful.
+  </div>
+
+  <h3>Hybrid Search: Keyword + Semantic</h3>
+  <p>Pure semantic (vector) search is powerful but misses queries where <em>exact wording matters</em> — proper nouns, error codes, version numbers, technical identifiers. Keyword search (BM25) is the opposite: great at exact matches, blind to meaning.</p>
+  <p><strong>Hybrid search</strong> combines both signals:</p>
+  <div class="formula">
+Hybrid Score = α × BM25_score + (1 − α) × cosine_similarity
+
+where α ∈ [0, 1] is a tunable weight.
+Typical starting point: α = 0.5 (equal weight).
+  </div>
+  <table>
+    <thead><tr><th>Search type</th><th>Good at</th><th>Bad at</th></tr></thead>
+    <tbody>
+      <tr><td>BM25 (keyword)</td><td>Exact terms, error codes, names, versions</td><td>Synonyms, paraphrases, cross-language</td></tr>
+      <tr><td>Semantic (vector)</td><td>Meaning-based, paraphrases, conceptual similarity</td><td>Exact identifiers, typos, out-of-vocabulary tokens</td></tr>
+      <tr><td>Hybrid</td><td>Most real-world queries</td><td>Adds implementation complexity; α needs tuning</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Reranking: The Two-Stage Pipeline</h3>
+  <p>Standard ANN retrieval returns a candidate set of, say, top-50 or top-100 chunks. These are ranked by approximate cosine similarity, which is fast but imprecise — the ranking can be noisy, especially near the cut-off.</p>
+  <p><strong>Reranking</strong> is a second pass over the candidate set using a more expensive but more accurate model (a <em>cross-encoder</em>) that scores each candidate chunk against the query jointly — not independently. It then reorders the list.</p>
+  <pre class="art">
+  Stage 1 — Retrieval:  query → vector DB → top-100 candidates (fast, approximate)
+                                                          ↓
+  Stage 2 — Reranking:  (query, chunk₁), (query, chunk₂), … (query, chunk₁₀₀)
+                         → cross-encoder scores each pair
+                         → re-sorted top-k (e.g. top-5 for LLM context)
+  </pre>
+  <div class="callout analogy">
+    <strong>Analogy — Two-Round Job Interviews:</strong> Stage 1 retrieval is like screening 500 resumes by keyword matching — fast, good enough to get to 50 finalists. Reranking is the actual interview: you sit down with each finalist (cross-encoder reads query + chunk together), ask careful questions, and rank them properly. The second stage is 10× slower per candidate but produces a much better final shortlist.
+  </div>
+  <p>Cross-encoders (like <code>cross-encoder/ms-marco-MiniLM-L-6-v2</code> from Sentence Transformers) score relevance by reading the query and document together — they are more accurate than bi-encoders (which encode query and document independently) but too slow to use for the full index scan.</p>
+  <div class="callout warn">
+    <strong>Common Mistake — Ignoring Reranking:</strong> Passing the raw top-k from ANN search directly to the LLM. ANN retrieval is approximate and the ordering near the boundary is unreliable. A reranker almost always improves final answer quality at modest cost (it only touches the small candidate set, not the full index).
+  </div>
+
+  <h3>Query Transformation: HyDE (Hypothetical Document Embeddings)</h3>
+  <p>User queries are often vague, underspecified, or poorly phrased. The instructor's principle: <em>"User is dumb — assume they will ask anything."</em></p>
+  <p><strong>HyDE (Hypothetical Document Embeddings)</strong> — also called query hydrate or query transformation in the lecture — addresses this by generating a hypothetical answer to the query first, then using the embedding of that hypothetical answer (rather than the raw query) to search the vector DB.</p>
+  <ol class="flow">
+    <li><strong>User asks a bad query:</strong> "What's the fix?"</li>
+    <li><strong>LLM generates a hypothetical answer:</strong> "Common fixes include checking for NameError, verifying variable scope, using try/except blocks to catch runtime errors, and ensuring imports are correct."</li>
+    <li><strong>Embed the hypothetical answer</strong> (not the original query) into a vector</li>
+    <li><strong>Search the vector DB</strong> using that richer, more specific vector</li>
+    <li><strong>Retrieve relevant chunks</strong> — now better aligned because the hypothetical answer contains domain vocabulary the vague query lacked</li>
+    <li><strong>Generate the real answer</strong> using the retrieved chunks + original query</li>
+  </ol>
+  <div class="callout analogy">
+    <strong>Analogy — Searching for an Answer with a Draft Answer:</strong> When you search a library for a book, you get better results if you can describe what the book looks like ("a red hardcover about French cuisine from the 1990s") rather than just what you want ("food stuff"). HyDE is like drafting what the answer might look like so you can search for it more precisely — even if the draft is wrong in details, it contains the right vocabulary.
+  </div>
+  <div class="callout warn">
+    <strong>HyDE trade-off:</strong> Adds one LLM call latency per query. The hypothetical answer is not shown to the user — it's purely an internal retrieval aid. The final answer still comes from retrieved documents, grounding the response in actual sources.
+  </div>
+
+  <details>
+    <summary>Python — HyDE Query Transformation (illustrative)</summary>
+    <pre><code>import openai
+
+client = openai.OpenAI()
+
+def hyde_transform(query: str) -&gt; str:
+    """Generate a hypothetical answer to improve retrieval quality."""
+    system = (
+        "You are a helpful assistant. Write a short, factual paragraph that would "
+        "directly answer the following question. If you don't know the exact answer, "
+        "write what such an answer would typically look like. Be specific — include "
+        "relevant technical terms, concepts, and vocabulary."
+    )
+    resp = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user",   "content": query},
+        ],
+        max_tokens=200,
+        temperature=0.3,    # low temperature for focused, factual hypothetical
+    )
+    return resp.choices[0].message.content
+
+def retrieve_with_hyde(query: str, collection, n_results: int = 5) -&gt; list:
+    """Retrieve using HyDE: embed the hypothetical answer, not the raw query."""
+    # Step 1: generate a hypothetical answer
+    hypothetical = hyde_transform(query)
+
+    # Step 2: embed the hypothetical answer
+    hyp_vector = embed([hypothetical])[0]   # embed() defined in previous snippet
+
+    # Step 3: search the vector DB using the hypothetical vector
+    results = collection.query(
+        query_embeddings=[hyp_vector],
+        n_results=n_results,
+        include=["documents", "metadatas", "distances"]
+    )
+    return results
+
+# Usage
+bad_query = "what's the fix?"
+results = retrieve_with_hyde(bad_query, collection)</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>hyde_transform():</strong> Calls the LLM with a system prompt that instructs it to write a factual paragraph answering the query. The response is not shown to the user — it is purely a retrieval aid.</li>
+        <li><strong>Temperature 0.3:</strong> Low temperature keeps the hypothetical focused and avoids hallucinating irrelevant vocabulary.</li>
+        <li><strong>embed(hypothetical):</strong> The hypothetical answer (not the original query) is embedded. Because it contains richer domain vocabulary, the resulting vector points more precisely toward relevant chunks.</li>
+        <li><strong>collection.query():</strong> The ANN search now uses the hypothetical answer's vector — finding chunks that are semantically similar to what a good answer would say.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Graph RAG: Retrieval Over Relationships</h3>
+  <p>Standard RAG treats documents as bags of text chunks — it destroys relationship structure. <strong>Graph RAG</strong> instead models the document corpus as a knowledge graph where:</p>
+  <ul>
+    <li><strong>Nodes</strong> represent entities (people, organisations, products, concepts)</li>
+    <li><strong>Edges</strong> represent relationships (<em>works at</em>, <em>is married to</em>, <em>developed</em>, <em>is part of</em>)</li>
+  </ul>
+  <pre class="art">
+  Knowledge Graph Example:
+
+  [Alice] ─── works at ────→ [OpenAI]
+  [Alice] ─── is wife of ──→ [John]
+  [John]  ─── research head ─→ [OpenAI]
+  [OpenAI] ── developed ────→ [GPT-4]
+  </pre>
+  <p>When a user asks "What has Alice's husband contributed to OpenAI?", the graph traversal can join Alice → John → OpenAI research directly. In flat vector RAG, this multi-hop reasoning requires either lucky chunk co-occurrence or multiple rounds of retrieval.</p>
+  <p>Real-world use: Snapchat uses graph structures for their social features — person A is connected to person B, sees their story (set in London), so the system can reason "person A is likely interested in London-related recommendations."</p>
+
+  <h3>RAPTOR: Hierarchical Summarisation</h3>
+  <p><strong>RAPTOR</strong> (Recursive Abstractive Processing for Tree-Organised Retrieval) addresses the case when the document corpus is so large that even chunked RAG struggles with relevance at scale. It builds a hierarchy:</p>
+  <ul>
+    <li><strong>Level 0 (leaf):</strong> Raw chunks — most detailed</li>
+    <li><strong>Level 1:</strong> LLM-generated summaries of groups of related leaf chunks</li>
+    <li><strong>Level 2:</strong> Summaries of summaries (higher abstraction)</li>
+    <li>… recursively up to a root summary</li>
+  </ul>
+  <p>At query time, retrieval can traverse the hierarchy — answering broad questions from high-level summaries and detailed questions from leaf chunks. This is analogous to a book's table of contents (high level) vs the full text (leaf level).</p>
+  <div class="callout warn">
+    <strong>Practical note (from instructor):</strong> RAPTOR is a research paper — not widely deployed in production as of early 2026. Graph RAG has more real-world adoption (e.g. Microsoft's GraphRAG for document analysis). RAPTOR is worth knowing conceptually for interviews.
+  </div>
+</section>
+
+<section id="context-pipeline">
+  <h2>Context Pipeline Design</h2>
+  <p class="lead">After retrieval, you have a set of ranked chunks. Before they reach the LLM, you must assemble them into a prompt that fits within the context window — and fits well. Context pipeline design is the discipline of making this assembly smart.</p>
+
+  <h3>The Context Window — A Finite Resource</h3>
+  <p>Every LLM has a context window: the maximum number of tokens it can read in a single call. Context includes:</p>
+  <ul>
+    <li>The system prompt (instructions, persona, format directives)</li>
+    <li>Conversation history (multi-turn chat)</li>
+    <li>Retrieved chunks from RAG</li>
+    <li>The user's current question</li>
+    <li>Reserved space for the model's output</li>
+  </ul>
+  <div class="formula">
+Available RAG tokens = Context window − System prompt tokens
+                      − Chat history tokens
+                      − User query tokens
+                      − Output reservation tokens
+
+Example (GPT-4o, 128K window):
+  System prompt:     ~500 tokens
+  Chat history:      ~2,000 tokens
+  User query:        ~50 tokens
+  Output reserve:    ~1,000 tokens
+  → Available for chunks: 128,000 − 3,550 ≈ 124,000 tokens
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy — A Desk with Limited Space:</strong> Your context window is a physical desk. You can only spread out so many open books (chunks) at once. Before the LLM reads anything, you must decide: which books are most important right now? The worst strategy is piling up 30 books so the desk is buried — the LLM's U-shaped attention means material in the middle of the pile gets ignored. Better: lay out the 5 most relevant books, positioned clearly at the front and back.
+  </div>
+
+  <h3>Context Rot Revisited: Placement Matters</h3>
+  <p>Because LLMs use the U-shaped attention pattern, where you place chunks in the prompt affects how much weight they receive:</p>
+  <table>
+    <thead><tr><th>Position in context</th><th>Attention weight</th><th>Recommendation</th></tr></thead>
+    <tbody>
+      <tr><td>Beginning (first ~25%)</td><td>High</td><td>Place the most important chunk here — or the system prompt that grounds the answer</td></tr>
+      <tr><td>Middle</td><td>Low (the "lost in the middle" zone)</td><td>Avoid placing critical evidence here if the context is very long</td></tr>
+      <tr><td>End (last ~25%)</td><td>High</td><td>Place the user question here (it naturally lands here); also useful for a summary or anchor</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Long Context Windows vs Smart Retrieval: The Trade-off</h3>
+  <p>A recurring trend in the industry: context windows keep growing (128K → 1M tokens). The naive response: "Just stuff everything in!" The lecture argues this is wrong for three reasons:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>Why long context alone is insufficient</h4>
+      <ul>
+        <li>Context rot — performance degrades with length even before the limit</li>
+        <li>Cost — LLM API pricing is per token. 1M-token contexts cost ~100× more than 10K-token contexts</li>
+        <li>Latency — larger prompts take longer to process</li>
+        <li>Noise — irrelevant chunks distract the model (distractors cause hallucination)</li>
+        <li>Effective window is smaller than advertised (instructor: "~300–400K effective for 1M models")</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>When long context is preferable to RAG</h4>
+      <ul>
+        <li>The document genuinely fits in context and is fully relevant</li>
+        <li>You need holistic reasoning over the entire document (book-length analysis)</li>
+        <li>You have no structure to chunk meaningfully</li>
+        <li>Latency and cost are not primary concerns</li>
+        <li>Retrieval errors would be catastrophic (no missed context)</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Context Engineering</h3>
+  <p>The instructor introduces <strong>context engineering</strong> as the discipline that synthesises everything: optimising how context is assembled, structured, and passed to the LLM to maximise performance for your specific system.</p>
+  <p>Key principles:</p>
+  <ol>
+    <li><strong>Understand your LLM's behaviour</strong> — run your own experiments to see how it behaves with increasing context length. Don't assume the marketing specs.</li>
+    <li><strong>Engineer context to stay out of the "lost in the middle" zone</strong> — keep important information at the extremes.</li>
+    <li><strong>Be token-efficient</strong> — retrieve fewer but better chunks. Reranking helps here.</li>
+    <li><strong>Match context structure to task</strong> — for multi-hop questions, structure the context to support reasoning, not just information retrieval.</li>
+    <li><strong>Monitor and iterate</strong> — context engineering is empirical. Set up evaluation (NIAH or task-specific benchmarks) and measure changes.</li>
+  </ol>
+
+  <h3>PageIndex: Vector-Less RAG via Document Tree Navigation</h3>
+  <p>The lecture's most forward-looking concept: <strong>PageIndex</strong> (an open-source tool the instructor demos) achieves RAG-like retrieval <em>without</em> any embeddings, vector database, or similarity search.</p>
+  <p>Instead, it uses the document's own <strong>hierarchical structure</strong> (table of contents, sections, subsections) as the navigation mechanism, and an LLM to reason about where the answer lives.</p>
+
+  <h4>How PageIndex Works</h4>
+  <ol class="flow">
+    <li><strong>Ingest:</strong> PageIndex reads a PDF or document and generates a <strong>tree structure</strong> — each node is a section/subsection with a node ID and page index. This is essentially a machine-readable table of contents.</li>
+    <li><strong>Query:</strong> When a question is asked, PageIndex sends the tree (TOC) to the LLM and asks: "Which sections are most likely to contain the answer?"</li>
+    <li><strong>Navigate:</strong> The LLM reasons: "Method section (node 3.1) and Experiment section (node 4.2) would cover reward signals in RL training." PageIndex fetches only those specific pages.</li>
+    <li><strong>Extract:</strong> The LLM reads the fetched pages. If it finds the answer, it responds. If not, it returns to the TOC and tries another branch — this is an <strong>agentic loop</strong>.</li>
+    <li><strong>Answer:</strong> The final response is grounded in specific page content, with section references.</li>
+  </ol>
+  <div class="callout analogy">
+    <strong>Analogy — The Expert Reader:</strong> When you need to find what "integration" means in a 600-page maths textbook, you don't start on page 1 and scan every line. You open to the index, find "integration → Chapter 7, Section 7.1", flip there, read the relevant pages. PageIndex is exactly this — it gives the LLM the index (TOC) and lets it navigate like an expert reader, not like a brute-force scanner.
+  </div>
+
+  <h4>PageIndex vs Vector RAG — Comparison</h4>
+  <table>
+    <thead><tr><th>Dimension</th><th>Vector RAG</th><th>PageIndex</th></tr></thead>
+    <tbody>
+      <tr><td>Retrieval mechanism</td><td>Cosine similarity over embedded chunks</td><td>LLM reasoning over document tree (TOC)</td></tr>
+      <tr><td>Structure preservation</td><td>Destroyed by chunking</td><td>Fully preserved — the tree IS the structure</td></tr>
+      <tr><td>Vectors / embeddings needed?</td><td>Yes</td><td>No</td></tr>
+      <tr><td>Benchmark accuracy (lecture)</td><td>~54% (naive RAG baseline)</td><td>~99% (PageIndex default)</td></tr>
+      <tr><td>Good for</td><td>Unstructured corpora, many small docs</td><td>Well-structured documents (papers, contracts, manuals)</td></tr>
+      <tr><td>Failure mode</td><td>Retrieves irrelevant chunks; misses cross-chunk reasoning</td><td>Poor TOC → poor navigation; unstructured docs don't benefit</td></tr>
+      <tr><td>LLM calls per query</td><td>1 (optionally + reranker)</td><td>Multiple (agentic loop: TOC → fetch → check → re-navigate if needed)</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <strong>Industry adoption note (instructor):</strong> Many companies are shifting toward PageIndex-style approaches because the accuracy improvement is dramatic. But standard vector RAG is still heavily used in enterprises where: (a) documents are not well-structured; (b) the corpus consists of many small documents rather than large structured ones; (c) 100% accuracy is required for high-stakes domains and the agentic loop introduces too much non-determinism.
+  </div>
+
+  <details>
+    <summary>Python — PageIndex Workflow (illustrative, based on llama-index-style API)</summary>
+    <pre><code># pip install llama-index llama-index-readers-file
+from llama_index.core import SimpleDirectoryReader, VectorStoreIndex
+from llama_index.core.query_engine import RetrieverQueryEngine
+# PageIndex-style: use the document's own structure as navigation
+# (illustrative — actual API depends on the page-index library version)
+
+import os
+# Assume PAGEINDEX_API_KEY is set in environment
+
+from page_index import PageIndexClient  # hypothetical import
+
+client = PageIndexClient(api_key=os.environ["PAGEINDEX_API_KEY"])
+
+# Step 1: Submit document — PageIndex reads it and builds a tree
+doc_id = client.submit_document("path/to/deepseek_paper.pdf")
+client.wait_for_processing(doc_id)  # polls until status == "completed"
+
+# Step 2: Inspect the generated tree (optional)
+tree = client.get_document_tree(doc_id)
+# tree looks like:
+# {
+#   "nodes": [
+#     {"id": "0.0.0", "title": "Abstract",     "page_start": 1, "page_end": 1},
+#     {"id": "0.0.1", "title": "Introduction",  "page_start": 2, "page_end": 4},
+#     {"id": "0.0.2", "title": "Method",        "page_start": 5, "page_end": 12},
+#     ...
+#   ]
+# }
+
+# Step 3: Ask a question — PageIndex navigates the tree via an LLM agent loop
+question = "What reward signal did they use during RL training?"
+answer = client.query(doc_id=doc_id, question=question)
+
+# Internally, PageIndex:
+#   1. Sends the tree (TOC) + question to the LLM
+#   2. LLM selects: ["0.0.2 Method", "0.0.3 Experiments", "RL Framework section"]
+#   3. PageIndex fetches only those pages
+#   4. LLM reads pages, extracts answer
+#   5. If not found, loops back to TOC and tries another branch
+
+print(answer.response)
+print("Source sections:", answer.source_sections)  # e.g. ["Method §3.2", "Reward Model §3.3"]</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>submit_document:</strong> PageIndex parses the PDF, identifies section headers (using both formatting heuristics and LLM-assisted structure detection), and builds the tree. This is a one-time cost per document.</li>
+        <li><strong>get_document_tree:</strong> Returns the machine-readable TOC. This is what enables navigation without vectors.</li>
+        <li><strong>client.query:</strong> Internally runs an agentic loop: TOC reasoning → page fetch → answer extraction → re-navigate if needed. This is why PageIndex uses more LLM calls per query than standard RAG.</li>
+        <li><strong>source_sections:</strong> PageIndex returns not just the answer but the specific sections it read — enabling citation and verifiability, which is critical in high-stakes domains.</li>
+      </ol>
+    </details>
+  </details>
+</section>
+
+<section id="full-rag-code">
+  <h2>Full RAG with a Vector DB (Code)</h2>
+  <p class="lead">Putting it all together: a complete RAG pipeline that embeds and indexes documents, applies query transformation (HyDE), retrieves from a vector DB, reranks, assembles a context-aware prompt, and generates an answer with an LLM.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  subgraph OFFLINE ["Offline Indexing (run once per corpus update)"]
+    A1["Raw Documents<br/>(PDF, text, web)"] --> A2["Chunker<br/>(size=512, overlap=64)"]
+    A2 --> A3["Metadata Tagger<br/>(source, page, date, section)"]
+    A3 --> A4["Embedding Model<br/>(text-embedding-3-small)"]
+    A4 --> A5["Vector DB Upsert<br/>(Chroma / Pinecone)"]
+  end
+  subgraph ONLINE ["Online Query Pipeline (per user request)"]
+    B1["User Query"] --> B2["HyDE Transform<br/>(LLM generates hypothetical answer)"]
+    B2 --> B3["Embed Hypothetical Answer"]
+    B3 --> B4["ANN Search + Metadata Filter<br/>(top-100 candidates)"]
+    B4 --> B5["Cross-Encoder Reranker<br/>(top-5 final)"]
+    B5 --> B6["Context Assembly<br/>(fit context window budget)"]
+    B6 --> B7["LLM Generate<br/>(GPT-4o / Claude)"]
+    B7 --> B8["Answer with Citations"]
+  end
+  A5 --> B4
+  style OFFLINE fill:#2c2e31,stroke:#b9bdc2
+  style ONLINE fill:#232427,stroke:#b9bdc2
+    </div>
+    <figcaption>Full production RAG pipeline. Offline indexing (top) runs once. Online pipeline (bottom) runs per query. Each stage has a clear responsibility; stages can be swapped independently.</figcaption>
+  </figure>
+
+  <details>
+    <summary>Python — Full RAG Pipeline (illustrative, annotated)</summary>
+    <pre><code>"""
+Full RAG Pipeline — illustrative implementation.
+Components: OpenAI embeddings, Chroma vector DB, Sentence-Transformers reranker.
+pip install chromadb openai sentence-transformers
+"""
+import os
+import textwrap
+from typing import Optional
+import chromadb
+import openai
+from sentence_transformers import CrossEncoder
+
+# ============================================================
+# Configuration
+# ============================================================
+EMBED_MODEL   = "text-embedding-3-small"   # 1536-dim vectors
+LLM_MODEL     = "gpt-4o-mini"
+RERANK_MODEL  = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+CHUNK_SIZE    = 512      # tokens (approximate; we split by char here for simplicity)
+CHUNK_OVERLAP = 64
+TOP_K_RETRIEVE = 20     # broad retrieval candidate set
+TOP_K_RERANK   = 4      # after reranking: use top-4 in prompt
+CONTEXT_BUDGET = 3000   # max chars of retrieved context to pass to LLM
+
+openai_client = openai.OpenAI()
+chroma_client = chromadb.PersistentClient(path="./rag_db")
+collection    = chroma_client.get_or_create_collection(
+    name="documents",
+    metadata={"hnsw:space": "cosine"}
+)
+reranker = CrossEncoder(RERANK_MODEL)  # loaded once at startup
+
+# ============================================================
+# Utility: embed a batch of strings
+# ============================================================
+def embed(texts: list[str]) -&gt; list[list[float]]:
+    resp = openai_client.embeddings.create(model=EMBED_MODEL, input=texts)
+    return [item.embedding for item in resp.data]
+
+# ============================================================
+# OFFLINE: Chunking
+# ============================================================
+def chunk_text(text: str, source: str, page: int = 0) -&gt; list[dict]:
+    """Split text into overlapping character-based chunks with metadata."""
+    words  = text.split()
+    chunks = []
+    step   = max(1, CHUNK_SIZE - CHUNK_OVERLAP)
+    for i in range(0, len(words), step):
+        chunk_words = words[i : i + CHUNK_SIZE]
+        chunk_text  = " ".join(chunk_words)
+        chunks.append({
+            "text":    chunk_text,
+            "source":  source,
+            "page":    page,
+            "chunk_i": i // step,
+        })
+    return chunks
+
+# ============================================================
+# OFFLINE: Index a document
+# ============================================================
+def index_document(text: str, source: str, page: int = 0) -&gt; int:
+    """Chunk, embed, and upsert a document into the vector DB."""
+    chunks   = chunk_text(text, source, page)
+    texts    = [c["text"] for c in chunks]
+    vectors  = embed(texts)              # batch embed
+    ids      = [f"{source}_p{page}_c{c['chunk_i']}" for c in chunks]
+    metadatas = [{"source": c["source"], "page": c["page"]} for c in chunks]
+
+    collection.upsert(
+        ids=ids,
+        embeddings=vectors,
+        documents=texts,
+        metadatas=metadatas,
+    )
+    return len(chunks)
+
+# ============================================================
+# ONLINE: HyDE — generate hypothetical answer for the query
+# ============================================================
+def hyde_expand(query: str) -&gt; str:
+    """Return a hypothetical answer paragraph for retrieval purposes."""
+    prompt = (
+        "Write a short, specific factual paragraph that would directly answer "
+        "the following question. Use relevant technical terminology. "
+        "Question: " + query
+    )
+    resp = openai_client.chat.completions.create(
+        model=LLM_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=150,
+        temperature=0.2,
+    )
+    return resp.choices[0].message.content
+
+# ============================================================
+# ONLINE: Retrieve + Rerank
+# ============================================================
+def retrieve_and_rerank(
+    query: str,
+    source_filter: Optional[str] = None,
+) -&gt; list[dict]:
+    """Retrieve broad candidates via ANN, then rerank for precision."""
+    # Step 1: HyDE query expansion
+    search_text = hyde_expand(query)            # hypothetical answer as search vector
+
+    # Step 2: Embed and ANN search
+    search_vec = embed([search_text])[0]
+    where      = {"source": source_filter} if source_filter else None
+    results    = collection.query(
+        query_embeddings=[search_vec],
+        n_results=TOP_K_RETRIEVE,
+        where=where,
+        include=["documents", "metadatas", "distances"],
+    )
+
+    docs   = results["documents"][0]
+    metas  = results["metadatas"][0]
+
+    if not docs:
+        return []
+
+    # Step 3: Cross-encoder reranking
+    # CrossEncoder scores (query, passage) pairs — higher is more relevant
+    pairs  = [(query, doc) for doc in docs]
+    scores = reranker.predict(pairs)            # shape: (len(docs),) float array
+
+    # Zip, sort descending by score, take top-k
+    ranked = sorted(
+        zip(scores, docs, metas),
+        key=lambda x: x[0],
+        reverse=True,
+    )[:TOP_K_RERANK]
+
+    return [
+        {"text": doc, "meta": meta, "score": float(score)}
+        for score, doc, meta in ranked
+    ]
+
+# ============================================================
+# ONLINE: Assemble prompt + generate answer
+# ============================================================
+def rag_generate(query: str, source_filter: Optional[str] = None) -&gt; str:
+    """Full RAG: retrieve → rerank → assemble context → generate."""
+    chunks = retrieve_and_rerank(query, source_filter)
+
+    if not chunks:
+        return "No relevant information found in the knowledge base."
+
+    # Context assembly: concatenate top-k chunks, respecting budget
+    context_parts = []
+    budget_used   = 0
+    for c in chunks:
+        snippet = f"[Source: {c['meta']['source']}, p{c['meta']['page']}]\n{c['text']}"
+        if budget_used + len(snippet) &gt; CONTEXT_BUDGET:
+            break
+        context_parts.append(snippet)
+        budget_used += len(snippet)
+
+    context = "\n\n---\n\n".join(context_parts)
+
+    # Prompt construction: context at the beginning + question at the end
+    # (respects U-shaped attention: both extremes receive high attention)
+    system_prompt = textwrap.dedent("""
+        You are a precise technical assistant. Answer the user's question
+        using ONLY the information in the provided context. If the context
+        does not contain enough information, say so clearly. Cite sources.
+    """).strip()
+
+    user_msg = f"CONTEXT:\n{context}\n\n---\n\nQUESTION: {query}"
+
+    resp = openai_client.chat.completions.create(
+        model=LLM_MODEL,
+        messages=[
+            {"role": "system",  "content": system_prompt},
+            {"role": "user",    "content": user_msg},
+        ],
+        max_tokens=500,
+        temperature=0.1,   # low temperature for factual grounded answers
+    )
+    return resp.choices[0].message.content
+
+
+# ============================================================
+# Example usage
+# ============================================================
+if __name__ == "__main__":
+    # Index some sample content
+    sample_doc = """
+    HNSW (Hierarchical Navigable Small World) is an approximate nearest
+    neighbour algorithm that builds a multi-layer graph. At query time it
+    navigates from the sparse top layer down to the dense bottom layer,
+    achieving sub-linear search complexity. Key parameters are M (connections
+    per node), ef_construction (build quality), and ef_search (query recall
+    vs latency tradeoff).
+    """
+    n = index_document(sample_doc.strip(), source="rag_lecture_notes.txt", page=1)
+    print(f"Indexed {n} chunks")
+
+    # Query
+    answer = rag_generate("How does HNSW perform fast nearest neighbour search?")
+    print(answer)</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>Configuration block:</strong> All tuneable parameters in one place. <code>TOP_K_RETRIEVE=20</code> is the broad candidate set; <code>TOP_K_RERANK=4</code> is the final set sent to the LLM. The ratio (5:1) is a common starting point.</li>
+        <li><strong>embed():</strong> Wraps OpenAI embeddings. In production, add batching, retry logic, and rate-limit handling.</li>
+        <li><strong>chunk_text():</strong> Splits by word with overlap. Real implementations use tiktoken for token-accurate splitting. Character-based splitting is shown here for simplicity.</li>
+        <li><strong>index_document():</strong> Chunks, batch-embeds (one API call for all chunks), and upserts. The ID scheme <code>source_pN_cN</code> ensures stable IDs for updates.</li>
+        <li><strong>hyde_expand():</strong> Low-temperature LLM call to generate a rich hypothetical answer. This is the HyDE step — the hypothetical answer's embedding is used for retrieval, not the raw query.</li>
+        <li><strong>retrieve_and_rerank():</strong> Two-stage: ANN search returns 20 candidates; cross-encoder rescores all 20 and keeps top-4. The CrossEncoder model reads query + passage together, giving much better relevance scores than bi-encoder cosine similarity.</li>
+        <li><strong>rag_generate():</strong> Assembles context respecting a character budget (<code>CONTEXT_BUDGET</code>). Places context at the start of the user message and the question at the end — exploiting U-shaped attention. Temperature 0.1 keeps answers factual and grounded.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>PlantUML: Full RAG Sequence Diagram</h3>
+  <details>
+    <summary>PlantUML source (@startuml…@enduml)</summary>
+    <pre><code>@startuml
+title Full RAG Pipeline — Query Time Sequence
+
+actor User
+participant "RAG System" as RAG
+participant "HyDE LLM" as HYDE
+participant "Embedding\nModel" as EMB
+participant "Vector DB\n(Chroma/Pinecone)" as VDB
+participant "Reranker\n(CrossEncoder)" as RNK
+participant "Answer LLM\n(GPT-4o)" as LLM
+
+User -> RAG: ask(query)
+RAG -> HYDE: generate_hypothetical_answer(query)
+HYDE --> RAG: hypothetical_paragraph
+RAG -> EMB: embed(hypothetical_paragraph)
+EMB --> RAG: query_vector [1536-dim]
+RAG -> VDB: ann_search(query_vector, top_k=20, metadata_filter)
+VDB --> RAG: candidate_chunks [20 items]
+RAG -> RNK: score_pairs(query, candidate_chunks)
+RNK --> RAG: ranked_scores [20 floats]
+RAG -> RAG: select top-4 by score\nassemble context (budget-aware)
+RAG -> LLM: chat(system_prompt, context + query)
+LLM --> RAG: generated_answer
+RAG --> User: answer + citations
+@enduml</code></pre>
+  </details>
+  <p>The Mermaid version above (in the figure) is the canonical visual. The PlantUML sequence diagram above captures the timing and order of calls between components more precisely.</p>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+  <p>Three named mental models that make RAG Part 2 concepts stick:</p>
+
+  <article class="concept">
+    <h3>Mental Model 1: The Librarian with Memory vs the Librarian with Meaning</h3>
+    <p>Imagine two librarians:</p>
+    <ul>
+      <li><strong>Traditional DB Librarian:</strong> Can find any book by exact title, author, or ISBN — perfect recall on known keys, zero ability to help with meaning-based queries. "I don't have an entry for 'something about fear' — please provide the full title."</li>
+      <li><strong>Vector DB Librarian:</strong> Has <em>read</em> every book and remembers their meaning-fingerprint. When you say "something about the fear of being forgotten," she instantly pulls Kazuo Ishiguro's work — no exact title needed. She navigates by semantic closeness, not exact key lookup.</li>
+    </ul>
+    <p>The transition from traditional DB to vector DB is the transition between these two librarians. The second librarian is more powerful but also more approximate — she might occasionally suggest a book that's only tangentially related (that's ANN's trade-off). The reranker is a third librarian who double-checks her suggestions before you commit.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2: The Two-Stage Job Interview</h3>
+    <p>Retrieval + reranking mirrors how good hiring processes work:</p>
+    <ul>
+      <li><strong>Stage 1 — Resume screen (ANN retrieval):</strong> Fast, approximate. A recruiter reads keyword patterns in 500 resumes and creates a shortlist of 50. Not perfect — some great candidates are missed, some mediocre ones slip through. But it's fast enough to do at scale.</li>
+      <li><strong>Stage 2 — Live interview (reranker):</strong> Slow, precise. A hiring manager sits down with each of the 50 finalists, asks structured questions (reads the query + candidate text together), and ranks them carefully. This produces a much higher-quality final top-5.</li>
+    </ul>
+    <p>The key insight: you run the expensive second stage <em>only on the small shortlist</em>, not on all 500 resumes. This is why reranking is affordable in production.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3: The Highway + Local Streets Navigation (HNSW / ANN)</h3>
+    <p>Exact nearest-neighbour search is like driving to a destination by checking every single address in the city in order. Approximate NN (HNSW) is like a GPS with a road network:</p>
+    <ul>
+      <li><strong>Top layers of HNSW:</strong> The motorway — coarse, fast navigation to the right neighbourhood of meaning-space. Very few nodes, long-range connections.</li>
+      <li><strong>Middle layers:</strong> Main roads — narrowing to the right district. More nodes, shorter connections.</li>
+      <li><strong>Bottom layer:</strong> Side streets — precise local navigation among the closest vectors. Dense graph, fine-grained search.</li>
+      <li><strong>The trade-off:</strong> The GPS occasionally takes a slightly suboptimal route (ANN isn't guaranteed to find the single closest vector). But it arrives in milliseconds instead of hours. For RAG, "close enough" is always sufficient — the 2nd or 3rd nearest neighbour is just as useful as the 1st.</li>
+    </ul>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <article class="concept">
+    <h3><span class="tag adv">Mistake 1</span> Brute-Force Similarity Scan at Scale</h3>
+    <p><strong>Wrong:</strong> Using a plain Python loop or a SQL <code>ORDER BY cosine_distance</code> over all stored vectors for every query.</p>
+    <p><strong>Why it fails:</strong> At 1M documents × 1536 dimensions = 1.5B float operations per query. At any reasonable QPS this becomes your latency bottleneck. SQL doesn't natively support ANN indexing; each query triggers a full table scan.</p>
+    <p><strong>Fix:</strong> Use a vector database with an HNSW or IVF index from day one. Even for development, Chroma's in-memory client uses an approximate index and prepares you for production. For SQL lovers: pgvector with <code>CREATE INDEX USING hnsw</code>.</p>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag adv">Mistake 2</span> No Metadata Filtering — Retrieving Across Irrelevant Domains</h3>
+    <p><strong>Wrong:</strong> Indexing documents from multiple sources/domains/clients in a single collection without metadata, and running unrestricted queries against the whole collection.</p>
+    <p><strong>Why it fails:</strong> A query about Q4 financial results will retrieve Q1 chunks with high cosine similarity (they all look like "financial results"). A query intended for client A's documents retrieves client B's confidential data. The system appears to work until a high-stakes case exposes it.</p>
+    <p><strong>Fix:</strong> Design your metadata schema before indexing anything. At minimum: <code>source</code>, <code>date</code>, <code>domain</code>/<code>client</code>. Apply <code>where</code> filters on every query. Test with cross-domain queries to verify filtering works.</p>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag adv">Mistake 3</span> Skipping Reranking — Passing Raw ANN Results to the LLM</h3>
+    <p><strong>Wrong:</strong> Taking the top-5 from ANN search directly into the LLM prompt without any second-pass scoring.</p>
+    <p><strong>Why it fails:</strong> ANN retrieval is approximate. The ranking near the boundary (chunks 4–6) is unreliable — the right answer may be at position 8 while a plausible-looking but irrelevant chunk is at position 2. The LLM receives noisy context and produces noisy answers.</p>
+    <p><strong>Fix:</strong> Retrieve 20–100 broad candidates, then run a cross-encoder reranker to reorder. The reranker reads query + document together — it's far more accurate than bi-encoder cosine comparison. Sentence Transformers' cross-encoder models run in &lt;100ms on CPU for 20 candidate pairs.</p>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag adv">Mistake 4</span> Cramming Too Many Chunks Past the Context Window Budget</h3>
+    <p><strong>Wrong:</strong> Retrieving top-20 chunks and stuffing all of them into the prompt, consuming most of the context window.</p>
+    <p><strong>Why it fails:</strong> The U-shaped attention problem: the LLM pays far less attention to material in the middle of a very long context. Ironically, adding more retrieved chunks can make answers <em>worse</em> if the correct evidence ends up buried. Also: cost and latency scale with prompt length.</p>
+    <p><strong>Fix:</strong> Use reranking to select 3–5 high-quality chunks. Enforce a token budget for the retrieved context. Position the most critical chunk near the beginning of the context block. Measure: do more chunks improve your eval score, or hurt it?</p>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag adv">Mistake 5</span> Mismatched Embedding Model Between Indexing and Querying</h3>
+    <p><strong>Wrong:</strong> Indexing with <code>text-embedding-3-small</code> (1536-dim space), then accidentally switching to <code>text-embedding-ada-002</code> (also 1536-dim, but different geometric space) for queries during a model upgrade.</p>
+    <p><strong>Why it fails:</strong> The two models live in completely different vector spaces. Cosine similarity between a query vector from model A and a document vector from model B is meaningless — effectively random. No error is thrown; results are just garbage.</p>
+    <p><strong>Fix:</strong> Store the embedding model name as metadata on every indexed chunk. Validate at query time that the same model is used for both. Use a versioned model ID in the collection name itself (e.g., <code>documents_emb3small_v1</code>). Re-index the entire collection when switching models.</p>
+  </article>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <article class="concept">
+    <h3><span class="tag beg">Confusion 1</span> Vector DB vs Regular Database</h3>
+    <div class="qa">
+      <p class="q">Q: Can't I just store my embeddings in PostgreSQL/MongoDB and do similarity search there?</p>
+      <p class="a">A: You can, and for small scales (&lt;100K vectors) it works fine. A regular DB can store embeddings as arrays. But it has no native ANN index — every similarity query is a full table scan (O(n)). At 1M+ vectors, a query that takes 1ms in Chroma takes 5–10 seconds in plain Postgres. The exception: <code>pgvector</code> extension adds HNSW to Postgres, making it a hybrid. For most new projects, start with a dedicated vector DB (Chroma for dev, Pinecone or Weaviate for prod) rather than building your own on top of Postgres.</p>
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag beg">Confusion 2</span> Cosine Similarity vs Euclidean Distance</h3>
+    <div class="qa">
+      <p class="q">Q: Why use cosine similarity and not just Euclidean distance (straight-line distance)?</p>
+      <p class="a">A: Euclidean distance measures absolute position. If two vectors point in the same direction but one has magnitude 1.0 and the other has magnitude 2.0, Euclidean distance says they're far apart even though they encode the same meaning at different intensities. Cosine similarity only measures <em>direction</em> (the angle between vectors), so it's scale-invariant — it correctly identifies them as semantically identical. Since embedding models normalise their output vectors (magnitude ≈ 1), the two metrics give equivalent rankings in practice. But cosine is the conceptually correct choice for semantic similarity.</p>
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag beg">Confusion 3</span> Exact Nearest Neighbour vs Approximate Nearest Neighbour</h3>
+    <div class="qa">
+      <p class="q">Q: Won't ANN miss the true closest vector? Why accept approximation?</p>
+      <p class="a">A: Yes — ANN may occasionally return the 2nd or 3rd closest vector instead of the absolute closest. But for RAG, this almost never matters: chunks 1 and 2 in embedding space are typically both highly relevant to the query. The recall@10 (probability that the true nearest neighbour appears in the top-10 results) for HNSW is typically 95–99% at production settings. The speed gain is orders of magnitude. Exact NN is justified only in scenarios where the absolute closest match is critical (e.g., duplicate detection, fraud matching) — not semantic search.</p>
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag beg">Confusion 4</span> RAG vs Long-Context Model — When to Use Which</h3>
+    <div class="qa">
+      <p class="q">Q: If GPT-4o has a 128K context window, why not just paste the whole knowledge base in every time?</p>
+      <p class="a">A: Three reasons: cost (128K tokens = ~$0.40 per query at GPT-4o pricing; 5K tokens = ~$0.015), latency (longer prompts take longer to process), and context rot (the LLM ignores material in the middle of very long contexts). RAG selectively retrieves only what's needed and keeps the prompt lean. Use long-context when: the entire document is short and all of it is relevant, or when you need holistic reasoning over the full document. Use RAG when: the knowledge base is large, queries are focused, cost matters, or latency matters.</p>
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3><span class="tag beg">Confusion 5</span> Reranking = Training a New Model?</h3>
+    <div class="qa">
+      <p class="q">Q: Do I need to train the reranker model, or is it pre-trained?</p>
+      <p class="a">A: Pre-trained cross-encoder models are available off the shelf. The most common is <code>cross-encoder/ms-marco-MiniLM-L-6-v2</code> from the Sentence Transformers library — trained on the MS MARCO passage-ranking dataset with millions of (query, passage) relevance labels. For most RAG systems you can use it directly. Fine-tuning on your domain's data will improve accuracy further, but it's an optional enhancement, not a requirement. Download and run with two lines of code.</p>
+    </div>
+  </article>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">Q: What is a vector database and why do you need one for RAG?</p>
+    <p class="a">A: A vector database stores embedding vectors alongside metadata and raw text, and provides approximate nearest-neighbour (ANN) search as a first-class operation. You need one for RAG because at any serious scale (100K+ documents), comparing a query vector against every stored vector one-by-one (O(n) scan) is too slow. A vector DB with an HNSW or IVF index navigates the high-dimensional space in sub-linear time, returning the top-k most similar chunks in milliseconds. Regular databases have no such native capability.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is cosine similarity and why is it used for comparing embeddings?</p>
+    <p class="a">A: Cosine similarity measures the cosine of the angle between two vectors: cos(θ) = (A·B)/(‖A‖ × ‖B‖). It ranges from −1 (opposite) to +1 (identical direction). It's used for embeddings because it's scale-invariant — it measures direction (semantic meaning), not magnitude. Two texts with the same meaning but different verbosity will produce vectors pointing in the same direction but with different lengths; cosine similarity correctly identifies them as semantically identical.</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">Q: What is reranking in a RAG pipeline and why does it improve answer quality?</p>
+    <p class="a">A: Reranking is a second-pass step that takes the broad candidate set from ANN retrieval (e.g., top-50) and reorders it using a more accurate cross-encoder model. The cross-encoder reads the query and each candidate together (joint encoding), scoring relevance more precisely than the bi-encoder cosine comparison used for initial retrieval. It's applied only to the small candidate set (not the full index), so it's computationally affordable. Reranking fixes noisy initial rankings, especially near the boundary, where the most relevant chunk might be at position 8 before reranking and position 1 after.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is HyDE and when would you use it?</p>
+    <p class="a">A: HyDE (Hypothetical Document Embeddings) is a query transformation technique where you generate a hypothetical answer to the user's query using an LLM, then embed that hypothetical answer to use as the retrieval vector — rather than embedding the raw query. You use it when user queries are vague, underspecified, or lack the vocabulary present in the indexed documents. The hypothetical answer adds domain-specific terminology that improves the precision of ANN retrieval. Trade-off: one extra LLM call per query (latency cost).</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">Q: Explain the HNSW algorithm and its key hyperparameters.</p>
+    <p class="a">A: HNSW (Hierarchical Navigable Small World) builds a multi-layer proximity graph over the indexed vectors. The top layer is sparse (few nodes, long-range edges) and allows fast coarse navigation; the bottom layer is dense and supports precise local search. At query time, the algorithm enters at the top layer, greedily navigates toward the query vector, then drops to finer layers. Key hyperparameters: <code>M</code> (connections per node — higher improves recall at cost of memory and build time), <code>ef_construction</code> (search width during index build — higher = better index quality, slower build), <code>ef_search</code> (search width at query time — tune the recall/latency tradeoff at runtime without rebuilding). Typical HNSW recall@10 = 95–99% with O(log n) query complexity.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is context rot and what are its practical implications for RAG system design?</p>
+    <p class="a">A: Context rot is the empirically observed degradation of LLM performance as input context length increases. Research shows LLMs use a U-shaped attention pattern — paying most attention to the beginning and end of the context and systematically under-weighting the middle ("lost in the middle" effect). Practical implications: (1) advertised context windows (1M tokens) have a much smaller effective useful range (~300–400K); (2) adding more retrieved chunks can worsen answers if the right evidence lands in the middle; (3) chunk placement within the prompt matters — critical evidence should be near the start or end; (4) reranking and strict top-k selection are important precisely to keep the prompt lean and well-targeted.</p>
+  </div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Q: Design a production RAG system for a legal AI company with 50M document pages. What are the key design decisions?</p>
+    <p class="a">A: Key decisions: (1) <strong>Vector DB:</strong> Pinecone or Weaviate (managed, horizontally scalable). At 50M pages × avg 10 chunks = 500M vectors — pgvector won't scale; use a purpose-built cloud vector DB. (2) <strong>Chunking:</strong> Hierarchical — split first by section/paragraph (semantic), then by token budget. Preserve metadata: case ID, court, jurisdiction, date, document type. (3) <strong>Indexing pipeline:</strong> Async batch pipeline (Kafka queue, worker fleet). Reuse vectors where possible; detect duplicate docs. (4) <strong>Retrieval:</strong> Always use metadata filters (case ID, jurisdiction, date range) to constrain search — legal queries must never cross client boundaries. (5) <strong>Reranking:</strong> Domain-fine-tuned cross-encoder on legal IR datasets (MS MARCO is insufficient for legal vocabulary). (6) <strong>Evaluation:</strong> NIAH-style semantic benchmarks on held-out legal queries. Human annotation for precision@5. (7) <strong>Context window:</strong> Keep prompts under 20K tokens (context rot + cost); use reranking to get high-quality top-3 chunks. (8) <strong>Accuracy SLA:</strong> Legal domain requires near-100% precision — add a citation verification step that retrieves the source page and spot-checks the LLM's claims.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: When would you choose PageIndex over vector RAG, and what are the failure modes of each?</p>
+    <p class="a">A: Choose PageIndex when: documents are large and well-structured (academic papers, legal contracts, technical manuals) with a meaningful table of contents; document count is moderate (not billions of tiny docs); reasoning about document structure helps answer the query. PageIndex failure modes: (a) poor structure → poor TOC → navigation fails; (b) agentic loop is non-deterministic and adds latency; (c) doesn't scale to millions of small documents. Choose vector RAG when: corpus is large and heterogeneous; documents are short and unstructured; retrieval needs to cross-reference many documents; query latency is critical. Vector RAG failure modes: (a) structure destroyed by chunking; (b) multi-hop reasoning requires multiple retrieval rounds; (c) noisy top-k if reranking is skipped; (d) embedding model drift if model is changed without re-indexing.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p>Real questions from the live lecture, cleaned and answered:</p>
+
+  <h3>Theme: Context and Memory</h3>
+  <div class="qa">
+    <p class="q">Q: Does ChatGPT use RAG for its memory of past conversations?</p>
+    <p class="a">A: No. ChatGPT uses a four-layer memory architecture: session metadata (device, IP, subscription), explicit facts (<code>facts.md</code> — a markdown file of things you've told it), conversation summaries (LLM-generated summaries of the last ~15 sessions), and the current chat window. No embeddings, no vector search. It's a deliberate trade-off — for most users, <code>facts.md</code> is small and token-efficient. Vector RAG over all past chats would be expensive overhead for a general-purpose chatbot where the per-user memory is small.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: If ChatGPT doesn't use RAG, why do we need RAG at all?</p>
+    <p class="a">A: RAG is for use cases where the knowledge base is large, domain-specific, and cannot be meaningfully summarised. A legal AI company like Harvey cannot summarise 15 past court case transcripts into a markdown file — the details are too minute and too similar. Hospital systems can't summarise patient histories into a brief notes file. Wherever you have large, dense, high-stakes domain knowledge that must be retrieved precisely, RAG is the right architecture. ChatGPT's use case (general personal assistant) happens to not need it.</p>
+  </div>
+
+  <h3>Theme: Vector DBs and Retrieval</h3>
+  <div class="qa">
+    <p class="q">Q: Won't the model become biased if we ask it the same needle-in-haystack questions repeatedly during evaluation?</p>
+    <p class="a">A: No — each API call to the LLM starts a completely new stateless instance. The model has no memory of having been asked this question before. For LLMs without fine-tuning or persistent memory, every call is independent. That said, evaluation correctness requires shuffling the needle's position and paraphrasing the question across evaluation runs to avoid positional bias artifacts.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How do you know Helsinki is in the knowledge base for the NIAH semantic test?</p>
+    <p class="a">A: The test is designed so the answer exists within the haystack — Helsinki and Kiyama museum are both mentioned in the document. The challenge isn't whether the model knows Helsinki exists (world knowledge) — it's whether the model can reason from "Yuki lives near Kiyama museum" (in the document) to "Kiyama is in Helsinki" (also stated in the document, perhaps separately) to answer "which character has been to Helsinki." The model must perform multi-hop reasoning over the document context, not just recall from training data.</p>
+  </div>
+
+  <h3>Theme: Hybrid and Advanced RAG</h3>
+  <div class="qa">
+    <p class="q">Q: What is the difference between RAG and RAPTOR?</p>
+    <p class="a">A: Standard RAG chunks documents into flat segments and retrieves by similarity. RAPTOR builds a hierarchical tree of summaries — leaf nodes are raw chunks, parent nodes are LLM-generated summaries of groups of children. RAPTOR allows retrieval at multiple levels of abstraction: broad questions retrieve high-level summaries; detailed questions retrieve leaf chunks. It's especially useful when document corpora are very large and a single flat chunk can't capture the broader context needed for some questions. RAPTOR is primarily a research contribution and not widely deployed in production.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why would you use PageIndex over a well-tuned vector RAG pipeline?</p>
+    <p class="a">A: PageIndex showed 99% accuracy vs 54% for basic vector RAG on the instructor's benchmark (a research paper Q&amp;A task). For well-structured documents, the structural navigation approach outperforms similarity-based chunking because: (1) structure is preserved (no boundary-cut chunks); (2) the LLM can reason about where to look (not just find similar text); (3) multi-hop reasoning across sections is natural. The instructor's recommendation: build your best vector RAG, build a PageIndex version of the same system, run 10–20 test questions, and compare empirically for your domain.</p>
+  </div>
+</section>
+
+<section id="code-reference">
+  <h2>Code Reference</h2>
+  <p>Quick-access reference for the key API patterns covered in this lecture.</p>
+
+  <h3>Chroma — Create Collection, Upsert, Query</h3>
+  <pre><code>import chromadb
+
+client = chromadb.PersistentClient(path="./my_rag_db")
+col = client.get_or_create_collection("chunks", metadata={"hnsw:space": "cosine"})
+
+# Upsert (idempotent)
+col.upsert(
+    ids=["id1", "id2"],
+    embeddings=[[0.1, 0.2, ...], [0.3, 0.4, ...]],   # pre-computed
+    documents=["chunk text 1", "chunk text 2"],
+    metadatas=[{"source": "doc.pdf", "page": 1}, {"source": "doc.pdf", "page": 2}],
+)
+
+# Query with metadata filter + top-k
+results = col.query(
+    query_embeddings=[[0.15, 0.25, ...]],
+    n_results=5,
+    where={"source": "doc.pdf"},             # metadata pre-filter
+    include=["documents", "metadatas", "distances"],
+)
+# results["documents"][0]  → list of chunk texts
+# results["distances"][0]  → cosine distances (0=identical, 1=orthogonal)
+# similarity = 1 - distance  (for cosine space)</code></pre>
+
+  <h3>OpenAI Embeddings</h3>
+  <pre><code>import openai
+client = openai.OpenAI()
+
+def embed_batch(texts: list[str]) -&gt; list[list[float]]:
+    resp = client.embeddings.create(
+        model="text-embedding-3-small",   # 1536-dim; or text-embedding-3-large (3072-dim)
+        input=texts,
+    )
+    return [item.embedding for item in resp.data]
+
+# Single embedding
+vec = embed_batch(["What is HNSW?"])[0]   # list of 1536 floats</code></pre>
+
+  <h3>Sentence Transformers — Cross-Encoder Reranker</h3>
+  <pre><code>from sentence_transformers import CrossEncoder
+
+reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+
+query = "How does HNSW work?"
+candidates = ["HNSW builds a multi-layer graph...", "BM25 is a keyword ranking...", ...]
+
+# Score all (query, candidate) pairs
+scores = reranker.predict([(query, c) for c in candidates])  # shape (n,)
+
+# Sort and select top-3
+ranked = sorted(zip(scores, candidates), reverse=True)[:3]
+for score, text in ranked:
+    print(f"{score:.3f}: {text[:60]}")</code></pre>
+
+  <h3>Cosine Similarity — Pure Python (reference)</h3>
+  <pre><code>import math
+
+def cosine_similarity(a: list[float], b: list[float]) -&gt; float:
+    dot   = sum(ai * bi for ai, bi in zip(a, b))
+    mag_a = math.sqrt(sum(ai ** 2 for ai in a))
+    mag_b = math.sqrt(sum(bi ** 2 for bi in b))
+    if mag_a == 0 or mag_b == 0:
+        return 0.0
+    return dot / (mag_a * mag_b)
+
+# Example
+a = [0.8, 0.6]
+b = [0.9, 0.4]
+print(cosine_similarity(a, b))   # ≈ 0.975</code></pre>
+
+  <h3>Pinecone — Upsert and Query</h3>
+  <pre><code>from pinecone import Pinecone, ServerlessSpec
+
+pc    = Pinecone(api_key="YOUR_API_KEY")
+index = pc.Index("rag-index")
+
+# Upsert vectors
+index.upsert(vectors=[
+    {
+        "id":       "chunk_001",
+        "values":   [0.1, 0.2, ...],           # 1536-dim vector
+        "metadata": {"source": "manual.pdf", "section": "intro"},
+    },
+])
+
+# Query top-5 with metadata filter
+resp = index.query(
+    vector=[0.15, 0.25, ...],
+    top_k=5,
+    filter={"section": {"$eq": "intro"}},
+    include_metadata=True,
+)
+for match in resp["matches"]:
+    print(match["score"], match["metadata"])</code></pre>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Concrete things to build and experiment with to solidify understanding:</p>
+  <ol class="flow">
+    <li>
+      <strong>Build a minimal RAG with Chroma:</strong> Take any 10-page PDF, chunk it (try 256 and 512 tokens), embed with OpenAI, upsert to Chroma, and ask 5 questions. Inspect the raw top-3 retrieved chunks and verify they're relevant. Note: how often is the right chunk in position 1 vs position 2–3?
+    </li>
+    <li>
+      <strong>Add metadata filtering:</strong> Add a <code>page</code> and <code>section</code> field to your chunk metadata. Write a query that filters to only search pages 1–3. Verify the filter works. Try a filter that returns zero results and handle it gracefully.
+    </li>
+    <li>
+      <strong>Add a reranker:</strong> Install <code>sentence-transformers</code> and add <code>cross-encoder/ms-marco-MiniLM-L-6-v2</code>. Retrieve top-20 candidates, rerank to top-5. Compare answer quality before and after reranking on your 5 test questions.
+    </li>
+    <li>
+      <strong>Implement HyDE:</strong> Add a <code>hyde_expand()</code> step before embedding the query. Compare the hypothetical answer to the original query and inspect how the retrieval results change. Does it help or hurt on your test set?
+    </li>
+    <li>
+      <strong>Implement hybrid search:</strong> Use BM25 (try <code>rank_bm25</code> Python library) on your chunk corpus. Combine BM25 scores with cosine similarity using α=0.5. Compare against pure semantic retrieval on queries with specific technical identifiers (error codes, function names).
+    </li>
+    <li>
+      <strong>Evaluate against PageIndex:</strong> Sign up for PageIndex (free tier, API key). Submit the same PDF. Ask the same 5 questions. Compare accuracy vs your vector RAG. The instructor's benchmark: basic RAG 54%, PageIndex 99% on research paper Q&amp;A.
+    </li>
+    <li>
+      <strong>Context rot experiment:</strong> Construct a NIAH test for your domain. Embed a needle (a specific fact) in an increasingly large haystack (1 page, 5 pages, 20 pages). Test your RAG system's ability to retrieve the needle at each size. Plot retrieval accuracy vs context size.
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+  <h3>The 5-Step Recall Sequence for RAG Part 2</h3>
+  <ol>
+    <li><strong>Why retrieval?</strong> Context rot — LLM attention degrades with length; U-shaped pattern; effective window ~300–400K even for "1M" models. Smart retrieval beats pasting everything in.</li>
+    <li><strong>How retrieval works:</strong> Cosine similarity between query embedding and stored embeddings. Naive O(n) scan → use ANN (HNSW in vector DB). Formula: cos(θ) = (A·B)/(‖A‖‖B‖).</li>
+    <li><strong>Where vectors live:</strong> Vector DB (Chroma, Pinecone, pgvector, FAISS). Stores: id + vector + metadata + document. Upsert + top-k query are the two core operations. ANN index makes it sub-linear.</li>
+    <li><strong>How to make retrieval better:</strong> Metadata filtering (pre-filter by source/date/domain) → Hybrid search (BM25 + cosine) → HyDE (generate hypothetical answer, embed that) → Reranking (cross-encoder second pass on candidate set).</li>
+    <li><strong>The pipeline:</strong> Offline: chunk → embed → upsert. Online: query → [HyDE] → embed → ANN → [rerank] → assemble → generate.</li>
+  </ol>
+
+  <h3>Key Formulas to Know</h3>
+  <div class="formula">
+Cosine similarity:  cos(θ) = (A·B) / (‖A‖ × ‖B‖)
+
+Hybrid score:       α × BM25(q, d) + (1−α) × cosine(q̂, d̂)
+
+Context budget:     RAG tokens = window − system − history − query − output_reserve
+
+HNSW recall@k:      typically 95–99% at production ef_search settings
+  </div>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Key Concepts</h4>
+      <ul>
+        <li><strong>Context rot:</strong> LLM performance degrades with context length</li>
+        <li><strong>U-shaped attention:</strong> LLMs attend most to beginning and end of context</li>
+        <li><strong>NIAH:</strong> Needle in a Haystack — benchmark for LLM retrieval at scale</li>
+        <li><strong>Vector DB:</strong> Purpose-built store for embeddings with ANN search</li>
+        <li><strong>ANN:</strong> Approximate Nearest Neighbour — fast similarity search (HNSW, IVF)</li>
+        <li><strong>Reranking:</strong> Cross-encoder second pass over candidate set</li>
+        <li><strong>HyDE:</strong> Generate hypothetical answer; use its embedding for retrieval</li>
+        <li><strong>Hybrid search:</strong> BM25 keywords + semantic vectors combined</li>
+        <li><strong>PageIndex:</strong> Tree-navigation RAG without vectors</li>
+        <li><strong>Graph RAG:</strong> Entity-relationship knowledge graph for structured queries</li>
+        <li><strong>Context engineering:</strong> Designing the full context assembly pipeline</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Key Formulas</h4>
+      <p><strong>Cosine similarity:</strong></p>
+      <code>cos(θ) = (A·B) / (‖A‖ × ‖B‖)</code>
+      <p><strong>Hybrid score:</strong></p>
+      <code>α × BM25 + (1−α) × cosine</code>
+      <p><strong>Context budget:</strong></p>
+      <code>available = window − (system + history + query + output_reserve)</code>
+      <p><strong>Recall@k (HNSW):</strong></p>
+      <code>P(true NN ∈ top-k results) ≈ 95–99% in production</code>
+    </div>
+    <div class="card">
+      <h4>Key Code / APIs</h4>
+      <ul>
+        <li><code>chroma.collection.upsert(ids, embeddings, documents, metadatas)</code></li>
+        <li><code>chroma.collection.query(query_embeddings, n_results, where)</code></li>
+        <li><code>openai.embeddings.create(model, input)</code> → <code>.data[i].embedding</code></li>
+        <li><code>CrossEncoder(model).predict([(query, doc), ...])</code> → scores</li>
+        <li><code>pinecone.Index.upsert(vectors=[{id, values, metadata}])</code></li>
+        <li><code>pinecone.Index.query(vector, top_k, filter)</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Key Definitions</h4>
+      <ul>
+        <li><strong>Upsert:</strong> Insert or update a vector by ID</li>
+        <li><strong>Top-k:</strong> The k most similar vectors to the query</li>
+        <li><strong>HNSW:</strong> Hierarchical Navigable Small World — multi-layer graph ANN index</li>
+        <li><strong>Cross-encoder:</strong> Reranking model that reads query + document jointly</li>
+        <li><strong>Bi-encoder:</strong> Encoding model that encodes query and document independently (faster, less accurate for ranking)</li>
+        <li><strong>Haystack:</strong> The full context passed to the LLM (including distractors)</li>
+        <li><strong>Needle:</strong> The specific passage that contains the answer</li>
+        <li><strong>Distractor:</strong> A plausible-but-wrong passage in the haystack</li>
+        <li><strong>Chunking:</strong> Splitting a document into retrievable units</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>20% of the concepts that give you 80% of the value — in priority order:</p>
+  <ol class="flow">
+    <li>
+      <strong class="rank">#1</strong> <strong>Use a vector database with ANN indexing from the start.</strong> This is the single most important architectural decision in RAG. Everything else is optimisation on top. Chroma for dev, Pinecone/Weaviate/pgvector for prod. This decision cannot be easily retrofitted.
+    </li>
+    <li>
+      <strong class="rank">#2</strong> <strong>Add reranking.</strong> Raw ANN retrieval ranking is noisy. A cross-encoder reranker on the top-20 → top-5 path dramatically improves precision. Cheap, easy to add, high-impact. <code>sentence-transformers</code> CrossEncoder, pre-trained, no custom training needed.
+    </li>
+    <li>
+      <strong class="rank">#3</strong> <strong>Understand cosine similarity and the context window budget.</strong> These are the two formulas you'll reason about every day: cos(θ) = (A·B)/(‖A‖‖B‖) and available_tokens = window − overhead. Know them cold.
+    </li>
+    <li>
+      <strong class="rank">#4</strong> <strong>Design metadata from day one.</strong> Source, date, section, domain — whatever scoping you'll need for filtering. Retrofitting metadata into an indexed collection is painful. Plan it before the first upsert.
+    </li>
+    <li>
+      <strong class="rank">#5</strong> <strong>Know context rot.</strong> The U-shaped attention pattern is why you can't just "stuff everything in." Understanding it prevents architectural mistakes and informs prompt design. The Chroma NIAH research is the canonical evidence.
+    </li>
+    <li>
+      <strong class="rank">#6</strong> <strong>Build hybrid search for production.</strong> Pure vector search misses exact-match queries (error codes, proper nouns, version strings). Hybrid search combining BM25 + cosine covers the full query spectrum. The α-weight is tunable per domain.
+    </li>
+    <li>
+      <strong class="rank">#7</strong> <strong>Evaluate empirically.</strong> Build 10–20 test questions with known answers for your domain. Measure precision@5 before and after each change. Context rot, reranking, and HyDE all have different impacts by domain — you must measure, not assume.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights for Senior Engineers</h3>
+  <table>
+    <thead><tr><th>Insight</th><th>Why it matters</th></tr></thead>
+    <tbody>
+      <tr><td>HNSW vs IVF indexes</td><td>HNSW is better for dynamic datasets (frequent upserts); IVF is better for large static datasets with batch indexing. Most vector DBs default to HNSW for good reason.</td></tr>
+      <tr><td>Embedding model lock-in</td><td>Switching embedding models requires re-indexing the entire corpus. Factor this into model selection — stability matters more than marginal accuracy gains from a newer model.</td></tr>
+      <tr><td>Retrieval evaluation metrics</td><td>Use NDCG@10, MRR, and Recall@k — not just "does the top-1 match." A system where the right answer is always at position 3 is far better than one that sometimes gets lucky at position 1.</td></tr>
+      <tr><td>Chunk size tuning</td><td>Smaller chunks improve precision (exact snippet); larger chunks improve recall (more context per result). The optimal size is domain-dependent — measure both precision and recall across chunk sizes on your eval set.</td></tr>
+      <tr><td>Context position strategy</td><td>For U-shaped attention: place the most critical retrieved chunk first in the context block, the second-most critical last, and the rest in between. This is a simple but measurable improvement on long-context tasks.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>RAG Part 2 &mdash; Vector Databases &amp; Pipelines &middot; Week 10 AI/ML &middot; 23 Mar 2026</p>
+  <p>Cross-links: <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a> &middot; <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> &middot; <a href="Database-Indexing-Sharding-Knowledge-Base.html">Database Indexing &amp; Sharding</a></p>
+</footer>
+</body>
+</html>

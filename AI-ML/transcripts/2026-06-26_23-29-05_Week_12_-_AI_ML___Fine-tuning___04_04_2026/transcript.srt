@@ -1,0 +1,4824 @@
+1
+00:00:00,000 --> 00:00:22,960
+ hello hello hello can you guys see me can you see me
+
+2
+00:00:26,240 --> 00:00:28,480
+ good evening good evening good evening i hope everything's fine
+
+3
+00:00:29,440 --> 00:00:32,800
+ yeah last class doesn't matter much for today's i think yeah for the next two or three classes we
+
+4
+00:00:32,800 --> 00:00:37,600
+ are going to cover fine tuning different parts of it the general consensus for today would be
+
+5
+00:00:37,600 --> 00:00:40,880
+ what is fine tuning why fine tuning what are the techniques behind it what are the different types
+
+6
+00:00:40,880 --> 00:00:45,520
+ of it like continual pre-tuning instruction fine tuning which is safety rlhf dpo which are in your
+
+7
+00:00:45,520 --> 00:00:49,200
+ you know alignment type of fine tuning and then we have the reasoning type of fine which is rlbr
+
+8
+00:00:49,760 --> 00:00:50,560
+ so it's gonna be a
+
+9
+00:00:53,840 --> 00:00:54,960
+ yeah cool cool cool
+
+10
+00:00:57,360 --> 00:01:00,720
+ yeah so a lot of messages asking about fine tuning so yeah we're going to start it today
+
+11
+00:01:00,720 --> 00:01:05,520
+ and i think yeah two two or three three classes i would say to reach up till rlbr and all of them
+
+12
+00:01:07,200 --> 00:01:11,840
+ oh yeah rlm classes yeah that topic itself is very new the research paper was like month
+
+13
+00:01:12,720 --> 00:01:15,200
+ two months back so a lot of good stuff
+
+14
+00:01:17,520 --> 00:01:21,440
+ but yeah the general goal for today is what is fine tuning why fine tuning right what are the techniques
+
+15
+00:01:21,440 --> 00:01:25,840
+ behind it like low rank adaptation what is low rank if you guys don't know and then you know what are
+
+16
+00:01:25,840 --> 00:01:30,800
+ these different fp16 fp32 fp8 and f4 uh what else then yeah the library we are going to use is
+
+17
+00:01:30,800 --> 00:01:35,920
+ unsloth what what is unsloth a library they optimize the cuda kernels so the math that goes behind it
+
+18
+00:01:35,920 --> 00:01:40,000
+ they write highly optimized cuda kernels unfortunately that is not public they have some sort of the
+
+19
+00:01:40,720 --> 00:01:44,880
+ repo which is public but that's not their latest stuff they've just you know given it that a few
+
+20
+00:01:44,880 --> 00:01:49,520
+ versions back i would say a few earlier versions they have released on github
+
+21
+00:01:51,440 --> 00:01:58,640
+ so someone asked what is moone moone is an optimizer trick which was found out by yeah it was
+
+22
+00:01:58,640 --> 00:02:03,760
+ discussed it was being discussed in the community for a yeah for a brief period but the company but
+
+23
+00:02:03,760 --> 00:02:07,440
+ yeah people were always you know that this won't scale at big grants this won't scale this won't be
+
+24
+00:02:07,440 --> 00:02:13,040
+ able to train a trillion parameter model the company that did it yeah they trained the kimmy k2 which
+
+25
+00:02:13,040 --> 00:02:17,200
+ is the one trillion parameter model the open source model they trained it using the more optimizer and it
+
+26
+00:02:17,200 --> 00:02:21,040
+ worked out really well it was easily scalable and yeah a lot of other stuff but yeah it's basically an
+
+27
+00:02:21,040 --> 00:02:25,360
+ optimizer if you're not an optimizer then there's adam adam w moon a lot of these different optimizers
+
+28
+00:02:25,360 --> 00:02:28,400
+ which optimizes your gradients so the gradients you get from your training in black population
+
+29
+00:02:28,400 --> 00:02:31,200
+ back propagation we optimize them we smoothen them out right
+
+30
+00:02:35,280 --> 00:02:39,760
+ after class yeah you have to train on different settings understand and get the intuition of what
+
+31
+00:02:39,760 --> 00:02:44,400
+ each of these hyper parameters mean and fine tuning like rank you know lower adapters and all of that
+
+32
+00:02:44,400 --> 00:02:48,160
+ so it will be yeah you train on your batch again see the improvements on different different
+
+33
+00:02:48,160 --> 00:02:50,640
+ settings try to build up an intuition of what happens at a what happens at b what happens at
+
+34
+00:02:50,640 --> 00:02:58,320
+ b what happens at c cool with that we start i'll share my screen let me just start recording just a second
+
+35
+00:03:03,280 --> 00:03:07,120
+ start recording yeah cool i'll turn off chat for now
+
+36
+00:03:11,760 --> 00:03:17,680
+ yeah okay yeah so we have learned about pre-training right that okay we take some data we take an
+
+37
+00:03:17,680 --> 00:03:21,200
+ architecture and then we put the data in we do some kind of a forward pass which is you know like
+
+38
+00:03:21,200 --> 00:03:24,320
+ loading up the weights doing a prediction calculating the loss on that prediction from that prediction
+
+39
+00:03:24,320 --> 00:03:27,840
+ calculating the biopropagation updating all these parameters weights in your you know architectural
+
+40
+00:03:27,840 --> 00:03:32,560
+ model and that's how you basically train a model then we learned about you know how do we prompt these
+
+41
+00:03:32,560 --> 00:03:35,840
+ things and prompting gives us results which is the same model that we are just trained using this data
+
+42
+00:03:35,840 --> 00:03:40,080
+ now it is at such a place that it is you know you are just able to ask a question and in response to those
+
+43
+00:03:40,080 --> 00:03:44,320
+ questions it is able to answer us then we learned about drag that if you want to add or include a different data
+
+44
+00:03:44,320 --> 00:03:48,880
+ source to lm which it doesn't have information about you use that and then you know hold the agents the
+
+45
+00:03:48,880 --> 00:03:52,240
+ tool and the rlm stuff that we discussed that okay you can iteratively let agent use tools
+
+46
+00:03:52,240 --> 00:03:56,880
+ in a harness site like load code codex and do different you know categorical stuff today's goal
+
+47
+00:03:56,880 --> 00:04:00,880
+ is fine tuning right so i mentioned something like in pre-training the model learns something
+
+48
+00:04:00,880 --> 00:04:03,840
+ in prompting we talk to model rag we give it external knowledge agents we give it tools and
+
+49
+00:04:03,840 --> 00:04:07,920
+ you know harness to work in and fine tuning is we change the model itself a good intuition about
+
+50
+00:04:07,920 --> 00:04:12,400
+ fine tuning or you know what or when to use these different applications yeah we'll see so yeah what
+
+51
+00:04:12,400 --> 00:04:16,800
+ is fine tuning very simple we have a pre-trained model the model you know first freshly trained on
+
+52
+00:04:16,800 --> 00:04:21,120
+ the whole internet or whatever data you train your model on billions of you know tokens a lot of time
+
+53
+00:04:21,120 --> 00:04:24,320
+ to train a lot of money to train that pre-trained model now we have that and it is known as a base
+
+54
+00:04:24,320 --> 00:04:29,280
+ model so this pre-trained model is known as a base model right then we have fine tuning this
+
+55
+00:04:29,280 --> 00:04:33,680
+ the real idea behind fine tuning is that we take this base model and we update the weights inside so rather than
+
+56
+00:04:33,680 --> 00:04:38,240
+ training it from scratch we take a pre-trained model or a base model and we train it in some you know
+
+57
+00:04:38,240 --> 00:04:43,200
+ specific domain it can be finance it can be a legal domain it can be coding or it can be medical domain
+
+58
+00:04:43,200 --> 00:04:46,720
+ any of these different domains which the pre-trained model was not specifically good at the pre-trained
+
+59
+00:04:46,720 --> 00:04:51,360
+ or the base model or the general model it has all the knowledge right but it was not specific in a
+
+60
+00:04:51,360 --> 00:04:56,480
+ single domain that's what fine tuning is for it's the same thing we do a prediction we calculate the
+
+61
+00:04:56,480 --> 00:05:00,640
+ loss we do back propagation we update the weight but we'll see how this is optimized how this is done
+
+62
+00:05:00,640 --> 00:05:06,480
+ right below i mentioned a good analogy which is right you in your school and university learn a lot of
+
+63
+00:05:06,480 --> 00:05:10,480
+ stuff right you learn from basic maths to advanced maths to something you do in your college that you can
+
+64
+00:05:10,480 --> 00:05:14,400
+ consider yourself at that stage as a pre-trained model but when you get in a job you have to learn
+
+65
+00:05:14,400 --> 00:05:17,920
+ you already know how to you know learn something read write something now you build up domain knowledge
+
+66
+00:05:17,920 --> 00:05:21,520
+ that okay if you're working in the finance job or i would say a tech job you learn more about these
+
+67
+00:05:21,520 --> 00:05:24,960
+ fields and get niche and niche as you your experience increases so that is more like finding you get
+
+68
+00:05:24,960 --> 00:05:28,800
+ better at one domain while not caring much about the others so even if you get you know a bit dull in
+
+69
+00:05:28,800 --> 00:05:31,920
+ all these other skills you get so much better in one skill that's the ultimate goal of i'm doing
+
+70
+00:05:32,960 --> 00:05:47,440
+ so let's just okay let me just you know i'll paste this link i'll have to start this collab right now
+
+71
+00:05:51,360 --> 00:05:57,120
+ share the link i'll just let this notebook but yeah i've already ran it out but yeah cool no need for
+
+72
+00:05:57,120 --> 00:06:04,080
+ me to run it again but yeah let's discuss fine tuning so the ultimate goal is we have a pre-trained model
+
+73
+00:06:07,520 --> 00:06:08,960
+ or you can call it a base model
+
+74
+00:06:10,960 --> 00:06:11,920
+ after fine tuning
+
+75
+00:06:14,400 --> 00:06:15,680
+ you have the same model right
+
+76
+00:06:20,160 --> 00:06:27,120
+ same model but now better in the domain we find you own
+
+77
+00:06:29,440 --> 00:06:33,680
+ so that is what happens before and after fine tuning cool i'll i'll start the chat once you get to a
+
+78
+00:06:33,680 --> 00:06:38,000
+ certain point right so everyone is able to ask questions and we have a good context answer but yeah let's
+
+79
+00:06:38,000 --> 00:06:41,440
+ answer the question of why when find you and why why just can't prompt it or why it doesn't why just
+
+80
+00:06:41,440 --> 00:06:46,080
+ not drag or why just don't use you know different tools to work it out okay so let's see find so
+
+81
+00:06:46,080 --> 00:06:49,120
+ if you are thinking to find you on a model for your use case the first thing is do you know try
+
+82
+00:06:49,120 --> 00:06:52,800
+ prompting a model in certain way try prompting chat gpt cloud and see if it is able to do your work
+
+83
+00:06:52,800 --> 00:06:56,880
+ if yes then there's no need for you to find it if no try adding the sources of information you wanted
+
+84
+00:06:56,880 --> 00:06:59,840
+ to answer from that stack if it's able to help then again you don't know do not need to use
+
+85
+00:07:00,560 --> 00:07:03,440
+ uh do not you do not need to you know find you own spend the money and spend you know at big
+
+86
+00:07:03,440 --> 00:07:06,240
+ scale you have to spend some money on it and some time as well as some you know engineering hours
+
+87
+00:07:06,240 --> 00:07:10,720
+ if both of these use cases doesn't fit that okay there's no model which is able to do that is when
+
+88
+00:07:10,720 --> 00:07:14,880
+ you find to find you is like teaching your model something it doesn't know right if it knows
+
+89
+00:07:14,880 --> 00:07:18,400
+ something we can get it out by either prompting or giving it more information in a niche domain
+
+90
+00:07:18,400 --> 00:07:23,600
+ but if it doesn't know anything if the idea of you know finance or legal is not even in the base model
+
+91
+00:07:23,600 --> 00:07:26,080
+ that's when you add these you know particular domains or make it smarter in these domains and
+
+92
+00:07:26,080 --> 00:07:29,920
+ that's when fine tuning helps rag is like adding more data prompting is like asking the model to
+
+93
+00:07:29,920 --> 00:07:33,600
+ know answer better answer better fine tuning is the only thing that ultimately ultimately change the
+
+94
+00:07:33,600 --> 00:07:37,360
+ behavior of a model because that's the only thing in which we are updating the weights right of these
+
+95
+00:07:37,360 --> 00:07:40,640
+ models so when you update weights you are either changing its style either changing its behavior
+
+96
+00:07:40,640 --> 00:07:44,320
+ and changing the way it learned things and that's the finding is the only way to change the model you
+
+97
+00:07:44,320 --> 00:07:49,040
+ know from inside rather than just you know stacking tools on and off of it so that's the reason
+
+98
+00:07:49,040 --> 00:07:53,040
+ behind why fine tuning what is fine tuning oh yeah the same thing if the model doesn't know anything
+
+99
+00:07:53,040 --> 00:07:56,160
+ try doing that you know adding it more information if it still is not able to that's you know a good
+
+100
+00:07:56,160 --> 00:08:00,080
+ sign for you to okay this model doesn't have any information about my domain domain it's a good sign for me to either find you in a model
+
+101
+00:08:00,080 --> 00:08:04,720
+ if the model doesn't do something well right you ask it something it replies the answer but not in the
+
+102
+00:08:04,720 --> 00:08:07,840
+ particular manner you want it that's when you do sft that's again fine tuning it's more like
+
+103
+00:08:07,840 --> 00:08:10,400
+ instruction fine tuning follow my instruction we'll see different types of you know these
+
+104
+00:08:11,520 --> 00:08:16,000
+ fine tuning ideas but yeah let's just now giving a high level idea of it if the model doesn't if you
+
+105
+00:08:16,000 --> 00:08:19,040
+ know model does not behave as you want it like it does not give the answer that you likes or you know
+
+106
+00:08:19,040 --> 00:08:22,800
+ you prefer that's when you do preference tuning which is you know rl hf or dpo reinforcement learning via
+
+107
+00:08:22,800 --> 00:08:26,800
+ human feedback and direct preference optimizations if you want the model to reason better right you
+
+108
+00:08:26,800 --> 00:08:29,680
+ wanted to spend longer time and reasoning on a particular question that's when you do rlbr that's
+
+109
+00:08:29,680 --> 00:08:33,120
+ reinforcement learning for a verifiable reports so these are different types of things you should
+
+110
+00:08:33,120 --> 00:08:36,240
+ try and you know you need to try before getting on to that okay this is something i want fixed this
+
+111
+00:08:36,240 --> 00:08:38,960
+ is the method i should use to fix it and then you go on implement that and see if it fixes or not
+
+112
+00:08:40,320 --> 00:08:44,080
+ oh so in general there are four high level domains under fine tuning one is continued
+
+113
+00:08:44,080 --> 00:08:48,960
+ pre-training second is supervised fine tuning third is rl hf or dpo and fourth is rlbr continued
+
+114
+00:08:48,960 --> 00:08:52,160
+ pre-training is you take the pre-trained model and continue training it on some domain knowledge and
+
+115
+00:08:52,160 --> 00:08:55,520
+ that is uh continued pre-training supervised fine tuning is you give it you know some kind of
+
+116
+00:08:55,520 --> 00:08:58,720
+ instruction that if i ask a question you have to answer me in a concept format so this question
+
+117
+00:08:58,720 --> 00:09:02,880
+ answering type of thing or you know robot assistant human type of thing right you give it what assistant
+
+118
+00:09:02,880 --> 00:09:06,960
+ is asked and then what human is uh looking to answer you give it such kind of supervised data and that's
+
+119
+00:09:06,960 --> 00:09:11,440
+ what instruction fine tuning is the model you know starts to respond in the way you want it to next is rlhf
+
+120
+00:09:14,320 --> 00:09:22,560
+ uh just a second wise yeah rlhf is if when you want model to you know answer like you prefer the answers
+
+121
+00:09:22,560 --> 00:09:26,800
+ if you like answer in a certain way or if you want to remove bias right from it that's that's when you
+
+122
+00:09:26,800 --> 00:09:31,440
+ do rlhf and same for dpo rlbr which is you know verifiable rewards math code logic all of these stuff
+
+123
+00:09:31,440 --> 00:09:35,680
+ if you want the model to reason and spend more reasoning tokens this is what you do so today we are
+
+124
+00:09:35,680 --> 00:09:40,880
+ going to cover continued pre-training and then followed by sft and then rlhf and then rlbr but this is
+
+125
+00:09:40,880 --> 00:09:45,440
+ a high level pipeline of you know what is fine tuning why do we want to find you what are the
+
+126
+00:09:45,440 --> 00:09:49,680
+ different types of fine tuning why not do lag why not do prompting what to do when what happens what
+
+127
+00:09:49,680 --> 00:09:54,000
+ helps in what cases and all these things let me open chat quickly to see if there are any answers
+
+128
+00:09:54,000 --> 00:09:58,640
+ or any questions
+
+129
+00:10:03,120 --> 00:10:07,920
+ chat is open
+
+130
+00:10:10,880 --> 00:10:17,040
+ i'll share the ppt after class right rlm will be rlm is an harness rlbr is a technique
+
+131
+00:10:24,640 --> 00:10:29,760
+ one slide back sure what is zrpo and zrpo is something you used when you are doing this rlbr right
+
+132
+00:10:29,760 --> 00:10:35,280
+ so on inside rlbr there are different techniques you can use to reinforcement learning there's pre-proximal
+
+133
+00:10:35,280 --> 00:10:39,360
+ optimization which is ppo there's our grpo group relative policy optimizations and different stuff
+
+134
+00:10:40,160 --> 00:10:43,840
+ in large model they know most of the context right so just prompt engineer doesn't it understand yeah
+
+135
+00:10:43,840 --> 00:10:47,680
+ that's why i said you should first try prompting prompt engineering adding more information if not
+
+136
+00:10:47,680 --> 00:10:51,200
+ if not or if you are not that's first thing if it's not able to answer the second thing is you don't
+
+137
+00:10:51,200 --> 00:10:54,480
+ want to use large models because with large models comes you know higher cost and higher latency times
+
+138
+00:10:54,480 --> 00:10:57,600
+ if you want lower latency and a small model to work with a small model that you know you know you
+
+139
+00:10:57,600 --> 00:11:00,800
+ can host on a small machine and serve your customers for a very you know specific task if it's like
+
+140
+00:11:00,800 --> 00:11:04,240
+ reading some documentation and getting some information out of those why use a very big model and spend you know
+
+141
+00:11:04,240 --> 00:11:07,520
+ latency time and you know a lot of money to their paying their api cost when you can just you know
+
+142
+00:11:07,520 --> 00:11:09,680
+ prompt these models or you know fine tune these models to your choice
+
+143
+00:11:12,800 --> 00:11:17,760
+ no no you train you find it only once so does this mean that some ai has different models like
+
+144
+00:11:17,760 --> 00:11:22,560
+ creative resize is it fine to like that's yeah that's uh preference optimization so if you want
+
+145
+00:11:22,560 --> 00:11:26,400
+ uh you know the whole personality of air to be more friendly or not and you know there's a debate
+
+146
+00:11:26,400 --> 00:11:29,920
+ that okay i like talking to claude more than chat so that happens from preference optimization
+
+147
+00:11:29,920 --> 00:11:34,720
+ that also comes comes under you know find your name which is the dp or lv rl stuff what do enterprise
+
+148
+00:11:34,720 --> 00:11:39,360
+ currently do do they find you yeah enterprises do you find if you have heard of companies like uh
+
+149
+00:11:39,360 --> 00:11:45,360
+ rc prime prime intellect what they they reach out to these you know and uh enterprises or you know
+
+150
+00:11:45,360 --> 00:11:48,960
+ uh companies like these and they offer them a service to okay you are using such and such model
+
+151
+00:11:49,200 --> 00:11:53,840
+ let us try and you know get a very small 8 billion 40 million 200 billion parameters model and fine
+
+152
+00:11:53,840 --> 00:11:57,360
+ tune or you know reinforcement learning rl fine tune for your use case and if it works for your use
+
+153
+00:11:57,360 --> 00:12:00,720
+ case you should use it it's you know 10 times cheaper and 20 times faster why not use it and all of these
+
+154
+00:12:00,720 --> 00:12:13,200
+ techniques yeah oh yeah jama models are good small models doing wonderful works you can access them
+
+155
+00:12:13,200 --> 00:12:16,880
+ play with them on colab download it from hugging face should we find you for specific libraries no
+
+156
+00:12:17,840 --> 00:12:21,760
+ you yeah as you said specific libraries specific frameworks you can just add those dogs to your
+
+157
+00:12:21,760 --> 00:12:24,560
+ kind of like give it a tool to you know access those dogs and that will do it
+
+158
+00:12:24,560 --> 00:12:30,400
+ so cloud opus 4.6 is a fine tune model for coding not exactly cloud opus 4.6 itself is a whole you know big
+
+159
+00:12:30,720 --> 00:12:34,880
+ two three three parameter model with all the tools and you know in cloud code they definitely have
+
+160
+00:12:34,880 --> 00:12:39,600
+ done they do have a specific they have not released it but just from guessing right they do or might
+
+161
+00:12:39,600 --> 00:12:43,760
+ have a snapshot of model which is more advanced in coding right now some information leaked about they
+
+162
+00:12:43,760 --> 00:12:47,760
+ have a new model named mythos it is even more powerful more bigger right all of these things but
+
+163
+00:12:47,760 --> 00:12:51,920
+ yeah when you hear people like saying that okay opus 4.6 is you know good good very good with load code
+
+164
+00:12:51,920 --> 00:12:56,080
+ and some people are like okay but i'd fine tune glm 4.5 on some coding examples and now it is giving me
+
+165
+00:12:56,080 --> 00:13:01,680
+ kind of you know preferable uh performance with load opus 4.6 with you know 80 times lower cost and
+
+166
+00:13:01,680 --> 00:13:06,160
+ even faster inference time and you know these are the trade-offs you have to make sft and rlhf
+
+167
+00:13:06,160 --> 00:13:09,520
+ rlhf is like you know when chat you know you might have seen this right in chat gpt when you ask
+
+168
+00:13:09,520 --> 00:13:13,680
+ something you get two responses like a and b and it asks you what do you prefer a or b that's what how
+
+169
+00:13:13,680 --> 00:13:17,040
+ they are collecting you know data from humans that okay do the human prefer a do the human prefer b and
+
+170
+00:13:17,040 --> 00:13:20,160
+ it will you know then they will further train the model to you know ask answer the question in a
+
+171
+00:13:20,160 --> 00:13:25,040
+ certain manner which you know human like better than the other answer while sft is more like you know how
+
+172
+00:13:25,040 --> 00:13:28,480
+ when you trained our model it is just like predicting the next token right my name is and then it can go
+
+173
+00:13:28,480 --> 00:13:30,960
+ and predict and doesn't know when to stop doesn't know you know what to reply it will just start
+
+174
+00:13:30,960 --> 00:13:34,400
+ completing your sentence that's what a pre-trained model is sft gets it to a place when it can answer
+
+175
+00:13:34,400 --> 00:13:37,440
+ the question when the answer is done it can stop right it can you know follow these chat patterns
+
+176
+00:13:37,440 --> 00:13:40,720
+ like human answer then you answer human ask then you answer and these are the things which sft does
+
+177
+00:13:41,760 --> 00:13:43,840
+ yeah model over fits here if you do it too much
+
+178
+00:13:49,120 --> 00:13:53,760
+ rag as i said rag is basically giving it you know extra information you have a data corpus and you just plug
+
+179
+00:13:53,760 --> 00:13:57,280
+ it in with any lms available today that does not change in the internals of the model fine tuning
+
+180
+00:13:57,280 --> 00:14:00,400
+ is where you actually update the model based you you know when you paint it on a certain field so it
+
+181
+00:14:00,400 --> 00:14:05,040
+ gets knowledge more in that field do we change model architecture no cool cool
+
+182
+00:14:23,760 --> 00:14:53,740
+ Thank you.
+
+183
+00:14:53,760 --> 00:15:03,660
+ Yeah, so earlier the model was just a next token predictor, it still is, right?
+
+184
+00:15:03,660 --> 00:15:06,660
+ But now it is tuned in a certain way that, okay, when this, we give it some special token
+
+185
+00:15:06,660 --> 00:15:10,400
+ like EOS, right, which means end of sentence, BOS, beginning of sentence.
+
+186
+00:15:10,400 --> 00:15:13,380
+ And we, you know, train it to, you know, when a certain answer is done, you, as a next token,
+
+187
+00:15:13,380 --> 00:15:16,000
+ you predict EOS, and when you predict EOS, you do not predict the next token.
+
+188
+00:15:16,000 --> 00:15:17,000
+ This is how it learns to stop.
+
+189
+00:15:17,000 --> 00:15:20,300
+ And these things, these chat patterns, so you know how different chat behaves, these all
+
+190
+00:15:20,300 --> 00:15:22,500
+ come under the SFT.
+
+191
+00:15:22,500 --> 00:15:23,540
+ Hugging face is just like GitHub, right?
+
+192
+00:15:23,540 --> 00:15:24,540
+ It has different models.
+
+193
+00:15:24,540 --> 00:15:25,540
+ You can download different data set.
+
+194
+00:15:25,540 --> 00:15:28,320
+ You can download a community where you can, you know, ask questions and do discussions spaces
+
+195
+00:15:28,320 --> 00:15:31,260
+ where you can, you know, look some of the hosted things that people have put out there.
+
+196
+00:15:31,260 --> 00:15:36,800
+ So Hugging face is just a platform.
+
+197
+00:15:36,800 --> 00:15:37,800
+ They can use any technique.
+
+198
+00:15:37,800 --> 00:15:40,680
+ I mean, enterprises depends on enterprise to enterprise.
+
+199
+00:15:40,680 --> 00:15:42,300
+ Can I run my custom fine tune model in Olama?
+
+200
+00:15:42,300 --> 00:15:43,300
+ Yeah.
+
+201
+00:15:43,300 --> 00:15:44,300
+ Yeah.
+
+202
+00:15:44,300 --> 00:15:46,360
+ Just, you know, give it the, where the model is saved locally.
+
+203
+00:15:46,360 --> 00:15:47,360
+ And then yeah.
+
+204
+00:15:47,360 --> 00:15:48,360
+ What is quantization?
+
+205
+00:15:48,360 --> 00:15:49,360
+ We'll see.
+
+206
+00:15:49,360 --> 00:15:52,320
+ Basically, you know, there's FP32, FP16, which is floating point precision in our computers.
+
+207
+00:15:52,320 --> 00:15:56,320
+ FP32 is the general, what your computer uses, which is like for every number it uses four
+
+208
+00:15:56,320 --> 00:15:57,320
+ bytes.
+
+209
+00:15:57,320 --> 00:15:58,320
+ FP16 is just half of it, right?
+
+210
+00:15:58,320 --> 00:16:01,640
+ But at some, you know, trade-offs that the range is now smaller and that our floating points
+
+211
+00:16:01,640 --> 00:16:03,320
+ can overflow and all of things like these.
+
+212
+00:16:03,320 --> 00:16:07,320
+ So we quantize, you know, lower, lower, lower.
+
+213
+00:16:07,320 --> 00:16:08,320
+ Unslote is not a technique.
+
+214
+00:16:08,320 --> 00:16:10,320
+ Unslote is a company which provides, you know, optimized techniques.
+
+215
+00:16:10,320 --> 00:16:12,320
+ Like they provide better kernels to range things faster.
+
+216
+00:16:12,320 --> 00:16:13,320
+ It's not a technique.
+
+217
+00:16:13,320 --> 00:16:13,320
+ Cool.
+
+218
+00:16:13,320 --> 00:16:14,320
+ We'll continue.
+
+219
+00:16:14,320 --> 00:16:15,320
+ Yeah.
+
+220
+00:16:15,320 --> 00:16:24,320
+ You can use techniques like LoRa, which is low rank adaptation and quantize low rank adaptation.
+
+221
+00:16:24,320 --> 00:16:25,320
+ Fine-tune models.
+
+222
+00:16:25,320 --> 00:16:29,320
+ Just, you know, you just, rather than me telling, just go on to hugging face and, you know, explore
+
+223
+00:16:29,320 --> 00:16:30,320
+ some models.
+
+224
+00:16:30,320 --> 00:16:31,320
+ Like what are the general models public have put out?
+
+225
+00:16:31,320 --> 00:16:33,320
+ And you will be able to understand much better.
+
+226
+00:16:33,320 --> 00:16:34,320
+ Okay.
+
+227
+00:16:34,320 --> 00:16:36,320
+ These are millions of fine-tune examples there.
+
+228
+00:16:36,320 --> 00:16:37,320
+ Cool.
+
+229
+00:16:37,320 --> 00:16:38,320
+ Let's go ahead.
+
+230
+00:16:38,320 --> 00:16:40,320
+ So what is actually happening inside?
+
+231
+00:16:40,320 --> 00:16:42,320
+ Now let's look into it.
+
+232
+00:16:42,320 --> 00:16:43,320
+ So we know this, right?
+
+233
+00:16:43,320 --> 00:16:46,320
+ That in a transformer, there's basically two blocks heavily.
+
+234
+00:16:46,320 --> 00:16:48,320
+ Attention block and a feed forward block.
+
+235
+00:16:48,320 --> 00:16:51,320
+ Attention block contain query, key value and the output projections, which are, you know,
+
+236
+00:16:51,320 --> 00:16:53,320
+ weights of query, weights of key, weights of value, weights of output.
+
+237
+00:16:53,320 --> 00:16:56,320
+ While the FFN block contain that one stop projection, one stop projection and the gate
+
+238
+00:16:56,320 --> 00:16:57,320
+ itself.
+
+239
+00:16:57,320 --> 00:17:00,320
+ So these are all the, you know, different matrices or, you know, all these, this is where all the
+
+240
+00:17:00,320 --> 00:17:01,320
+ parameters reside.
+
+241
+00:17:01,320 --> 00:17:03,320
+ Along with, we have the embed tokens, which is, you know, when you input some sentence, it
+
+242
+00:17:03,320 --> 00:17:04,320
+ is converted into vectors.
+
+243
+00:17:04,320 --> 00:17:05,320
+ This is what it does.
+
+244
+00:17:05,320 --> 00:17:07,320
+ These are the tokens that help you do that.
+
+245
+00:17:07,320 --> 00:17:10,320
+ LM and LM head are basically at the end when it, you know, gives out some tokens or, you
+
+246
+00:17:10,320 --> 00:17:13,320
+ know, vectors that are converted back to the probability distribution.
+
+247
+00:17:13,320 --> 00:17:15,320
+ That's what LM head does.
+
+248
+00:17:15,320 --> 00:17:20,320
+ So generally these are the places where most of your, almost all the weights or neurons
+
+249
+00:17:20,320 --> 00:17:21,320
+ or parameters reside.
+
+250
+00:17:21,320 --> 00:17:22,320
+ And these are the things that we want to change.
+
+251
+00:17:22,320 --> 00:17:26,320
+ So yeah, the approach is the same as we were pre-training, as you were training, right?
+
+252
+00:17:26,320 --> 00:17:29,320
+ We were only, there was a forward pass and then calculating the lowest backward pass,
+
+253
+00:17:29,320 --> 00:17:32,320
+ updating the, you know, parameters based on the backward pass.
+
+254
+00:17:32,320 --> 00:17:34,320
+ In the fine tuning, it stays the same.
+
+255
+00:17:34,320 --> 00:17:36,320
+ The matrices, everything we are updating are the same.
+
+256
+00:17:36,320 --> 00:17:37,320
+ Cool.
+
+257
+00:17:37,320 --> 00:17:40,320
+ Now let's see why, you know, these different techniques like LoRa, LoRa happened.
+
+258
+00:17:40,320 --> 00:17:42,320
+ And you know why those things.
+
+259
+00:17:42,320 --> 00:17:43,320
+ Okay.
+
+260
+00:17:43,320 --> 00:17:49,320
+ So to train a model, you need three things.
+
+261
+00:17:49,320 --> 00:17:51,320
+ One is the model itself, right?
+
+262
+00:17:51,320 --> 00:17:54,320
+ So in whatever machine you are training, especially training on GPUs, right?
+
+263
+00:17:54,320 --> 00:17:57,320
+ So you need three things loaded on your GPUs while fine tuning.
+
+264
+00:17:57,320 --> 00:17:59,320
+ One is the model you are fine tuning, obviously, right?
+
+265
+00:17:59,320 --> 00:18:01,320
+ Second are the gradients, cause for every parameter there's a gradient.
+
+266
+00:18:01,320 --> 00:18:02,320
+ So there's, you know, these two things.
+
+267
+00:18:02,320 --> 00:18:03,320
+ And then the optimizer states.
+
+268
+00:18:03,320 --> 00:18:07,320
+ Optimizer again, one of the things that, you know, help us to smoothen out this gradient
+
+269
+00:18:07,320 --> 00:18:09,320
+ and make sure it doesn't go off the charts and, you know, limit these things.
+
+270
+00:18:09,320 --> 00:18:11,320
+ And we store, you know, two copies of it.
+
+271
+00:18:11,320 --> 00:18:14,320
+ And these in total, you know, one time model ties, one time model ties.
+
+272
+00:18:14,320 --> 00:18:15,320
+ And together they are four times model ties.
+
+273
+00:18:15,320 --> 00:18:20,320
+ So if you are training, you know, 8 billion parameter model at FP16, which is floating point
+
+274
+00:18:20,320 --> 00:18:24,320
+ precision 16, you need at least 64 to 128 GB of VRAM in your GPU.
+
+275
+00:18:24,320 --> 00:18:26,320
+ With bigger models, you know, increase exponentially.
+
+276
+00:18:26,320 --> 00:18:30,320
+ And that's why we have to do something for the memory and, you know, a lot of quantization
+
+277
+00:18:30,320 --> 00:18:31,320
+ and everything.
+
+278
+00:18:31,320 --> 00:18:34,320
+ So let's discuss the four main problems or fine tuning or, you know, full fine tuning, which
+
+279
+00:18:34,320 --> 00:18:37,320
+ is, you know, updating every weight, each and every weight in the model and why that is
+
+280
+00:18:37,320 --> 00:18:38,320
+ not done in the industry.
+
+281
+00:18:38,320 --> 00:18:39,320
+ And what is the, you know, cure for it?
+
+282
+00:18:39,320 --> 00:18:41,320
+ After that, we'll see if there's any question.
+
+283
+00:18:41,320 --> 00:18:42,320
+ So first of the memory, we saw it itself, right?
+
+284
+00:18:42,320 --> 00:18:43,320
+ That, okay.
+
+285
+00:18:43,320 --> 00:18:44,320
+ Oh, sorry.
+
+286
+00:18:44,320 --> 00:18:45,320
+ Yeah.
+
+287
+00:18:45,320 --> 00:18:46,320
+ First of the memory itself that, okay.
+
+288
+00:18:46,320 --> 00:18:48,320
+ We need to store four things in the GPU and that we need every time.
+
+289
+00:18:48,320 --> 00:18:51,320
+ But storing those is like four times storing the model, which, you know, exponentially
+
+290
+00:18:51,320 --> 00:18:54,320
+ increases the memory requirement for a GPU.
+
+291
+00:18:54,320 --> 00:18:55,320
+ Second is overfitting.
+
+292
+00:18:55,320 --> 00:18:58,320
+ So imagine if you have an eight billion parameter model, but you only have five million tokens
+
+293
+00:18:58,320 --> 00:19:02,320
+ of the data or the whole dataset that you want to find, you know, this will make the model
+
+294
+00:19:02,320 --> 00:19:03,320
+ overfit on these five million tokens.
+
+295
+00:19:03,320 --> 00:19:04,320
+ And it's a bad thing.
+
+296
+00:19:04,320 --> 00:19:06,320
+ That is catastrophic for getting that.
+
+297
+00:19:06,320 --> 00:19:07,320
+ Okay.
+
+298
+00:19:07,320 --> 00:19:09,320
+ Now your model is fine tuned and it learned something of the domain knowledge you wanted,
+
+299
+00:19:09,320 --> 00:19:10,320
+ but it forgot every other thing.
+
+300
+00:19:10,320 --> 00:19:12,320
+ Every other thing it learned during the pre-training, right?
+
+301
+00:19:12,320 --> 00:19:15,320
+ English, math, whatever things it learned it and have now forgotten it.
+
+302
+00:19:15,320 --> 00:19:16,320
+ Fourth is the storage that, okay.
+
+303
+00:19:16,320 --> 00:19:17,320
+ Now you have to fine tune.
+
+304
+00:19:17,320 --> 00:19:18,320
+ You have to store these models.
+
+305
+00:19:18,320 --> 00:19:21,320
+ And if you find them like five variants of it, you have to five store five of these copies.
+
+306
+00:19:21,320 --> 00:19:24,320
+ If you want to, you know, serve a different copy to each client and these things.
+
+307
+00:19:24,320 --> 00:19:26,320
+ So these are all the problems for a full fine tune model.
+
+308
+00:19:26,320 --> 00:19:27,320
+ Now we'll see why.
+
+309
+00:19:27,320 --> 00:19:29,320
+ So this is why we need a better approach, right?
+
+310
+00:19:29,320 --> 00:19:31,320
+ We want it to be able to train on less GPUs.
+
+311
+00:19:31,320 --> 00:19:32,320
+ We want it to not overfit.
+
+312
+00:19:32,320 --> 00:19:35,320
+ We want to preserve the general knowledge it had from the earlier training.
+
+313
+00:19:35,320 --> 00:19:37,320
+ We want to just totally change this, not the whole model.
+
+314
+00:19:37,320 --> 00:19:39,320
+ And we do not want any slowdown while inferencing.
+
+315
+00:19:39,320 --> 00:19:41,320
+ So that's where LoRa comes in.
+
+316
+00:19:41,320 --> 00:19:43,320
+ LoRa is low rank adaptation.
+
+317
+00:19:43,320 --> 00:19:45,320
+ We'll see what it is, how it helps.
+
+318
+00:19:45,320 --> 00:19:46,320
+ And yeah.
+
+319
+00:19:46,320 --> 00:19:49,320
+ So this is, this paper was released back in 2021 by Microsoft.
+
+320
+00:19:49,320 --> 00:19:50,320
+ Right.
+
+321
+00:19:50,320 --> 00:19:52,320
+ So we'll see what, okay.
+
+322
+00:19:52,320 --> 00:19:54,320
+ Before this, I'll answer some questions.
+
+323
+00:19:54,320 --> 00:19:56,320
+ If there are.
+
+324
+00:19:56,320 --> 00:20:11,320
+ Google, Google, Google, what is inference optimization?
+
+325
+00:20:11,320 --> 00:20:14,320
+ So when you ask that question, it, you know, takes time to answer.
+
+326
+00:20:14,320 --> 00:20:16,320
+ It takes time to complete the all response.
+
+327
+00:20:16,320 --> 00:20:18,320
+ The way to optimize it, you know, speeding it up.
+
+328
+00:20:18,320 --> 00:20:20,320
+ And how do you speed it up is the whole field of inference optimization.
+
+329
+00:20:20,320 --> 00:20:21,320
+ Please continue.
+
+330
+00:20:21,320 --> 00:20:22,320
+ Sure.
+
+331
+00:20:22,320 --> 00:20:23,320
+ Sure.
+
+332
+00:20:23,320 --> 00:20:24,320
+ Sure.
+
+333
+00:20:24,320 --> 00:20:25,320
+ Sure.
+
+334
+00:20:25,320 --> 00:20:29,320
+ How do we know most of the W is it?
+
+335
+00:20:29,320 --> 00:20:31,320
+ And that's what they found out in this LoRa research.
+
+336
+00:20:31,320 --> 00:20:32,320
+ We'll talk about it.
+
+337
+00:20:32,320 --> 00:20:33,320
+ How does it overfit?
+
+338
+00:20:33,320 --> 00:20:34,320
+ Sure.
+
+339
+00:20:34,320 --> 00:20:35,320
+ We'll just repeat a slide.
+
+340
+00:20:35,320 --> 00:20:36,320
+ Which one?
+
+341
+00:20:36,320 --> 00:20:37,320
+ This.
+
+342
+00:20:37,320 --> 00:20:38,320
+ So we know why the memory problem.
+
+343
+00:20:38,320 --> 00:20:41,320
+ So for the overfitting, imagine you have only five sentences.
+
+344
+00:20:41,320 --> 00:20:44,320
+ You want the model to train or, you know, find, you know, five sentences,
+
+345
+00:20:44,320 --> 00:20:46,320
+ but the model is the activity.
+
+346
+00:20:46,320 --> 00:20:50,320
+ You want all the attention, all the transformer, all the feed forward, all layers, every weight
+
+347
+00:20:50,320 --> 00:20:52,320
+ to make sure they learn these five sentence.
+
+348
+00:20:52,320 --> 00:20:53,320
+ What will happen is they will overfit.
+
+349
+00:20:53,320 --> 00:20:55,320
+ They will exactly learn these five sentences.
+
+350
+00:20:55,320 --> 00:20:57,320
+ Even if it costs them to, you know, forget other things.
+
+351
+00:20:57,320 --> 00:21:01,320
+ Cause this by learning these five sentences as completely as best as they could, they are,
+
+352
+00:21:01,320 --> 00:21:03,320
+ you know, lowering down the laws of fine tuning.
+
+353
+00:21:03,320 --> 00:21:04,320
+ And that's the goal for them.
+
+354
+00:21:04,320 --> 00:21:06,320
+ That is, that is what overfitting in fine tuning is.
+
+355
+00:21:06,320 --> 00:21:07,320
+ Cool.
+
+356
+00:21:07,320 --> 00:21:09,320
+ So how do we manage all these things?
+
+357
+00:21:09,320 --> 00:21:12,320
+ How do we not make sure that we have not to go through this whole process of full fine
+
+358
+00:21:12,320 --> 00:21:13,320
+ tuning?
+
+359
+00:21:13,320 --> 00:21:14,320
+ The answer is LoRa.
+
+360
+00:21:14,320 --> 00:21:15,320
+ LoRa and adaptation.
+
+361
+00:21:15,320 --> 00:21:19,320
+ These researchers from Microsoft did a study that, okay, they made an approach.
+
+362
+00:21:19,320 --> 00:21:20,320
+ They thought that would work.
+
+363
+00:21:20,320 --> 00:21:22,320
+ And you know, they trained a model using data approach.
+
+364
+00:21:22,320 --> 00:21:24,320
+ And then they trained a model using full fine tuning.
+
+365
+00:21:24,320 --> 00:21:27,320
+ What they found out was that the performance was better in this same approach.
+
+366
+00:21:27,320 --> 00:21:28,320
+ They did.
+
+367
+00:21:28,320 --> 00:21:29,320
+ Then the full fine tuning.
+
+368
+00:21:29,320 --> 00:21:32,320
+ The other thing they found out that when you fine tune a large model, the weight changes,
+
+369
+00:21:32,320 --> 00:21:33,320
+ right?
+
+370
+00:21:33,320 --> 00:21:36,320
+ All the parameters, some of the parameters changes, but all these changes have very low intrinsic
+
+371
+00:21:36,320 --> 00:21:37,320
+ dimensionality.
+
+372
+00:21:37,320 --> 00:21:38,320
+ decent.
+
+373
+00:21:38,320 --> 00:21:39,320
+ This is the core of it.
+
+374
+00:21:39,320 --> 00:21:40,320
+ Right?
+
+375
+00:21:40,320 --> 00:21:41,320
+ Very low intrinsic dimensionality.
+
+376
+00:21:41,320 --> 00:21:44,320
+ What do you, what do we mean by this intrinsic dimensionality?
+
+377
+00:21:44,320 --> 00:21:46,320
+ If you have studied, what do I say?
+
+378
+00:21:46,320 --> 00:21:47,320
+ What if you have studied?
+
+379
+00:21:47,320 --> 00:21:48,320
+ Hmm.
+
+380
+00:21:48,320 --> 00:21:49,320
+ Hmm.
+
+381
+00:21:49,320 --> 00:21:50,320
+ Hmm.
+
+382
+00:21:50,320 --> 00:21:51,320
+ Yeah.
+
+383
+00:21:51,320 --> 00:21:56,320
+ If you have studied linear algebra, you study about matrices and there's a concept name
+
+384
+00:21:56,320 --> 00:21:57,320
+ as rank.
+
+385
+00:21:57,320 --> 00:21:58,320
+ Rank is all the dimensions.
+
+386
+00:21:58,320 --> 00:22:02,320
+ Rank is basically in a way, how to, what is a good intuition here?
+
+387
+00:22:02,320 --> 00:22:03,320
+ Hmm.
+
+388
+00:22:03,320 --> 00:22:04,320
+ Hmm.
+
+389
+00:22:04,320 --> 00:22:05,320
+ Okay.
+
+390
+00:22:05,320 --> 00:22:08,320
+ So when you find in a large model, the weight changes in some of these, some of the weight
+
+391
+00:22:08,320 --> 00:22:11,320
+ changes, some of the parameter changes, what they found out that, okay, whatever the weight
+
+392
+00:22:11,320 --> 00:22:13,320
+ changes are, they have a very low intrinsic dimensionality.
+
+393
+00:22:13,320 --> 00:22:15,320
+ What that translates to is they have a very low rank.
+
+394
+00:22:15,320 --> 00:22:17,320
+ Let's go back here.
+
+395
+00:22:17,320 --> 00:22:30,320
+ What they found out when you so low intrinsic dimensionality, or we can say low rank.
+
+396
+00:22:33,320 --> 00:22:35,320
+ All the weight changes are low rank.
+
+397
+00:22:35,320 --> 00:22:36,320
+ What do we mean by low rank?
+
+398
+00:22:36,320 --> 00:22:37,320
+ Okay.
+
+399
+00:22:37,320 --> 00:22:38,320
+ Imagine what?
+
+400
+00:22:38,320 --> 00:22:39,320
+ Okay.
+
+401
+00:22:39,320 --> 00:22:40,320
+ Yeah.
+
+402
+00:22:40,320 --> 00:22:46,320
+ Imagine, do you know about core, you know, the Oprah, if you have heard of there, you know,
+
+403
+00:22:46,320 --> 00:22:47,320
+ hundreds of different singers and they play melody.
+
+404
+00:22:47,320 --> 00:22:48,320
+ Do we know about that?
+
+405
+00:22:48,320 --> 00:22:49,320
+ Just doing a poll.
+
+406
+00:22:49,320 --> 00:22:50,320
+ Do we know about the square of Oprah thing?
+
+407
+00:22:50,320 --> 00:22:51,320
+ Yeah.
+
+408
+00:22:51,320 --> 00:22:52,320
+ Yeah.
+
+409
+00:22:52,320 --> 00:22:53,320
+ Yeah.
+
+410
+00:22:53,320 --> 00:22:54,320
+ Yeah.
+
+411
+00:22:54,320 --> 00:23:04,320
+ You definitely would have seen it somewhere.
+
+412
+00:23:04,320 --> 00:23:08,320
+ Uh, how do I show you?
+
+413
+00:23:08,320 --> 00:23:19,320
+ Is there a better notable finding the picture shit?
+
+414
+00:23:19,320 --> 00:23:20,320
+ Okay.
+
+415
+00:23:20,320 --> 00:23:21,320
+ Next up.
+
+416
+00:23:21,320 --> 00:23:22,320
+ New, new analog instead of it.
+
+417
+00:23:22,320 --> 00:23:26,320
+ When you use a filter on your photo, that photo completely changes, right?
+
+418
+00:23:26,320 --> 00:23:27,320
+ Now think about it.
+
+419
+00:23:27,320 --> 00:23:29,320
+ A photo, let's say have 10 million pixels, right?
+
+420
+00:23:29,320 --> 00:23:31,320
+ Let's go back to a Skeletor.
+
+421
+00:23:31,320 --> 00:23:32,320
+ Uh, analogy.
+
+422
+00:23:32,320 --> 00:23:38,320
+ A photo has 10 million pixels.
+
+423
+00:23:38,320 --> 00:23:49,320
+ When you apply a filter, the photo changes, right?
+
+424
+00:23:49,320 --> 00:23:52,320
+ So Instagram or whatever filter or whatever app you want to use.
+
+425
+00:23:52,320 --> 00:23:53,320
+ Let's say you have a photo.
+
+426
+00:23:53,320 --> 00:23:55,320
+ It has, you know, these 10 million pixels.
+
+427
+00:23:55,320 --> 00:23:57,320
+ And when you apply a filter, each of these 10 million pixels changes, right?
+
+428
+00:23:57,320 --> 00:23:59,320
+ Imagine this 10 million pixel as a 10 million parameter model.
+
+429
+00:23:59,320 --> 00:24:03,320
+ And you fine tune it means you applied a filter and not some of the pixels changes.
+
+430
+00:24:03,320 --> 00:24:06,320
+ Some of the pixels into some different colors, you know, to make that filter work.
+
+431
+00:24:06,320 --> 00:24:11,320
+ What happened is, if you think, if you see, do you have to set these 10 million pixels by
+
+432
+00:24:11,320 --> 00:24:12,320
+ hand?
+
+433
+00:24:12,320 --> 00:24:13,320
+ No, right?
+
+434
+00:24:13,320 --> 00:24:18,320
+ Do we set these 10 million pixels one by one?
+
+435
+00:24:18,320 --> 00:24:19,320
+ No, right?
+
+436
+00:24:19,320 --> 00:24:20,320
+ What do we do?
+
+437
+00:24:20,320 --> 00:24:31,320
+ We have four or five sliders, you know, like warmth, pool, wignet, et cetera.
+
+438
+00:24:31,320 --> 00:24:33,320
+ We have these four or five sliders, right?
+
+439
+00:24:33,320 --> 00:24:37,320
+ And we only, you know, slide them out, slide them until to a place we like them or we don't
+
+440
+00:24:37,320 --> 00:24:38,320
+ like them.
+
+441
+00:24:38,320 --> 00:24:39,320
+ So what do we understand by this?
+
+442
+00:24:39,320 --> 00:24:44,320
+ Is that to apply a filter to do fine tuning, do we need to do what do we need to update each
+
+443
+00:24:44,320 --> 00:24:45,320
+ pixel one by one?
+
+444
+00:24:45,320 --> 00:24:46,320
+ Same, why?
+
+445
+00:24:46,320 --> 00:24:50,320
+ Because what they understood by, you know, studying these models and studying fine tuning is that
+
+446
+00:24:50,320 --> 00:24:52,320
+ the weight change, whatever the weight change is very low rank.
+
+447
+00:24:52,320 --> 00:24:54,320
+ What do we, what do we mean by low rank?
+
+448
+00:24:54,320 --> 00:24:58,320
+ Low rank is basically saying that I know there are 10 million pixels in my photo, but I have
+
+449
+00:24:58,320 --> 00:25:00,320
+ these five directions in which they can change.
+
+450
+00:25:00,320 --> 00:25:03,320
+ One is warmth, one is coolness, one is wignet, one is, you know, whatever these editing,
+
+451
+00:25:03,320 --> 00:25:04,320
+ yeah, whatever the filters are.
+
+452
+00:25:04,320 --> 00:25:08,320
+ I have these five directions, which the whole thing can change in.
+
+453
+00:25:08,320 --> 00:25:11,320
+ So why not just change these five directions and focus on changing these five, five directions
+
+454
+00:25:11,320 --> 00:25:13,320
+ rather than updating those each pixels one by one.
+
+455
+00:25:13,320 --> 00:25:15,320
+ That is the same idea behind lowering adaptation.
+
+456
+00:25:15,320 --> 00:25:16,320
+ Low rank.
+
+457
+00:25:16,320 --> 00:25:17,320
+ Yeah.
+
+458
+00:25:17,320 --> 00:25:27,320
+ So I take a pre-trained model and rather than training each and every parameter, every weight
+
+459
+00:25:27,320 --> 00:25:32,320
+ of it, I set a rank that, okay, these are the ranks 16, 32, 64.
+
+460
+00:25:32,320 --> 00:25:34,320
+ Let's say we choose 32 rank.
+
+461
+00:25:34,320 --> 00:25:38,320
+ So these are the 32 dimensions, 32 directions in which the behavior or whatever skills of
+
+462
+00:25:38,320 --> 00:25:39,320
+ my model can change.
+
+463
+00:25:39,320 --> 00:25:42,320
+ Same as like the five sliders, which can, you know, tune my image or whatever.
+
+464
+00:25:42,320 --> 00:25:43,320
+ That is what we mean by low rank.
+
+465
+00:25:43,320 --> 00:25:47,320
+ So basically what they found out, if you go back to the slides that these model changes
+
+466
+00:25:47,320 --> 00:25:48,320
+ or these weight changes have very low ranks.
+
+467
+00:25:48,320 --> 00:25:49,320
+ What do we mean by low rank?
+
+468
+00:25:49,320 --> 00:25:50,320
+ Low rank is that, okay.
+
+469
+00:25:50,320 --> 00:25:55,320
+ They have very, you know, limited ranks in which, limited ranks in which the behavior
+
+470
+00:25:55,320 --> 00:25:58,320
+ of these things can change similar to a filter in a filter.
+
+471
+00:25:58,320 --> 00:26:01,320
+ We don't, we have, you know, millions of pixels, but rather than changing these pixels one by one,
+
+472
+00:26:01,320 --> 00:26:02,320
+ we do not.
+
+473
+00:26:02,320 --> 00:26:05,320
+ We have, you know, five directions in which we can change, warmth, coolness, dryness,
+
+474
+00:26:05,320 --> 00:26:07,320
+ you know, grains and vignet, etc.
+
+475
+00:26:07,320 --> 00:26:10,320
+ That is what low rank and the idea behind low rank is.
+
+476
+00:26:10,320 --> 00:26:13,320
+ So the update matrix delta W is low rank, which is the weight changes.
+
+477
+00:26:13,320 --> 00:26:14,320
+ Delta W weight changes are low rank.
+
+478
+00:26:14,320 --> 00:26:16,320
+ And what they found out that most of the weights are redundant.
+
+479
+00:26:16,320 --> 00:26:17,320
+ Redundent means they do not change.
+
+480
+00:26:17,320 --> 00:26:19,320
+ Only a small amount of weight changes.
+
+481
+00:26:19,320 --> 00:26:23,320
+ And even those small amount are very, very low rank, which means that we can control them
+
+482
+00:26:23,320 --> 00:26:25,320
+ by a few numbers of settings rather than updating each and every.
+
+483
+00:26:25,320 --> 00:26:29,320
+ This means that we can represent the same update with fewer numbers.
+
+484
+00:26:29,320 --> 00:26:32,320
+ So rather than updating 10 million things, I can just update these five things.
+
+485
+00:26:32,320 --> 00:26:35,320
+ Do you get the intuition or do you get the analogy?
+
+486
+00:26:35,320 --> 00:26:36,320
+ What they found out, repeating it again.
+
+487
+00:26:36,320 --> 00:26:36,320
+ What they found out, repeating it again.
+
+488
+00:26:36,320 --> 00:26:37,320
+ What they found out, repeating it again.
+
+489
+00:26:37,320 --> 00:26:38,320
+ What they found out, repeating it again.
+
+490
+00:26:38,320 --> 00:26:41,320
+ What they found out that, yeah, whatever, after finding a big, large amount of data.
+
+491
+00:26:41,320 --> 00:26:42,320
+ So, you know what they found out, repeating it again.
+
+492
+00:26:42,320 --> 00:26:43,320
+ What they found out.
+
+493
+00:26:43,320 --> 00:26:44,320
+ Yeah.
+
+494
+00:26:44,320 --> 00:26:45,320
+ What they found out.
+
+495
+00:26:45,320 --> 00:26:46,320
+ Yeah.
+
+496
+00:26:46,320 --> 00:26:47,320
+ What they found out.
+
+497
+00:26:47,320 --> 00:26:47,320
+ Yeah.
+
+498
+00:26:47,320 --> 00:26:48,320
+ What they found out.
+
+499
+00:26:48,320 --> 00:26:49,320
+ Yeah.
+
+500
+00:26:49,320 --> 00:26:50,320
+ What they found out.
+
+501
+00:26:50,320 --> 00:26:51,320
+ Yeah.
+
+502
+00:26:51,320 --> 00:26:52,320
+ What they found out.
+
+503
+00:26:52,320 --> 00:26:53,320
+ Yeah.
+
+504
+00:26:53,320 --> 00:26:54,320
+ What they found out.
+
+505
+00:26:54,320 --> 00:26:55,320
+ Yeah.
+
+506
+00:26:55,320 --> 00:26:57,320
+ What they found out.
+
+507
+00:26:57,320 --> 00:26:58,320
+ Yeah.
+
+508
+00:26:58,320 --> 00:27:00,320
+ What they found out.
+
+509
+00:27:00,320 --> 00:27:01,320
+ Yeah.
+
+510
+00:27:01,320 --> 00:27:02,320
+ What they found out.
+
+511
+00:27:02,320 --> 00:27:03,320
+ Yeah.
+
+512
+00:27:03,320 --> 00:27:04,320
+ What they found out.
+
+513
+00:27:04,320 --> 00:27:05,320
+ Yeah.
+
+514
+00:27:05,320 --> 00:27:06,320
+ What they found out.
+
+515
+00:27:06,320 --> 00:27:07,320
+ Yeah.
+
+516
+00:27:07,320 --> 00:27:08,320
+ What a fine tuning a big, large model.
+
+517
+00:27:08,320 --> 00:27:09,320
+ Full fine tuning.
+
+518
+00:27:09,320 --> 00:27:11,320
+ They noticed or they studied the weight that changed.
+
+519
+00:27:11,320 --> 00:27:12,320
+ They found out that the weight that changes.
+
+520
+00:27:12,320 --> 00:27:13,320
+ Right.
+
+521
+00:27:13,320 --> 00:27:14,320
+ Is very low intrinsic dimensionality.
+
+522
+00:27:14,320 --> 00:27:15,320
+ Has very low intrinsic dimensionality.
+
+523
+00:27:15,320 --> 00:27:16,320
+ What does that translate to?
+
+524
+00:27:16,320 --> 00:27:18,320
+ That means they have very low rank.
+
+525
+00:27:18,320 --> 00:27:19,320
+ What does low rank means for that?
+
+526
+00:27:19,320 --> 00:27:21,320
+ Let's take an analogy.
+
+527
+00:27:21,320 --> 00:27:23,320
+ Imagine you have a photo with.
+
+528
+00:27:23,320 --> 00:27:24,320
+ A photo has, you know, millions of pixels.
+
+529
+00:27:24,320 --> 00:27:26,320
+ Let's say a photo has 10 million pixels.
+
+530
+00:27:26,320 --> 00:27:27,320
+ And you want to apply a filter.
+
+531
+00:27:27,320 --> 00:27:28,320
+ What happens when you apply a filter?
+
+532
+00:27:28,320 --> 00:27:30,320
+ Do you update each and every pixel?
+
+533
+00:27:30,320 --> 00:27:31,320
+ No.
+
+534
+00:27:31,320 --> 00:27:32,320
+ Right.
+
+535
+00:27:32,320 --> 00:27:34,320
+ We do not set in, you know, even an algorithm does not set in, you know,
+
+536
+00:27:34,320 --> 00:27:36,320
+ fixes or, you know, apply changes on each and every pixel.
+
+537
+00:27:36,320 --> 00:27:38,320
+ What we do instead is we have four or five sliders, right?
+
+538
+00:27:38,320 --> 00:27:40,320
+ Warmth, cool, green, vignet, et cetera.
+
+539
+00:27:40,320 --> 00:27:42,320
+ We have these sliders at the bottom, which we can change.
+
+540
+00:27:42,320 --> 00:27:44,320
+ Or, you know, we can select a preset of it, which, you know,
+
+541
+00:27:44,320 --> 00:27:46,320
+ many people have tried and are given a name now.
+
+542
+00:27:46,320 --> 00:27:49,320
+ But ultimately, we have these five sliders, which we can, you know, change in.
+
+543
+00:27:49,320 --> 00:27:52,320
+ That basically tells us these all 10 million pixels only have five,
+
+544
+00:27:52,320 --> 00:27:54,320
+ five direction or five dimensions in which they can change.
+
+545
+00:27:54,320 --> 00:27:55,320
+ One is the direction of warmth.
+
+546
+00:27:55,320 --> 00:27:56,320
+ One is the direction of cool.
+
+547
+00:27:56,320 --> 00:27:57,320
+ One is the direction of vignet.
+
+548
+00:27:57,320 --> 00:27:58,320
+ One is the direction of green.
+
+549
+00:27:58,320 --> 00:28:03,320
+ And only these five sliders are, you know, the main idea behind changing or applying these filters.
+
+550
+00:28:03,320 --> 00:28:04,320
+ Same happens for models or fine tuning.
+
+551
+00:28:04,320 --> 00:28:08,320
+ When you find in the large models, you notice the same pattern that they are not changing.
+
+552
+00:28:08,320 --> 00:28:11,320
+ You know, each thing is not changing into something different or some different direction.
+
+553
+00:28:11,320 --> 00:28:13,320
+ We have a very low rank changes in the weights.
+
+554
+00:28:13,320 --> 00:28:16,320
+ And we can, you know, ultimately, ultimately select a number of ranks.
+
+555
+00:28:16,320 --> 00:28:19,320
+ We want the model to update in like 16 or 32, 64, etc.
+
+556
+00:28:19,320 --> 00:28:22,320
+ The more the rank, the more the depth will be.
+
+557
+00:28:22,320 --> 00:28:25,320
+ But the technique which they found out, like the low rank adaptation technique,
+
+558
+00:28:25,320 --> 00:28:28,320
+ basically gives us a new hyper parameter while fine tuning, which is rank.
+
+559
+00:28:28,320 --> 00:28:29,320
+ What is rank?
+
+560
+00:28:29,320 --> 00:28:31,320
+ Rank is like in this Instagram filter thing.
+
+561
+00:28:31,320 --> 00:28:34,320
+ The rank is five, which means they have five independent directions in which they can change.
+
+562
+00:28:34,320 --> 00:28:38,320
+ The whole 10 million pixels will change if these five ranks or five slider changes.
+
+563
+00:28:38,320 --> 00:28:39,320
+ Same happens for model.
+
+564
+00:28:39,320 --> 00:28:41,320
+ The analogy for core would be right.
+
+565
+00:28:41,320 --> 00:28:43,320
+ There are a hundred different people in core.
+
+566
+00:28:43,320 --> 00:28:46,320
+ But when you sit and listen to an opera, do you hear a hundred different sounds?
+
+567
+00:28:46,320 --> 00:28:49,320
+ You only hear five or three or four different sounds or different instruments, right?
+
+568
+00:28:49,320 --> 00:28:52,320
+ If you want to record this whole opera, do you need a hundred different mics?
+
+569
+00:28:52,320 --> 00:28:53,320
+ No.
+
+570
+00:28:53,320 --> 00:28:54,320
+ Why?
+
+571
+00:28:54,320 --> 00:28:56,320
+ Because there are only five independent sounds that they are making, right?
+
+572
+00:28:56,320 --> 00:28:59,320
+ Let's say guitar, piano, violin, you know, harp and etc.
+
+573
+00:28:59,320 --> 00:29:00,320
+ You only need five mics, right?
+
+574
+00:29:00,320 --> 00:29:01,320
+ Because they are only using five different instruments.
+
+575
+00:29:01,320 --> 00:29:03,320
+ So you are only hearing five different instruments.
+
+576
+00:29:03,320 --> 00:29:04,320
+ That's the same analogy.
+
+577
+00:29:04,320 --> 00:29:06,320
+ Now, do we understand it?
+
+578
+00:29:06,320 --> 00:29:10,320
+ Relaunch all.
+
+579
+00:29:13,320 --> 00:29:14,320
+ Great.
+
+580
+00:29:14,320 --> 00:29:15,320
+ 82%, 85%.
+
+581
+00:29:15,320 --> 00:29:16,320
+ Great.
+
+582
+00:29:16,320 --> 00:29:17,320
+ Any questions?
+
+583
+00:29:17,320 --> 00:29:23,320
+ Let me just open chat quickly.
+
+584
+00:29:23,320 --> 00:29:28,320
+ The main topic is the same.
+
+585
+00:29:28,320 --> 00:29:30,320
+ In linear algebra, you have something known as ranks.
+
+586
+00:29:30,320 --> 00:29:31,320
+ These ranks in a very big matrices.
+
+587
+00:29:31,320 --> 00:29:34,320
+ What a rank tells you is that if you change this rank, you know, there are three ranks in this matrices.
+
+588
+00:29:34,320 --> 00:29:39,320
+ The rank of this matrix is three, which tells you that there are three dimensions or three ways it can ultimately change.
+
+589
+00:29:39,320 --> 00:29:41,320
+ Try to build up from that.
+
+590
+00:29:41,320 --> 00:29:43,320
+ So only low rank weight changes happens.
+
+591
+00:29:43,320 --> 00:29:44,320
+ Yeah.
+
+592
+00:29:44,320 --> 00:29:45,320
+ What is intrinsic dimensionality?
+
+593
+00:29:45,320 --> 00:29:50,320
+ Again, a topic of linear algebra, which I won't be able to understand or teach you in this session.
+
+594
+00:29:50,320 --> 00:29:51,320
+ How the rank is decided?
+
+595
+00:29:51,320 --> 00:29:53,320
+ Rank is a hyper parameter in this fine tuning setting.
+
+596
+00:29:53,320 --> 00:29:57,320
+ So if you see the Colab notebook, when you reach to the fine tuning training section, you see we set some hyper parameters.
+
+597
+00:29:57,320 --> 00:29:58,320
+ And that's where we set the rank.
+
+598
+00:29:58,320 --> 00:30:00,320
+ Do we update the original weights?
+
+599
+00:30:00,320 --> 00:30:02,320
+ Now we update a small set of original weights.
+
+600
+00:30:02,320 --> 00:30:03,320
+ How is it useful to them?
+
+601
+00:30:03,320 --> 00:30:06,320
+ So rather than training this whole and changing the whole 10 million pixels, right?
+
+602
+00:30:06,320 --> 00:30:08,320
+ We only are changing 5% or 0.5% of it.
+
+603
+00:30:08,320 --> 00:30:09,320
+ That's how it is faster.
+
+604
+00:30:09,320 --> 00:30:11,320
+ And we can do it on a very smaller GPU.
+
+605
+00:30:11,320 --> 00:30:13,320
+ No more, no, enormous memory is not needed.
+
+606
+00:30:21,320 --> 00:30:22,320
+ Cool, cool, cool.
+
+607
+00:30:22,320 --> 00:30:23,320
+ Updating few weights.
+
+608
+00:30:23,320 --> 00:30:24,320
+ Yeah, mostly.
+
+609
+00:30:24,320 --> 00:30:27,320
+ Updating a few selected weights with changes ranks can update our model.
+
+610
+00:30:27,320 --> 00:30:29,320
+ The same way a full fine tuning would do.
+
+611
+00:30:29,320 --> 00:30:32,320
+ Yeah, 0.5% of the weights should be important ones.
+
+612
+00:30:32,320 --> 00:30:34,320
+ Yeah, because they are the ones that are changing the ranks.
+
+613
+00:30:34,320 --> 00:30:35,320
+ You know, are directly affecting the ranks.
+
+614
+00:30:35,320 --> 00:30:36,320
+ So yeah.
+
+615
+00:30:36,320 --> 00:30:37,320
+ QLORA is the same.
+
+616
+00:30:37,320 --> 00:30:38,320
+ LORA but quantized.
+
+617
+00:30:40,320 --> 00:30:41,320
+ Yeah.
+
+618
+00:30:44,320 --> 00:30:45,320
+ Cool.
+
+619
+00:30:45,320 --> 00:30:46,320
+ No more good questions.
+
+620
+00:30:46,320 --> 00:30:47,320
+ Any good questions.
+
+621
+00:30:47,320 --> 00:30:48,320
+ No, nothing more confusion.
+
+622
+00:30:49,320 --> 00:30:50,320
+ Cool.
+
+623
+00:30:50,320 --> 00:30:51,320
+ Okay.
+
+624
+00:30:51,320 --> 00:30:53,320
+ Let's go back to the slide and continue.
+
+625
+00:30:53,320 --> 00:30:55,320
+ So let's see now what it means.
+
+626
+00:30:55,320 --> 00:30:57,320
+ So imagine you have a full matrix of 4096.
+
+627
+00:30:57,320 --> 00:30:58,320
+ Right.
+
+628
+00:30:58,320 --> 00:30:59,320
+ The rank of the matrix is 4096.
+
+629
+00:30:59,320 --> 00:31:00,320
+ What does that mean?
+
+630
+00:31:00,320 --> 00:31:02,320
+ The full matrix is 4096 cross 4096.
+
+631
+00:31:02,320 --> 00:31:05,320
+ And if you get the numbers that is in it, it's 16.7 million numbers.
+
+632
+00:31:05,320 --> 00:31:06,320
+ 16.7 unique numbers.
+
+633
+00:31:06,320 --> 00:31:08,320
+ Rank one, just one pattern repeated in scale.
+
+634
+00:31:08,320 --> 00:31:10,320
+ Rank 32, 32 independent patterns, right?
+
+635
+00:31:10,320 --> 00:31:11,320
+ So one rank means there's only one pattern.
+
+636
+00:31:11,320 --> 00:31:13,320
+ 32 rank means there are 32 independent patterns.
+
+637
+00:31:13,320 --> 00:31:15,320
+ Fine tuning updates tend to be ranked 32.
+
+638
+00:31:15,320 --> 00:31:18,320
+ So the hyperparameter you select like 16, 32, right?
+
+639
+00:31:18,320 --> 00:31:20,320
+ What it tells you is that we'll only change 32 independent patterns.
+
+640
+00:31:20,320 --> 00:31:22,320
+ Or we'll only change 16 independent patterns.
+
+641
+00:31:22,320 --> 00:31:25,320
+ Even for a whole, this 16.7 million numbers of matrix.
+
+642
+00:31:25,320 --> 00:31:27,320
+ There's a coil analogy from here.
+
+643
+00:31:27,320 --> 00:31:30,320
+ A coil of 100 people singing, but only four unique parts like guitar, boil, etc.
+
+644
+00:31:30,320 --> 00:31:32,320
+ The other 96 are harmonizing or doubling it.
+
+645
+00:31:32,320 --> 00:31:34,320
+ You only need to record four unique voices.
+
+646
+00:31:34,320 --> 00:31:35,320
+ The same thing that we just talked over.
+
+647
+00:31:35,320 --> 00:31:36,320
+ So let's see what happens.
+
+648
+00:31:36,320 --> 00:31:39,320
+ You have an original weight matrix like the original weights W of a model,
+
+649
+00:31:39,320 --> 00:31:41,320
+ which let's say has 16.7 million parameters.
+
+650
+00:31:41,320 --> 00:31:43,320
+ Instead of this, which is B into A.
+
+651
+00:31:43,320 --> 00:31:46,320
+ Instead of updating the full weights, what we do is we take two things.
+
+652
+00:31:46,320 --> 00:31:48,320
+ One is A, second is B.
+
+653
+00:31:48,320 --> 00:31:50,320
+ In here, if you see 4096 cross 32.
+
+654
+00:31:50,320 --> 00:31:51,320
+ Because we chose rank as 32.
+
+655
+00:31:51,320 --> 00:31:52,320
+ What does this give us?
+
+656
+00:31:52,320 --> 00:31:53,320
+ 131,000 different parameters.
+
+657
+00:31:53,320 --> 00:31:55,320
+ Second thing we take is B.
+
+658
+00:31:55,320 --> 00:31:56,320
+ 32 into 4096.
+
+659
+00:31:56,320 --> 00:31:59,320
+ So if we, let's look at it visually.
+
+660
+00:31:59,320 --> 00:32:03,320
+ So we have this whole W matrix, which we don't want to update fully.
+
+661
+00:32:03,320 --> 00:32:11,320
+ What we do is we do make an E matrix, which is like this.
+
+662
+00:32:11,320 --> 00:32:21,320
+ E matrix, which is W, which is, you know, this matrix is 4096 into 4096.
+
+663
+00:32:21,320 --> 00:32:24,320
+ We make two different matrices chosen on the rank.
+
+664
+00:32:24,320 --> 00:32:27,320
+ So let's say the rank we chose here is 32.
+
+665
+00:32:27,320 --> 00:32:31,320
+ So A will be 4096 into 32.
+
+666
+00:32:31,320 --> 00:32:35,320
+ So we are down bringing it down, right?
+
+667
+00:32:35,320 --> 00:32:45,320
+ Then we'll have a B matrix, which is 32 cross 4096.
+
+668
+00:32:45,320 --> 00:32:47,320
+ And when in the end, we finally combine this.
+
+669
+00:32:47,320 --> 00:32:50,320
+ So, you know, simple matrix multiplication gets us back to 4096, 4096,
+
+670
+00:32:50,320 --> 00:32:52,320
+ which is the same model size.
+
+671
+00:32:52,320 --> 00:32:55,320
+ And we only updated a few weights, which is the number of ranks we chose for.
+
+672
+00:32:57,320 --> 00:32:59,320
+ So these are, you know, these together make 131, 131.
+
+673
+00:32:59,320 --> 00:33:01,320
+ And together they made 262,000 different parameters.
+
+674
+00:33:01,320 --> 00:33:03,320
+ Rather than training 16.7 million parameters.
+
+675
+00:33:03,320 --> 00:33:06,320
+ We only need to train 262k parameters, which will give us, you know,
+
+676
+00:33:06,320 --> 00:33:08,320
+ faster speed, you know, better and comparable performance,
+
+677
+00:33:08,320 --> 00:33:09,320
+ which we will get by.
+
+678
+00:33:09,320 --> 00:33:10,320
+ And the model will also not forget.
+
+679
+00:33:10,320 --> 00:33:12,320
+ And the catastrophic forgetting will not happen because, you know,
+
+680
+00:33:12,320 --> 00:33:13,320
+ a lot of the model weights are freezed.
+
+681
+00:33:13,320 --> 00:33:16,320
+ And we are not changing much of the model weights, but only a small part of it.
+
+682
+00:33:16,320 --> 00:33:17,320
+ So the other model weights do contain the previous knowledge,
+
+683
+00:33:17,320 --> 00:33:18,320
+ which we don't want to forget.
+
+684
+00:33:18,320 --> 00:33:20,320
+ And we are only updating these fewer weights.
+
+685
+00:33:20,320 --> 00:33:22,320
+ As you can see W is frozen, which means we are not actually touching them.
+
+686
+00:33:22,320 --> 00:33:25,320
+ We're only touching A and B and A and B are the things that are trained.
+
+687
+00:33:25,320 --> 00:33:28,320
+ The final output is W frozen, the frozen weights into the A and B matrices.
+
+688
+00:33:28,320 --> 00:33:31,320
+ We just seen in alpha and R is the rank and alpha is the other hyper parameter.
+
+689
+00:33:31,320 --> 00:33:32,320
+ The learning rate.
+
+690
+00:33:32,320 --> 00:33:37,320
+ So, yeah, usually if you want to see it, if I go back here, let's say we have this,
+
+691
+00:33:37,320 --> 00:33:38,320
+ we have two parts, right?
+
+692
+00:33:38,320 --> 00:33:40,320
+ One is the frozen path in which there are no updates.
+
+693
+00:33:40,320 --> 00:33:42,320
+ And then second is where we make two matrices.
+
+694
+00:33:42,320 --> 00:33:45,320
+ One is we make the 4096 and down project it to 4096 into 32.
+
+695
+00:33:45,320 --> 00:33:46,320
+ So that's a smaller matrix.
+
+696
+00:33:46,320 --> 00:33:49,320
+ And then we project it back up to 32 into 4096 together.
+
+697
+00:33:49,320 --> 00:33:51,320
+ They make up the same size of matrix, which both of these are denied again.
+
+698
+00:33:51,320 --> 00:33:53,320
+ And we get the final weight output.
+
+699
+00:33:53,320 --> 00:33:55,320
+ That is how it happens internally or if you want to know mathematically.
+
+700
+00:33:55,320 --> 00:33:57,320
+ So after training, we merge them up.
+
+701
+00:33:57,320 --> 00:34:00,320
+ W nu is the alpha by the hyper parameters into BA.
+
+702
+00:34:00,320 --> 00:34:05,320
+ If you multiply 4096 into 32, 32 into 4096, we get back again 4096 and 4096.
+
+703
+00:34:05,320 --> 00:34:09,320
+ And then the frozen in this, those both can be directly added since they are of the same dimensionality.
+
+704
+00:34:09,320 --> 00:34:11,320
+ So we only made one extra matrix, right?
+
+705
+00:34:11,320 --> 00:34:14,320
+ The 32, the 32 one matrix, one extra matrix.
+
+706
+00:34:14,320 --> 00:34:16,320
+ And because of that, we saved up memory.
+
+707
+00:34:16,320 --> 00:34:17,320
+ We reduce the inference cost.
+
+708
+00:34:17,320 --> 00:34:21,320
+ And we are learning the same thing we would because that thing is proven that even if you will do a full fine tuning
+
+709
+00:34:21,320 --> 00:34:23,320
+ and you do a lower fine tuning, you'll get the same results.
+
+710
+00:34:23,320 --> 00:34:26,320
+ But you know better in some ways that now it is getting much faster.
+
+711
+00:34:26,320 --> 00:34:28,320
+ It is not doing the catastrophic forgetting thing.
+
+712
+00:34:28,320 --> 00:34:31,320
+ Because most of the already learned weight are frozen and we are not changing them.
+
+713
+00:34:31,320 --> 00:34:34,320
+ Yeah, this is the memory update, right?
+
+714
+00:34:34,320 --> 00:34:37,320
+ Before we were seeing that we will need 60 plus GB for full fine tuning and 8 billion parameter.
+
+715
+00:34:37,320 --> 00:34:41,320
+ But now for an 8 billion parameter model, we'll need like 4.2 GB VRAM, which we can even do on a cool lab notebook.
+
+716
+00:34:41,320 --> 00:34:43,320
+ And that's how these things are done.
+
+717
+00:34:44,320 --> 00:34:45,320
+ Let's see.
+
+718
+00:34:45,320 --> 00:34:46,320
+ So yeah.
+
+719
+00:34:46,320 --> 00:34:47,320
+ Rank, size of the bottleneck.
+
+720
+00:34:47,320 --> 00:34:48,320
+ Rank is the thing we talked about.
+
+721
+00:34:48,320 --> 00:34:49,320
+ The independent features we want to update.
+
+722
+00:34:49,320 --> 00:34:52,320
+ Alpha is the scaling factor controls, you know, how much LoRa affects the output.
+
+723
+00:34:52,320 --> 00:34:53,320
+ It's not learning rate, sorry.
+
+724
+00:34:53,320 --> 00:34:55,320
+ But yeah, alpha is generally, you know, equal to the rank.
+
+725
+00:34:55,320 --> 00:34:56,320
+ Then there are target modules.
+
+726
+00:34:56,320 --> 00:34:57,320
+ So in attention, what do we do?
+
+727
+00:34:57,320 --> 00:34:58,320
+ What do we want to change?
+
+728
+00:34:58,320 --> 00:35:00,320
+ Query projections, value projections, key projections.
+
+729
+00:35:00,320 --> 00:35:02,320
+ And you know, what do we want to change in FFM?
+
+730
+00:35:02,320 --> 00:35:05,320
+ General setting is you update everything in attention and everything in FFM.
+
+731
+00:35:05,320 --> 00:35:08,320
+ But for, you know, continued pre-training, we need to train, do these two extra things,
+
+732
+00:35:08,320 --> 00:35:09,320
+ which are embed tokens and element.
+
+733
+00:35:09,320 --> 00:35:10,320
+ We'll talk about why.
+
+734
+00:35:10,320 --> 00:35:11,320
+ And then the dropout, we've already talked about it.
+
+735
+00:35:11,320 --> 00:35:15,320
+ It's generally zero while fine tuning.
+
+736
+00:35:15,320 --> 00:35:16,320
+ Anything?
+
+737
+00:35:16,320 --> 00:35:17,320
+ Yeah.
+
+738
+00:35:17,320 --> 00:35:18,320
+ Cool.
+
+739
+00:35:18,320 --> 00:35:19,320
+ Opening up the chat.
+
+740
+00:35:19,320 --> 00:35:21,320
+ Before this, do we understand the analogy of what low ranks are?
+
+741
+00:35:21,320 --> 00:35:22,320
+ The analogy, why low ranks are?
+
+742
+00:35:22,320 --> 00:35:26,320
+ The maths that, you know, freezes some weights and we only updating a few weights.
+
+743
+00:35:26,320 --> 00:35:29,320
+ They work before, because in the research, we find out that even if we do full fine tuning,
+
+744
+00:35:29,320 --> 00:35:33,320
+ it hurts the model rather than teaching, rather than, you know, doing low rise much better.
+
+745
+00:35:35,320 --> 00:35:36,320
+ What is post-training quantization?
+
+746
+00:35:36,320 --> 00:35:37,320
+ Do not know.
+
+747
+00:35:37,320 --> 00:35:38,320
+ Cool, cool, 70%.
+
+748
+00:35:38,320 --> 00:35:39,320
+ Okay.
+
+749
+00:35:39,320 --> 00:35:40,320
+ How do we get A and B?
+
+750
+00:35:40,320 --> 00:35:53,320
+ Just, you know, the algorithm is written and you can read it if you want, but generally,
+
+751
+00:35:53,320 --> 00:35:56,320
+ you take the whole matrix of the whole model you want to train and you, you know, make
+
+752
+00:35:56,320 --> 00:36:00,320
+ a new matrix, which is cross 32 to 4096, cross 32, or whatever the rank you choose.
+
+753
+00:36:00,320 --> 00:36:02,320
+ Same way you get B.
+
+754
+00:36:02,320 --> 00:36:06,320
+ Take one example of small matrix and explain through, how do I do that?
+
+755
+00:36:06,320 --> 00:36:07,320
+ I mean, it's just matrix multiplication, right?
+
+756
+00:36:07,320 --> 00:36:09,320
+ 4096 into 32 and 32 into 4096.
+
+757
+00:36:09,320 --> 00:36:14,320
+ You'll get back again, the 4096, 4096, which is the same size of the ultimate model that
+
+758
+00:36:14,320 --> 00:36:17,320
+ you have, you know, same model, same size that can, you can easily add, but rather than
+
+759
+00:36:17,320 --> 00:36:25,320
+ training this whole model, we only trained a part of it, which we chose via ranks.
+
+760
+00:36:25,320 --> 00:36:26,320
+ How do we know what weights also?
+
+761
+00:36:26,320 --> 00:36:27,320
+ Let me show you.
+
+762
+00:36:27,320 --> 00:36:28,320
+ If we go here.
+
+763
+00:36:28,320 --> 00:36:29,320
+ Hmm.
+
+764
+00:36:29,320 --> 00:36:30,320
+ Hmm.
+
+765
+00:36:30,320 --> 00:36:31,320
+ Hmm.
+
+766
+00:36:31,320 --> 00:36:32,320
+ Hmm.
+
+767
+00:36:32,320 --> 00:36:33,320
+ Hmm.
+
+768
+00:36:33,320 --> 00:36:34,320
+ Hmm.
+
+769
+00:36:34,320 --> 00:36:35,320
+ Hmm.
+
+770
+00:36:35,320 --> 00:36:36,320
+ Hmm.
+
+771
+00:36:36,320 --> 00:36:37,320
+ Where is it?
+
+772
+00:36:37,320 --> 00:36:38,320
+ Where is it?
+
+773
+00:36:38,320 --> 00:36:39,320
+ Yeah.
+
+774
+00:36:39,320 --> 00:36:46,320
+ So if you see the total weights in my model were 149 million parameters after applying LoRa,
+
+775
+00:36:46,320 --> 00:36:50,320
+ or, you know, what actually will be trained are only 13, 40 million parameters and all
+
+776
+00:36:50,320 --> 00:36:51,320
+ these other are frozen.
+
+777
+00:36:51,320 --> 00:36:52,320
+ And you know, how are we getting this?
+
+778
+00:36:52,320 --> 00:36:56,320
+ Is that when we run this from fast language model, which is something that, you know,
+
+779
+00:36:56,320 --> 00:36:59,320
+ Huggingface provides, there's a module they have made, get PEF model, which is get parameter
+
+780
+00:36:59,320 --> 00:37:00,320
+ efficient model.
+
+781
+00:37:00,320 --> 00:37:04,320
+ Parameter efficient model is the whole, you know, branch of these finding, which is parameter
+
+782
+00:37:04,320 --> 00:37:05,320
+ efficient.
+
+783
+00:37:05,320 --> 00:37:06,320
+ How is it parameter efficient?
+
+784
+00:37:06,320 --> 00:37:08,320
+ Because rather than training 145 million parameters, we are only training, what?
+
+785
+00:37:08,320 --> 00:37:09,320
+ 40 million.
+
+786
+00:37:09,320 --> 00:37:11,320
+ We give it the model we want to train the target modules, right?
+
+787
+00:37:11,320 --> 00:37:15,320
+ The rank, the alpha, the dropout and any other thing, right?
+
+788
+00:37:15,320 --> 00:37:17,320
+ Random seed or the state of the model.
+
+789
+00:37:17,320 --> 00:37:20,320
+ So you provide all of this and it gives out to you that, okay, these are the total parameters.
+
+790
+00:37:20,320 --> 00:37:21,320
+ These are the trainable parameters.
+
+791
+00:37:21,320 --> 00:37:22,320
+ These are the frozen parameters.
+
+792
+00:37:22,320 --> 00:37:25,320
+ And if you want to, you know, how they're happening, we just saw how they're happening
+
+793
+00:37:25,320 --> 00:37:26,320
+ inside that.
+
+794
+00:37:26,320 --> 00:37:27,320
+ Okay.
+
+795
+00:37:27,320 --> 00:37:28,320
+ We froze some weights.
+
+796
+00:37:28,320 --> 00:37:30,320
+ We free some, some big chunk of the weight and we only train a particular amount.
+
+797
+00:37:30,320 --> 00:37:33,320
+ How do we found this particular amount by the rank you're choosing?
+
+798
+00:37:33,320 --> 00:37:36,320
+ So imagine if the whole, imagine your model, right?
+
+799
+00:37:36,320 --> 00:37:38,320
+ Which has 16.7 million parameters.
+
+800
+00:37:38,320 --> 00:37:45,120
+ has is a matrix of 4096 cross 4096 right if i go back so yeah it has a 4096 cross 4096 which is
+
+801
+00:37:45,920 --> 00:37:52,480
+ what 16.7 million parameters then it uses the rank and then based on these ranks we make two
+
+802
+00:37:52,480 --> 00:37:57,840
+ different you know sets of smaller things one is a one is b what is a a is 4096 32 b is 32
+
+803
+00:37:57,840 --> 00:38:00,880
+ cross 4096 which make up these two different matrices which are you know much more smaller
+
+804
+00:38:00,880 --> 00:38:05,520
+ than the original models and together they make only 260k parameters and these are the
+
+805
+00:38:07,680 --> 00:38:10,960
+ final thing that will get updated after updating we multiply them up because after matrix
+
+806
+00:38:10,960 --> 00:38:14,640
+ multiplication they'll again become 4096 4096 and then we can finally add the frozen weights as well
+
+807
+00:38:14,640 --> 00:38:22,880
+ as the the weights that we you know just find to know now do we understand it i got 70 in the chat
+
+808
+00:38:22,880 --> 00:38:30,400
+ so let me open up chat directly cool any good questions in the essence we are only yeah we are
+
+809
+00:38:30,400 --> 00:38:37,040
+ only updating a selected yeah i'll update talk about hyper parameters once again so the model already
+
+810
+00:38:37,040 --> 00:38:40,160
+ knows a hundred percent let's suppose and we are forcing it to just focus on 20 30 percent yeah
+
+811
+00:38:42,000 --> 00:38:45,040
+ did not understand the math and yeah so hyper parameter the main hyper parameter here is the
+
+812
+00:38:45,040 --> 00:38:48,480
+ rank rank is the independent features you want to change so rather than changing 4096 independent
+
+813
+00:38:48,480 --> 00:38:51,680
+ feature right we are only want to change only 32 independent features which are good enough for my
+
+814
+00:38:51,680 --> 00:38:55,040
+ model to learn why is it good enough because you know a multiple set of full fine tuning was done
+
+815
+00:38:55,040 --> 00:38:58,000
+ a multiple set of a lower fine tuning was done and in the end both perform same
+
+816
+00:38:58,720 --> 00:39:02,160
+ so 32 is the number of parameter that we are 32 is the number of individual features
+
+817
+00:39:02,160 --> 00:39:06,400
+ in a big you know model that we want to update what is the target modules we'll go back to this again why do we require to
+
+818
+00:39:06,400 --> 00:39:09,360
+ freeze original because we do not want to update update those weights because they will say the same
+
+819
+00:39:09,360 --> 00:39:12,800
+ we are only updating a small amount of the weights on the original model should we run the example code
+
+820
+00:39:12,800 --> 00:39:13,120
+ yeah yeah
+
+821
+00:39:15,760 --> 00:39:20,160
+ transpose is making much more sense here cool cool cool how are we deciding that 32 how we are so you
+
+822
+00:39:20,160 --> 00:39:23,840
+ again hyper parameter you choose it based on what if you know data is small data is very similar to
+
+823
+00:39:23,840 --> 00:39:26,720
+ what it has learned during you know pre-training you keep the rank small you do not want it to
+
+824
+00:39:26,720 --> 00:39:30,720
+ you know go much you do not keeping rank lower means training smaller numbers of parameters
+
+825
+00:39:30,720 --> 00:39:36,880
+ at 32 we train only 260k at 16 we train what like 100k parameters and so on and so on yeah is it like
+
+826
+00:39:36,880 --> 00:39:41,280
+ decomposing matrix and training those weights again and then yeah so rank 32 is fixed change according
+
+827
+00:39:41,280 --> 00:39:48,160
+ to the input yeah is this why people use to say why 32 is chosen again a hyper parameter can't we make
+
+828
+00:39:48,160 --> 00:39:52,000
+ that 32 to 64 yeah you can that's the exercise that you have to do that what happens at 16 what
+
+829
+00:39:52,000 --> 00:39:55,680
+ happens at 8 what happens at 64 it will take more time to train higher ranks but yeah something you should do
+
+830
+00:39:55,680 --> 00:40:00,800
+ so again discussing on the hyper parameters
+
+831
+00:40:06,240 --> 00:40:10,000
+ we have ultimately one hyper parameter as i would like to say which is rank rank is you know the
+
+832
+00:40:10,000 --> 00:40:13,200
+ independent features you want to update higher more capacity more parameters to train we need more
+
+833
+00:40:13,200 --> 00:40:16,880
+ memory as simple as that alpha is the scaling factor you know if you see go back in this
+
+834
+00:40:19,760 --> 00:40:24,320
+ that at the end we take the feast model we take the one that we got from the slower training and then we
+
+835
+00:40:24,320 --> 00:40:28,080
+ have a scaling factor which is alpha by r alpha by r r is the rank alpha is you know escape is kept
+
+836
+00:40:28,080 --> 00:40:31,360
+ same as the rank so they you know gets cut and finally becomes one which is you know one to one
+
+837
+00:40:31,360 --> 00:40:35,120
+ scaling if you want this model to focus more on the lower outputs so make the model two three you know
+
+838
+00:40:35,120 --> 00:40:38,320
+ scale it by two scale it by three times scale it by four times that will you know multiply your output
+
+839
+00:40:38,320 --> 00:40:43,120
+ weights by four times and ultimately give us give you know more increasing the amount of increasing the
+
+840
+00:40:43,120 --> 00:40:46,720
+ magnitude of these lower weights rather than the frozen weights generally it is kept at one
+
+841
+00:40:52,080 --> 00:40:56,560
+ the target modules are the weight matrices right in attention intra and attention in ffm we have
+
+842
+00:40:56,560 --> 00:41:01,280
+ different you know query query key projection and ffm we have the up down and gate so what our target
+
+843
+00:41:01,280 --> 00:41:04,800
+ modules are which of these weights we want to update generally all of those are updated in cpt we
+
+844
+00:41:04,800 --> 00:41:11,600
+ require to update mbit tokens and lm head as well why we'll see cool now are we clear on this
+
+845
+00:41:14,000 --> 00:41:14,560
+ what is this
+
+846
+00:41:19,040 --> 00:41:19,280
+ yeah
+
+847
+00:41:24,960 --> 00:41:26,240
+ cool 80 sounds good
+
+848
+00:41:28,240 --> 00:41:31,040
+ any good question yeah we have already discussed some question we have repeated
+
+849
+00:41:31,040 --> 00:41:35,680
+ again y ranks by alpha by target module now we'll see why do we need these two extra things while
+
+850
+00:41:35,680 --> 00:41:43,120
+ training while doing the continuity training let's see on that so yeah embed tokens i've already talked
+
+851
+00:41:43,120 --> 00:41:47,200
+ about they take your token id and convert it to vector and they are they happen they are at the input
+
+852
+00:41:47,200 --> 00:41:50,880
+ while lm head has the output they take the vector and turn it back to token id so it can be given a
+
+853
+00:41:50,880 --> 00:41:53,760
+ probability distribution right the token can be given a probability distribution why do these two
+
+854
+00:41:53,760 --> 00:41:57,520
+ things need to update and continue pre-reining but not in sft in sft we are just eating the model
+
+855
+00:41:57,520 --> 00:42:02,960
+ instruction so and there are no extra tokens that we're adding imagine in cpt we are teaching it new
+
+856
+00:42:02,960 --> 00:42:05,920
+ domain knowledge it does not know anything about that domain and we are teaching it that domain
+
+857
+00:42:05,920 --> 00:42:08,880
+ knowledge or we are making it better in that domain let's say the domain is financed it does not know
+
+858
+00:42:08,880 --> 00:42:13,680
+ what EBITDA is there's no particular token which says EBITDA there's no diluted EPS i don't know even what that means
+
+859
+00:42:13,680 --> 00:42:18,560
+ subordinated debentures and 10k it does not know what all these things means no do i but we want
+
+860
+00:42:18,560 --> 00:42:22,320
+ this model to have these new tokens and that's why we need to update these tokens right that okay while
+
+861
+00:42:22,320 --> 00:42:25,280
+ embedding you will embed a bit as a single token while outputting a bit as a single token to output
+
+862
+00:42:25,280 --> 00:42:29,280
+ right all these things can happen and the common mistake is people assume that okay we do not need
+
+863
+00:42:29,280 --> 00:42:33,600
+ to update embed and lm head while doing cpt which is the most common mistakes which which happens when
+
+864
+00:42:33,600 --> 00:42:43,520
+ doing cpt yeah that's why embed tokens at the input which converts token id to vectors and lm head at the
+
+865
+00:42:43,520 --> 00:42:47,280
+ output which converts vector back to token id which then are given a property distribution and to make
+
+866
+00:42:47,280 --> 00:42:51,200
+ since we are teaching it new domain knowledge we give it you know new tokens it can you know for a map
+
+867
+00:42:51,200 --> 00:42:55,200
+ which are EBITDA and k EPS etc etc and at the element again so these can be converted back to tokens like
+
+868
+00:42:55,200 --> 00:42:59,120
+ EBITDA etc if it wants to output that and that's why while doing cpt we need these two things which
+
+869
+00:42:59,120 --> 00:43:02,720
+ are added in the target modules as these are the things that we will also want to change the weights
+
+870
+00:43:02,720 --> 00:43:09,600
+ of do we get why do we need uh to add these uh embed tokens and element to the target modules while
+
+871
+00:43:09,600 --> 00:43:26,560
+ doing cpt and not value safety let's just go back
+
+872
+00:43:28,800 --> 00:43:38,080
+ embed tokens take token id and gives you back the vector while lm head takes your vector
+
+873
+00:43:39,280 --> 00:43:45,680
+ and gives you token id to every token id some word is connected right so two five three seven can mean
+
+874
+00:43:45,680 --> 00:43:51,760
+ it contains it will map to rich and same for this right why do these two things need to get updated
+
+875
+00:43:52,320 --> 00:44:03,040
+ just a second because in continued pre-training we are adding slash providing new domain knowledge
+
+876
+00:44:04,800 --> 00:44:14,000
+ let's say if the new knowledge is about tech and imagine the model does not know anything about
+
+877
+00:44:14,000 --> 00:44:19,520
+ tech development and all these things and we're adding it if we pass stuff like we fe aws what else
+
+878
+00:44:20,720 --> 00:44:29,440
+ k8s lms low rank adaptation etc etc the model would not have any token that you know can classify or
+
+879
+00:44:29,440 --> 00:44:33,760
+ take in that information and give it a particular token id because it has never in pre-training met
+
+880
+00:44:33,760 --> 00:44:36,800
+ these tokens or know about these tokens but in our knowledge since we know that these are very
+
+881
+00:44:36,800 --> 00:44:42,240
+ common things back in print and aws devops kubernetes lm etc etc right we want that okay while doing cpt
+
+882
+00:44:43,200 --> 00:44:52,560
+ we also want to train train weights of embed tokens and lm head why because we want the model to learn
+
+883
+00:44:52,560 --> 00:44:57,360
+ these new tokens you know these new words which can be a new token which will help them to output and
+
+884
+00:44:57,360 --> 00:45:02,320
+ that is why lm head or sorry that is why these two things these two matrices are updated in cpt and not
+
+885
+00:45:02,320 --> 00:45:12,800
+ in sft because in sft in sft we are just instruction fine tuning which means for a question
+
+886
+00:45:15,600 --> 00:45:24,160
+ response and answer or teaching it you know a chat template that okay user then assistant
+
+887
+00:45:25,920 --> 00:45:30,480
+ and since it is not teaching or using any new tokens any new these knowledge it does not need to update
+
+888
+00:45:30,480 --> 00:45:34,640
+ those matrices but in cpt we do know we do need to update matrices now is it more clearer
+
+889
+00:45:43,680 --> 00:45:55,600
+ 80% for the others let me open chat quickly i just repeated twice already clear again thanks clear clear
+
+890
+00:45:55,600 --> 00:45:59,040
+ okay then who the why the f who why not say yes in the bowl
+
+891
+00:46:02,240 --> 00:46:04,880
+ just told you difference between sft at the start of the class again here
+
+892
+00:46:07,120 --> 00:46:12,480
+ cool no more questions in the chat we continue so yeah that's why we need so yeah a quick side note
+
+893
+00:46:12,480 --> 00:46:16,960
+ on quantization quantization is basically you know lowering down the bits so the precision we want
+
+894
+00:46:16,960 --> 00:46:27,280
+ to work with in general if we talk about what is it uh yeah sorry so float 32 is which our computers
+
+895
+00:46:27,280 --> 00:46:31,760
+ basically work on which is 32 bits per parameter or four bytes per integer that's it right float 16 is
+
+896
+00:46:31,760 --> 00:46:37,760
+ again 16 bits per parameter which cuts out exactly half and again same thing so float 32 means we are
+
+897
+00:46:37,760 --> 00:46:42,320
+ giving a floating point 32 precision right to up to 32 decimals point a float 16 up to 16 decimals
+
+898
+00:46:42,480 --> 00:46:47,680
+ intake to eight decimals and a four us and a four and yeah and they have different range in which
+
+899
+00:46:47,680 --> 00:46:51,040
+ can work on intake will basically not overflow they're optimized for that and etc etc and they
+
+900
+00:46:51,040 --> 00:46:55,760
+ basically lower down the size so what happens in qlora is we take the quantized base model so rather
+
+901
+00:46:55,760 --> 00:46:59,600
+ than taking the full and exact base model we take a quantized base model four bit quantized or eight
+
+902
+00:46:59,600 --> 00:47:02,800
+ bit you know whatever quantization you want to choose and that that's what quantization low rank
+
+903
+00:47:02,800 --> 00:47:06,800
+ adaptation is and then we have the same thing as lower adapters we train on them on the same 16 bit and then
+
+904
+00:47:06,800 --> 00:47:10,800
+ finally they are you know merged back together nf4 is designed for neural network distribution almost
+
+905
+00:47:10,800 --> 00:47:14,320
+ no quality loss so this nf4 is especially designed for neural networks to basically follow this
+
+906
+00:47:14,320 --> 00:47:19,120
+ uh precision and it you know kind of helps out add some again some trade-offs but it works well so just
+
+907
+00:47:19,120 --> 00:47:23,680
+ on a side note what we already understood what lora is what qlora is that we take the quantized base
+
+908
+00:47:23,680 --> 00:47:31,120
+ rather than the full base cool so again if you have gone through the collab notebook right we have used a
+
+909
+00:47:31,120 --> 00:47:37,200
+ library which is known as unsloth if i do unsloth here unsloth dot ai
+
+910
+00:47:40,000 --> 00:47:43,840
+ easily run and train models locally they give us a running framework they have released an app right
+
+911
+00:47:43,840 --> 00:47:46,640
+ right now which you can just download select the local models like the base model and you know do a
+
+912
+00:47:46,640 --> 00:47:52,640
+ lot of stuff from their app they if you you know go in their docs they have a very good documentation
+
+913
+00:47:52,640 --> 00:47:57,520
+ section so you know jama 4 just released they've released that okay you can find it on our product we
+
+914
+00:47:57,520 --> 00:48:00,320
+ have optimized that they do it for every model every open source models if you go to unsloth
+
+915
+00:48:00,320 --> 00:48:04,800
+ notebooks you can find out different notebooks which they have example you know jama 4 fine-tuning sft
+
+916
+00:48:04,800 --> 00:48:09,760
+ notebooks quen 3 quen jama 3 mistral 3 deep seek opr grp or notebooks if you want to see it later text to
+
+917
+00:48:09,760 --> 00:48:14,240
+ speech speech to text vision and everything that's what they do so let's see what unsloth unsloth is
+
+918
+00:48:14,240 --> 00:48:17,280
+ not a different training platform or an algorithm it's the same math so it's the same thing we learned
+
+919
+00:48:17,280 --> 00:48:20,720
+ right what happens in lora what happens in qlora what they do is they make it faster how do you make
+
+920
+00:48:20,720 --> 00:48:25,920
+ anything faster is that they write you know customer custom kernels so for attention for fffn for embed tokens
+
+921
+00:48:25,920 --> 00:48:29,520
+ for element they have written custom cuda kernels which is not open source they have used
+
+922
+00:48:29,520 --> 00:48:34,000
+ you know fusing operations smarter checkpointing automatedly mixed precision so based on the thing
+
+923
+00:48:34,000 --> 00:48:37,760
+ they you know choose precision based on that and optimize a lot of stuff and that's why i would
+
+924
+00:48:37,760 --> 00:48:41,360
+ say the other industry leader in this whatever so all the enterprises all whatever labs all whatever
+
+925
+00:48:41,360 --> 00:48:47,040
+ people anything everyone uses unsloth but it does not change model architecture it is not an algorithm
+
+926
+00:48:47,040 --> 00:48:50,880
+ it is not you know something new it is just a platform which does something faster how do they
+
+927
+00:48:50,880 --> 00:48:55,520
+ do it faster they write custom things for it it's the same difference between numpy and pytorch if you understand that
+
+928
+00:48:56,480 --> 00:49:00,560
+ cool nothing here gradient checkpointing is basically that okay you do not store
+
+929
+00:49:01,120 --> 00:49:04,400
+ uh after every every layer you store after you know leaving a layer or something like that
+
+930
+00:49:05,120 --> 00:49:08,640
+ why because these can be recomputed when needed we only store some basically our checkpoints in game
+
+931
+00:49:08,640 --> 00:49:12,720
+ like you do not save at every position you save after you reach to a certain point that's it why
+
+932
+00:49:12,720 --> 00:49:16,800
+ because it saves on training time it saves on vram because you know we for storing we need memory and if
+
+933
+00:49:16,800 --> 00:49:20,640
+ we are not storing again and again we are saving up on memory unsloth has developed their own
+
+934
+00:49:20,640 --> 00:49:24,960
+ gradient checkpointing approach which also makes it much more faster so if you see right if i go back to this
+
+935
+00:49:24,960 --> 00:49:28,720
+ notebook if you see here use gradient checkpointing and i have given it the value of unsloth i have
+
+936
+00:49:28,720 --> 00:49:32,000
+ said that unsloth choose the most optimized gradient checkpointing which unsloth provides
+
+937
+00:49:32,000 --> 00:49:36,240
+ while getting the left model right or while doing lora and that is what gradient checkpointing is
+
+938
+00:49:36,240 --> 00:49:42,000
+ so now tokenizing forward pass backward pass again the training loop stays the same nothing here
+
+939
+00:49:43,600 --> 00:49:47,520
+ okay let's talk about catastrophic forgetting something very you know very intuitive will
+
+940
+00:49:47,520 --> 00:49:51,920
+ won't take much time what happens when you only train on domain data so yeah before cpt the cat sat on the mat
+
+941
+00:49:51,920 --> 00:49:54,720
+ general english correct revenue increased by random garbage because it does not have any information
+
+942
+00:49:54,720 --> 00:49:58,720
+ about finance now we train the continue to retain the model on finance data after finding the
+
+943
+00:49:58,720 --> 00:50:02,720
+ model response response revenue increased by 12 percent year over year but when answered when
+
+944
+00:50:02,720 --> 00:50:06,240
+ asked the question about the cat sat on the and it answered balance sheet the model got overfit
+
+945
+00:50:06,240 --> 00:50:09,600
+ on the domain data since we only train the whole model on domain data and that is what catastrophic
+
+946
+00:50:09,600 --> 00:50:14,320
+ forgetting is that while learning a domain data we forgot what the all what things the model
+
+947
+00:50:14,320 --> 00:50:17,840
+ have already learned and that's what catastrophic forgetting is so why because gradients are greedy right
+
+948
+00:50:17,840 --> 00:50:21,280
+ they want to make sure the lowest goes down for the fine tuning and by learning domain data or you know
+
+949
+00:50:21,280 --> 00:50:24,320
+ overfitting on it they'll make sure that the domain or you know the lowest completely smoothens out
+
+950
+00:50:24,320 --> 00:50:28,400
+ but at the cost of forgetting other things and that is what happened the model choose to forget
+
+951
+00:50:28,400 --> 00:50:32,880
+ other things the optimal yeah that is what is catastrophic uh forgetting is so what are the
+
+952
+00:50:32,880 --> 00:50:36,800
+ solutions to it first one mix the data so you take 80 rather than training on 100 percent domain
+
+953
+00:50:36,800 --> 00:50:41,760
+ data we mix up like 60 40 20 30 sorry 80 20 90 10 so we do a mix that okay 80 percent of domain data 20
+
+954
+00:50:41,760 --> 00:50:46,800
+ percent of general data low learning rate means we weights will you know weights won't move too far
+
+955
+00:50:46,800 --> 00:50:50,480
+ away whatever learning rate lower itself so if you use lower a lot of you know big chunk of model is
+
+956
+00:50:50,480 --> 00:50:54,000
+ freezed out which means that these weights don't change and they'll stay the same they'll contain the
+
+957
+00:50:54,000 --> 00:50:58,160
+ pre-training information so that's a big win again short training you watch the loss goes down and
+
+958
+00:50:58,160 --> 00:51:01,440
+ if it platters you stop rather than going on training and training and training third is the learning
+
+959
+00:51:01,440 --> 00:51:11,680
+ rate again cool cool cool so yeah i think yeah so one smarter one last note would be that while doing
+
+960
+00:51:12,400 --> 00:51:16,320
+ while doing this continued pre-training what are the limits that cpt made the model smarter not helpful
+
+961
+00:51:16,320 --> 00:51:20,080
+ why because if you see what was the apple revenue in fiscal year the company revenue was 3 billion
+
+962
+00:51:20,080 --> 00:51:24,000
+ dollar for fiscal year september etc etc etc and it keeps on going it continued x it didn't answer the
+
+963
+00:51:24,000 --> 00:51:26,720
+ question right it is not answering the question it is just predicting next token next token it does not know
+
+964
+00:51:26,720 --> 00:51:30,480
+ when to stop or how to answer the question so this is the whole debate or you know difference
+
+965
+00:51:30,480 --> 00:51:34,320
+ between cpt and sft that cpt teaches the models to sound like a domain that now it is talking about
+
+966
+00:51:34,320 --> 00:51:37,680
+ and it's making sense about domain knowledge like the finance knowledge but it's not responding to
+
+967
+00:51:37,680 --> 00:51:41,760
+ question and answer correctly or stopping when it need to etc etc sft teaches us that how to respond or
+
+968
+00:51:41,760 --> 00:51:46,880
+ you know how to format your answer and all these things are done by sft so yeah what's next next is sft
+
+969
+00:51:47,440 --> 00:51:52,560
+ just doing a part that we have done and then we'll go through this notebook all good up here let's see
+
+970
+00:51:59,840 --> 00:52:09,040
+ hmm let me open chat and see if there are any questions chat difference between sft and cpt again done
+
+971
+00:52:09,680 --> 00:52:11,520
+ so the person who's asking yeah
+
+972
+00:52:20,000 --> 00:52:24,800
+ is sft always done after cft let's say i mean there can be different cases quick walk around again
+
+973
+00:52:24,800 --> 00:52:29,280
+ first step to last step yeah we'll do it in the notebook again so does 250k weight is capital of
+
+974
+00:52:29,280 --> 00:52:33,040
+ changing yeah it is capable of introducing this new domain knowledge into this base model without
+
+975
+00:52:33,040 --> 00:52:36,960
+ forgetting previous stuff how do you make these slides in jupiter notebook
+
+976
+00:52:39,120 --> 00:52:44,960
+ slide content i make by myself for collab i know what what sources there are right like where to download the
+
+977
+00:52:44,960 --> 00:52:49,360
+ model where you use the training algorithm for and then i just use the i to write it out but the
+
+978
+00:52:49,360 --> 00:52:53,440
+ slides are the time where it's you know time most time is spent for the slide set okay this this
+
+979
+00:52:53,440 --> 00:52:56,640
+ this then this this this this then analog is to think that okay what here what here what here
+
+980
+00:52:58,480 --> 00:53:04,720
+ yeah free collab is good enough with unsloth i i also trained 135 just for this with much you know
+
+981
+00:53:04,720 --> 00:53:08,160
+ so you have to do a lot of experimentation like increasing the ranks increasing the size of
+
+982
+00:53:08,160 --> 00:53:11,920
+ data we are using and all of all of these stuff you'll find everything in the collab notebook
+
+983
+00:53:14,320 --> 00:53:22,640
+ we had a rank matter we talked about it yeah if the model has already gone through sft it already
+
+984
+00:53:22,640 --> 00:53:26,960
+ knows how to answer correct can we just do cpt to add additional knowledge you should i mean yeah
+
+985
+00:53:26,960 --> 00:53:32,080
+ definitely one thing to try i won't answer this again the case here would be to try out rag to try out
+
+986
+00:53:32,080 --> 00:53:34,880
+ giving it a tool too if it can answer the certain knowledge and you know fill that knowledge gap
+
+987
+00:53:35,680 --> 00:53:39,440
+ and etc etc any questions before we dive into the collab notebook
+
+988
+00:53:43,120 --> 00:53:50,800
+ um fine tuning and reinforcement learning fine tuning which is reasoning and preference
+
+989
+00:53:54,000 --> 00:53:59,520
+ so from starting getting the data making the data in a good shape doing the whole pre-training then
+
+990
+00:53:59,520 --> 00:54:03,440
+ sft then instruction tuning then all in fine tuning that is the whole current state of how model are
+
+991
+00:54:03,440 --> 00:54:07,360
+ developed cool we'll start with the collab notebook
+
+992
+00:54:10,000 --> 00:54:12,400
+ you can use a lot of free data sources that are available i downloaded something
+
+993
+00:54:13,760 --> 00:54:19,040
+ sec 10k filings from hugging face which are the filings financial filings a lot of data is available
+
+994
+00:54:19,040 --> 00:54:23,120
+ of hugging faces search for the data you want if not available you can try to make your own but yeah
+
+995
+00:54:23,120 --> 00:54:29,440
+ first of all we install unsloth we install data set evaluate root score etc etc import torch nothing here
+
+996
+00:54:29,440 --> 00:54:33,360
+ okay so from unsloth we import fast language model this is something they have given same like hugging face so in
+
+997
+00:54:33,360 --> 00:54:38,560
+ hugging face we also have this language model module in unsloth they've optimized it using their own kernels we choose the base model
+
+998
+00:54:38,560 --> 00:54:42,400
+ we choose the max sequence length we want to answer in the seed then we load up the model and the tokenizer
+
+999
+00:54:43,040 --> 00:54:46,800
+ so fast again so we from pre-trained we give it the model name we give it the sequence and we load
+
+1000
+00:54:46,800 --> 00:54:51,280
+ it in 4-bit so we load a quantized version of it and then we set up it for inference so we give for
+
+1001
+00:54:51,280 --> 00:54:55,280
+ inference and give it the model name this downloads the model and then say that okay the model is loaded
+
+1002
+00:54:55,280 --> 00:54:58,480
+ and the final weights are 81 million why 81 million because we use the 4-bit quantization
+
+1003
+00:54:59,280 --> 00:55:03,280
+ this is to basically generate text that okay when asked you know you return your tokens and all of that
+
+1004
+00:55:03,280 --> 00:55:07,360
+ and then here we tested is that is this model good for financial information and not and these are the some prompts that we give it
+
+1005
+00:55:07,360 --> 00:55:11,040
+ that okay the company reported total revenue of it continued to 65 million dollar with a gross margin
+
+1006
+00:55:11,040 --> 00:55:15,120
+ of 18 percent no then you know rather than stopping here it continued not work revenues are much
+
+1007
+00:55:15,120 --> 00:55:18,560
+ higher than the combined sales for the last period so it does not know when to stop and when to not
+
+1008
+00:55:18,560 --> 00:55:23,200
+ it will learn when we do sft and you know four or five different examples like this then this is
+
+1009
+00:55:23,200 --> 00:55:27,440
+ something known as perplexity it will you know tell us how the model how if the model is surprised by the
+
+1010
+00:55:27,440 --> 00:55:31,040
+ token it outputs it will basically test that after doing cpt is the model less surprised or is the model
+
+1011
+00:55:31,040 --> 00:55:34,240
+ more surprised which is the metric we want right that before cpt is the model more surprised on
+
+1012
+00:55:34,240 --> 00:55:37,600
+ financial data but after cpt is the model more surprised we want it after cpt it is just surprised
+
+1013
+00:55:38,480 --> 00:55:42,160
+ so we do a quick perplexity score on this and we get you know 11.3 and whatever whatever is what we
+
+1014
+00:55:42,160 --> 00:55:49,200
+ get cool then we load the data set that okay from hugging face we download this plias sec data set
+
+1015
+00:55:49,200 --> 00:55:52,240
+ and the training speed we download if we you know search for this on hugging face
+
+1016
+00:55:55,360 --> 00:55:56,240
+ hugging face
+
+1017
+00:56:00,720 --> 00:56:05,360
+ so yeah this is the data set and it has you know train 373k rows we only use a few of it
+
+1018
+00:56:05,360 --> 00:56:09,360
+ it contains you know different text like this the text is like this you know business business overview
+
+1019
+00:56:09,360 --> 00:56:14,960
+ etc etc etc we won't spend time on it so yeah we downloaded we and then we only collect a subset of
+
+1020
+00:56:14,960 --> 00:56:20,960
+ it so we only connect 80 in total we only collect 100 examples 84 training and 24 validation and then we
+
+1021
+00:56:20,960 --> 00:56:24,400
+ download you definitely would or can try downloading more data and seeing for better results and better
+
+1022
+00:56:24,400 --> 00:56:28,400
+ you know complexity score now yeah this is just we are printing the data that okay this is what the
+
+1023
+00:56:28,400 --> 00:56:32,880
+ data looks like to annual report and get etc etc etc then we clean up the data set to remove these you
+
+1024
+00:56:32,880 --> 00:56:36,720
+ know random stuff from it and yeah this is just for cleaning that okay after cleaning it we remove some
+
+1025
+00:56:36,720 --> 00:56:41,520
+ percent of the data we make different chunks of this data set so you know split text into overlapping
+
+1026
+00:56:41,520 --> 00:56:44,720
+ chunks by overlap without it a sentence likely when you increase by 12 percent compared to prior
+
+1027
+00:56:44,720 --> 00:56:49,120
+ error might get split into 12 and compared so we want these overlapped slip split because you know for
+
+1028
+00:56:49,120 --> 00:56:54,160
+ continuously of the data nothing here we loaded the data set we made the data set into hugging face
+
+1029
+00:56:54,160 --> 00:56:58,080
+ format you know data set from direct text to train chunks so this data set is now containing only
+
+1030
+00:56:58,080 --> 00:57:01,920
+ a single column which is text and it has 6830 rows validation data is also containing only a single
+
+1031
+00:57:01,920 --> 00:57:07,840
+ column which is text you know has at 1200 rows now we compared we calculated the perplexity score
+
+1032
+00:57:07,840 --> 00:57:13,440
+ which is 19.1 before cpt now let's get into cpt we delete the current model we down mttd cuda so
+
+1033
+00:57:13,440 --> 00:57:16,720
+ basically empty out the gpu so there's nothing of the previous model then we reload the model for training
+
+1034
+00:57:16,720 --> 00:57:21,760
+ and the model is loaded this time yeah cool now key decisions rank we are choosing 32 rank because
+
+1035
+00:57:21,760 --> 00:57:25,280
+ we are teaching new knowledge and yeah based on how deeper or how long you want to train you can change
+
+1036
+00:57:25,280 --> 00:57:29,040
+ it up then the target modules all we want to change full attention so all the attention module we want
+
+1037
+00:57:29,040 --> 00:57:33,920
+ to change full ffm so all the ffm modules and then the cpt specific hrm tokens in my head we choose the
+
+1038
+00:57:33,920 --> 00:57:37,840
+ alpha which we talked about that okay they are mostly the same because we want the scaling to be same one
+
+1039
+00:57:37,840 --> 00:57:42,960
+ and then the gradient checkpointing we use is unslothed cool now it gives us that okay from this 150
+
+1040
+00:57:42,960 --> 00:57:47,200
+ million parameter model i'll only train 40 million based on this log technique and i'll keep the 110
+
+1041
+00:57:47,200 --> 00:57:52,240
+ million parameters frozen cool then yeah we are training it for two epochs we are training you know
+
+1042
+00:57:52,240 --> 00:57:58,000
+ sequences per gpu get gradient accumulation at learning rate embedding learning rate optimizer data
+
+1043
+00:57:58,000 --> 00:58:04,560
+ handling etc at evaluation after every 25 step we evaluate and after every 25 step we checkpoint etc and then we
+
+1044
+00:58:04,560 --> 00:58:09,040
+ start the training we are training on a t4 gpu which collab provides us so you know after every 25 step
+
+1045
+00:58:09,040 --> 00:58:13,680
+ we are evaluating it and calculating the uh training loss and validation loss and you can see from 2.76
+
+1046
+00:58:13,680 --> 00:58:19,680
+ it in how many minutes so in 15.5 minutes i only train it for 15 minutes on a very small set you know
+
+1047
+00:58:19,680 --> 00:58:24,800
+ so in 15 minutes from 2.76 it went down to 2.3 and after this that the final train loss of this as we
+
+1048
+00:58:24,800 --> 00:58:29,600
+ see you know come came down from 2.7 then we tried then getting new things that that total company revenue
+
+1049
+00:58:29,600 --> 00:58:33,280
+ 15 etc etc we gave it the same problem to give it the first time and then the final thing is we
+
+1050
+00:58:33,280 --> 00:58:37,520
+ compared the perplexity score earlier it was 19.1 on the same chunks when it is done after cpt it is
+
+1051
+00:58:37,520 --> 00:58:41,280
+ 13.2 so even with a small training the model is now less surprised by seeing financial texts or
+
+1052
+00:58:41,280 --> 00:58:46,160
+ financial tokens and there's a 31 percent improvement here i've given some forgetting examples that is the
+
+1053
+00:58:46,160 --> 00:58:50,000
+ model forgetting the current this model did not forget this much because you only train it for very
+
+1054
+00:58:50,000 --> 00:58:54,320
+ small time a very small part of it and that's why this part six is something which you know you have
+
+1055
+00:58:54,320 --> 00:58:58,320
+ to do that we mixed 80 and 20 data this is only you know viable when you train it for longer time
+
+1056
+00:58:58,320 --> 00:59:02,400
+ like 40 50 one hour you guys can definitely try this out after that and that's how it will happen
+
+1057
+00:59:03,680 --> 00:59:07,680
+ and this is basically that we are teasing sft that how do we want it we want to answer it in a
+
+1058
+00:59:07,680 --> 00:59:11,040
+ particular format and we'll see how that we teach it after sft and this is how we save the model so
+
+1059
+00:59:11,040 --> 00:59:15,520
+ we give it a path which we want to say about we save the model and the tokenizer and that's how we save
+
+1060
+00:59:15,520 --> 00:59:19,680
+ it just a quick walk through if now i'll open up chat and we'll go through with anything if needed
+
+1061
+00:59:20,400 --> 00:59:26,320
+ can't rerun it because it will again take 15 minutes to just attain and we can't just sit right there
+
+1062
+00:59:28,320 --> 00:59:44,720
+ we want to update every attention parameter right which is query keys values and the output so this is how we give it that okay these are the four matrices for attention
+
+1063
+00:59:44,720 --> 00:59:49,040
+ i want to update right so in a model what isn't really there in a transformer right there's an attention
+
+1064
+00:59:49,040 --> 00:59:53,440
+ module and ffn module and these are on top of each other we want to update every attention parameter
+
+1065
+00:59:53,440 --> 00:59:57,600
+ right which is query keys values and the output so this is how we give it that okay these are the four
+
+1066
+00:59:57,600 --> 01:00:02,080
+ matrices for attention i want to update in ffn we have up down a projection so we project neurons up and then
+
+1067
+01:00:02,080 --> 01:00:06,240
+ project neuron down so and there's a gate so we want all these three to update for every ffn module
+
+1068
+01:00:06,240 --> 01:00:10,320
+ and as we talked about cpt that continued pretending we also are introducing new tokens and it might
+
+1069
+01:00:10,320 --> 01:00:14,160
+ need to you know map these new token id to new vectors and new vectors to new token id and that's why we're also giving
+
+1070
+01:00:14,160 --> 01:00:19,840
+ these two matrices to update while doing lora do we get it now should be clear
+
+1071
+01:00:22,320 --> 01:00:22,880
+ chat is open
+
+1072
+01:00:26,560 --> 01:00:26,800
+ yeah
+
+1073
+01:00:30,400 --> 01:00:32,960
+ data format again if we go here
+
+1074
+01:00:35,840 --> 01:00:37,760
+ p le is less sec
+
+1075
+01:00:39,040 --> 01:00:43,600
+ so you can see the data format it is a file name it is file is id er and you know cik which i don't
+
+1076
+01:00:43,600 --> 01:00:47,200
+ know what is a text which is the main id which is the main data here then the total word count and
+
+1077
+01:00:47,200 --> 01:00:51,200
+ the total character count what i clean here is that i only need text so i remove all the other columns
+
+1078
+01:00:51,200 --> 01:00:54,320
+ and from the text i remove that these special characters right i do not want the model to
+
+1079
+01:00:54,320 --> 01:00:58,800
+ pay attention to these so i remove these things these things and that is what data cleaning is
+
+1080
+01:01:00,480 --> 01:01:03,760
+ how can we practice like a lot of code you share as a beginner how can we learn to
+
+1081
+01:01:03,760 --> 01:01:08,000
+ to be honest you really don't need to like type code to learn it right you should understand you know
+
+1082
+01:01:08,000 --> 01:01:12,000
+ what hyper parameters i'm setting how am i setting it what module is this and what module should should
+
+1083
+01:01:12,000 --> 01:01:15,360
+ what module i have called these are the high level things you should know it's yeah coding has changed
+
+1084
+01:01:15,360 --> 01:01:19,840
+ a lot and that's how i would if i am in your place that's how i would you know go through it
+
+1085
+01:01:19,840 --> 01:01:23,440
+ let's say i have given this i would understand it okay what is fast language model it is something
+
+1086
+01:01:23,440 --> 01:01:26,560
+ which unslow provides which is a module to load up these models in there there's a getpeft
+
+1087
+01:01:26,560 --> 01:01:29,600
+ model what this does is it takes my model which i want to fine-tune or which i want to you know
+
+1088
+01:01:29,600 --> 01:01:32,880
+ find which i want to fine-tune and it asks me for certain things what model do you want to
+
+1089
+01:01:32,880 --> 01:01:36,000
+ fine-tune what is the rank you want the fine-tuning to be what are the modules you want to be fine-tuned
+
+1090
+01:01:36,000 --> 01:01:39,360
+ what is the alpha you want to set you know all these hyper parameters and for everything these
+
+1091
+01:01:39,360 --> 01:01:51,440
+ are the high level things if you are able to again how can we know we should take what you
+
+1092
+01:01:51,440 --> 01:01:55,200
+ have done is enough so after this doing if you are able to explain that okay if i train a model on
+
+1093
+01:01:55,200 --> 01:01:58,800
+ you know eight low eight rank or 16 rank or 32 rank what will your differences where will the
+
+1094
+01:01:58,800 --> 01:02:02,400
+ differences reflect where will i be able to see it if i change the data what would happen right all these
+
+1095
+01:02:02,400 --> 01:02:08,000
+ different key decisions what would happen if i you know uh remove these embed and element tokens while
+
+1096
+01:02:08,000 --> 01:02:11,200
+ in cpt what would happen how will you know this if i just write a line here will you know this no
+
+1097
+01:02:11,200 --> 01:02:14,320
+ you will do you'll better notice if you just remove them down and train again you'll see
+
+1098
+01:02:14,320 --> 01:02:23,120
+ the differences and all of these things yeah no questions and such doing a poll and then we'll just
+
+1099
+01:02:23,120 --> 01:02:30,080
+ skim through the slides again once cool i should happy to go to the slides again and skim through it no
+
+1100
+01:02:30,080 --> 01:02:48,880
+ yeah so if you want to show right you can show something you find so you can show them uh on
+
+1101
+01:02:48,880 --> 01:02:51,840
+ your hugging face account you can you know after training or after finding you can push your model
+
+1102
+01:02:51,840 --> 01:02:54,320
+ to hugging face same like you can push your code to github so you can push these stuff out talking
+
+1103
+01:02:54,320 --> 01:02:58,080
+ face you can join in discussions or fine tuning from there even you i have seen people from hugging face
+
+1104
+01:02:58,080 --> 01:03:01,760
+ discussions getting a job so they uh long list of discussions a long list of pushing different
+
+1105
+01:03:01,760 --> 01:03:04,800
+ models telling that okay this model is you know trained on this this is trained on different
+
+1106
+01:03:04,800 --> 01:03:08,640
+ hyperparameter this is what i saw this is what i saw this is what i saw getting onto these different
+
+1107
+01:03:08,640 --> 01:03:10,880
+ discussions she's starting your own discussion and all of these different things helps
+
+1108
+01:03:12,080 --> 01:03:15,920
+ cool let's go back to these slides and just skim through them
+
+1109
+01:03:17,360 --> 01:03:21,200
+ so what is fine tuning we have a pre-trained model now we want to change some of it some
+
+1110
+01:03:21,200 --> 01:03:25,360
+ behavior of it and rather than starting from scratch we have a base model which we can start up on
+
+1111
+01:03:26,160 --> 01:03:29,040
+ the analogy here is would be after your school after your university you are a pre-trained model but
+
+1112
+01:03:29,040 --> 01:03:32,880
+ when you get a job you get you know better in a specific domain even if it hurts other skills a bit
+
+1113
+01:03:32,880 --> 01:03:35,760
+ it's okay because you're getting better at a single domain and that is what fine tuning is
+
+1114
+01:03:35,760 --> 01:03:39,360
+ why fine tuning again this is done four different types of four highly high level ways of fine
+
+1115
+01:03:39,360 --> 01:03:43,600
+ tuning is continued pre-training supervised fine tuning rlf and rlvr depends you know cpd is doing the same
+
+1116
+01:03:43,600 --> 01:03:47,360
+ pre-training adding in domain knowledge sft is giving it or making it follow an instruction like
+
+1117
+01:03:47,360 --> 01:03:52,000
+ you know question answering qa pairs assistant user pair rlf dpo is more like preference that okay
+
+1118
+01:03:52,000 --> 01:03:56,160
+ as a human do i like this answer a do i like the answer your answer b the way the model has written
+
+1119
+01:03:56,160 --> 01:03:59,120
+ it and that is what preference fine tuning is and if you want the model to reason and all these things
+
+1120
+01:03:59,840 --> 01:04:05,200
+ keep a reason about math reason about code logic that is rlvr what is actually happening inside we
+
+1121
+01:04:05,200 --> 01:04:08,800
+ have a tension block vfn block and there are some weight matrices which contains all the parameters
+
+1122
+01:04:08,800 --> 01:04:12,080
+ ultimately we want to change those weights and that is what fine tuning is the memory is
+
+1123
+01:04:12,080 --> 01:04:16,400
+ again it's the four problems we face with fine tuning is you know memory is consumed is very big
+
+1124
+01:04:16,400 --> 01:04:19,680
+ overfitting can happen again with five examples and our eight billion parameter it will just learn those
+
+1125
+01:04:19,680 --> 01:04:23,280
+ five to get the lowest completely down catastrophic forgetting is something that okay i learned a domain
+
+1126
+01:04:23,280 --> 01:04:26,560
+ completely but at the cost of learning this domain i forgot the other general knowledge i had
+
+1127
+01:04:27,680 --> 01:04:31,200
+ then we came to low-rank adaptation what is it that they found out even if we do full
+
+1128
+01:04:31,200 --> 01:04:34,880
+ fine tuning and even if we do LoRa the end goal is the same but this is LoRa approach is much better
+
+1129
+01:04:34,880 --> 01:04:40,480
+ because we are able to get a lot of time saving memory saving and better and not forget you know
+
+1130
+01:04:40,480 --> 01:04:43,600
+ not face catastrophe forgetting and all these different things but the idea is that the way
+
+1131
+01:04:43,600 --> 01:04:47,680
+ change that happens during a fine tuning has very low intrinsic dimensionality has very low ranks has
+
+1132
+01:04:47,680 --> 01:04:51,200
+ very low you know independent features that get changed so why not just update a few independent
+
+1133
+01:04:51,200 --> 01:04:56,480
+ feature rather than updating everything and that's what uh and that's what low-rank adaptation is so
+
+1134
+01:04:57,200 --> 01:05:00,960
+ in a picture you have millions of pixels but when you apply a filter you have five sliders right
+
+1135
+01:05:00,960 --> 01:05:05,200
+ like warmthness coolness graininess etc and by only changing these five different sliders you make
+
+1136
+01:05:05,200 --> 01:05:09,120
+ completely new completely new looking image and that's what in a big model you can do you can choose you know 16,
+
+1137
+01:05:09,120 --> 01:05:12,400
+ 5, 32 different independent features independent directions that we want the model to change
+
+1138
+01:05:13,680 --> 01:05:17,760
+ then we saw this whole matter some of the voices for reason and we make a and b you know ax bx and
+
+1139
+01:05:17,760 --> 01:05:24,160
+ finally come back and merge them together cool cool cool nothing here and the hyper parameters for
+
+1140
+01:05:24,160 --> 01:05:28,240
+ low-rank adaptation or LoRa is that okay we have rank we have alpha target modules and dropout what is rank
+
+1141
+01:05:28,240 --> 01:05:31,280
+ rank is the you know independent features or the bottleneck you know that you want to
+
+1142
+01:05:32,000 --> 01:05:35,200
+ basically train your model on alpha is the scaling factor if you want to scale it you just you know
+
+1143
+01:05:35,200 --> 01:05:38,560
+ basically it is set as same as alpha as same as rank but if you want scaling you can you know
+
+1144
+01:05:38,560 --> 01:05:42,160
+ try playing with it target modules are the which matrices we want the LoRa adapters to change
+
+1145
+01:05:42,160 --> 01:05:46,160
+ which are you know in attention we have q projection q key well query key value and output
+
+1146
+01:05:46,160 --> 01:05:49,760
+ in ffm we have a projection non-projection gate projection and for cpt we have to do two
+
+1147
+01:05:49,760 --> 01:05:53,520
+ extra things which are embed tokens and element why because these while learning a new domain
+
+1148
+01:05:53,520 --> 01:05:57,040
+ knowledge we have some new tokens which we want our you know model to or our tokenizer to
+
+1149
+01:05:57,760 --> 01:06:03,760
+ uh know beforehand which are a bit diluted dps about different different new tokens for the domain and we want them to have a specific token id rather than just using something from its own previous token
+
+1150
+01:06:03,760 --> 01:06:09,040
+ tokenization and that's why while doing cpt and teaching it a new domain knowledge we might need
+
+1151
+01:06:09,600 --> 01:06:13,360
+ we need to update these two matrices as well along with the attention and ffm matrices
+
+1152
+01:06:13,360 --> 01:06:16,960
+ then we talked about uh q lowerizers that you know you use the quantist base model rather than
+
+1153
+01:06:16,960 --> 01:06:21,680
+ the full base model and basic quantization is we know fp32 is the full precision what happens in our
+
+1154
+01:06:21,680 --> 01:06:28,720
+ computers every uh 16 bytes which is four bits for every uh integer etc now we then we talked about
+
+1155
+01:06:28,720 --> 01:06:32,480
+ unslow that what it is why it is they are basically the same thing the same thing the same algorithm
+
+1156
+01:06:32,480 --> 01:06:36,800
+ but they have you know written their customized algorithms customized customized kernels customized
+
+1157
+01:06:36,800 --> 01:06:41,440
+ operations smarter gradient checkpointing and that makes them much faster so it's like numpy versus
+
+1158
+01:06:41,440 --> 01:06:45,520
+ pytorch and it is very obvious that why pytorch is much faster in matrix multiplication than numpy
+
+1159
+01:06:46,560 --> 01:06:50,160
+ then we you know so what gradient checkpointing is that rather than storing at every stage every layer
+
+1160
+01:06:50,160 --> 01:06:54,560
+ you know this takes up so much memory so much space why we do checkpointing same like games we
+
+1161
+01:06:54,560 --> 01:06:57,920
+ do not save after every step we save after we reach a certain point and that's what unslow has developed
+
+1162
+01:06:57,920 --> 01:07:02,320
+ their own gradient checkpointing method which is very very well optimized for their use case and in the code we saw as well that we are
+
+1163
+01:07:02,320 --> 01:07:07,760
+ using the unslow gradient checkpointing method this stays the same okay okay then we talked about
+
+1164
+01:07:07,760 --> 01:07:12,080
+ catastrophic forgetting which is that while learning domain data we might forget some or when we
+
+1165
+01:07:12,080 --> 01:07:15,520
+ completely forget the pre-knowledge or the general knowledge that's what catastrophic forgetting is
+
+1166
+01:07:15,520 --> 01:07:19,600
+ then we discuss the solutions that first is mixing the data using lower learning rate and we know when
+
+1167
+01:07:19,600 --> 01:07:23,520
+ while learning lower we discuss that okay a big chunk 70 80 90 percent the model is frozen the weights are
+
+1168
+01:07:23,520 --> 01:07:26,720
+ frozen so those weights never change and they make sure that you know these the pre-trained
+
+1169
+01:07:26,720 --> 01:07:31,600
+ knowledge stays safe and that's something which helps in catastrophic forgetting and then we saw the
+
+1170
+01:07:31,600 --> 01:07:36,000
+ whole training run and then we saw that okay before training and after training we have a matrix
+
+1171
+01:07:36,000 --> 01:07:39,520
+ which is known as complexity or perplexity score which you know is a matrix of how surprised the
+
+1172
+01:07:39,520 --> 01:07:44,000
+ model is by the token it outputted and before doing cpt on financial task it was 20 after doing cpt for 15
+
+1173
+01:07:44,000 --> 01:07:48,160
+ minutes the score became 13 so modeling that's surprised now by the financial data which shows that okay
+
+1174
+01:07:48,160 --> 01:07:52,640
+ after doing the cpt it has some knowledge about you know financial data then we discuss the difference
+
+1175
+01:07:52,640 --> 01:07:56,720
+ between cpt and sft is the model is the model now knows you know what to answer for this question like
+
+1176
+01:07:56,720 --> 01:08:01,600
+ what apple what was able revenue in financial year 2023 it knows you know what kind of token should
+
+1177
+01:08:01,600 --> 01:08:04,800
+ i output but it does not know how to answer the question correctly how to stop when to stop etc and
+
+1178
+01:08:04,800 --> 01:08:08,640
+ those are the things we teach it by sft so cpt is like to teach it a new domain sft is like to make
+
+1179
+01:08:08,640 --> 01:08:11,840
+ sure that okay now you know the domain let's talk about how you answer so it's like you know how you
+
+1180
+01:08:11,840 --> 01:08:15,280
+ prepare how you learn most of lots of things then you know do some time for interview preparation
+
+1181
+01:08:15,280 --> 01:08:18,480
+ okay how should i answer how should i format how should i present my answer and that is the good
+
+1182
+01:08:18,480 --> 01:08:22,160
+ difference between cpt cpt is your whole learning phase sft you know interview prep
+
+1183
+01:08:23,040 --> 01:08:27,120
+ cool cool cool yeah so this in terms we learned about fine tuning we learned about parameter efficient
+
+1184
+01:08:27,120 --> 01:08:31,360
+ fine tuning in which comes lower q lower and then we did cpt catastrophic forgetting and so yeah
+
+1185
+01:08:32,000 --> 01:08:38,960
+ in uh summary this is what we have done and a whole recap of it that's doing a relaunch of the poll to
+
+1186
+01:08:38,960 --> 01:08:50,480
+ see if we are good 90 percent is great let me open up chat
+
+1187
+01:08:56,160 --> 01:09:01,040
+ yeah you need to experiment a hell lot with this i i remember i in my hugging face account i pushed i
+
+1188
+01:09:01,040 --> 01:09:05,360
+ don't know how many different models if i go back failed experiments it didn't learn didn't perform
+
+1189
+01:09:05,360 --> 01:09:20,000
+ better oh how do i show you see i have so many different models under my name these are all
+
+1190
+01:09:20,000 --> 01:09:22,560
+ failed experiment and finally that something worked and you know different things different
+
+1191
+01:09:23,440 --> 01:09:33,440
+ different things i did so experimentation is one thing for sure
+
+1192
+01:09:35,920 --> 01:09:40,160
+ new knowledge and why do we yes finance is still english right but abita do you want the model to
+
+1193
+01:09:40,160 --> 01:09:44,480
+ take abita as you know three four or five six different tokens like you take a different token
+
+1194
+01:09:44,480 --> 01:09:48,000
+ bit different tokens different tokens no because in financial terms abita itself means something
+
+1195
+01:09:48,560 --> 01:09:58,640
+ so it's better to teach a bit as a single token website for practice for machine learning we have
+
+1196
+01:09:58,640 --> 01:10:06,160
+ dpml.com but a lot how to push it seemed like it how to push to hugging face
+
+1197
+01:10:11,520 --> 01:10:15,840
+ you download the hugging face up login and then yeah either you can do it via code so you have a folder in
+
+1198
+01:10:15,840 --> 01:10:19,520
+ which you store so create repo from this whatever name you want and then you want that okay upload this
+
+1199
+01:10:19,520 --> 01:10:26,160
+ folder to this repo id and that's it there are two three different ways to push if you can also
+
+1200
+01:10:26,160 --> 01:10:30,640
+ push a data set you can also push a space and in git you can also via git you can also like git clone
+
+1201
+01:10:30,640 --> 01:10:37,680
+ something from hugging face commit and push as well any other question oh
+
+1202
+01:10:41,840 --> 01:10:54,880
+ i'll check out this sure cool no other question we'll call this class then cool cool cool okay this was
+
+1203
+01:10:54,880 --> 01:10:58,320
+ the class we've already talked about what to do after this class but yeah then we'll continue all
+
+1204
+01:10:58,320 --> 01:11:02,560
+ the different topics which are sft and you know then preference fine tuning and then etc etc cool with
+
+1205
+01:11:02,560 --> 01:11:09,840
+ this we'll see you next week with yeah another collab notebook and some slides cool cool cool 100 plus i guess
+
+1206
+01:11:09,840 --> 01:11:16,800
+ yeah cool cool cool cool bye guys see you next week have a good night
+

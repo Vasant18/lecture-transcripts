@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fine-Tuning LLMs — Part 2: Supervised Fine-Tuning (SFT) — Knowledge Base</title>
+<meta name="description" content="Supervised Fine-Tuning (SFT) in depth: dataset formats, chat templates, loss masking, LoRA/PEFT, HuggingFace SFTTrainer, training mechanics, and the full fine-tuning pipeline from base model to deployed adapter." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 13 &middot; Fine-Tuning Part 2</div>
+  <h1>Fine-Tuning LLMs &mdash; Part 2: Supervised Fine-Tuning (SFT)</h1>
+  <p class="sub">SFT in depth: dataset curation &amp; chat templates &rarr; loss masking on response tokens &rarr; LoRA/PEFT training &rarr; evaluation &rarr; adapter deployment. HuggingFace SFTTrainer walkthrough with annotated code. Builds on <a href="Fine-Tuning-Part-1-Knowledge-Base.html">Fine-Tuning Part 1</a>.</p>
+  <div class="badges">
+    <span class="badge">Topic: Supervised Fine-Tuning (SFT)</span>
+    <span class="badge">Stack: Python · HuggingFace transformers · trl · peft</span>
+    <span class="badge">Prereq: Fine-Tuning Part 1 · Transformers I &amp; II</span>
+    <span class="badge">Date: 11 Apr 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+    <span class="badge">Note: Code is illustrative — not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Orientation</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Content</h2>
+  <a href="#recap">Recap: Fine-Tuning Taxonomy</a>
+  <a href="#what-is-sft">What is SFT?</a>
+  <a href="#sft-dataset">The SFT Dataset</a>
+  <a href="#finetuning-t2t-transformer">Fine-Tuning a T2T Transformer</a>
+  <a href="#training-mechanics">Training Mechanics</a>
+  <a href="#after-sft">After SFT</a>
+
+  <h2>Reasoning Tools</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+
+  <h2>Practice</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+
+  <h2>Reference</h2>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>Supervised Fine-Tuning (SFT)</strong> — the step that transforms a raw language model from a mindless autocompleter into a useful assistant that follows instructions, stays on topic, and stops when it has answered. It is Part 2 of the Fine-Tuning series; <a href="Fine-Tuning-Part-1-Knowledge-Base.html">Part 1</a> introduced the four-level fine-tuning taxonomy (Continual Pre-Training → SFT → RLHF/DPO → RLVR) and LoRA. Here we go deep on SFT: what it is, why loss masking is its most critical idea, how chat templates structure the data, and how to run a full SFT loop with HuggingFace <code>trl.SFTTrainer</code> and <code>peft</code> LoRA adapters.</p>
+  <div class="callout warn">
+    <strong>Note:</strong> All Python code blocks in this document are <em>illustrative</em> and have not been executed or runtime-verified. They follow standard HuggingFace / trl / peft API conventions and are correct by inspection, but always consult the latest library docs before running.
+  </div>
+  <h3>Five key ideas in five sentences</h3>
+  <ol>
+    <li>A <strong>base model</strong> is only a next-token predictor — it keeps generating until it hits the token limit. SFT gives it a "stop" signal (the EOS token) and teaches it to follow a question-answer format.</li>
+    <li>SFT trains on <strong>instruction/response pairs</strong>, not raw text. The model learns: "given a prompt, produce a concise answer, then stop."</li>
+    <li>The most important SFT concept is <strong>loss masking</strong>: cross-entropy loss is computed <em>only</em> over response tokens; prompt tokens get label <code>-100</code> (ignored by PyTorch). This forces the model to learn how to answer, not how to write prompts.</li>
+    <li>SFT works with <strong>surprisingly few examples</strong> (thousands, not trillions) because capabilities were already learned in pre-training. SFT just aligns the format (the LIMA "Superficial Alignment Hypothesis").</li>
+    <li>In practice, SFT is almost always done with <strong>LoRA/PEFT</strong> — only 4–5 % of parameters are updated, making it GPU-affordable. After training the adapter is merged back into the base model.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After studying this knowledge base you will be able to:</p>
+  <ul>
+    <li>Explain what SFT does and why it is needed after pre-training.</li>
+    <li>Describe the Alpaca and chat-template dataset formats and convert a raw QA dataset into either.</li>
+    <li>Explain <strong>loss masking</strong>: what <code>-100</code> labels mean in PyTorch, why we only supervise response tokens, and what goes wrong if you forget.</li>
+    <li>Explain the EOS token's dual role: stopping generation and acting as a boundary for sequence packing.</li>
+    <li>Describe <strong>sequence packing</strong> with block-diagonal attention masking and why it improves GPU utilisation.</li>
+    <li>Walk through a complete SFT loop using <code>trl.SFTTrainer</code> + <code>peft.LoraConfig</code>.</li>
+    <li>Explain why SFT alone is not enough for full alignment and where RLHF/DPO comes next.</li>
+    <li>Identify the four most common SFT failure modes (loss on prompts, template mismatch, tiny data, catastrophic forgetting) and how to fix each.</li>
+    <li>Generate a synthetic SFT dataset from raw domain text using an LLM.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Required</h4>
+      <ul>
+        <li><a href="Fine-Tuning-Part-1-Knowledge-Base.html">Fine-Tuning Part 1</a> — CPT, SFT, RLHF, RLVR taxonomy; LoRA rank-decomposition, target modules, embed_tokens vs attention/FFN.</li>
+        <li><a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a> — the forward / loss / backward / optimizer step loop; cross-entropy loss; gradient checkpointing.</li>
+        <li><a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a> &amp; <a href="Transformers-Part-2-Knowledge-Base.html">Part 2</a> — attention, causal masking, tokenisation.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but not required</h4>
+      <ul>
+        <li>Basic HuggingFace <code>transformers</code> API: <code>AutoModelForCausalLM</code>, <code>AutoTokenizer</code>, <code>Trainer</code>.</li>
+        <li>Python dataclasses and context managers.</li>
+        <li>JSONL file format.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>Every frontier chat model (ChatGPT, Claude, Gemini) is the result of a <strong>four-stage post-training pipeline</strong> applied on top of a raw base model. SFT is Stage 2:</p>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Pre-training<br/>(raw text, trillions of tokens)"] --> B["Continual Pre-Training<br/>(CPT — domain text)"]
+  B --> C["Supervised Fine-Tuning<br/>(SFT — Q&amp;A pairs)"]
+  C --> D["RLHF / DPO<br/>(human preferences)"]
+  D --> E["RLVR<br/>(reasoning / verifiable rewards)"]
+  E --> F["Deployed Chat Model<br/>(ChatGPT, Claude, Gemini…)"]
+  style C fill:#b9bdc2,color:#141517,stroke:#3a3c40
+    </div>
+    <figcaption>The five-step post-training pipeline. SFT (highlighted) is where the base model graduates from autocompleter to assistant. RLHF teaches preference alignment; RLVR teaches verifiable reasoning.</figcaption>
+  </figure>
+  <p>Before SFT a base model given "What is EBITDA?" will keep generating text until it hits the maximum token limit — it has no concept of "I've finished answering." After SFT the same model outputs a concise, accurate answer followed by an EOS token, then stops. That is the entire job of SFT.</p>
+  <div class="callout analogy">
+    <strong>Analogy — The Intern Who Never Stops Talking:</strong> A brand-new intern knows a lot (they passed interviews, read textbooks). But if you ask "what time does the meeting start?" they might launch into a 10-minute monologue about meeting culture. SFT is the on-boarding process that teaches them: "When asked a yes/no question, say yes or no and wait." The knowledge was already there — SFT just teaches the <em>format</em>.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>Concepts build on each other in this order:</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  T1["Transformer<br/>(next-token predictor)"] --> PT["Pre-training<br/>(raw text)"]
+  PT --> BASE["Base Model"]
+  BASE --> CPT["Continual Pre-Training<br/>(CPT — optional)"]
+  CPT --> SFT_DATA["SFT Dataset<br/>(instruction / response pairs)"]
+  BASE --> SFT_DATA
+  SFT_DATA --> TMPL["Chat Template<br/>(tokenizer.apply_chat_template)"]
+  TMPL --> MASK["Loss Masking<br/>(labels = -100 for prompts)"]
+  MASK --> LORA["LoRA / PEFT<br/>(efficient adaptation)"]
+  LORA --> TRAIN["SFT Training Loop<br/>(trl.SFTTrainer)"]
+  TRAIN --> EVAL["Evaluation<br/>(held-out set + qualitative)"]
+  EVAL --> MERGE["Merge Adapter<br/>(model.merge_and_unload)"]
+  MERGE --> RLHF["RLHF / DPO<br/>(next stage)"]
+    </div>
+    <figcaption>Concept dependency graph for SFT. Read top-to-bottom: each node depends on the ones above it.</figcaption>
+  </figure>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="recap">
+  <h2>Recap: Fine-Tuning Taxonomy</h2>
+  <p>From <a href="Fine-Tuning-Part-1-Knowledge-Base.html">Fine-Tuning Part 1</a>, the four post-training strategies are:</p>
+  <table>
+    <thead><tr><th>Stage</th><th>What it trains on</th><th>What it teaches</th><th>Loss computed over</th></tr></thead>
+    <tbody>
+      <tr><td><strong>CPT</strong> (Continual Pre-Training)</td><td>Raw domain text (paragraphs)</td><td>New domain knowledge</td><td>All tokens</td></tr>
+      <tr><td><strong>SFT</strong> (Supervised Fine-Tuning)</td><td>Instruction/response pairs</td><td>Assistant format; when to stop</td><td>Response tokens only</td></tr>
+      <tr><td><strong>RLHF / DPO</strong></td><td>Preference data (chosen vs rejected)</td><td>Human-preferred style and safety</td><td>Policy gradient / contrastive</td></tr>
+      <tr><td><strong>RLVR</strong></td><td>Verifiable tasks (math, code)</td><td>Step-by-step reasoning</td><td>Reward signal</td></tr>
+    </tbody>
+  </table>
+  <p>Today: <strong>SFT</strong>. The goal is to take the autocompleter output by pre-training (or CPT) and make it behave like a helpful assistant. Everything else in this document is explaining how.</p>
+  <h3>LoRA recap (one paragraph)</h3>
+  <p>LoRA (Low-Rank Adaptation) from Part 1 is the efficient training technique used in almost every SFT run. Instead of updating all weights W, we learn two small matrices A and B (where rank r ≪ d) such that ΔW = A·B. This means only ~4–5 % of parameters are trained, the base model is frozen, and the adapter can be merged back later with <code>model.merge_and_unload()</code>. For SFT specifically we target the attention and FFN layers but <em>not</em> <code>embed_tokens</code> or <code>lm_head</code> — because we are not teaching new vocabulary, just new behaviour.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="what-is-sft">
+  <h2>What is Supervised Fine-Tuning (SFT)?</h2>
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>SFT is <strong>continued training of a pre-trained model on a labeled dataset of (input → desired output) pairs</strong>. The "supervised" comes from classic supervised machine learning: you show the model the correct answer and ask it to reproduce it. In NLP the input is an instruction or question, the output is the correct response.</p>
+    <p>The objective is the same as pre-training — minimise cross-entropy / next-token prediction loss — but the data has a very specific structure (instruction + response) and the loss is only computed on the response half.</p>
+  </article>
+
+  <h3>The Core Problem SFT Solves</h3>
+  <p>A base model fresh from pre-training behaves like this:</p>
+  <pre class="art">
+User: What is EBITDA?
+
+Base model output:
+EBITDA is a measure of company operating performance.
+EBITDA stands for Earnings Before Interest, Tax, Depreciation,
+and Amortization. EBITDA is used by analysts to compare...
+[continues generating for 2000 more tokens until hitting token limit]
+  </pre>
+  <p>After SFT on QA pairs:</p>
+  <pre class="art">
+User: What is EBITDA?
+
+SFT model output:
+EBITDA stands for Earnings Before Interest, Taxes, Depreciation,
+and Amortization. It measures a company's operating profitability
+by excluding non-operating expenses. Investors use it to compare
+companies across different tax and capital structures. [EOS]
+  </pre>
+  <div class="callout analogy">
+    <strong>Analogy — Teaching by Worked Examples:</strong> SFT is like giving a student a textbook with the problems AND the model answers printed in the back. The student reads: "Question: What is EBITDA? Answer: EBITDA stands for…" hundreds of times. They are not learning new facts — they are learning the format: one question, one answer, stop.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy — The Exam Paper:</strong> A teacher hands you a question paper. The teacher grades you on your answer, not on whether you can reproduce the question. SFT follows the same logic: the model is only graded (loss computed) on the response it generates, not on echoing back the instruction.
+  </div>
+
+  <h3>SFT vs Continual Pre-Training (CPT)</h3>
+  <table>
+    <thead><tr><th>Dimension</th><th>CPT</th><th>SFT</th></tr></thead>
+    <tbody>
+      <tr><td>Dataset format</td><td>Raw text paragraphs</td><td>Instruction / response pairs</td></tr>
+      <tr><td>What is learned</td><td>Domain knowledge</td><td>Behaviour / format / "assistant mode"</td></tr>
+      <tr><td>Loss computed on</td><td>Every token</td><td>Response tokens only</td></tr>
+      <tr><td>Tokens needed</td><td>Billions (domain corpus)</td><td>Thousands to millions (a few thousand pairs often enough)</td></tr>
+      <tr><td>Trains embed_tokens / lm_head?</td><td>Yes — new vocabulary may be needed</td><td>No — no new tokens, just behaviour</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The Superficial Alignment Hypothesis</h3>
+  <p>A 2023 paper from Meta called <strong>LIMA</strong> (Less Is More for Alignment) articulated what practitioners already suspected: a model's capabilities and knowledge are almost entirely acquired during pre-training. SFT does not teach the model anything new — it aligns the output format to what we want. This is why:</p>
+  <ul>
+    <li>1,000–10,000 high-quality SFT examples are often enough (vs trillions of pre-training tokens).</li>
+    <li>Quality matters far more than quantity in the SFT dataset.</li>
+    <li>A bad SFT dataset does not make a smarter model, it makes a badly-formatted model.</li>
+  </ul>
+  <div class="callout">
+    <strong>Superficial Alignment Hypothesis (LIMA, 2023):</strong> "A model's knowledge and capabilities are almost entirely learned during pretraining, while alignment teaches the model which subdistribution of formats should be used when interacting with users."
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="sft-dataset">
+  <h2>The SFT Dataset</h2>
+
+  <h3>Required structure: instruction/response pairs</h3>
+  <p>Every SFT dataset is a collection of <strong>(prompt, response)</strong> pairs. The prompt is what the user (or system) provides; the response is what the model should learn to produce. Common naming conventions:</p>
+  <ul>
+    <li><code>instruction</code> + <code>output</code> (Alpaca format)</li>
+    <li><code>instruction</code> + <code>input</code> + <code>output</code> (Alpaca with extra context)</li>
+    <li><code>prompt</code> + <code>response</code></li>
+    <li><code>messages</code> list with roles <code>system</code> / <code>user</code> / <code>assistant</code> (chat format)</li>
+  </ul>
+
+  <h3>The Alpaca Format</h3>
+  <p>Introduced by Stanford Alpaca (2023). Each example has three fields: <code>instruction</code>, <code>input</code> (optional extra context), and <code>output</code>. The prompt template stitches them together:</p>
+  <pre class="art">
+Below is an instruction that describes a task, paired with an input
+that provides further context. Write a response that appropriately
+completes the request.
+
+### Instruction:
+What is EBITDA and why is it important?
+
+### Input:
+(optional context here)
+
+### Response:
+EBITDA stands for Earnings Before Interest, Taxes, Depreciation,
+and Amortization. It measures operating profitability by excluding
+non-operating expenses. Investors use it to compare companies
+across different capital structures.&lt;EOS&gt;
+  </pre>
+  <p>In JSONL (one example per line):</p>
+  <pre><code>{"instruction": "What is EBITDA?", "input": "", "output": "EBITDA stands for Earnings Before Interest, Taxes, Depreciation, and Amortization..."}
+{"instruction": "What was the total revenue in FY2023?", "input": "Revenue increased from $4.2B to $4.8B, driven by cloud segment growth.", "output": "Total revenue in FY2023 was $4.8 billion."}
+{"instruction": "Write a poem about the ocean.", "input": "", "output": "The ocean breathes in waves of blue, a restless mirror of the sky..."}</code></pre>
+
+  <h3>The Chat Template Format</h3>
+  <p>Modern chat models use a structured role-based format. Each model family has its own special tokens, but the logical structure is universal:</p>
+  <pre><code>[
+  {"role": "system",    "content": "You are a helpful financial analyst."},
+  {"role": "user",      "content": "What is EBITDA?"},
+  {"role": "assistant", "content": "EBITDA stands for Earnings Before Interest, Taxes, Depreciation, and Amortization..."}
+]</code></pre>
+  <p>Different model families use different special tokens around these roles:</p>
+  <table>
+    <thead><tr><th>Model Family</th><th>Role-start token</th><th>Role-end token</th></tr></thead>
+    <tbody>
+      <tr><td>SmolLM / Qwen</td><td><code>&lt;|im_start|&gt;user</code></td><td><code>&lt;|im_end|&gt;</code></td></tr>
+      <tr><td>Llama 3</td><td><code>&lt;|start_header_id|&gt;user&lt;|end_header_id|&gt;</code></td><td><code>&lt;|eot_id|&gt;</code></td></tr>
+      <tr><td>Mistral / Mixtral</td><td><code>[INST]</code></td><td><code>[/INST]</code></td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <strong>Never apply the chat template by hand.</strong> Use <code>tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)</code>. Getting even one special token wrong causes a train/inference mismatch and dramatically degrades quality.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy — A Standard Form:</strong> A chat template is like a government form. Every field (system, user, assistant) has a fixed slot. If you fill in the wrong field, the clerk (model) gets confused. The tokenizer's <code>apply_chat_template</code> is the official form-filling service — use it.
+  </div>
+
+  <h3>Quality over Quantity</h3>
+  <p>The LIMA paper showed 1,000 carefully curated examples can outperform 50,000 noisy ones. Good SFT data characteristics:</p>
+  <ul>
+    <li>Responses are accurate, concise, and consistent in style.</li>
+    <li>Each example has a clear instruction and a clearly correct answer.</li>
+    <li>Diverse coverage: factual, analytical, synthesis, unanswerable questions.</li>
+    <li>Answers cite sources when appropriate.</li>
+    <li>Consistent formatting (template, punctuation, EOS placement).</li>
+  </ul>
+  <p>Bad data characteristics: wrong numbers, copy-pasted three-paragraph answers for simple questions, missing EOS tokens, inconsistent formatting between examples.</p>
+  <div class="callout analogy">
+    <strong>Analogy — Quality Worked Examples:</strong> If you are studying for an exam and someone hands you 10,000 worked examples where half have wrong answers, you will learn wrong things. Ten perfect worked examples are better. SFT data obeys the same principle.
+  </div>
+
+  <h3>Synthetic Dataset Generation</h3>
+  <p>When no public dataset exists for your domain, use an LLM to generate synthetic QA pairs from raw domain text. The pipeline:</p>
+  <ol class="flow">
+    <li>Collect raw domain text (internal documents, PDFs, Slack messages, etc.).</li>
+    <li>Chunk it into manageable passages (e.g., 500–1000 tokens each).</li>
+    <li>For each chunk, prompt an LLM (e.g., Gemini, GPT-4o) to generate N question-answer pairs of different types: factual, analytical, synthesis, unanswerable.</li>
+    <li>Filter: remove pairs with wrong numbers, vague answers, missing EOS, inconsistent formatting.</li>
+    <li>Format into your target template (Alpaca, chat, etc.) and proceed to SFT.</li>
+  </ol>
+  <p>Example generation prompt (simplified):</p>
+  <pre><code>You are an expert data curator. Given the following financial document excerpt,
+generate 4 question-answer pairs:
+1. Factual: a precise question with a specific, citable answer
+2. Analytical: a question requiring interpretation of the data
+3. Synthesis: a question requiring combining multiple facts
+4. Unanswerable: a question the text does not provide enough data to answer
+
+Text: {chunk}
+
+Format each as:
+Q: &lt;question&gt;
+A: &lt;answer&gt;
+Type: &lt;factual|analytical|synthesis|unanswerable&gt;</code></pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="finetuning-t2t-transformer">
+  <h2>Fine-Tuning a Text-to-Text Transformer</h2>
+
+  <h3>The Overall SFT Pipeline</h3>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  subgraph INPUT ["Inputs"]
+    BM["Base Model<br/>(frozen weights)"]
+    DS["SFT Dataset<br/>(JSONL pairs)"]
+  end
+  subgraph PREP ["Preparation"]
+    TMPL["Apply Chat Template<br/>tokenizer.apply_chat_template"]
+    TOK["Tokenise<br/>input_ids, attention_mask"]
+    LMASK["Loss Masking<br/>labels: prompt = -100<br/>response = token ids"]
+  end
+  subgraph TRAIN ["Training"]
+    LORA["LoRA Adapter<br/>(A, B matrices)"]
+    FWD["Forward Pass<br/>(causal LM)"]
+    LOSS["Cross-Entropy Loss<br/>(response tokens only)"]
+    BWD["Backward Pass<br/>(update A, B only)"]
+  end
+  subgraph OUT ["Output"]
+    EVAL["Evaluate<br/>(held-out set)"]
+    MERGE["Merge Adapter<br/>model.merge_and_unload"]
+    DEPLOY["Deployed SFT Model"]
+  end
+  INPUT --> PREP --> TRAIN --> OUT
+    </div>
+    <figcaption>The complete SFT pipeline. The base model weights are frozen throughout training; only the LoRA adapter matrices A and B are updated. The adapter is merged back at deployment time.</figcaption>
+  </figure>
+
+  <h3>Step 1 — Load the Base Model with LoRA</h3>
+  <pre><code>from unsloth import FastLanguageModel   # high-level wrapper
+import torch
+
+MODEL_NAME  = "HuggingFaceTB/SmolLM-135M"  # 135M-param base model
+MAX_SEQ_LEN = 1024                          # context window
+LORA_RANK   = 16                            # rank r for A (d×r) and B (r×d)
+
+# Load base model + tokeniser; 4-bit quant for memory efficiency
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name       = MODEL_NAME,
+    max_seq_length   = MAX_SEQ_LEN,
+    load_in_4bit     = True,         # QLoRA: 4-bit base weights
+)
+
+# Attach LoRA adapter to attention + FFN layers
+# Note: embed_tokens and lm_head are excluded for SFT
+# (we are not teaching new vocabulary, just new behaviour)
+model = FastLanguageModel.get_peft_model(
+    model,
+    r              = LORA_RANK,
+    target_modules = [
+        "q_proj", "k_proj", "v_proj", "o_proj",   # attention
+        "gate_proj", "up_proj", "down_proj",       # FFN
+    ],
+    lora_alpha     = 16,
+    lora_dropout   = 0.05,
+    bias           = "none",
+    use_gradient_checkpointing = "unsloth",  # memory-efficient checkpointing
+)
+
+print(model.print_trainable_parameters())
+# Trainable params: ~4M / 86M total = ~5%</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>FastLanguageModel.from_pretrained</code> — downloads the base model (135 M parameters) and its tokeniser. <code>load_in_4bit=True</code> stores the base weights in 4-bit (QLoRA), cutting VRAM ~4×.</li>
+      <li><code>get_peft_model</code> — attaches LoRA adapters. For each targeted weight matrix W (e.g., <code>q_proj</code>), it creates A (d×r) and B (r×d) initialised so ΔW = A·B ≈ 0 at the start.</li>
+      <li><code>target_modules</code> — we include all attention projections and all FFN projections. We <em>exclude</em> <code>embed_tokens</code> and <code>lm_head</code> because SFT does not add new tokens to the vocabulary.</li>
+      <li><code>use_gradient_checkpointing="unsloth"</code> — recomputes activations during backward pass instead of storing them, saving VRAM at the cost of ~30% extra compute.</li>
+    </ol>
+  </details>
+
+  <h3>Step 2 — Prepare the Dataset with Loss Masking</h3>
+  <p>This is the most critical step. We must ensure labels for prompt tokens are <code>-100</code> so PyTorch ignores them in the cross-entropy calculation.</p>
+
+  <h4>Understanding Loss Masking</h4>
+  <p>For a training example like:</p>
+  <pre class="art">
+Tokens:  [### Instruction: ] [What is revenue?] [### Response: ] [Revenue is $4.8B] [EOS]
+Labels:  [  -100  -100  -100] [-100 -100 -100 -100] [-100 -100 -100] [Revenue is $4.8B]  [EOS]
+                ^                    ^                    ^                    ^             ^
+              ignored             ignored             ignored           loss computed    loss computed
+  </pre>
+  <p>The cross-entropy loss formula is:</p>
+  <div class="formula">
+    L = - (1/N) × Σᵢ log P(tᵢ | t&lt;ᵢ)   where the sum is only over response token positions (labels ≠ -100)
+  </div>
+  <p>PyTorch's <code>CrossEntropyLoss</code> has a built-in <code>ignore_index=-100</code> default — so any position with label <code>-100</code> contributes zero to the loss gradient.</p>
+
+  <pre><code>ALPACA_PROMPT = """Below is an instruction that describes a task, \
+paired with an input that provides further context. \
+Write a response that appropriately completes the request.
+
+### Instruction:
+{instruction}
+
+### Input:
+{input}
+
+### Response:
+{output}"""
+
+EOS_TOKEN = tokenizer.eos_token   # &lt;/s&gt; or &lt;|endoftext|&gt; etc.
+
+def format_example(example):
+    """Format a single dataset row into the Alpaca prompt string."""
+    return ALPACA_PROMPT.format(
+        instruction = example["instruction"],
+        input       = example.get("input", ""),
+        output      = example["output"],
+    ) + EOS_TOKEN    # CRUCIAL: append EOS so model learns when to stop
+
+def build_labels_with_masking(input_ids, response_start_token_ids, tokenizer):
+    """
+    Set all token labels to -100 UNTIL the response starts.
+    PyTorch CrossEntropyLoss ignores positions where label == -100.
+    """
+    labels = input_ids.clone()   # start with a copy of input_ids
+
+    # Find the position where the response section begins
+    # We search for the token sequence "### Response:\n" in input_ids
+    response_start = find_subseq(input_ids, response_start_token_ids)
+
+    if response_start is not None:
+        labels[:response_start] = -100   # mask everything before response
+
+    return labels</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>format_example</code> — converts a raw dataset row (instruction / input / output) into the Alpaca prompt string. The <code>EOS_TOKEN</code> at the end is what the model is trained to generate at the end of every answer.</li>
+      <li><code>build_labels_with_masking</code> — clones <code>input_ids</code> to create labels, then sets all positions before "### Response:" to <code>-100</code>. This is the loss masking step.</li>
+      <li>In practice, <code>trl.SFTTrainer</code> handles all of this automatically for standard formats. You only need to write this manually if using a non-standard template.</li>
+    </ol>
+  </details>
+
+  <h3>Step 3 — The SFTTrainer Training Loop</h3>
+  <pre><code>from trl import SFTTrainer
+from transformers import TrainingArguments
+from datasets import load_dataset
+
+# Load a public financial QA dataset and convert to Alpaca format
+raw_ds = load_dataset("virattt/financial-qa-10K", split="train")
+
+def to_alpaca(example):
+    return {
+        "instruction": example["question"],
+        "input":       example["context"],
+        "output":      example["answer"],
+    }
+
+alpaca_ds = raw_ds.map(to_alpaca, remove_columns=raw_ds.column_names)
+train_ds, eval_ds = alpaca_ds.train_test_split(test_size=0.05).values()
+
+# Define training hyperparameters
+args = TrainingArguments(
+    output_dir          = "./sft-checkpoints",
+    num_train_epochs    = 1,           # 1–3 usually sufficient for SFT
+    per_device_train_batch_size = 4,
+    gradient_accumulation_steps = 4,   # effective batch = 16
+    warmup_steps        = 50,
+    learning_rate       = 2e-4,        # typical for LoRA SFT
+    fp16                = True,
+    logging_steps       = 25,
+    evaluation_strategy = "epoch",
+    save_strategy       = "epoch",
+    load_best_model_at_end = True,
+)
+
+# SFTTrainer wraps Trainer with automatic:
+# - chat template / Alpaca formatting
+# - loss masking (response tokens only)
+# - packing (optional, enabled below)
+trainer = SFTTrainer(
+    model             = model,
+    tokenizer         = tokenizer,
+    train_dataset     = train_ds,
+    eval_dataset      = eval_ds,
+    dataset_text_field = "text",       # field containing the formatted string
+    formatting_func   = format_example, # our Alpaca formatter
+    max_seq_length    = MAX_SEQ_LEN,
+    packing           = True,          # enable sequence packing
+    args              = args,
+)
+
+trainer_stats = trainer.train()
+print(f"Training loss: {trainer_stats.training_loss:.4f}")</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>load_dataset</code> — downloads the HuggingFace dataset. The financial-qa-10K dataset has ~7,000 question/context/answer triples from 10-K filings.</li>
+      <li><code>to_alpaca</code> — renames columns to the Alpaca convention. Renaming is all that is needed because the dataset already has the right content.</li>
+      <li><code>TrainingArguments</code> — standard HuggingFace training config. <code>lr=2e-4</code> is aggressive for LoRA (safe because base weights are frozen). Too high an LR on unfrozen weights causes catastrophic forgetting.</li>
+      <li><code>SFTTrainer</code> — the trl wrapper that handles loss masking, packing, and formatting automatically. Set <code>packing=True</code> to enable sequence packing (see next section).</li>
+      <li><code>trainer.train()</code> — runs the training loop: forward pass → cross-entropy on response tokens → backward pass → update LoRA A and B matrices.</li>
+    </ol>
+  </details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="training-mechanics">
+  <h2>Training Mechanics</h2>
+
+  <h3>The EOS Token — Teaching the Model to Stop</h3>
+  <p>The end-of-sequence (EOS) token is placed at the end of every response in the training data. The model learns: "when I output this special token, I am done." At inference time, the generation loop checks for EOS and halts immediately when it appears.</p>
+  <pre class="art">
+Training data (raw):
+  Instruction: What is EBITDA?
+  Response: EBITDA stands for... [EOS]
+
+Model learns (over 6,000 examples):
+  "At the end of a complete answer → output token ID 0 (EOS)"
+
+At inference:
+  Model generates tokens → detects EOS → stops
+  Token 1: "EBITDA"
+  Token 2: " stands"
+  Token 3: " for"
+  ...
+  Token N: [EOS]  ← generation halts here
+  </pre>
+  <p>Without EOS in the training data the model has no signal for when to stop and will generate until it hits the maximum token limit — exactly the base model problem SFT is meant to fix.</p>
+
+  <h3>Sequence Packing</h3>
+  <p>Individual SFT examples are short (a few hundred tokens each). If every example occupies a full context window of 1024 tokens, most of the window is wasted on padding tokens — which the GPU still processes.</p>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  subgraph NP ["Without Packing (wasteful)"]
+    S1["Seq 1: [instr][resp][EOS][PAD][PAD][PAD][PAD]"]
+    S2["Seq 2: [instr][resp][EOS][PAD][PAD][PAD][PAD]"]
+    S3["Seq 3: [instr][resp][EOS][PAD][PAD][PAD][PAD]"]
+  end
+  subgraph WP ["With Packing (efficient)"]
+    SP["Seq 1: [instr1][resp1][EOS][instr2][resp2][EOS][instr3][resp3][EOS]"]
+  end
+    </div>
+    <figcaption>Sequence packing: instead of one QA pair per context window, we pack multiple pairs separated by EOS tokens. No padding is needed, GPU utilisation improves significantly.</figcaption>
+  </figure>
+
+  <h4>The Attention Masking Problem in Packing</h4>
+  <p>If we pack Pair 1 and Pair 2 into one sequence without precaution, the response tokens of Pair 2 can attend to the question/response of Pair 1 through the standard causal attention mask. That is incorrect — each pair should be completely independent.</p>
+  <p>The fix is a <strong>block-diagonal attention mask</strong>. The EOS token acts as a boundary: when the trainer sees EOS, it starts a new attention block. Pair 2 can only attend to its own tokens, not Pair 1's.</p>
+  <pre class="art">
+Standard causal mask (wrong for packed sequences):
+         i1 r1 EOS i2 r2 EOS i3 r3 EOS
+    i1  [ 1  0   0  0  0   0  0  0   0 ]
+    r1  [ 1  1   0  0  0   0  0  0   0 ]
+   EOS  [ 1  1   1  0  0   0  0  0   0 ]
+    i2  [ 1  1   1  1  0   0  0  0   0 ]  ← i2 attends i1, r1 (wrong!)
+    r2  [ 1  1   1  1  1   0  0  0   0 ]
+
+Block-diagonal mask (correct for packed sequences):
+         i1 r1 EOS i2 r2 EOS i3 r3 EOS
+    i1  [ 1  0   0  0  0   0  0  0   0 ]
+    r1  [ 1  1   0  0  0   0  0  0   0 ]
+   EOS  [ 1  1   1  0  0   0  0  0   0 ]
+    i2  [ 0  0   0  1  0   0  0  0   0 ]  ← isolated
+    r2  [ 0  0   0  1  1   0  0  0   0 ]  ← isolated
+  </pre>
+
+  <h3>Cross-Entropy Loss on Response Tokens — Worked Example</h3>
+  <p>Suppose the tokeniser produces 6 tokens for our example and the response starts at position 4:</p>
+  <pre class="art">
+Token IDs:  [45, 112, 78, 3, 892, 1204]
+              ^   ^    ^  ^    ^     ^
+Labels:    [-100, -100, -100, -100,  892, 1204]
+              (prompt tokens masked)   (response tokens active)
+
+Loss = -[log P(892 | tokens 0..3) + log P(1204 | tokens 0..4)] / 2
+                  ^                           ^
+          (predicting token 4)      (predicting token 5)
+  </pre>
+  <p>The model updates its weights (via LoRA) only to improve its probability of generating the correct response tokens (892 and 1204), not for producing the prompt tokens (45, 112, 78, 3).</p>
+
+  <h3>Key Hyperparameters</h3>
+  <table>
+    <thead><tr><th>Hyperparameter</th><th>Typical range (LoRA SFT)</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Learning rate</td><td>1e-4 – 3e-4</td><td>Higher than full fine-tune because only adapters are updated; too high causes instability</td></tr>
+      <tr><td>Epochs</td><td>1 – 3</td><td>More epochs → overfitting on small datasets; watch eval loss</td></tr>
+      <tr><td>LoRA rank r</td><td>8 – 64</td><td>Higher rank = more capacity but more parameters; start at 16</td></tr>
+      <tr><td>Batch size</td><td>4 – 16 (per GPU)</td><td>Use gradient accumulation to achieve effective batch ≥ 16</td></tr>
+      <tr><td>Warmup steps</td><td>50 – 200</td><td>Avoids instability in the first few steps</td></tr>
+      <tr><td>Max seq length</td><td>512 – 4096</td><td>Must cover longest prompt + response pair</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Evaluating the Fine-Tuned Model</h3>
+  <p>Two complementary evaluation strategies:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>Quantitative: held-out eval loss</h4>
+      <p>Hold out 5–10 % of the dataset before training. Monitor eval loss each epoch. If eval loss increases while train loss decreases, the model is <strong>overfitting</strong> — stop training or add regularisation (higher dropout, less data).</p>
+    </div>
+    <div class="card">
+      <h4>Qualitative: generative inspection</h4>
+      <p>After training, ask the model the same questions you asked the base model. Did it stop correctly? Are answers accurate and concise? Does it handle out-of-domain questions gracefully? Use a small set of canonical test prompts for each evaluation run.</p>
+    </div>
+  </div>
+
+  <h3>Saving and Loading the Adapter</h3>
+  <pre><code># Save only the LoRA adapter (small file, ~MB)
+model.save_pretrained("./sft-adapter")
+tokenizer.save_pretrained("./sft-adapter")
+
+# Merge adapter into base model weights (for deployment)
+model = model.merge_and_unload()   # returns a standard HF model
+model.save_pretrained("./sft-merged")
+
+# Load the merged model for inference
+from transformers import AutoModelForCausalLM, AutoTokenizer
+merged = AutoModelForCausalLM.from_pretrained("./sft-merged")
+tok    = AutoTokenizer.from_pretrained("./sft-merged")</code></pre>
+
+  <h3>Testing: Did the Model Learn to Use EOS?</h3>
+  <pre><code>def test_eos_behavior(model, tokenizer, question, context=""):
+    """
+    Run inference and check whether model outputs EOS token
+    before hitting the max token limit.
+    """
+    prompt = ALPACA_PROMPT.format(
+        instruction=question, input=context, output=""
+    )
+    inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+
+    with torch.no_grad():
+        output_ids = model.generate(
+            **inputs,
+            max_new_tokens = 200,
+            eos_token_id   = tokenizer.eos_token_id,
+            pad_token_id   = tokenizer.eos_token_id,
+        )
+
+    # Check if EOS appears before max token limit
+    generated = output_ids[0, inputs["input_ids"].shape[1]:]
+    n_tokens   = len(generated)
+    eos_pos    = (generated == tokenizer.eos_token_id).nonzero()
+
+    if len(eos_pos) &gt; 0:
+        print(f"EOS found at position {eos_pos[0].item()} / {n_tokens}")
+        print("Model learned when to stop!")
+    else:
+        print("No EOS found — model is still an autocompleter")
+
+    return tokenizer.decode(generated, skip_special_tokens=True)</code></pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="after-sft">
+  <h2>After SFT: Next Steps &amp; Pitfalls</h2>
+
+  <h3>Where SFT Leaves Off</h3>
+  <p>SFT successfully teaches format-following and instruction-response behaviour. But it has important limitations that motivate the subsequent RLHF/DPO stage:</p>
+  <table>
+    <thead><tr><th>SFT can do</th><th>SFT cannot do</th></tr></thead>
+    <tbody>
+      <tr><td>Follow instruction → response format</td><td>Rank which of two responses is better</td></tr>
+      <tr><td>Output EOS when done</td><td>Refuse harmful requests gracefully</td></tr>
+      <tr><td>Answer concisely</td><td>Learn human preference for tone, safety, helpfulness</td></tr>
+      <tr><td>Generalise across question types</td><td>Verify factual correctness of its own outputs</td></tr>
+    </tbody>
+  </table>
+  <p>The next step — <strong>RLHF (Reinforcement Learning from Human Feedback)</strong> or its offline equivalent <strong>DPO (Direct Preference Optimisation)</strong> — collects human ratings of model responses and optimises the model to produce preferred outputs. After that, <strong>RLVR</strong> (Reinforcement Learning with Verifiable Rewards) adds chain-of-thought reasoning for tasks with objectively verifiable answers (maths, code).</p>
+  <div class="callout analogy">
+    <strong>Analogy — From Imitating to Improving:</strong> SFT is like learning to cook by following recipes exactly. You copy what the recipe says (imitation). RLHF is like getting feedback from diners: "too salty," "perfect," "great but a bit bland." Over time you develop a sense for what <em>good</em> means, beyond just what the recipe said.
+  </div>
+
+  <h3>Merging and Deploying the Adapter</h3>
+  <p>After SFT the LoRA adapter (A and B matrices) is separate from the base model. For production deployment you merge them: <code>model.merge_and_unload()</code> adds ΔW = A·B to each weight matrix W, producing a standard model with no extra overhead at inference. The merged model can then be served with any standard inference stack (vLLM, TGI, Ollama).</p>
+
+  <h3>Common Pitfalls After SFT</h3>
+
+  <h4>1. Overfitting on a Small Dataset</h4>
+  <p>If the SFT dataset is very small (fewer than 500 examples) and you train for multiple epochs, the model memorises the training data. Signs: near-zero training loss but qualitative outputs are rigid, repetitive, or fail on slight prompt variations. Fix: early stopping on eval loss, larger dataset, higher dropout.</p>
+
+  <h4>2. Catastrophic Forgetting</h4>
+  <p>If you fine-tune all parameters (full fine-tune without LoRA) with a high learning rate on domain-specific data, the model can "forget" general knowledge it had during pre-training. LoRA largely mitigates this because base weights are frozen. For full fine-tune, use a very low learning rate (1e-5 or less) and mix in some general-purpose data.</p>
+
+  <h4>3. Narrow Data Coverage</h4>
+  <p>Training only on financial QA pairs produces a model that is excellent at financial questions but may refuse, hallucinate, or produce incoherent responses on other topics. Mix in diverse data if you need a general assistant, or clearly scope the model's deployment to the trained domain.</p>
+
+  <h4>4. SFT Then CPT vs CPT Then SFT</h4>
+  <p>Order matters. <strong>CPT then SFT</strong> is the standard pipeline: first inject domain knowledge (CPT), then teach the assistant behaviour on top of that domain knowledge (SFT). The result is a domain expert that also knows how to be an assistant.</p>
+  <p><strong>SFT then CPT</strong> is an interesting experiment: the model first learns to be an assistant (SFT), then you continue pre-training it on domain data (CPT). The CPT can partially override the assistant behaviour learned in SFT, especially if the domain data is raw text without instruction-response format. This usually produces a worse assistant — the model learns facts but forgets how to format its responses.</p>
+
+  <details>
+    <summary>PlantUML: SFT lifecycle — from dataset to deployed model</summary>
+    <pre><code>@startuml
+skinparam backgroundColor #1a1b1d
+skinparam defaultFontColor #e9eaec
+skinparam ArrowColor #b9bdc2
+skinparam ActivityBackgroundColor #2c2e31
+skinparam ActivityBorderColor #3a3c40
+skinparam ActivityFontColor #e9eaec
+
+title SFT Lifecycle
+
+start
+:Collect / curate SFT dataset;
+note right: instruction-response pairs\nminimum ~500, ideal 2K-50K
+
+:Apply chat template\n(tokenizer.apply_chat_template);
+note right: Do NOT do this manually
+
+:Tokenise + apply loss masking\n(labels = -100 for prompt tokens);
+note right: Most critical SFT step
+
+:Attach LoRA adapter\n(target attention + FFN layers);
+
+:Run SFTTrainer;
+note right: 1-3 epochs\nlr = 1e-4 to 3e-4
+
+if (eval loss improving?) then (yes)
+  :Continue training;
+else (no — overfitting)
+  :Early stop;
+endif
+
+:Qualitative evaluation\n(generate on test prompts);
+
+if (EOS behaviour correct?) then (yes)
+  :Merge adapter\n(model.merge_and_unload);
+  :Deploy;
+  stop
+else (no)
+  :Inspect data quality\nCheck EOS in every training example;
+  :Retrain;
+endif
+@enduml</code></pre>
+  </details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — "Teaching by Worked Examples"</h3>
+    <p>SFT is exactly how a student learns from a textbook that prints both questions and model answers. The student reads hundreds of worked examples: "Question: X. Answer: Y." They are not learning new facts — they are learning the <em>format</em> of how to answer, when to stop, and how much detail to give. The teacher (loss function) grades only the answers, not whether the student can reproduce the questions. This is why loss is computed on response tokens only, and why few examples are sufficient (the knowledge is already there from pre-training).</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — "The Post Office Form"</h3>
+    <p>A chat template is like a post office form. Every field (system prompt, user message, assistant reply) has a designated slot. The postal clerk (model) was trained expecting a specific form layout, with specific header tokens marking each field. If you fill in the wrong field, skip a header, or use a slightly different form (wrong model family's template), the clerk gets confused and produces garbage. <code>tokenizer.apply_chat_template()</code> is the official form-filling service — always use it.</p>
+    <p>The analogy extends to train/inference consistency: the model was trained seeing one specific form layout, so you must use the <em>same layout</em> at inference. Using Alpaca format at training and chat format at inference is like mailing a letter using Form A but expecting the clerk who was trained on Form B to process it correctly.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — "Sticky Notes on a Textbook" (LoRA for SFT)</h3>
+    <p>LoRA for SFT is like annotating a library textbook with sticky notes rather than rewriting it. The main textbook (base model weights) stays unchanged. You add small sticky notes (LoRA adapter matrices A and B) that say "in this context, express your answer differently." When you are done, you can peel off the sticky notes (inference with only the base model) or glue them in permanently (merge). Because you are not rewriting the textbook — only adding notes — the original knowledge is preserved and you can cover the entire book with notes using very little paper (4–5 % of total parameters).</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 4 — "EOS as a Period"</h3>
+    <p>The EOS token is like a period at the end of a sentence — but for the entire response. Every training example ends with EOS after the response. The model learns: "a period ends a sentence; EOS ends my answer." At inference, as soon as EOS is generated, the generation loop is over. Without EOS in training data the model has no "period" — it keeps writing until it runs out of paper (max token limit).</p>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <ol>
+    <li>
+      <strong>Mistake 1: Computing loss on prompt tokens too.</strong>
+      <div class="callout danger">
+        <strong>Wrong:</strong> Labels = input_ids for all tokens (no masking).<br/>
+        <strong>Why it fails:</strong> The model is penalised for not "predicting" the instruction it was given. It learns to generate instruction-like text before giving a response, or produces garbled outputs. The loss signal is confused — you are asking it to learn two incompatible things simultaneously.<br/>
+        <strong>Fix:</strong> Set <code>labels[:response_start] = -100</code>. Use <code>SFTTrainer</code> which handles this automatically for standard templates. If writing custom code, always explicitly mask prompt tokens.
+      </div>
+    </li>
+    <li>
+      <strong>Mistake 2: Chat template mismatch between training and inference.</strong>
+      <div class="callout danger">
+        <strong>Wrong:</strong> Formatting training data with Alpaca template but sending chat-format messages at inference (or vice versa). Or using SmolLM's <code>&lt;|im_start|&gt;</code> tokens during training but Llama-3's <code>&lt;|start_header_id|&gt;</code> at inference.<br/>
+        <strong>Why it fails:</strong> The model's weights encode the specific token patterns from training. Mismatched tokens produce a completely different embedding sequence — the model has never seen that pattern and will produce incoherent output.<br/>
+        <strong>Fix:</strong> Always use <code>tokenizer.apply_chat_template()</code> both for formatting training data and for building inference prompts. The tokeniser knows which template belongs to which model.
+      </div>
+    </li>
+    <li>
+      <strong>Mistake 3: Dataset too small or too low quality → overfitting.</strong>
+      <div class="callout danger">
+        <strong>Wrong:</strong> Training for 10 epochs on 100 examples, all from the same source.<br/>
+        <strong>Why it fails:</strong> The model memorises the training examples. Eval loss drops on those specific prompts but the model fails on any slight variation. It also fails on out-of-distribution questions it was not trained on.<br/>
+        <strong>Fix:</strong> Curate quality over quantity (aim for 2K–50K diverse, accurate examples). Monitor eval loss and stop at the epoch where it plateaus or rises. Add variety: different question types, different phrasing, multiple domains if needed.
+      </div>
+    </li>
+    <li>
+      <strong>Mistake 4: Too-high learning rate → catastrophic forgetting (full fine-tune).</strong>
+      <div class="callout danger">
+        <strong>Wrong:</strong> Full fine-tune (no LoRA) with <code>lr=5e-4</code> on domain SFT data.<br/>
+        <strong>Why it fails:</strong> Large weight updates overwrite the general knowledge encoded in the pre-trained weights. The model becomes great at the domain but forgets how to do arithmetic, write poetry, or answer basic general-knowledge questions.<br/>
+        <strong>Fix:</strong> Use LoRA/PEFT (freezes base weights entirely). If full fine-tuning is required, use very small LR (1e-5 – 5e-6) and consider adding general-purpose data to the training mix.
+      </div>
+    </li>
+    <li>
+      <strong>Mistake 5: Missing EOS token in training data.</strong>
+      <div class="callout danger">
+        <strong>Wrong:</strong> Appending responses without the EOS token at the end.<br/>
+        <strong>Why it fails:</strong> The model is never shown the "stop" signal. At inference it generates indefinitely, or stops only at the max token limit — exactly the base model problem SFT is supposed to solve.<br/>
+        <strong>Fix:</strong> Always append <code>tokenizer.eos_token</code> to every response in your formatting function. Double-check by inspecting a decoded training example: you should see the EOS token at the very end.
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="qa">
+    <p class="q">Confusion 1: "SFT and pre-training are the same thing — both use next-token prediction."</p>
+    <p class="a"><strong>Why this is wrong:</strong> The algorithm is the same but the data and the training objective are fundamentally different. Pre-training uses raw text (no instruction-response structure) and computes loss on every token. SFT uses structured instruction/response pairs and computes loss <em>only</em> on response tokens. Pre-training teaches knowledge; SFT teaches format/behaviour. Conflating them leads to confusion about why SFT needs so much less data.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Confusion 2: "SFT makes the model smarter by teaching it new knowledge."</p>
+    <p class="a"><strong>Why this is wrong:</strong> The LIMA Superficial Alignment Hypothesis says the opposite. A model's capabilities are almost entirely acquired during pre-training. SFT teaches the model which output format to use, not new knowledge. This is why 1,000 high-quality SFT examples can be enough — you are not cramming in new facts, you are fine-tuning the output style. To add new domain knowledge, use CPT (before SFT), not SFT itself.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Confusion 3: "SFT vs RLHF — aren't they both fine-tuning?"</p>
+    <p class="a"><strong>Key difference:</strong> SFT is <em>imitation learning</em> — the model copies the responses in the training data. It learns "produce output that looks like the target output." RLHF is <em>preference learning</em> — a reward model scores pairs of responses (preferred vs rejected), and the model is updated via RL to generate responses that score higher. RLHF can teach the model to produce outputs it has never seen in training, guided by the reward signal. SFT cannot: it can only imitate what it was shown. SFT → RLHF is the standard pipeline: SFT establishes a well-behaved starting point; RLHF then aligns it to human preferences.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Confusion 4: "Why do we mask the prompt? The model needs to read it to understand what to answer."</p>
+    <p class="a"><strong>Clarification:</strong> The model reads the prompt during the forward pass — loss masking does not hide the prompt from attention. The full sequence (prompt + response) is passed as <code>input_ids</code>, and the model attends to all of it when computing response tokens. Loss masking only affects which positions contribute to the loss gradient. Setting prompt labels to <code>-100</code> means "do not penalise the model for not predicting the prompt tokens" — not "hide the prompt from the model." Think of it as: the teacher sees the full exam paper (prompt + student answer) but grades only the answer.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Confusion 5: "Can I skip the chat template and just concatenate system/user/assistant with newlines?"</p>
+    <p class="a"><strong>Why this is dangerous:</strong> Model weights are tied to specific special tokens used in training. If you just concatenate with newlines, the model never sees the special role-boundary tokens it was trained with. At best, the model treats the entire concatenated string as one undifferentiated input and ignores the role structure. At worst, it produces hallucinated or misformatted output. Always use <code>tokenizer.apply_chat_template()</code>.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">Q: What is Supervised Fine-Tuning and why is it needed?</p>
+    <p class="a">A: SFT is continued training of a pre-trained model on instruction/response pairs. It is needed because base models are pure next-token predictors — they keep generating text indefinitely. SFT teaches the model to follow a question-answer format and output an EOS token when done, turning an autocompleter into an assistant.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is the EOS token and what does it do in SFT?</p>
+    <p class="a">A: EOS (End of Sequence) is a special token appended to the end of every training response. The model learns to output it whenever it has finished answering. At inference time, the generation loop halts when EOS is produced. Without it, the model generates until the max token limit.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How much data do you need for SFT?</p>
+    <p class="a">A: Much less than pre-training. The LIMA paper showed 1,000 high-quality examples can be sufficient. Typical production SFT datasets range from a few thousand to a few million examples. Quality matters far more than quantity because SFT teaches format, not new knowledge.</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">Q: What is loss masking in SFT? What happens if you forget it?</p>
+    <p class="a">A: Loss masking sets the labels for all prompt tokens to <code>-100</code>, which PyTorch's CrossEntropyLoss ignores. Only response tokens contribute to the loss and gradient. Without masking, the model is penalised for not reproducing the instruction — it learns to generate instruction-like text before answering, produces confused outputs, and the training signal is diluted. Always apply loss masking, either manually or by using <code>SFTTrainer</code>.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is sequence packing and why is it used?</p>
+    <p class="a">A: Individual SFT examples are short, leaving most of the context window as padding. Packing combines multiple examples in one sequence (Pair1 EOS Pair2 EOS Pair3), eliminating padding and improving GPU utilisation. A block-diagonal attention mask prevents Pair 2 from attending to Pair 1's tokens — the EOS token acts as the boundary that triggers a new attention block.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why are embed_tokens and lm_head excluded from LoRA in SFT?</p>
+    <p class="a">A: <code>embed_tokens</code> maps token IDs to vectors; <code>lm_head</code> maps the final hidden state back to vocabulary logits. In CPT we sometimes retrain these to teach the model new vocabulary (new domain tokens). In SFT we are not adding new vocabulary — we are only changing behaviour. Training these layers adds parameters without benefit and risks destabilising the vocabulary representations.</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">Q: Explain the Superficial Alignment Hypothesis and its implications for SFT dataset size.</p>
+    <p class="a">A: The LIMA paper (2023) argues that a model's capabilities are almost entirely acquired during pre-training; SFT merely aligns the output format. Implication: you need very few SFT examples (thousands not billions) because you are not teaching new knowledge. It also means SFT dataset quality dominates quantity — 500 perfect examples can outperform 50,000 noisy ones. The flip side: SFT cannot inject knowledge the model never saw during pre-training, so for new domain knowledge you still need CPT first.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: SFT vs RLHF/DPO — when is SFT alone not enough?</p>
+    <p class="a">A: SFT is imitation learning — the model can only produce outputs it was shown in training. It does not learn to rank responses, refuse harmful requests, or develop nuanced helpfulness. RLHF/DPO are needed when you want the model to: (1) produce responses that are better than anything in the training data, (2) handle safety and refusal gracefully, (3) adapt style to diverse human preferences. In production, SFT creates a well-behaved starting point; RLHF/DPO layers in alignment to human values.</p>
+  </div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Q: You are building a fine-tuned model for a medical Q&A product. There is no public dataset for your domain. Describe your full pipeline from raw data to deployed model.</p>
+    <p class="a">A: (1) <strong>Data collection:</strong> Gather raw medical text — clinical guidelines, research abstracts, approved FAQs. (2) <strong>Synthetic dataset generation:</strong> Chunk the text; use an LLM (GPT-4o or similar) with a structured prompt to generate factual, analytical, synthesis, and unanswerable QA pairs per chunk. (3) <strong>Quality filtering:</strong> Human review for accuracy, remove hallucinated numbers, enforce consistent formatting, ensure every response ends with EOS. (4) <strong>CPT (optional but recommended):</strong> Continual pre-train the base model on the raw medical text to inject domain vocabulary and facts. (5) <strong>SFT:</strong> Fine-tune with <code>SFTTrainer</code> + LoRA on the curated QA pairs; mask prompt tokens; monitor eval loss; qualitative test on held-out prompts. (6) <strong>RLHF/DPO (if budget allows):</strong> Collect clinician preference ratings on model outputs; run DPO to align with expert preferences. (7) <strong>Deploy:</strong> Merge adapter, serve with vLLM or TGI, monitor for hallucination on live traffic.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: A colleague says "just use a bigger dataset and longer training for better results." What would you say?</p>
+    <p class="a">A: This is wrong in most SFT scenarios. The Superficial Alignment Hypothesis shows that more data helps only to the extent that it covers new <em>behavioural patterns</em> the model has not yet seen. Once the pattern is learned, additional data causes diminishing returns or overfitting. Longer training on a fixed dataset will eventually overfit — eval loss will rise even as training loss falls. The right levers are: (1) improve data quality and diversity, not raw size; (2) tune epochs and learning rate; (3) use LoRA to avoid catastrophic forgetting; (4) monitor eval loss and stop early.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p class="muted">Cleaned questions from the live lecture session (11 Apr 2026).</p>
+
+  <h3>Theme: Loss Masking and Training Differences</h3>
+  <div class="qa">
+    <p class="q">Q: Is this the difference between the Chat endpoint and Completions endpoint in OpenAI?</p>
+    <p class="a">A (instructor): No — the chat vs completions endpoint distinction is about the API interface (roles vs raw text), not about how the underlying model was trained. SFT is about the training process. Most production chat models use chat-format SFT, and OpenAI's chat endpoint enforces the role structure the model was trained with. But the endpoint type is an API design decision, not a training decision.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: In SFT, is there forgetting (catastrophic forgetting)?</p>
+    <p class="a">A (instructor): There is no catastrophic forgetting in typical SFT with LoRA because base weights are frozen. However, if you do CPT followed by SFT on very narrow data, the SFT stage can overfit on that narrow domain, causing the model to perform poorly on other domains. The concern is overfitting, not forgetting. If you do full fine-tune without LoRA at high learning rate, forgetting is possible — use LoRA to avoid it.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why are the labels -100? What is special about that number?</p>
+    <p class="a">A (instructor): -100 is PyTorch's default <code>ignore_index</code> for <code>nn.CrossEntropyLoss</code>. Any position with label -100 contributes zero to the loss. It is not an arbitrary choice — it is baked into the PyTorch library. You can change the ignore index, but -100 is the convention used throughout HuggingFace and trl.</p>
+  </div>
+
+  <h3>Theme: Data, Formats, and Templates</h3>
+  <div class="qa">
+    <p class="q">Q: Can you explain the internal workings of SFT in the code?</p>
+    <p class="a">A (instructor): Yes — in the code we: (1) load the base model with LoRA attached, (2) download the dataset and convert it to Alpaca format (renaming question/context/answer → instruction/input/output), (3) append EOS to every response, (4) pass it to SFTTrainer which handles loss masking and packing automatically, (5) run training for ~3 minutes on a small model, (6) test whether the trained model now outputs an EOS token and stops correctly.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What if you want to train on a format that is not Alpaca or chat — do you have to implement loss masking yourself?</p>
+    <p class="a">A (instructor): Yes. If you use a completely custom format that SFTTrainer does not recognise, you are responsible for masking the prompt tokens in the labels. The core logic: tokenise the full string, find where the response starts, set all labels before that position to -100. This is the most important thing to get right in any custom SFT implementation — interviewers often ask about it.</p>
+  </div>
+
+  <h3>Theme: Sequence Packing and Attention</h3>
+  <div class="qa">
+    <p class="q">Q: When packing multiple pairs into one sequence, won't Pair 2 attend to Pair 1 through the causal mask?</p>
+    <p class="a">A (instructor): Yes, that is the correct concern. The standard causal mask would allow Pair 2 to attend to Pair 1. The solution is a block-diagonal attention mask: EOS acts as a boundary, and after each EOS we start a fresh attention block. Each pair can only attend to its own tokens. Think of it as "back masking" — whenever a new pair starts, we mask everything before it.</p>
+  </div>
+
+  <h3>Theme: Model Behaviour After SFT</h3>
+  <div class="qa">
+    <p class="q">Q: The model answered "France has one of Europe's largest airports, Paris..." instead of just "Paris." Is SFT not working?</p>
+    <p class="a">A (instructor): SFT is working — the model correctly stopped (EOS was generated), did not autocomplete forever, and attempted a structured answer. The quality issue comes from model size: a 135-million-parameter model has very limited general knowledge. The same SFT approach on a 4B or 8B model produces dramatically better answers. The key test is "did it stop?" not "did it answer perfectly?" — and it did stop.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="code-reference">
+  <h2>Code Reference</h2>
+  <p class="muted">Illustrative — not runtime-verified. Uses unsloth + trl + peft conventions (circa 2025–2026).</p>
+
+  <h3>Complete SFT Run (annotated)</h3>
+  <pre><code># ──────────────────────────────────────────────────────────────────
+# SFT COMPLETE EXAMPLE
+# Stack: unsloth (fast LoRA), trl (SFTTrainer), datasets (HuggingFace)
+# ──────────────────────────────────────────────────────────────────
+
+# 1. Install dependencies (run once)
+# pip install unsloth trl peft datasets torch transformers
+
+from unsloth import FastLanguageModel
+from trl import SFTTrainer
+from transformers import TrainingArguments
+from datasets import load_dataset
+import torch
+
+# ── Config ──────────────────────────────────────────────────────
+MODEL_NAME      = "HuggingFaceTB/SmolLM-135M"
+MAX_SEQ_LEN     = 1024
+LORA_RANK       = 16
+LORA_ALPHA      = 16
+TRAIN_EPOCHS    = 1
+LEARNING_RATE   = 2e-4
+
+# ── 2. Load base model + LoRA ────────────────────────────────────
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name   = MODEL_NAME,
+    max_seq_length = MAX_SEQ_LEN,
+    load_in_4bit = True,           # QLoRA: 4-bit quantisation
+)
+
+model = FastLanguageModel.get_peft_model(
+    model,
+    r              = LORA_RANK,
+    target_modules = ["q_proj","k_proj","v_proj","o_proj",
+                      "gate_proj","up_proj","down_proj"],
+    # NB: embed_tokens and lm_head excluded — SFT doesn't add new vocab
+    lora_alpha     = LORA_ALPHA,
+    lora_dropout   = 0.05,
+    bias           = "none",
+    use_gradient_checkpointing = "unsloth",
+)
+
+# ── 3. Dataset ───────────────────────────────────────────────────
+# Public dataset: virattt/financial-qa-10K (~7K financial QA pairs)
+raw = load_dataset("virattt/financial-qa-10K", split="train")
+
+EOS = tokenizer.eos_token   # e.g., "&lt;/s&gt;" or "&lt;|endoftext|&gt;"
+
+ALPACA = """\
+Below is an instruction that describes a task, paired with an input \
+that provides further context. Write a response that appropriately \
+completes the request.
+
+### Instruction:
+{instruction}
+
+### Input:
+{input}
+
+### Response:
+{output}"""
+
+def fmt(example):
+    """Convert dataset row → Alpaca string with EOS appended."""
+    return {
+        "text": ALPACA.format(
+            instruction = example["question"],
+            input       = example.get("context", ""),
+            output      = example["answer"],
+        ) + EOS   # CRITICAL: EOS teaches the model when to stop
+    }
+
+formatted = raw.map(fmt, remove_columns=raw.column_names)
+split     = formatted.train_test_split(test_size=0.05, seed=42)
+train_ds, eval_ds = split["train"], split["test"]
+
+# ── 4. Training ──────────────────────────────────────────────────
+args = TrainingArguments(
+    output_dir              = "./sft-out",
+    num_train_epochs        = TRAIN_EPOCHS,
+    per_device_train_batch_size  = 4,
+    gradient_accumulation_steps  = 4,    # effective batch = 16
+    warmup_steps            = 50,
+    learning_rate           = LEARNING_RATE,
+    fp16                    = True,
+    logging_steps           = 25,
+    evaluation_strategy     = "epoch",
+    save_strategy           = "epoch",
+    load_best_model_at_end  = True,
+    report_to               = "none",
+)
+
+trainer = SFTTrainer(
+    model             = model,
+    tokenizer         = tokenizer,
+    train_dataset     = train_ds,
+    eval_dataset      = eval_ds,
+    dataset_text_field = "text",   # field containing Alpaca-formatted string
+    max_seq_length    = MAX_SEQ_LEN,
+    packing           = True,      # pack multiple examples per context window
+    args              = args,
+)
+
+trainer.train()
+
+# ── 5. Inference test ────────────────────────────────────────────
+def ask(question, context="", max_new=200):
+    prompt = ALPACA.format(instruction=question, input=context, output="")
+    inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+    with torch.no_grad():
+        out = model.generate(
+            **inputs,
+            max_new_tokens = max_new,
+            eos_token_id   = tokenizer.eos_token_id,
+            pad_token_id   = tokenizer.eos_token_id,
+            temperature    = 0.1,
+        )
+    generated = out[0, inputs["input_ids"].shape[1]:]
+    return tokenizer.decode(generated, skip_special_tokens=True)
+
+print(ask("What is EBITDA and why do investors use it?"))
+# Expected: concise 2-3 sentence answer, then stops.
+
+# ── 6. Save &amp; merge adapter ──────────────────────────────────────
+model.save_pretrained("./sft-adapter")
+tokenizer.save_pretrained("./sft-adapter")
+
+# Merge LoRA weights into base model for clean deployment
+merged = model.merge_and_unload()
+merged.save_pretrained("./sft-merged")</code></pre>
+
+  <details>
+    <summary>Key API reference — trl.SFTTrainer</summary>
+    <table>
+      <thead><tr><th>Parameter</th><th>Type</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>model</code></td><td>PreTrainedModel</td><td>The LoRA-wrapped model</td></tr>
+        <tr><td><code>tokenizer</code></td><td>PreTrainedTokenizer</td><td>Must match the model</td></tr>
+        <tr><td><code>train_dataset</code></td><td>Dataset</td><td>Formatted training examples</td></tr>
+        <tr><td><code>dataset_text_field</code></td><td>str</td><td>Column name containing the text to train on</td></tr>
+        <tr><td><code>formatting_func</code></td><td>callable</td><td>Alternative to <code>dataset_text_field</code> for dynamic formatting</td></tr>
+        <tr><td><code>packing</code></td><td>bool</td><td>Enable sequence packing (True recommended)</td></tr>
+        <tr><td><code>max_seq_length</code></td><td>int</td><td>Context window; must cover longest example</td></tr>
+      </tbody>
+    </table>
+  </details>
+
+  <details>
+    <summary>Key API reference — peft.LoraConfig</summary>
+    <table>
+      <thead><tr><th>Parameter</th><th>Typical value</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>r</code></td><td>8–64</td><td>Adapter rank; higher = more capacity</td></tr>
+        <tr><td><code>lora_alpha</code></td><td>== r or 2r</td><td>Scaling factor; effective LR ≈ lr × alpha/r</td></tr>
+        <tr><td><code>target_modules</code></td><td>q/k/v/o + gate/up/down</td><td>Which weight matrices get LoRA adapters</td></tr>
+        <tr><td><code>lora_dropout</code></td><td>0.05–0.1</td><td>Dropout on adapter; regularises small datasets</td></tr>
+        <tr><td><code>bias</code></td><td>"none"</td><td>Leave base biases unchanged</td></tr>
+      </tbody>
+    </table>
+  </details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Hands-on exercises to consolidate SFT understanding. Do these in order — each one builds on the last.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Run the base model (before SFT)</strong>. Pick a small model (SmolLM-135M or TinyLlama-1B). Ask it "What is EBITDA?" and a simple yes/no question. Observe that it keeps generating past the answer. Record the token count at which it stops (it will hit your max_new_tokens limit). This is your baseline.
+    </li>
+    <li>
+      <strong>Curate a small SFT dataset</strong>. Take any domain you care about (or use <code>virattt/financial-qa-10K</code>). Pick 200 examples, format them as Alpaca (instruction / input / output), manually verify that each response ends with the EOS token, and check for quality: no wrong numbers, no copy-pasted long paragraphs for simple questions. Save as JSONL.
+    </li>
+    <li>
+      <strong>Run SFT with SFTTrainer</strong>. Train for 1 epoch with LoRA (rank 16, target attention + FFN). After training, ask the same questions as step 1. Does the model stop earlier? Is it more on-topic? Record the EOS position for the same prompts and compare with step 1.
+    </li>
+    <li>
+      <strong>CPT then SFT (the standard pipeline)</strong>. Take the same base model. First do a quick CPT on a domain corpus (a few hundred paragraphs of text). Then run the same SFT from step 3. Compare answer quality with step 3 alone. The CPT-then-SFT model should know more domain facts and still stop correctly.
+    </li>
+    <li>
+      <strong>SFT then CPT (the wrong way)</strong>. Swap the order: SFT first, then CPT. Evaluate the resulting model. Does it still stop correctly? Does it still follow the assistant format? Compare with step 4. This exercise teaches the importance of pipeline order.
+    </li>
+    <li>
+      <strong>Synthetic dataset generation</strong>. Take 10 paragraphs from a domain document (Wikipedia article, company blog, etc.). Use a free LLM (Google Gemini API free tier) to generate 4 QA pairs per paragraph (factual / analytical / synthesis / unanswerable). Filter for quality. Run SFT on this synthetic dataset. Evaluate.
+    </li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="revision">
+  <h2>Revision Notes</h2>
+
+  <h3>The 10 things you must be able to explain cold</h3>
+  <ol>
+    <li><strong>What SFT does:</strong> turns an autocompleter into an assistant by training on instruction/response pairs; teaches the model to output EOS when done.</li>
+    <li><strong>Loss masking:</strong> labels for prompt tokens = <code>-100</code> (ignored by PyTorch CrossEntropyLoss); loss only computed on response tokens.</li>
+    <li><strong>Why -100:</strong> it is PyTorch's <code>ignore_index</code> for <code>nn.CrossEntropyLoss</code>.</li>
+    <li><strong>EOS token:</strong> appended to every training response; model learns to produce it when done; generation loop halts on EOS at inference.</li>
+    <li><strong>SFT vs CPT:</strong> CPT = raw text + loss on all tokens + teaches knowledge; SFT = instruction/response pairs + loss on response only + teaches format.</li>
+    <li><strong>LIMA / Superficial Alignment Hypothesis:</strong> knowledge comes from pre-training; SFT just aligns output format → thousands of examples enough.</li>
+    <li><strong>Chat templates:</strong> model-specific special tokens (system/user/assistant roles); use <code>tokenizer.apply_chat_template()</code>, never manual concatenation.</li>
+    <li><strong>Sequence packing:</strong> multiple pairs per context window → no padding waste → better GPU utilisation; block-diagonal attention mask prevents cross-pair attention.</li>
+    <li><strong>LoRA for SFT:</strong> freeze base weights; train only adapter (A, B matrices); ~4–5 % of parameters; merge with <code>model.merge_and_unload()</code> for deployment.</li>
+    <li><strong>Why SFT then RLHF:</strong> SFT = imitation learning (can only copy training data); RLHF = preference learning (can optimise beyond training data); RLHF aligns to human preferences.</li>
+  </ol>
+
+  <h3>Flash Cards</h3>
+  <div class="grid2">
+    <div class="card"><strong>Q: What label value masks a token from loss?</strong><br/>A: <code>-100</code> — PyTorch CrossEntropyLoss default ignore_index.</div>
+    <div class="card"><strong>Q: Where in training is EOS placed?</strong><br/>A: At the end of every response in the training dataset.</div>
+    <div class="card"><strong>Q: Why exclude embed_tokens in SFT LoRA?</strong><br/>A: SFT does not add new vocabulary; training embed_tokens is unnecessary overhead.</div>
+    <div class="card"><strong>Q: What is packing?</strong><br/>A: Multiple SFT examples packed into one context window, separated by EOS, with block-diagonal attention to isolate them.</div>
+    <div class="card"><strong>Q: What is SFT's relationship to RLHF?</strong><br/>A: SFT first (establishes format + assistant behaviour); RLHF second (aligns to human preference); SFT is prerequisite for RLHF.</div>
+    <div class="card"><strong>Q: What is the Superficial Alignment Hypothesis?</strong><br/>A: Model knowledge ≈ all learned in pre-training; SFT just aligns output format → only thousands of examples needed.</div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Key Concepts</h4>
+      <ul>
+        <li><strong>SFT:</strong> fine-tune on instruction/response pairs → assistant behaviour</li>
+        <li><strong>Loss masking:</strong> labels = -100 for prompt tokens</li>
+        <li><strong>EOS token:</strong> end-of-response marker; model learns when to stop</li>
+        <li><strong>Chat template:</strong> model-specific role-boundary tokens</li>
+        <li><strong>Sequence packing:</strong> multiple pairs per context window</li>
+        <li><strong>Block-diagonal mask:</strong> EOS-boundary attention isolation</li>
+        <li><strong>LIMA hypothesis:</strong> knowledge from pre-training; SFT = format alignment</li>
+        <li><strong>CPT → SFT:</strong> domain knowledge first, then behaviour alignment</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Key Formulas</h4>
+      <div class="formula">SFT Loss = -(1/|R|) × Σ_{t ∈ R} log P(t | t&lt;)</div>
+      <p>where R = response token positions, t&lt; = all preceding tokens.</p>
+      <div class="formula">LoRA: ΔW = A·B, rank(A) = rank(B) = r ≪ d</div>
+      <p>Base W is frozen; only A (d×r) and B (r×d) are trained.</p>
+      <div class="formula">Label masking: labels[i] = -100 if i &lt; response_start else input_ids[i]</div>
+    </div>
+    <div class="card">
+      <h4>Key Code / APIs</h4>
+      <ul>
+        <li><code>FastLanguageModel.from_pretrained(…, load_in_4bit=True)</code> — QLoRA</li>
+        <li><code>FastLanguageModel.get_peft_model(model, r=16, target_modules=[…])</code></li>
+        <li><code>tokenizer.apply_chat_template(messages, tokenize=False)</code></li>
+        <li><code>SFTTrainer(…, packing=True, dataset_text_field="text")</code></li>
+        <li><code>model.merge_and_unload()</code> — merge adapter for deployment</li>
+        <li><code>labels[:response_start] = -100</code> — manual loss masking</li>
+        <li><code>tokenizer.eos_token</code> — append to every training response</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Key Definitions</h4>
+      <ul>
+        <li><strong>SFT (Supervised Fine-Tuning):</strong> fine-tuning on labeled (input → output) pairs with next-token prediction loss on output tokens only.</li>
+        <li><strong>Loss masking:</strong> setting token labels to -100 to exclude them from gradient computation.</li>
+        <li><strong>EOS (End of Sequence):</strong> special token marking the end of a complete response; generation stops when produced.</li>
+        <li><strong>Chat template:</strong> model-specific special tokens wrapping system/user/assistant turns.</li>
+        <li><strong>Sequence packing:</strong> concatenating multiple short examples into one context window for training efficiency.</li>
+        <li><strong>LoRA adapter:</strong> two low-rank matrices (A, B) added to frozen base weight W; ΔW = A·B.</li>
+        <li><strong>LIMA hypothesis:</strong> pre-training provides all knowledge; SFT provides format alignment.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>If you study only the most impactful 20 % of this material, these are the items that will cover 80 % of practical and interview scenarios:</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span><strong>Loss masking</strong> — The single most critical SFT concept. Understand why labels = -100 for prompts, what happens without it, and how to implement it manually. This is the most common SFT interview question and the most common production bug.
+    </li>
+    <li>
+      <span class="rank">#2</span><strong>EOS token placement and purpose</strong> — Understand that EOS is appended to every training response and teaches the model when to stop. Without it, the model is still an autocompleter after SFT.
+    </li>
+    <li>
+      <span class="rank">#3</span><strong>SFT vs CPT differences</strong> — Know the data format difference (raw text vs pairs), loss difference (all tokens vs response only), and purpose difference (knowledge vs behaviour). Interviewers test this constantly.
+    </li>
+    <li>
+      <span class="rank">#4</span><strong>Chat templates — always use apply_chat_template</strong> — Know that each model family has different special tokens, and that train/inference template consistency is mandatory. One wrong token destroys output quality.
+    </li>
+    <li>
+      <span class="rank">#5</span><strong>Why SFT needs so few examples (LIMA)</strong> — The Superficial Alignment Hypothesis: capabilities come from pre-training, SFT only aligns format. Explains why 1K–10K examples is often enough and why quality &gt; quantity.
+    </li>
+    <li>
+      <span class="rank">#6</span><strong>LoRA for SFT: which modules to target</strong> — Target attention (q/k/v/o) + FFN (gate/up/down); exclude embed_tokens and lm_head for SFT. Know why.
+    </li>
+    <li>
+      <span class="rank">#7</span><strong>SFT's place in the pipeline: CPT → SFT → RLHF → RLVR</strong> — Know what each stage adds and why SFT alone is insufficient for full alignment.
+    </li>
+    <li>
+      <span class="rank">#8</span><strong>The SFTTrainer API</strong> — Know the key parameters: dataset_text_field, packing, max_seq_length, formatting_func. Know that packing uses block-diagonal attention to isolate packed examples.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights (from the lecture)</h3>
+  <ul>
+    <li><strong>Data curation is the real work.</strong> The code is straightforward — SFTTrainer handles most of it. The hard part is building a high-quality dataset: accurate answers, consistent formatting, diverse question types, EOS on every example.</li>
+    <li><strong>Evaluate qualitatively, not just on loss.</strong> Eval loss tells you if you are overfitting. It does not tell you if the model gives good answers. Always do a qualitative pass with canonical test prompts after each training run.</li>
+    <li><strong>When is SFT enough vs when do you need RLHF?</strong> SFT is enough for: task formatting, domain adaptation with clear correct answers, instruction-following on well-defined tasks. You need RLHF/DPO when: you want the model to rank competing responses, handle safety refusals, adapt to subjective human preferences (tone, verbosity, politeness), or generalise beyond the exact examples shown in training.</li>
+    <li><strong>Small model, big SFT dataset vs large model, small SFT dataset.</strong> For production, a larger base model + fewer SFT examples usually beats a smaller model + more SFT data. The base model quality sets the ceiling; SFT adjusts the format within that ceiling.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Fine-Tuning LLMs &mdash; Part 2: Supervised Fine-Tuning (SFT) &middot; AI/ML Knowledge Base &middot; Week 13 &middot; 11 Apr 2026</p>
+  <p>Related: <a href="Fine-Tuning-Part-1-Knowledge-Base.html">Fine-Tuning Part 1</a> &middot; <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a> &middot; <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a> &middot; <a href="Transformers-Part-2-Knowledge-Base.html">Transformers Part 2</a></p>
+</footer>
+</body>
+</html>

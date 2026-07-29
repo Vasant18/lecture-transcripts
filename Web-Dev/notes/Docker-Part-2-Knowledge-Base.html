@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Docker Part 2 — Layers, Networks, Volumes &amp; Compose — Knowledge Base</title>
+<meta name="description" content="Docker Part 2 Knowledge Base: image layers, build cache, container networking, named volumes, and Docker Compose. Concept-centric with diagrams, analogies, and complete examples." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Docker Knowledge Base &middot; Part 2 &middot; Layers &middot; Networks &middot; Volumes &middot; Compose</div>
+  <h1>Docker Part 2 — Layers, Networks, Volumes &amp; Compose</h1>
+  <p class="sub">How Docker builds images in cached layers, how containers find each other on a network, how volumes persist data past a container's lifetime, and how Docker Compose orchestrates a full multi-container application from a single YAML file.</p>
+  <div class="badges">
+    <span class="badge">Topic: Docker Part 2</span>
+    <span class="badge">Concepts: Layers &middot; Build Cache &middot; Networks &middot; Volumes &middot; Compose</span>
+    <span class="badge">Prereq: <a href="Docker-Part-1-Knowledge-Base.html">Docker Part 1</a></span>
+    <span class="badge">Date: 24 June 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#recap">Part 1 Recap</a>
+  <a href="#layers-cache">Layers &amp; Build Cache</a>
+  <a href="#networks">Networks</a>
+  <a href="#volumes">Volumes</a>
+  <a href="#docker-compose">Docker Compose</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════ EXEC SUMMARY -->
+<section id="exec-summary">
+  <h2>🗂 Executive Summary</h2>
+  <p class="lead">Docker Part 2 covers the four advanced pillars that make Docker useful in real projects: <strong>image layers and build caching</strong>, <strong>container networks</strong>, <strong>named volumes</strong>, and <strong>Docker Compose</strong>. Part 1 showed you how to build and run a single image; this session explains how multiple containers communicate, how data survives restarts, and how a single YAML file replaces a wall of <code>docker run</code> commands.</p>
+
+  <div class="callout warn">
+    <strong>Note on code snippets:</strong> All Dockerfile, CLI, and docker-compose.yml examples in this KB are syntactically faithful to the lecture and standard Docker documentation. They were not executed in the KB build environment — treat them as reference material you can copy-paste and run locally.
+  </div>
+
+  <h3>What this lecture covers</h3>
+  <ul>
+    <li><strong>Layers &amp; Build Cache</strong> — each Dockerfile instruction creates an immutable, cached layer; Docker reuses unchanged layers to avoid re-downloading or re-compiling anything that has not changed.</li>
+    <li><strong>Networks</strong> — a Docker network lets containers on the same host find each other by container name rather than by IP; no network means no inter-container communication.</li>
+    <li><strong>Volumes</strong> — a named volume is a Docker-managed storage area that outlives any individual container; critical for databases where data must survive a container restart or replacement.</li>
+    <li><strong>Docker Compose</strong> — a declarative YAML file that starts, networks, and volumes an entire multi-container application with a single <code>docker compose up</code> command.</li>
+  </ul>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Topics Covered</h4>
+      <ul>
+        <li>Image layer model and the Union File System</li>
+        <li>Build cache: when it hits, when it misses</li>
+        <li>Optimal Dockerfile layer ordering</li>
+        <li>Bridge networks and user-defined networks</li>
+        <li>Container name resolution on a shared network</li>
+        <li>Named volumes vs. anonymous volumes</li>
+        <li>MongoDB data path and volume mounting</li>
+        <li>Docker Compose YAML — services, ports, networks, volumes, depends_on</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Key Commands</h4>
+      <ul>
+        <li><code>docker build -t myapp .</code></li>
+        <li><code>docker network create my-net</code></li>
+        <li><code>docker volume create db-data</code></li>
+        <li><code>docker run --network my-net --name mongo mongo</code></li>
+        <li><code>docker compose up -d</code></li>
+        <li><code>docker compose down</code></li>
+        <li><code>docker volume ls</code></li>
+        <li><code>docker network ls</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ OBJECTIVES -->
+<section id="objectives">
+  <h2>🎯 Learning Objectives</h2>
+  <p>By the end of this KB you should be able to:</p>
+  <ol class="flow">
+    <li>Explain what a Docker image layer is, why layers are immutable, and what happens to downstream layers when an earlier layer changes.</li>
+    <li>Write a Dockerfile that correctly orders instructions to maximise cache hits — specifically, copying <code>package.json</code> and running <code>npm install</code> before copying application source code.</li>
+    <li>Explain why two containers on the same host cannot communicate by default, and how attaching them to a user-defined Docker network solves this.</li>
+    <li>Run a named MongoDB container on a named network and connect a Node.js container to it using the container name as the hostname in the connection string.</li>
+    <li>Create a named Docker volume, mount it to the correct path inside a MongoDB container (<code>/data/db</code>), and verify that data persists after the container is stopped and restarted.</li>
+    <li>Write a complete <code>docker-compose.yml</code> that declares a Node.js service, a MongoDB service, a named volume, and a shared network — and bring the whole stack up with one command.</li>
+    <li>Articulate the difference between a volume and a bind mount, and know when each is appropriate.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════ PREREQUISITES -->
+<section id="prerequisites">
+  <h2>🔗 Prerequisites</h2>
+  <div class="callout story">
+    <strong>Required:</strong> <a href="Docker-Part-1-Knowledge-Base.html">Docker Part 1 Knowledge Base</a> — you must be comfortable with what Docker is, how to write a Dockerfile, and the basic <code>docker build</code> / <code>docker run</code> / <code>docker exec</code> workflow. This session builds directly on Part 1 without repeating its foundations.
+  </div>
+  <h3>Assumed knowledge</h3>
+  <ul>
+    <li>What a container is and how it differs from a virtual machine.</li>
+    <li>What an image is — a read-only snapshot of a file system + metadata.</li>
+    <li>The Dockerfile instructions: <code>FROM</code>, <code>WORKDIR</code>, <code>COPY</code>, <code>RUN</code>, <code>EXPOSE</code>, <code>CMD</code>.</li>
+    <li>How <code>docker run -p hostPort:containerPort image</code> publishes a container port to the host.</li>
+    <li>Basic familiarity with Node.js / Express and MongoDB at a conceptual level.</li>
+  </ul>
+  <h3>What comes next</h3>
+  <ul>
+    <li><strong>Part 3</strong> — Docker Compose deeper dive, pushing images to Docker Hub, multi-stage builds.</li>
+    <li><strong>Part 4</strong> — Bind mounts for hot-reloading in development (mounting a host directory into the container so code changes are reflected immediately without rebuilding).</li>
+    <li><strong>Later</strong> — Kubernetes, which orchestrates containers across many machines using the same image model introduced here.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════ BIG PICTURE -->
+<section id="big-picture">
+  <h2>🗺 Big Picture</h2>
+  <p>The four concepts in this session slot into a clear hierarchy of concerns:</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Dockerfile<br/>(instructions)"] -->|"docker build"| B["Image<br/>(layer stack)"]
+  B -->|"docker run"| C["Container<br/>(writable layer on top)"]
+  C -->|"needs to talk<br/>to other containers"| D["Docker Network<br/>(virtual LAN)"]
+  C -->|"needs data<br/>to outlive container"| E["Docker Volume<br/>(persistent storage)"]
+  D --> F["Multi-Container App"]
+  E --> F
+  G["docker-compose.yml"] -->|"docker compose up"| F
+  F --> H["App + DB + Cache<br/>all wired together"]
+    </div>
+    <figcaption>The progression from a Dockerfile to a fully wired multi-container application. Networks and volumes solve the two main pain points of isolated containers; Compose automates the entire setup.</figcaption>
+  </figure>
+
+  <h3>The problem this session solves</h3>
+  <p>After Part 1 you could start a single container — say, a Node.js application. But a real application needs a database. In Part 1, we ran the database in Docker but the Node.js app on the host machine, so <code>localhost:27017</code> worked fine. When you also containerize the Node.js app, <code>localhost</code> inside that container means <em>its own loopback</em>, not the host machine. The database is unreachable. This is the exact problem Part 2 solves.</p>
+
+  <div class="callout analogy">
+    <strong>The apartment building analogy:</strong> Each container is a sealed apartment. Residents (processes) inside can talk to each other, but they cannot walk into the neighbour's apartment uninvited. A Docker network is the building's internal intercom system — once both apartments are registered to the same intercom, they can call each other by apartment number (container name). Without the intercom, they are completely isolated.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ DEP GRAPH -->
+<section id="dep-graph">
+  <h2>🔗 Concept Dependency Graph</h2>
+  <p>Understanding layers is a prerequisite to understanding why Dockerfile order matters. Understanding networks is a prerequisite to writing a working Compose file. Volumes can be learned in any order but are natural companions to networks since Compose wires both.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Docker Basics<br/>(Part 1)"] --> B["Image Layers"]
+  B --> C["Build Cache<br/>optimisation"]
+  A --> D["Container<br/>isolation model"]
+  D --> E["Docker Networks"]
+  D --> F["Docker Volumes"]
+  E --> G["Docker Compose"]
+  F --> G
+  C --> G
+    </div>
+    <figcaption>Concept dependency graph for Docker Part 2. Arrows mean "you need this first."</figcaption>
+  </figure>
+
+  <details>
+    <summary>PlantUML formal component diagram</summary>
+<pre style="color:var(--ink);font-size:.85rem;line-height:1.5">
+@startuml
+package "Docker Part 1 (prerequisite)" {
+  [Images] as IMG
+  [Containers] as CTR
+  [Dockerfile] as DF
+}
+
+package "Docker Part 2 (this session)" {
+  [Layers &amp; Build Cache] as LYR
+  [Networks] as NET
+  [Volumes] as VOL
+  [Docker Compose] as CMP
+}
+
+IMG --&gt; LYR : "image = stack of layers"
+CTR --&gt; NET : "containers need networking"
+CTR --&gt; VOL : "containers need persistence"
+LYR --&gt; CMP
+NET --&gt; CMP
+VOL --&gt; CMP
+@enduml
+</pre>
+    <p class="muted">Render at plantuml.com/plantuml/uml/ to see the component diagram. The Mermaid graph above shows the same relationships.</p>
+  </details>
+</section>
+
+<!-- ═══════════════════════════════════════════════ RECAP -->
+<section id="recap">
+  <h2>🔄 Part 1 Recap</h2>
+  <p>The instructor opened the session with a compact recap. Here is what you need to hold in working memory before diving into layers.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>A Dockerfile</h4>
+      <p>A recipe file that tells Docker how to build an image. Each instruction (<code>FROM</code>, <code>WORKDIR</code>, <code>COPY</code>, <code>RUN</code>, <code>EXPOSE</code>, <code>CMD</code>) is an ordered step. Running <code>docker build -t backend .</code> executes these steps and produces an image.</p>
+    </div>
+    <div class="card">
+      <h4>An Image</h4>
+      <p>A read-only snapshot — think of it as the compiled, packaged form of your application including its runtime, dependencies, and code. Immutable once built. You can push it to Docker Hub and anyone can pull and run it without installing Node.js, Python, etc.</p>
+    </div>
+    <div class="card">
+      <h4>A Container</h4>
+      <p>A running instance of an image — a live, isolated process with its own file system, network interface, and process space. Created by <code>docker run</code>. Multiple containers can run from the same image simultaneously.</p>
+    </div>
+    <div class="card">
+      <h4>docker exec</h4>
+      <p><code>docker exec -it &lt;container&gt; /bin/bash</code> opens a shell inside a running container. Useful for inspecting files, checking logs, or running one-off commands like Prisma migrations inside the container environment.</p>
+    </div>
+  </div>
+
+  <h3>The Dockerfile we start from today</h3>
+  <p>This is the Node.js backend Dockerfile written in Part 1. We will show why its layer order is suboptimal and fix it in the <a href="#layers-cache">Layers &amp; Build Cache</a> section.</p>
+  <pre><code># Part 1 Dockerfile — works but does NOT cache deps separately
+FROM node:20                      # base layer: Node.js 20 runtime
+WORKDIR /app                      # set working directory
+COPY . .                          # copy EVERYTHING — code + package.json together
+RUN npm install                   # install deps (re-runs on ANY file change!)
+RUN npm run build                 # compile TypeScript
+EXPOSE 3000                       # document the port
+CMD ["node", "dist/index.js"]     # start the process</code></pre>
+
+  <details>
+    <summary>Why this is not optimal</summary>
+    <ol>
+      <li>Line 3 copies all source files and <code>package.json</code> in a single layer.</li>
+      <li>Any time you edit even one TypeScript file, that <code>COPY . .</code> layer's checksum changes.</li>
+      <li>Docker must therefore re-run <code>npm install</code> — downloading all dependencies from scratch — even though <code>package.json</code> has not changed.</li>
+      <li>On a slow network this can add two or more minutes to every rebuild.</li>
+      <li>The fix is to split the copy into two steps (package files first, then source) so that the <code>npm install</code> layer is only invalidated when <code>package.json</code> changes.</li>
+    </ol>
+  </details>
+
+  <div class="callout">
+    <strong>Cross-link:</strong> If the concept of a Dockerfile or the <code>docker build</code> / <code>docker run</code> / <code>docker exec</code> commands are unfamiliar, work through <a href="Docker-Part-1-Knowledge-Base.html">Docker Part 1</a> first. Today's material assumes fluency with all of those commands.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ LAYERS CACHE -->
+<section id="layers-cache">
+  <h2>🧱 Layers &amp; Build Cache</h2>
+
+  <article class="concept">
+    <h3>What is a layer?</h3>
+    <p>Every instruction in a Dockerfile — <code>FROM</code>, <code>WORKDIR</code>, <code>COPY</code>, <code>RUN</code>, <code>EXPOSE</code> — creates a thin, read-only layer that records only the <em>diff</em> from the layer below it. The final image is a stack of these diffs, read from bottom to top.</p>
+    <p>When Docker builds an image, it executes each instruction sequentially, producing one layer per step. The complete image is the union of all layers viewed together — this is called a <strong>Union File System</strong>. If a lower layer contains a file and an upper layer deletes it, the deletion is represented as a special "whiteout" record; when a container mounts the stack, the file appears absent.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — transparent stacked sheets:</strong> Imagine printing on transparent overhead projector sheets. The first sheet has the Node.js runtime printed on it. The second sheet adds the <code>/app</code> directory label. The third adds your <code>package.json</code>. The fourth adds your built source files. Lay all sheets on top of each other and you see the complete image. To see what one layer added, simply remove that sheet and compare. If you need to reprint only the fourth sheet (because your source changed), the first three sheets are perfectly reusable.
+    </div>
+
+    <div class="callout analogy">
+      <strong>Analogy — building with blocks:</strong> Each Dockerfile instruction is a Lego brick snapped on top of the previous ones. The colour of the brick represents what it added (a file, a directory, installed packages). Once a brick is placed it cannot be reshaped — that is what "immutable" means. You can always snap a new brick on top, but you cannot modify a brick already in the stack.
+    </div>
+  </article>
+
+  <h3>The layer stack visualised</h3>
+  <pre class="art">
+  ┌──────────────────────────────────────────────────┐
+  │  Layer 6: CMD ["node","dist/index.js"]            │  ← starts the process
+  ├──────────────────────────────────────────────────┤
+  │  Layer 5: EXPOSE 3000                             │  ← metadata only
+  ├──────────────────────────────────────────────────┤
+  │  Layer 4: RUN npm run build  (compiled JS)        │  ← TypeScript output
+  ├──────────────────────────────────────────────────┤
+  │  Layer 3: RUN npm install    (node_modules/)      │  ← ~300 MB of deps
+  ├──────────────────────────────────────────────────┤
+  │  Layer 2: COPY . .           (your source code)   │  ← changes most often
+  ├──────────────────────────────────────────────────┤
+  │  Layer 1: WORKDIR /app                            │  ← empty /app dir
+  ├──────────────────────────────────────────────────┤
+  │  Layer 0: FROM node:20       (Node.js runtime)    │  ← ~300 MB base image
+  └──────────────────────────────────────────────────┘
+  ▲ The Part 1 Dockerfile produces this stack — but Layer 3 is wasted work
+    every time you edit source, because Layer 2 changes and busts the cache.
+  </pre>
+
+  <h3>How the build cache works</h3>
+  <p>Docker keeps a cache of previously-built layers. Before executing any instruction, Docker computes a cache key. For most instructions the key is the instruction text itself plus the contents of any files being copied (Docker uses a SHA256 checksum). If a matching key exists in the cache, Docker prints <code>CACHED</code> in the build log and skips that step entirely.</p>
+
+  <div class="callout warn">
+    <strong>The cascade rule:</strong> Once any layer's cache is invalidated, every layer <em>after</em> it must also be rebuilt — even if their own inputs did not change. This is because later layers may depend on the results of the invalidated step. Changing one early instruction in your Dockerfile can therefore force a complete rebuild from that point onward.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy — not re-cooking dishes whose ingredients did not change:</strong> Imagine a restaurant that cooks each dish in stages: first the stock (3 hours), then the sauce (1 hour), then the plate presentation (5 minutes). If you only changed the garnish on the final plate, a smart chef reuses the stock and sauce from yesterday. Docker's build cache is that smart chef — it only re-executes steps where something actually changed.
+  </div>
+
+  <h3>Cache invalidation: when does Docker miss the cache?</h3>
+  <ul>
+    <li>The instruction text itself changed (e.g. you renamed a <code>COPY</code> destination).</li>
+    <li>A file referenced by a <code>COPY</code> or <code>ADD</code> instruction has a different checksum (Docker recomputes checksums for every file in the build context).</li>
+    <li>Any instruction earlier in the Dockerfile was invalidated (the cascade rule above).</li>
+    <li>You passed <code>--no-cache</code> to <code>docker build</code>.</li>
+  </ul>
+
+  <h3>The slow Dockerfile vs. the fast Dockerfile</h3>
+  <p>The root cause of slow rebuilds in the Part 1 Dockerfile is a single misordering: source code is copied before <code>npm install</code>. Editing any TypeScript file changes the checksum of the <code>COPY . .</code> layer, which cascades to invalidate the <code>npm install</code> layer, forcing a fresh download of all dependencies on every build.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Slow (Part 1 style)</h4>
+      <pre><code>FROM node:20
+WORKDIR /app
+COPY . .          # source + package.json together
+RUN npm install   # re-runs on ANY file change
+RUN npm run build
+EXPOSE 3000
+CMD ["node","dist/index.js"]</code></pre>
+      <p class="muted">Changing index.ts invalidates Layer 3 (<code>COPY</code>), which cascades to Layer 4 (<code>npm install</code>). Every save triggers a full dependency download.</p>
+    </div>
+    <div class="card">
+      <h4>Fast (optimised)</h4>
+      <pre><code>FROM node:20
+WORKDIR /app
+COPY package*.json ./    # only package files
+RUN npm install          # cached unless deps change
+COPY . .                 # source copied AFTER install
+RUN npm run build
+EXPOSE 3000
+CMD ["node","dist/index.js"]</code></pre>
+      <p class="muted">Changing index.ts invalidates only the second <code>COPY</code> and later layers. <code>npm install</code> stays cached. Rebuilds go from ~2 min → ~10 sec.</p>
+    </div>
+  </div>
+
+  <details>
+    <summary>Dockerfile walkthrough — optimised version</summary>
+    <ol>
+      <li><code>FROM node:20</code> — Pull the official Node.js 20 base image (Alpine variant preferred for size: <code>node:20-alpine</code>). This layer is almost always cached after the first build.</li>
+      <li><code>WORKDIR /app</code> — Create and set the working directory. All subsequent paths are relative to <code>/app</code>.</li>
+      <li><code>COPY package*.json ./</code> — Copy only <code>package.json</code> and <code>package-lock.json</code>. Their checksum changes only when you add/remove/update a dependency — which is rare.</li>
+      <li><code>RUN npm install</code> — Install all dependencies. This expensive step is only re-executed when the previous layer (package files) changes.</li>
+      <li><code>COPY . .</code> — Now copy all source files. This layer changes on every code edit, but it is cheap — just a file copy, no network.</li>
+      <li><code>RUN npm run build</code> — Compile TypeScript to JavaScript. Re-runs only when source changes (which is expected).</li>
+      <li><code>EXPOSE 3000</code> — Documentation hint; does not actually publish the port.</li>
+      <li><code>CMD ["node","dist/index.js"]</code> — Default command executed when the container starts via <code>docker run</code>.</li>
+    </ol>
+  </details>
+
+  <h3>What Docker logs during a build</h3>
+  <p>When you run <code>docker build -t backend .</code> you will see output like:</p>
+  <pre><code>[+] Building 12.4s (9/9) FINISHED
+ =&gt; [1/7] FROM docker.io/library/node:20            0.0s   # CACHED
+ =&gt; [2/7] WORKDIR /app                              0.0s   # CACHED
+ =&gt; [3/7] COPY package*.json ./                     0.1s   # CACHED
+ =&gt; [4/7] RUN npm install                           0.0s   # CACHED
+ =&gt; [5/7] COPY . .                                  0.2s   # ← new checksum
+ =&gt; [6/7] RUN npm run build                         8.1s   # re-run
+ =&gt; [7/7] EXPOSE 3000                               0.0s
+ =&gt; exporting to image                              3.9s</code></pre>
+  <p>Steps 1–4 are <code>CACHED</code>. Only steps 5–6 ran, because only the source code changed. Total time: ~12 seconds instead of ~2 minutes.</p>
+
+  <h3>Layer sharing across images</h3>
+  <p>Two different Dockerfiles that share the same <code>FROM node:20</code> line will share the base layer on disk and in the pull cache. If you have five Node.js services on the same machine, Docker stores the <code>node:20</code> base layer only once. This is also why pulling a second Node.js image is fast — the heavy base layer is already local.</p>
+
+  <div class="callout">
+    <strong>Immutability guarantee:</strong> Once a layer is built and its hash is computed, it can never be modified. If you change any instruction, Docker creates a new layer with a new hash. The old layer is still on disk until you run <code>docker image prune</code>. This is why you sometimes see "dangling images" — these are layers that no longer have a tag pointing at them because a newer build replaced them.
+  </div>
+
+  <h3>Container layer: the writable top layer</h3>
+  <p>When you run a container (<code>docker run</code>), Docker adds one thin, <em>writable</em> layer on top of the image's read-only stack. All writes by the running process go into this layer. When the container stops (and especially when it is removed), this writable layer is discarded. This is exactly why database data is lost when a container restarts — unless you mount a volume to capture those writes outside the container lifecycle.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  subgraph IMAGE["Image (read-only layers)"]
+    L0["Layer 0: node:20 base"]
+    L1["Layer 1: WORKDIR /app"]
+    L2["Layer 2: COPY package.json"]
+    L3["Layer 3: npm install"]
+    L4["Layer 4: COPY source"]
+    L5["Layer 5: npm run build"]
+  end
+  subgraph CONTAINER["Container (running)"]
+    LW["Writable layer<br/>(ephemeral — lost on rm)"]
+    L5 --> LW
+  end
+    </div>
+    <figcaption>The Union File System stack. The writable layer exists only for the lifetime of the container. The image layers are shared and read-only.</figcaption>
+  </figure>
+</section>
+
+<!-- ═══════════════════════════════════════════════ NETWORKS -->
+<section id="networks">
+  <h2>🌐 Networks</h2>
+
+  <article class="concept">
+    <h3>The problem: containers cannot talk to each other by default</h3>
+    <p>Docker containers are isolated by design. Each container thinks it is a standalone machine with its own loopback interface. When a Node.js container tries to connect to <code>localhost:27017</code>, it is looking for MongoDB on its own loopback — not on the host machine and not in the MongoDB container. The result is a connection error even if the MongoDB container is running perfectly on the same host.</p>
+
+    <div class="callout danger">
+      <strong>The classic mistake:</strong> You start <code>docker run -p 27017:27017 mongo</code> (works). You then containerize your Node.js app and use <code>mongodb://localhost:27017</code> in your connection string. The Node.js container logs <code>MongoDB connection error: Cannot connect to localhost:27017</code>. The mental model is wrong — <code>localhost</code> inside a container means that container's own loopback, not the host's loopback.
+    </div>
+  </article>
+
+  <h3>What is a Docker network?</h3>
+  <p>A Docker network is a virtual, software-defined network that Docker manages on the host machine. When you attach two or more containers to the same Docker network, they get a private DNS resolver that maps each container's name to its internal IP address. Containers on the same network can reach each other by name — no IP addresses required, no port mappings between containers needed.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — a private office intercom:</strong> Imagine a large office building where each room is a container. People outside the building can call in on the main switchboard (host port mapping). But rooms by default cannot call each other — there is no internal phone system. Creating a Docker network is like installing a private intercom. Once rooms are registered to the intercom, any room can call another by just dialling the room name. You do not need to know the physical phone number (IP address).
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy — DNS on a company LAN:</strong> On a corporate network, you can reach the database server by hostname (e.g. <code>db.internal</code>) rather than memorising its IP. Docker networks provide the same service for containers: the container name becomes the hostname, and Docker's embedded DNS server resolves it to the container's virtual IP.
+  </div>
+
+  <h3>Types of Docker networks</h3>
+  <table>
+    <thead><tr><th>Type</th><th>Use case</th><th>Default?</th></tr></thead>
+    <tbody>
+      <tr><td><code>bridge</code></td><td>Default network type. Containers on the same bridge can communicate. The default bridge does NOT provide DNS name resolution by container name — you must use a user-defined bridge.</td><td>Yes (default bridge)</td></tr>
+      <tr><td>User-defined <code>bridge</code></td><td>Best practice for multi-container apps. Provides automatic DNS resolution by container name. Created with <code>docker network create</code>.</td><td>No — you create it</td></tr>
+      <tr><td><code>host</code></td><td>Container shares the host's network stack (no isolation). Useful for performance-critical cases but loses isolation.</td><td>No</td></tr>
+      <tr><td><code>none</code></td><td>No networking. Container is completely isolated.</td><td>No</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <strong>Key distinction:</strong> The default bridge network does NOT support DNS-based container name resolution. You must create a user-defined bridge network with <code>docker network create</code> to use container names as hostnames.
+  </div>
+
+  <h3>Step-by-step: connecting a Node.js app to MongoDB via a network</h3>
+
+  <ol class="flow">
+    <li>
+      <strong>Create the network</strong>
+      <pre><code>docker network create my-custom-network
+# Docker prints the network ID
+# docker network ls shows:
+# NETWORK ID     NAME                DRIVER    SCOPE
+# a1b2c3d4e5f6   my-custom-network   bridge    local</code></pre>
+    </li>
+    <li>
+      <strong>Start MongoDB — attached to the network, with a name, with a volume</strong>
+      <pre><code>docker run -d \
+  --name mongo-server \
+  -v db-data:/data/db \
+  --network my-custom-network \
+  -p 27017:27017 \
+  mongo</code></pre>
+      <p>The <code>--name mongo-server</code> flag is critical. This name becomes the hostname by which other containers on the same network will resolve this container.</p>
+    </li>
+    <li>
+      <strong>Update the connection string in your Node.js app</strong>
+      <p>Change <code>mongodb://localhost:27017/mydb</code> to <code>mongodb://mongo-server:27017/mydb</code>. The hostname <code>mongo-server</code> now resolves to the MongoDB container's IP via Docker's internal DNS.</p>
+      <pre><code>// db.ts — before (broken inside a container)
+const client = new MongoClient("mongodb://localhost:27017/mydb");
+
+// db.ts — after (works when both containers share a network)
+const client = new MongoClient("mongodb://mongo-server:27017/mydb");</code></pre>
+    </li>
+    <li>
+      <strong>Rebuild the Node.js image</strong>
+      <pre><code>docker build -t mongo-app .</code></pre>
+    </li>
+    <li>
+      <strong>Start the Node.js container — on the same network</strong>
+      <pre><code>docker run -d \
+  --name node-app \
+  -p 3000:3000 \
+  --network my-custom-network \
+  mongo-app</code></pre>
+    </li>
+    <li>
+      <strong>Verify</strong>
+      <pre><code>docker logs node-app
+# Expected output:
+# Server running at http://localhost:3000
+# MongoDB connected</code></pre>
+    </li>
+  </ol>
+
+  <details>
+    <summary>What is actually happening inside Docker DNS</summary>
+    <ol>
+      <li>When <code>docker network create my-custom-network</code> runs, Docker creates a virtual bridge interface on the host and a lightweight DNS server for that network.</li>
+      <li>When a container is started with <code>--network my-custom-network --name mongo-server</code>, Docker assigns it an internal IP (e.g. <code>172.18.0.2</code>) and registers the mapping <code>mongo-server → 172.18.0.2</code> in the network's DNS server.</li>
+      <li>When the Node.js container calls <code>mongodb://mongo-server:27017</code>, the OS inside the container resolves <code>mongo-server</code> by querying Docker's DNS server (configured at <code>/etc/resolv.conf</code> inside the container). Docker DNS returns <code>172.18.0.2</code>.</li>
+      <li>The TCP connection goes directly over the virtual bridge — no port mapping between containers is needed. The <code>-p 27017:27017</code> on the MongoDB container only matters for accessing it from the host machine (e.g. MongoDB Compass).</li>
+    </ol>
+  </details>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  subgraph HOST["Host Machine (your Mac / EC2)"]
+    subgraph NET["Docker Network: my-custom-network"]
+      A["Container: node-app<br/>172.18.0.3:3000"]
+      B["Container: mongo-server<br/>172.18.0.2:27017"]
+      A -- "mongodb://mongo-server:27017" --> B
+    end
+    DNS["Docker DNS<br/>mongo-server → 172.18.0.2"]
+    NET -.-> DNS
+  end
+  USER["Your browser<br/>localhost:3000"] -->|"host port mapping"| A
+  COMPASS["MongoDB Compass<br/>localhost:27017"] -->|"host port mapping"| B
+    </div>
+    <figcaption>Container-to-container traffic stays inside the Docker network (left side). Only host-to-container traffic uses port mappings (the arrows from the right). Docker DNS resolves container names to IPs.</figcaption>
+  </figure>
+
+  <h3>Key network commands</h3>
+  <table>
+    <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>docker network create &lt;name&gt;</code></td><td>Create a user-defined bridge network</td></tr>
+      <tr><td><code>docker network ls</code></td><td>List all networks on the host</td></tr>
+      <tr><td><code>docker network inspect &lt;name&gt;</code></td><td>Show network details including attached containers and their IPs</td></tr>
+      <tr><td><code>docker network rm &lt;name&gt;</code></td><td>Remove a network (only if no containers are attached)</td></tr>
+      <tr><td><code>--network &lt;name&gt;</code></td><td>Flag for <code>docker run</code> to attach a container to a network at start time</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Port mappings between containers:</strong> You only need <code>-p hostPort:containerPort</code> to expose a container to the <em>host machine</em>. Traffic that goes container-to-container on the same network bypasses the host entirely and does not need a port mapping. You can remove <code>-p 27017:27017</code> from the MongoDB container command if you only need Node.js to reach it — just not MongoDB Compass running on your Mac.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ VOLUMES -->
+<section id="volumes">
+  <h2>💾 Volumes</h2>
+
+  <article class="concept">
+    <h3>The problem: all container data is transitory</h3>
+    <p>Every file written inside a running container goes into its writable layer. When the container is removed (or even simply stopped and recreated), that writable layer is discarded. For a stateless web server this is fine — the container can always be recreated from the image. But for a database, losing the writable layer means losing every record ever inserted.</p>
+    <p>The instructor demonstrated this directly: start a MongoDB container, connect with MongoDB Compass, insert some documents, stop the container, restart it, reconnect in Compass — the databases are gone. The data simply did not exist anywhere that outlived the container.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — an external hard drive:</strong> Your laptop (the container) stores your work on its internal drive. If the laptop is reset to factory defaults (container is removed), everything is gone. An external hard drive (the volume) is plugged into the laptop and stores your important files. You can wipe the laptop and plug the same external drive into a replacement laptop — all your work is still there. Docker volumes work exactly like that external drive.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy — a safety deposit box that survives branch closures:</strong> The bank branch (container) can close and reopen. The safety deposit box (volume) is stored in a vault that the bank manages independently. No matter how many times the branch closes or is renovated, the box and its contents persist.
+  </div>
+
+  <h3>What is a Docker volume?</h3>
+  <p>A <strong>named volume</strong> is a Docker-managed directory on the host's file system. Its exact path is managed by Docker (usually somewhere under <code>/var/lib/docker/volumes/</code> on Linux). You refer to it by name, not by path. Docker handles creation, lifecycle, and cleanup.</p>
+
+  <h3>Named vs anonymous vs bind mount</h3>
+  <table>
+    <thead><tr><th>Type</th><th>Syntax</th><th>Lifecycle</th><th>Best for</th></tr></thead>
+    <tbody>
+      <tr><td>Named volume</td><td><code>-v db-data:/data/db</code></td><td>Persists until explicitly removed with <code>docker volume rm</code></td><td>Production databases, any data that must survive restarts</td></tr>
+      <tr><td>Anonymous volume</td><td><code>-v /data/db</code></td><td>Removed with the container (<code>docker rm -v</code>)</td><td>Temporary isolation — rarely used intentionally</td></tr>
+      <tr><td>Bind mount</td><td><code>-v /host/path:/container/path</code></td><td>Tied to the host path you specify</td><td>Development hot-reloading (Part 4 topic)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <strong>Volume vs bind mount:</strong> A bind mount maps a specific directory on your host machine into the container. This is powerful for development (changes to your source files are immediately visible inside the container without rebuilding), but it tightly couples the container to the host's file system layout. A named volume is managed entirely by Docker and is portable across environments. Bind mounts are covered in depth in Part 4; this session focuses on named volumes.
+  </div>
+
+  <h3>MongoDB data path</h3>
+  <p>To mount a volume correctly you must know where the application inside the container stores its data. For MongoDB, all data files live in <code>/data/db</code>. This is documented by the official MongoDB Docker image. For PostgreSQL the equivalent path is <code>/var/lib/postgresql/data</code>. You can find the correct path for any image by googling "<em>image-name</em> docker volume mount" or checking the image's README on Docker Hub.</p>
+
+  <h3>Step-by-step: persisting MongoDB data</h3>
+
+  <ol class="flow">
+    <li>
+      <strong>Create the volume</strong>
+      <pre><code>docker volume create db-data
+# Output: db-data
+
+docker volume ls
+# DRIVER    VOLUME NAME
+# local     db-data</code></pre>
+    </li>
+    <li>
+      <strong>Start MongoDB with the volume mounted</strong>
+      <pre><code>docker run -d \
+  --name mongo-server \
+  -v db-data:/data/db \
+  --network my-custom-network \
+  -p 27017:27017 \
+  mongo</code></pre>
+      <p>The <code>-v db-data:/data/db</code> flag tells Docker: <em>take everything that MongoDB writes to <code>/data/db</code> inside the container and store it in the named volume <code>db-data</code> instead.</em></p>
+    </li>
+    <li>
+      <strong>Insert data via MongoDB Compass</strong>
+      <p>Connect to <code>localhost:27017</code>, create a database, insert documents.</p>
+    </li>
+    <li>
+      <strong>Stop and remove the container</strong>
+      <pre><code>docker stop mongo-server
+docker rm mongo-server</code></pre>
+    </li>
+    <li>
+      <strong>Restart with the same volume</strong>
+      <pre><code>docker run -d \
+  --name mongo-server \
+  -v db-data:/data/db \
+  --network my-custom-network \
+  -p 27017:27017 \
+  mongo</code></pre>
+    </li>
+    <li>
+      <strong>Verify data persisted</strong>
+      <p>Reconnect in MongoDB Compass — the database and documents are still there. The volume kept the data even though the container was removed and recreated.</p>
+    </li>
+  </ol>
+
+  <details>
+    <summary>What happens under the hood when you mount a volume</summary>
+    <ol>
+      <li>Docker creates a directory on the host (e.g. <code>/var/lib/docker/volumes/db-data/_data</code>).</li>
+      <li>When the container starts, Docker bind-mounts that host directory into the container at <code>/data/db</code> using a kernel namespace mount.</li>
+      <li>MongoDB reads and writes files to <code>/data/db</code> as normal — it has no idea it is talking to a volume.</li>
+      <li>When the container is stopped or removed, the host directory remains intact. Docker only removes the container's own writable layer, not the volume mount.</li>
+      <li>When a new container is started with <code>-v db-data:/data/db</code>, Docker mounts the same host directory, and MongoDB sees all the files left by the previous instance.</li>
+    </ol>
+  </details>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  subgraph HOST["Host Machine"]
+    VOL["Docker Volume: db-data<br/>/var/lib/docker/volumes/db-data/_data"]
+  end
+  subgraph CTR["MongoDB Container (running)"]
+    DB["/data/db (MongoDB data files)"]
+  end
+  DB -- "mounted to" --> VOL
+  CTR2["New MongoDB Container (after restart)"] -- "same -v db-data:/data/db" --> VOL
+    </div>
+    <figcaption>Both the original and the replacement container mount the same volume. Data written by the first container is immediately available to the second.</figcaption>
+  </figure>
+
+  <div class="callout">
+    <strong>Can two containers share a volume?</strong> Yes — you can start two MongoDB containers both mounting <code>-v db-data:/data/db</code>. Both will see the same data files. This is useful for specific replication scenarios, but in practice you want only one writer at a time to avoid data corruption. MongoDB's own replication mechanisms (replica sets) are the right tool for high-availability database setups.
+  </div>
+
+  <h3>Volumes in production</h3>
+  <p>The instructor's note: in production, you rarely run databases inside Docker containers at all — managed services like MongoDB Atlas, Amazon RDS, or Google Cloud SQL handle persistence, backups, and replication for you. Named volumes are most valuable in two scenarios:</p>
+  <ol>
+    <li><strong>Local development</strong> — start your full stack (app + database) locally with a single command, keeping your data between sessions.</li>
+    <li><strong>CI/CD pipelines</strong> — mount a volume during integration tests so the database starts pre-populated or preserves state across test steps.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════ DOCKER COMPOSE -->
+<section id="docker-compose">
+  <h2>🎼 Docker Compose</h2>
+
+  <article class="concept">
+    <h3>The problem: managing multiple containers manually is painful</h3>
+    <p>After covering networks and volumes you have learned how to make containers work together. But doing it manually involves remembering several long <code>docker run</code> commands with many flags, running them in the right order, and keeping the names and network names consistent. Add a third service (Redis, a queue, a second microservice) and the complexity multiplies. Sharing this setup with a new team member means explaining every flag.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — a stage director cueing the whole cast:</strong> Running each container manually is like calling every actor individually on opening night and telling them when to go on stage, what costume to wear, and which entrance to use. Docker Compose is the stage director with a full script: one cue starts everyone, every detail is in the script, and any new cast member just reads the script. Nothing is memorised; everything is documented and reproducible.
+    </div>
+  </article>
+
+  <h3>What is Docker Compose?</h3>
+  <p>Docker Compose is a tool that reads a <code>docker-compose.yml</code> file and manages a multi-container application as a single unit. It creates the network, the volumes, and starts all services in the correct order with a single command: <code>docker compose up</code>. Tearing everything down is equally simple: <code>docker compose down</code>.</p>
+
+  <p>The <code>docker-compose.yml</code> file is the single source of truth for your local development environment. It replaces a list of shell scripts or README instructions like "step 1: run this, step 2: run that." Any developer who clones the repository just runs <code>docker compose up</code> and the entire stack — app server, database, cache — starts automatically.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — a recipe card for a full meal:</strong> Instead of separate instructions for each dish (starter, main, dessert), a recipe card lists everything needed, the order of preparation, and how the dishes relate to each other (starter done before main). <code>docker-compose.yml</code> is that recipe card for your stack.
+  </div>
+
+  <h3>Key docker-compose.yml concepts</h3>
+  <table>
+    <thead><tr><th>Key</th><th>Meaning</th><th>Equivalent docker run flag</th></tr></thead>
+    <tbody>
+      <tr><td><code>services</code></td><td>Top-level map of named containers to start</td><td>Each entry ≈ one <code>docker run</code></td></tr>
+      <tr><td><code>image</code></td><td>Pre-built image to use (e.g. <code>mongo</code>, <code>redis</code>)</td><td><code>docker run &lt;image&gt;</code></td></tr>
+      <tr><td><code>build</code></td><td>Path to a Dockerfile to build on-the-fly</td><td><code>docker build + docker run</code></td></tr>
+      <tr><td><code>ports</code></td><td>Host:container port mappings</td><td><code>-p</code></td></tr>
+      <tr><td><code>environment</code></td><td>Environment variables passed to the container</td><td><code>-e KEY=VALUE</code></td></tr>
+      <tr><td><code>depends_on</code></td><td>Start order dependency (Compose waits for named service to start)</td><td>Manual ordering</td></tr>
+      <tr><td><code>networks</code></td><td>Which networks this service joins</td><td><code>--network</code></td></tr>
+      <tr><td><code>volumes</code></td><td>Volume mounts for this service</td><td><code>-v</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>A complete docker-compose.yml: Node.js app + MongoDB + Redis</h3>
+  <pre><code>version: "3.9"
+
+services:
+  # ── 1. Your Node.js / Express application ──────────────────
+  app:
+    build: .                          # build using the Dockerfile in this directory
+    container_name: node-app
+    ports:
+      - "3000:3000"                   # host:container
+    environment:
+      - NODE_ENV=development
+      - MONGO_URL=mongodb://mongo-server:27017/mydb   # name of mongo service below
+      - REDIS_URL=redis://redis-server:6379
+    depends_on:
+      - mongo-server                  # start mongo before starting app
+      - redis-server
+    networks:
+      - app-network
+
+  # ── 2. MongoDB database ────────────────────────────────────
+  mongo-server:
+    image: mongo:7                    # use official MongoDB 7 image
+    container_name: mongo-server
+    ports:
+      - "27017:27017"                 # expose to host for Compass access
+    volumes:
+      - db-data:/data/db              # persist data in named volume
+    networks:
+      - app-network
+
+  # ── 3. Redis cache ─────────────────────────────────────────
+  redis-server:
+    image: redis:7-alpine
+    container_name: redis-server
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+
+# ── Named volumes ───────────────────────────────────────────
+volumes:
+  db-data:                            # Docker manages this; data survives restarts
+
+# ── Networks ────────────────────────────────────────────────
+networks:
+  app-network:
+    driver: bridge                    # user-defined bridge; containers resolve each other by name</code></pre>
+
+  <details>
+    <summary>docker-compose.yml walkthrough</summary>
+    <ol>
+      <li><strong>version: "3.9"</strong> — Compose file format version. Version 3.x is the current standard for production-grade usage.</li>
+      <li><strong>services.app.build: .</strong> — Tells Compose to look for a Dockerfile in the current directory and build an image from it. The image is named automatically (usually <code>directoryname-app</code>).</li>
+      <li><strong>services.app.environment</strong> — Injects env variables. Note <code>MONGO_URL</code> uses <code>mongo-server</code> as the hostname — this is the service name defined in the same file, not a hard-coded IP.</li>
+      <li><strong>services.app.depends_on</strong> — Compose starts <code>mongo-server</code> and <code>redis-server</code> before starting <code>app</code>. Note: <code>depends_on</code> waits for the container to start, not for the service inside it to be ready. For readiness-checking you need healthcheck blocks (covered in Part 3).</li>
+      <li><strong>services.mongo-server.volumes</strong> — Mounts the named volume <code>db-data</code> into <code>/data/db</code>. This is exactly the <code>-v db-data:/data/db</code> flag from the Networks section.</li>
+      <li><strong>volumes: db-data:</strong> — Declares the named volume at the top level. Compose creates it if it does not exist.</li>
+      <li><strong>networks: app-network:</strong> — Declares the user-defined bridge network. All three services join it, so they can resolve each other by service name.</li>
+    </ol>
+  </details>
+
+  <h3>Running the stack</h3>
+  <pre><code># Start all services in the background (-d = detached)
+docker compose up -d
+
+# Watch logs for all services
+docker compose logs -f
+
+# Watch logs for just the app service
+docker compose logs -f app
+
+# Stop and remove all containers (volumes are preserved)
+docker compose down
+
+# Stop and ALSO remove volumes (destructive — data is lost)
+docker compose down -v
+
+# Rebuild images before starting (use after code changes)
+docker compose up -d --build</code></pre>
+
+  <details>
+    <summary>What docker compose up actually does, step by step</summary>
+    <ol>
+      <li>Reads <code>docker-compose.yml</code> in the current directory (or the path specified with <code>-f</code>).</li>
+      <li>Creates any networks declared in the <code>networks:</code> block if they do not already exist.</li>
+      <li>Creates any named volumes declared in the <code>volumes:</code> block if they do not already exist.</li>
+      <li>Resolves the <code>depends_on</code> graph and determines start order.</li>
+      <li>For each service with <code>build:</code>, runs <code>docker build</code> (unless the image already exists and <code>--build</code> was not passed).</li>
+      <li>Starts each container with all the configured ports, environment variables, networks, and volumes.</li>
+      <li>Optionally follows logs if run without <code>-d</code>.</li>
+    </ol>
+  </details>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  subgraph COMPOSE["docker compose up"]
+    subgraph NET["Docker Network: app-network"]
+      APP["app<br/>(Node.js / Express)<br/>:3000"]
+      MONGO["mongo-server<br/>(MongoDB 7)<br/>:27017"]
+      REDIS["redis-server<br/>(Redis 7)<br/>:6379"]
+      APP -- "mongodb://mongo-server:27017" --> MONGO
+      APP -- "redis://redis-server:6379" --> REDIS
+    end
+    VOL["Volume: db-data"] --> MONGO
+  end
+  HOST["Host browser<br/>localhost:3000"] --> APP
+  COMPASS["MongoDB Compass<br/>localhost:27017"] --> MONGO
+    </div>
+    <figcaption>The entire stack produced by <code>docker compose up</code>. The three containers share a network and can address each other by service name. MongoDB's data is stored in a named volume. Only selected ports are exposed to the host.</figcaption>
+  </figure>
+
+  <h3>Why Compose is especially useful for local development</h3>
+  <p>The instructor's key insight: the real power of Compose appears when you join a new project. Instead of reading a README that says "install Node.js 20, install MongoDB 7, set these env variables, run npm install, run npm run dev", you clone the repo and run one command. Compose handles everything — including starting a real MongoDB instance — so you do not even need MongoDB installed on your machine.</p>
+
+  <div class="callout">
+    <strong>Compose vs Swarm vs Kubernetes:</strong> Docker Compose is for a <em>single host</em> — it starts containers on the machine where you run the command. Docker Swarm and Kubernetes are for <em>multi-host</em> orchestration — they schedule containers across a cluster of machines, handle load balancing, auto-scaling, and self-healing. For local development and small single-server deployments, Compose is the right tool. For production at scale, Kubernetes is the standard.
+  </div>
+
+  <h3>Injecting environment variables vs. hard-coding connection strings</h3>
+  <p>In the lecture the instructor showed a pitfall: the MongoDB URL was hard-coded directly in <code>db.ts</code>, which required code changes for the Docker network setup. The correct approach is to read the URL from an environment variable and inject different values for local development (via Compose) and production (via CI/CD secrets or Kubernetes ConfigMaps).</p>
+  <pre><code>// db.ts — correct approach
+const MONGO_URL = process.env.MONGO_URL || "mongodb://localhost:27017/mydb";
+const client = new MongoClient(MONGO_URL);</code></pre>
+  <p>With this pattern, the Compose file injects <code>MONGO_URL=mongodb://mongo-server:27017/mydb</code> for local development, and your production environment injects the managed database URL. The code never changes between environments.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════ MENTAL MODELS -->
+<section id="mental-models">
+  <h2>🧠 Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — The Onion Model of Image Layers</h3>
+    <p>Think of a Docker image as an onion. The innermost layer is the base OS image (<code>FROM node:20</code>). Each subsequent Dockerfile instruction wraps a new outer shell around it. The outer shells are small diffs — only the <em>changes</em> introduced by that instruction. When Docker mounts the image for a container, it composites all layers top-to-bottom through the Union File System, and the process sees a single unified file system.</p>
+    <p>The practical consequence: when you change a line in the middle of your Dockerfile, you are "peeling the onion" from that layer outward — every outer layer must be rebuilt. This is why order matters so much. Put the things that change least (base image, package installs) deep inside the onion, and the things that change most (source code) near the outside.</p>
+    <div class="callout analogy">
+      <strong>Cache reuse across projects:</strong> If two of your microservices both start with <code>FROM node:20-alpine</code>, Docker stores that base layer only once on disk. When your colleague pulls both images, Docker only downloads the base layer once. This is exactly why Docker Hub pull counts matter — popular base images are almost certainly already cached on any CI runner.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — The Mini-Machine Isolation Model</h3>
+    <p>Every running container believes it is a standalone computer. It has its own loopback interface (<code>127.0.0.1</code>), its own hostname, its own process table. When code inside Container A says <code>localhost</code>, that resolves to Container A's own loopback — not the host machine, not Container B. The host machine and other containers are, from Container A's perspective, on a completely different network.</p>
+    <p>Docker networks punch a hole through this isolation in a controlled way: containers on the same user-defined network get a shared DNS resolver. They can now call each other by container name. But containers on different networks, or containers with no network, remain as isolated as two computers in different buildings with no network cable between them.</p>
+    <div class="callout analogy">
+      <strong>Why this feels counter-intuitive:</strong> Before Docker you were used to "localhost" meaning your machine. In a containerised world, every container has its own "machine" and therefore its own "localhost." Forgetting this is the number one networking bug beginners hit.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — The Declarative Stack Model (Compose)</h3>
+    <p>Docker Compose shifts your mental model from <em>imperative</em> ("run this command, then that command, then the other") to <em>declarative</em> ("here is the desired state of my stack; make it so"). You describe <em>what</em> you want — services, networks, volumes, environment — and Compose figures out <em>how</em> to get there: which networks to create, which images to build, what order to start things.</p>
+    <p>This is the same paradigm that Kubernetes uses at a much larger scale. Learning Compose's declarative YAML directly prepares you for Kubernetes manifests, which follow the same pattern but add scheduling, health checks, autoscaling, and multi-node orchestration.</p>
+    <div class="callout analogy">
+      <strong>Compose as infrastructure-as-code:</strong> The <code>docker-compose.yml</code> is a form of infrastructure-as-code for local development. It lives in the repository alongside your application code, is reviewed in pull requests, and is the canonical documentation of "what services does this application need to run." A new team member reads the Compose file and immediately understands the full dependency graph.
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════ MISTAKES -->
+<section id="mistakes">
+  <h2>⚠️ Common Mistakes</h2>
+
+  <h3>Mistake 1 — Copying source code before installing dependencies</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code>COPY . .
+RUN npm install</code></pre>
+    <strong>Why it is wrong:</strong> <code>COPY . .</code> copies every source file. Its layer checksum changes every time you edit any file, including tiny one-line edits to <code>index.ts</code>. This invalidates the <code>npm install</code> layer, causing Docker to re-download all dependencies from npm on every single rebuild — even when no dependency changed. On a slow connection this can add several minutes to every iteration.
+    <br/><br/>
+    <strong>Fix:</strong>
+    <pre><code>COPY package*.json ./
+RUN npm install
+COPY . .</code></pre>
+    Now <code>npm install</code> is only re-run when <code>package.json</code> or <code>package-lock.json</code> change. Source edits only rebuild the cheaper layers after the second <code>COPY</code>.
+  </div>
+
+  <h3>Mistake 2 — Using <code>localhost</code> as the database host inside a containerised app</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code>const client = new MongoClient("mongodb://localhost:27017/mydb");</code></pre>
+    <strong>Why it is wrong:</strong> When this code runs inside a Docker container, <code>localhost</code> resolves to the container's own loopback. There is no MongoDB running on that loopback — it is running in a separate container. The connection always fails with something like <code>connect ECONNREFUSED 127.0.0.1:27017</code>.
+    <br/><br/>
+    <strong>Fix:</strong> Use the container name (or Compose service name) of the MongoDB container as the hostname, and read it from an environment variable:
+    <pre><code>const MONGO_URL = process.env.MONGO_URL || "mongodb://localhost:27017/mydb";
+const client = new MongoClient(MONGO_URL);
+// In docker-compose.yml: MONGO_URL=mongodb://mongo-server:27017/mydb</code></pre>
+    Always read the URL from an environment variable so the same code works locally (non-Docker), in Docker via Compose, and in production without code changes.
+  </div>
+
+  <h3>Mistake 3 — Running a database container without a volume</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code>docker run -p 27017:27017 mongo</code></pre>
+    <strong>Why it is wrong:</strong> All MongoDB data goes into the container's writable layer. When the container is stopped and removed — or simply crashes and is recreated by an orchestrator — every record is gone permanently. This is the "data loss on restart" bug that catches beginners off-guard.
+    <br/><br/>
+    <strong>Fix:</strong>
+    <pre><code>docker volume create db-data
+docker run -p 27017:27017 -v db-data:/data/db mongo</code></pre>
+    Named volumes outlive containers. Even if the container is removed, the data in the volume is retained until you explicitly run <code>docker volume rm db-data</code>.
+  </div>
+
+  <h3>Mistake 4 — Not using a user-defined network (relying on the default bridge)</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code># Start mongo on the default bridge network (no explicit --network)
+docker run -d --name mongo-server mongo
+
+# Start app also on the default bridge network
+docker run -d --name node-app mongo-app</code></pre>
+    <strong>Why it is wrong:</strong> The default bridge network does not support DNS resolution by container name. <code>node-app</code> cannot resolve <code>mongo-server</code> by name and will get a DNS lookup failure even though both containers are running on the same host.
+    <br/><br/>
+    <strong>Fix:</strong> Always create a user-defined bridge network and attach both containers to it:
+    <pre><code>docker network create app-net
+docker run -d --name mongo-server --network app-net mongo
+docker run -d --name node-app --network app-net mongo-app</code></pre>
+    On a user-defined bridge, Docker's embedded DNS resolves <code>mongo-server</code> to the MongoDB container's internal IP automatically.
+  </div>
+
+  <h3>Mistake 5 — Forgetting to rebuild the image after changing code when using Compose</h3>
+  <div class="callout warn">
+    <strong>Wrong:</strong> Edit source code, then run <code>docker compose up -d</code> expecting to see changes reflected.
+    <br/><br/>
+    <strong>Why it is wrong:</strong> If the image already exists from a previous build, Compose reuses the cached image. Your code changes are not included in the running container.
+    <br/><br/>
+    <strong>Fix:</strong>
+    <pre><code>docker compose up -d --build</code></pre>
+    The <code>--build</code> flag forces Compose to rebuild all services that have a <code>build:</code> key before starting. For development hot-reloading without rebuilds, use bind mounts (Part 4).
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ CONFUSIONS -->
+<section id="confusions">
+  <h2>❓ Beginner Confusions</h2>
+
+  <h3>Confusion 1 — Volume vs. Bind Mount</h3>
+  <div class="card">
+    <p><strong>Confused thought:</strong> "Both volumes and bind mounts persist data — what is the difference?"</p>
+    <p><strong>Clarification:</strong></p>
+    <ul>
+      <li>A <strong>named volume</strong> (<code>-v db-data:/data/db</code>) is Docker-managed. Docker decides where the data lives on the host. You refer to it by a logical name. It is fully portable — the same Compose file works on any machine.</li>
+      <li>A <strong>bind mount</strong> (<code>-v /Users/me/project/src:/app/src</code>) maps a specific directory on the host into the container. The container sees any changes you make on the host immediately (and vice versa). This is ideal for development hot-reloading but ties the setup to a specific host path.</li>
+    </ul>
+    <p><strong>Rule of thumb:</strong> Use named volumes for databases and persistent service data. Use bind mounts for source code during development (Part 4 topic).</p>
+  </div>
+
+  <h3>Confusion 2 — Image Layer vs. Container (Writable) Layer</h3>
+  <div class="card">
+    <p><strong>Confused thought:</strong> "If I write a file inside a running container, does the image change?"</p>
+    <p><strong>Clarification:</strong> No. The image layers are read-only and immutable. A running container has one additional <em>writable</em> layer on top. Any files created or modified inside the container go into that writable layer — not into the image. When the container is removed, the writable layer is discarded. The original image is completely unchanged. This is why you can run 10 containers from the same image simultaneously — they each get their own independent writable layer, and the shared read-only image layers are never modified.</p>
+  </div>
+
+  <h3>Confusion 3 — Docker Compose vs. Docker Swarm vs. Kubernetes</h3>
+  <div class="card">
+    <p><strong>Confused thought:</strong> "If Compose starts multiple containers, is it doing what Kubernetes does?"</p>
+    <p><strong>Clarification:</strong></p>
+    <ul>
+      <li><strong>Docker Compose</strong> — runs on a single machine. All containers start on the host where you run <code>docker compose up</code>. No concept of nodes, scheduling, or self-healing. Perfect for local development and simple single-server deployments.</li>
+      <li><strong>Docker Swarm</strong> — built into Docker; extends Compose concepts to a cluster of machines. Less popular today.</li>
+      <li><strong>Kubernetes</strong> — the industry standard for running containers in production across many machines. It schedules pods across nodes, handles load balancing, auto-scaling, rolling updates, and self-healing. YAML manifests share conceptual DNA with <code>docker-compose.yml</code> but are more powerful and more complex.</li>
+    </ul>
+    <p>Think of Compose as "Kubernetes for one machine." Once you understand Compose, Kubernetes becomes much more approachable.</p>
+  </div>
+
+  <h3>Confusion 4 — <code>--name</code> (container name) vs. image tag</h3>
+  <div class="card">
+    <p><strong>Confused thought:</strong> "Both <code>--name</code> and the image tag at the end of <code>docker run</code> look like names — which is which?"</p>
+    <p><strong>Clarification:</strong></p>
+    <ul>
+      <li><code>docker run --name mongo-server mongo</code> — <code>--name mongo-server</code> names the <em>running container instance</em>. It appears in <code>docker ps</code>, is used with <code>docker stop</code>, and most importantly becomes the DNS hostname on Docker networks. <code>mongo</code> at the end is the <em>image tag</em> (which image to run).</li>
+      <li>The image tag (<code>mongo</code>, <code>mongo:7</code>, <code>my-backend:latest</code>) identifies which image blueprint to use. The container name identifies the live running instance created from that image. You can run multiple containers from the same image, each with a different name.</li>
+    </ul>
+  </div>
+
+  <h3>Confusion 5 — Why port mapping is not needed between containers on the same network</h3>
+  <div class="card">
+    <p><strong>Confused thought:</strong> "I need <code>-p 27017:27017</code> on MongoDB so Node.js can connect to it."</p>
+    <p><strong>Clarification:</strong> Port mappings (<code>-p</code>) are for traffic originating <em>outside</em> Docker — your Mac's MongoDB Compass, a browser, a curl command in your terminal. Container-to-container traffic on the same network goes directly through the virtual bridge and does not use port mappings at all. If you want Node.js to reach MongoDB but do not need access from the host, you can remove <code>-p 27017:27017</code> from the MongoDB container and the application still works perfectly. Adding <code>-p 27017:27017</code> only opens a tunnel from the host machine into the container.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ INTERVIEW -->
+<section id="interview">
+  <h2>💼 Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa"><p class="q">Q1. What is a Docker image layer? Why are layers useful?</p><p class="a">Each instruction in a Dockerfile creates a thin, read-only layer recording the diff from the previous layer. Layers are useful because they can be cached and shared: if two images share the same base layer (e.g. <code>node:20</code>), Docker stores that layer only once. Subsequent builds reuse cached layers, dramatically reducing build time and disk usage.</p></div>
+  <div class="qa"><p class="q">Q2. What command starts a Docker container in the background and how do you see its logs?</p><p class="a"><code>docker run -d &lt;image&gt;</code> starts a container in detached (background) mode. <code>docker logs &lt;container-name-or-id&gt;</code> prints its output. <code>docker logs -f</code> follows the log stream live, equivalent to <code>tail -f</code>.</p></div>
+  <div class="qa"><p class="q">Q3. What is a Docker volume and why would you use one for a database?</p><p class="a">A named volume is a Docker-managed persistent storage area on the host. Container file systems are ephemeral — all writes are lost when the container is removed. Mounting a volume at the database's data directory (e.g. <code>/data/db</code> for MongoDB) means writes go to the volume instead of the ephemeral writable layer, so data survives container restarts and replacements.</p></div>
+  <div class="qa"><p class="q">Q4. What does <code>docker compose up -d</code> do?</p><p class="a">It reads <code>docker-compose.yml</code>, creates any declared networks and volumes that do not already exist, builds any services with a <code>build:</code> key if their image is not already present, starts all services as detached (background) containers in dependency order, and returns control to the terminal.</p></div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa"><p class="q">Q5. Why does copying source code before running <code>npm install</code> make Docker builds slow, and how do you fix it?</p><p class="a">Docker's build cache is invalidated at the first instruction whose checksum changes, and all subsequent instructions must re-run. <code>COPY . .</code> copies all source files; any file edit invalidates its checksum, cascading to bust the <code>npm install</code> cache. Fix: split into two COPY instructions — first copy only <code>package*.json</code> and run <code>npm install</code>, then copy the rest of the source. Dependencies are re-installed only when <code>package.json</code> changes.</p></div>
+  <div class="qa"><p class="q">Q6. How do two Docker containers communicate by container name? What needs to be configured?</p><p class="a">Both containers must be attached to the same user-defined bridge network (created with <code>docker network create</code>). Docker's embedded DNS server for that network maps each container's <code>--name</code> to its virtual IP. Containers can then use the name as a hostname in connection strings. The default bridge network does not support name-based resolution.</p></div>
+  <div class="qa"><p class="q">Q7. What is the difference between <code>docker compose down</code> and <code>docker compose down -v</code>?</p><p class="a"><code>docker compose down</code> stops and removes all containers and the networks created by Compose, but leaves named volumes intact — data is preserved. <code>docker compose down -v</code> also removes all named volumes declared in the Compose file, permanently deleting their data. The <code>-v</code> flag is useful for a clean slate in CI but destructive on development machines with real data.</p></div>
+  <div class="qa"><p class="q">Q8. Where does MongoDB store its data files inside the container, and why does that path matter when mounting a volume?</p><p class="a">MongoDB stores data in <code>/data/db</code> inside the container. The volume mount must target that exact path (<code>-v db-data:/data/db</code>) so Docker intercepts writes to that directory and redirects them to the volume. Mounting a different path leaves the actual data directory on the ephemeral writable layer and the data is still lost on container removal.</p></div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa"><p class="q">Q9. How does Docker determine whether a build layer's cache is still valid for a <code>COPY</code> instruction?</p><p class="a">Docker computes a SHA-256 checksum of each file included in the <code>COPY</code> instruction and compares it against the checksum stored in the cache for that layer. If any file's checksum differs, the cache is invalid and that layer (and all subsequent layers) must be rebuilt. For <code>RUN</code> instructions with no file inputs, only the instruction text itself is used as the cache key.</p></div>
+  <div class="qa"><p class="q">Q10. What is the Union File System and how does it relate to Docker layers?</p><p class="a">A Union File System (e.g. overlay2 on Linux) merges multiple directories into a single unified view. Docker uses it to stack read-only image layers and a writable container layer as if they were one file system. When a process reads a file, the driver searches layers from top to bottom and returns the first match. When a process writes to a file that exists in a lower read-only layer, the driver copies it up to the writable layer (copy-on-write), modifies it there, and the original layer remains unchanged.</p></div>
+  <div class="qa"><p class="q">Q11. Can two containers share the same named volume concurrently? What are the risks?</p><p class="a">Yes — multiple containers can mount the same named volume simultaneously. Docker does not apply any locking. If both containers write to the same files (e.g. two MongoDB instances sharing <code>/data/db</code>), data corruption is highly likely because MongoDB does not expect concurrent external writers. Shared volumes are safe only for read-only sharing, or when the application explicitly coordinates writes.</p></div>
+  <div class="qa"><p class="q">Q12. How does <code>depends_on</code> differ from a health check in Compose, and why does the difference matter?</p><p class="a"><code>depends_on</code> controls start order — Compose starts the dependency container before the dependent one. But it only waits for the container process to start, not for the service inside it to become ready. A Node.js app might start 200ms after MongoDB but still fail its first connection attempt because MongoDB takes 2–3 seconds to initialise its storage engine. A <code>healthcheck</code> block on the dependency combined with <code>condition: service_healthy</code> in <code>depends_on</code> makes Compose wait until the service is genuinely ready.</p></div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa"><p class="q">Q13. How would you design a local development environment for a team working on a microservices application with 5 services, 2 databases, a cache, and a message queue?</p><p class="a">Use a single <code>docker-compose.yml</code> at the repository root. Each service has a <code>build:</code> block pointing to its Dockerfile. Databases (Postgres, MongoDB) use named volumes. A shared user-defined network allows services to address each other by service name. Environment variables are set per-service in the Compose file, with sensitive values sourced from a <code>.env</code> file (gitignored). Engineers run <code>docker compose up -d</code> to start the full stack without any manual setup. For individual service iteration, only that service's container needs rebuilding with <code>docker compose up -d --build app</code>; others keep running.</p></div>
+  <div class="qa"><p class="q">Q14. In production, why do most teams not run their databases inside Docker containers, and what do they use instead?</p><p class="a">Production databases need reliable persistence, automated backups, point-in-time recovery, replication, failover, and security hardening. A named volume on a single container is a single point of failure with no automated replication or backup. Managed database services (MongoDB Atlas, AWS RDS, Google Cloud SQL) provide all of these guarantees out-of-the-box with SLAs, at a cost typically lower than the engineering time required to manage it yourself. Docker volumes are most useful in production for stateless caches or when running Kubernetes Persistent Volume Claims, which provide the reliability layer on top.</p></div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ QNA -->
+<section id="qna">
+  <h2>🙋 Live Q&amp;A</h2>
+  <p class="muted">Questions asked during the live lecture, lightly cleaned for readability. Grouped by theme.</p>
+
+  <h3>Theme: Container isolation and localhost</h3>
+  <div class="qa"><p class="q">Q: "Will the containers have separate OS?"</p><p class="a">It depends on the base image. If you use <code>FROM ubuntu</code> you get an Ubuntu file system and utilities. If you use <code>FROM node:20-alpine</code> you get Alpine Linux with Node.js. Each container gets its own isolated file system view based on the base image. They share the host's kernel but each has its own network namespace and file system namespace — they do not share an OS installation.</p></div>
+  <div class="qa"><p class="q">Q: "Is localhost on a Docker container the same as my Mac's localhost?"</p><p class="a">No. Localhost inside a container resolves to that container's own loopback (127.0.0.1 on the container's virtual network interface), not the host machine's loopback. This is the number one networking confusion in Docker. To reach a MongoDB container from a Node.js container, you must use the MongoDB container's name on a shared Docker network, not localhost.</p></div>
+  <div class="qa"><p class="q">Q: "In Docker networks, are all the ports shared between containers on the same network?"</p><p class="a">No. A shared Docker network lets containers reach each other by name — it does not merge their port spaces. Container A can have a process on port 3000, Container B can also have a process on port 3000. There is no conflict because they have separate network namespaces. A request from Container A to <code>mongo-server:27017</code> reaches Container B's port 27017 specifically, without interfering with anything on Container A's own port 27017.</p></div>
+
+  <h3>Theme: Volumes and data persistence</h3>
+  <div class="qa"><p class="q">Q: "If I close a Docker container, does data persist until you kill it, or is it lost immediately?"</p><p class="a">Without a volume: stopping a container (Ctrl+C, <code>docker stop</code>) leaves the writable layer intact — if you restart the same container, the data is still there. But if you remove the container (<code>docker rm</code>), the writable layer is deleted and data is gone. With a named volume: data persists even through <code>docker rm</code> because it is stored in the volume, not in the container's writable layer.</p></div>
+  <div class="qa"><p class="q">Q: "How do you know MongoDB stores data in /data/db?"</p><p class="a">The easiest way is to Google "run mongo docker with volume" — the official MongoDB Docker Hub documentation immediately shows <code>-v yourvolume:/data/db</code>. You can also <code>docker exec -it mongo-server bash</code> to get a shell inside the running container and explore the file system. For Postgres the equivalent path is <code>/var/lib/postgresql/data</code>. When in doubt, check the image's official Docker Hub page.</p></div>
+  <div class="qa"><p class="q">Q: "Can a different container connect to the same volume?"</p><p class="a">Yes. You can start multiple containers each with <code>-v db-data:/data/db</code> and they all mount the same underlying storage. This is useful for read-only file sharing, or for running a backup utility alongside the database. Be cautious about concurrent writes — most databases are not designed for two separate instances writing to the same data directory simultaneously.</p></div>
+
+  <h3>Theme: Docker Compose and when to use it</h3>
+  <div class="qa"><p class="q">Q: "When does Docker become very powerful and when is it less useful?"</p><p class="a">Docker shines when you have multiple services: a database, a backend, a frontend, a cache, a message queue. Compose lets you start all of them with a single command. For a simple Next.js application that is just one service, Docker adds some ceremony. The value scales with the number of services in your stack — even two services (app + database) is enough to make Compose worthwhile.</p></div>
+  <div class="qa"><p class="q">Q: "How do you manage different URLs for local vs. production — do you have to change the code every time?"</p><p class="a">No — that was demonstrated as an anti-pattern. The correct approach is to read the connection URL from an environment variable (<code>process.env.MONGO_URL</code>). Your Compose file injects the Docker-internal URL for local development (<code>mongodb://mongo-server:27017/mydb</code>). Your production deployment (CI/CD, Kubernetes secret, .env on the server) injects the production database URL. The code never changes between environments.</p></div>
+
+  <h3>Theme: Caching and build performance</h3>
+  <div class="qa"><p class="q">Q: "How does Docker know a specific file has changed?"</p><p class="a">For <code>COPY</code> and <code>ADD</code> instructions, Docker recomputes a SHA-256 checksum for every file in the build context being copied. If any checksum differs from the cached value, that layer's cache is invalidated. For <code>RUN</code> instructions, only the command string itself is used as the cache key — Docker has no way to know what external side effects the command might have.</p></div>
+  <div class="qa"><p class="q">Q: "Will layer caching help in GitHub Actions CI runs?"</p><p class="a">By default, no — each GitHub Actions run executes on a fresh runner, so Docker's local build cache is empty at the start. However, GitHub Actions supports Docker layer caching via the <code>actions/cache</code> action combined with Docker Buildx's <code>--cache-from</code> and <code>--cache-to</code> flags. With this setup, layers from the previous run are restored from GitHub's cache storage, giving many of the same benefits as local caching and significantly speeding up CI builds.</p></div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ COMMANDS TOOLS -->
+<section id="commands-tools">
+  <h2>🛠 Commands &amp; Tools</h2>
+
+  <h3>docker build — Build an image from a Dockerfile</h3>
+  <table>
+    <thead><tr><th>Aspect</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td>Purpose</td><td>Build a Docker image from a Dockerfile and a build context (usually the current directory)</td></tr>
+      <tr><td>Syntax</td><td><code>docker build [flags] PATH</code></td></tr>
+      <tr><td>Common flags</td><td><code>-t name:tag</code> (tag the image), <code>--no-cache</code> (ignore cache), <code>-f Dockerfile.prod</code> (alternate Dockerfile), <code>--build-arg KEY=VALUE</code> (pass build-time variables)</td></tr>
+      <tr><td>Example</td><td><code>docker build -t backend:v1.2 .</code></td></tr>
+      <tr><td>Common error</td><td><code>COPY failed: file not found in build context</code> — the file does not exist relative to the Dockerfile's directory or is excluded by <code>.dockerignore</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>docker network — Manage virtual networks</h3>
+  <table>
+    <thead><tr><th>Subcommand</th><th>Purpose</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>create</code></td><td>Create a user-defined network (bridge by default)</td><td><code>docker network create app-net</code></td></tr>
+      <tr><td><code>ls</code></td><td>List all networks on the host</td><td><code>docker network ls</code></td></tr>
+      <tr><td><code>inspect</code></td><td>Show network details, attached containers, and their IPs</td><td><code>docker network inspect app-net</code></td></tr>
+      <tr><td><code>rm</code></td><td>Remove a network (all containers must be disconnected first)</td><td><code>docker network rm app-net</code></td></tr>
+      <tr><td><code>connect</code></td><td>Attach a running container to an additional network</td><td><code>docker network connect app-net my-container</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>docker volume — Manage persistent volumes</h3>
+  <table>
+    <thead><tr><th>Subcommand</th><th>Purpose</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>create</code></td><td>Create a named volume</td><td><code>docker volume create db-data</code></td></tr>
+      <tr><td><code>ls</code></td><td>List all volumes</td><td><code>docker volume ls</code></td></tr>
+      <tr><td><code>inspect</code></td><td>Show volume details including its host path and creation time</td><td><code>docker volume inspect db-data</code></td></tr>
+      <tr><td><code>rm</code></td><td>Delete a volume (only if not mounted by any container)</td><td><code>docker volume rm db-data</code></td></tr>
+      <tr><td><code>prune</code></td><td>Remove all volumes not currently mounted — use with care</td><td><code>docker volume prune</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>docker compose — Multi-container application management</h3>
+  <table>
+    <thead><tr><th>Command</th><th>Purpose</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>docker compose up</code></td><td>Create and start all services</td><td>Add <code>-d</code> for detached, <code>--build</code> to force image rebuild</td></tr>
+      <tr><td><code>docker compose down</code></td><td>Stop and remove containers and networks</td><td>Add <code>-v</code> to also remove named volumes (destructive)</td></tr>
+      <tr><td><code>docker compose logs -f</code></td><td>Follow log output from all services</td><td>Append service name to filter: <code>docker compose logs -f app</code></td></tr>
+      <tr><td><code>docker compose ps</code></td><td>Show running service containers and their status</td><td></td></tr>
+      <tr><td><code>docker compose exec</code></td><td>Run a command in a running service container</td><td><code>docker compose exec app sh</code> opens a shell</td></tr>
+      <tr><td><code>docker compose build</code></td><td>Build or rebuild service images without starting containers</td><td>Useful in CI before pushing images</td></tr>
+      <tr><td><code>docker compose restart</code></td><td>Restart one or all services</td><td><code>docker compose restart app</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Essential docker run flags</h3>
+  <pre><code># Run a container with name, port mapping, volume, network, environment variable
+docker run -d \
+  --name mongo-server \
+  -p 27017:27017 \
+  -v db-data:/data/db \
+  --network app-net \
+  -e MONGO_INITDB_ROOT_USERNAME=admin \
+  mongo:7
+
+# Key flags explained:
+# -d               detached mode (background)
+# --name           container name (DNS hostname on user-defined networks)
+# -p HOST:CNTR     publish a port to the host
+# -v NAME:PATH     mount a named volume at a container path
+# --network        attach to a user-defined network
+# -e KEY=VALUE     set an environment variable inside the container</code></pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════ ACTION ITEMS -->
+<section id="action-items">
+  <h2>✅ Action Items</h2>
+  <p>These mini-labs build on each other. Complete them in order for the best learning progression.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Lab 1 — Observe build cache in action</strong>
+      <p>Take the Part 1 Dockerfile (bad ordering: <code>COPY . .</code> before <code>npm install</code>). Run <code>docker build -t test-slow .</code> twice. Note the time. Make a trivial change to <code>index.ts</code> (add a comment). Run the build a third time and observe that <code>npm install</code> re-runs despite nothing in <code>package.json</code> changing. Rewrite the Dockerfile with the two-step COPY pattern. Build twice; make the same trivial change; build a third time. Confirm that <code>npm install</code> now shows <code>CACHED</code>.</p>
+    </li>
+    <li>
+      <strong>Lab 2 — Demonstrate data loss without a volume</strong>
+      <p>Start MongoDB without a volume: <code>docker run -d -p 27017:27017 --name mongo-test mongo</code>. Connect with MongoDB Compass. Create a database and insert a document. Run <code>docker rm -f mongo-test</code>. Start a new MongoDB container with the same name. Reconnect in Compass and confirm the database is gone. This makes data loss visceral and unforgettable.</p>
+    </li>
+    <li>
+      <strong>Lab 3 — Persist MongoDB data with a named volume</strong>
+      <p>Create a volume: <code>docker volume create db-data</code>. Start MongoDB with the volume mounted: <code>docker run -d -p 27017:27017 -v db-data:/data/db --name mongo-persistent mongo</code>. Insert data in Compass. Remove the container: <code>docker rm -f mongo-persistent</code>. Start a new container using the same volume. Confirm data is still there. Optionally run <code>docker volume inspect db-data</code> to see where Docker stored the data on your host.</p>
+    </li>
+    <li>
+      <strong>Lab 4 — Connect two containers on a user-defined network</strong>
+      <p>Clone the instructor's Node.js + MongoDB repository. Update <code>db.ts</code> to read <code>process.env.MONGO_URL</code>. Create a network: <code>docker network create app-net</code>. Start MongoDB: <code>docker run -d --name mongo-server --network app-net -v db-data:/data/db mongo</code>. Build the app image. Run it: <code>docker run -d --name node-app --network app-net -p 3000:3000 -e MONGO_URL=mongodb://mongo-server:27017/mydb mongo-app</code>. Check <code>docker logs node-app</code> for "MongoDB connected".</p>
+    </li>
+    <li>
+      <strong>Lab 5 — Bring the full stack up with Docker Compose</strong>
+      <p>Write a <code>docker-compose.yml</code> combining services from Labs 3 and 4: an <code>app</code> service with <code>build: .</code>, a <code>mongo-server</code> service with the volume mount, a shared <code>app-network</code>, and the named volume <code>db-data</code>. Run <code>docker compose up -d</code>. Verify with <code>docker compose ps</code>. Tear down with <code>docker compose down</code> and confirm volumes are retained. Then run <code>docker compose down -v</code> and confirm volumes are removed.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════ REVISION -->
+<section id="revision">
+  <h2>📝 Revision Notes</h2>
+
+  <h3>Layers &amp; Build Cache — key facts to retain</h3>
+  <ul>
+    <li>Every Dockerfile instruction creates one immutable, read-only layer identified by a SHA-256 hash of its inputs.</li>
+    <li>Cache invalidation cascades: once one layer's cache is busted, all subsequent layers must rebuild regardless of whether their own inputs changed.</li>
+    <li>Optimal order: base image → system packages → package manifest files → install deps → copy source → compile. Put the least-changing things earliest.</li>
+    <li>The writable container layer is ephemeral; it is not part of the image and is lost when the container is removed.</li>
+    <li>Use <code>FROM node:20-alpine</code> instead of <code>FROM node:20</code> to reduce image size significantly (Alpine is ~5 MB vs ~300 MB for the Debian-based image).</li>
+    <li>Run <code>docker image prune</code> periodically to remove dangling images (old layers that no longer have a tag pointing at them).</li>
+  </ul>
+
+  <h3>Networks — key facts to retain</h3>
+  <ul>
+    <li>Containers are isolated by default — no inter-container communication without a shared network.</li>
+    <li>The default bridge network does NOT support DNS-based name resolution by container name.</li>
+    <li>User-defined bridge networks (created with <code>docker network create</code>) DO support name resolution.</li>
+    <li>A container's <code>--name</code> becomes its DNS hostname on any user-defined network it joins.</li>
+    <li>Port mappings (<code>-p</code>) are for host-to-container traffic only; container-to-container traffic on the same network bypasses the host entirely.</li>
+    <li>Compose automatically creates a default user-defined network named <code>projectname_default</code> for all services unless you define custom networks.</li>
+  </ul>
+
+  <h3>Volumes — key facts to retain</h3>
+  <ul>
+    <li>Named volumes persist after container removal; the writable container layer does not.</li>
+    <li>MongoDB data path: <code>/data/db</code>. PostgreSQL: <code>/var/lib/postgresql/data</code>. Find other paths in the image's Docker Hub documentation.</li>
+    <li>Bind mounts map a specific host directory into a container path — used for hot-reloading in development (Part 4 topic).</li>
+    <li><code>docker volume prune</code> removes all volumes not currently mounted by any container — use with care in development.</li>
+    <li>In production, use managed database services (MongoDB Atlas, AWS RDS) rather than Docker volumes for reliability, backups, and replication.</li>
+  </ul>
+
+  <h3>Docker Compose — key facts to retain</h3>
+  <ul>
+    <li>One YAML file describes the entire local stack: services, networks, volumes, environment, port mappings, and build instructions.</li>
+    <li><code>docker compose up -d --build</code> is the standard "start fresh with latest code" command for development.</li>
+    <li><code>docker compose down</code> preserves volumes; <code>docker compose down -v</code> destroys them permanently.</li>
+    <li>Service names in the Compose file become DNS hostnames for inter-service communication on the shared network.</li>
+    <li><code>depends_on</code> controls start order but does not wait for service readiness — use healthchecks for that (covered in Part 3).</li>
+    <li>Compose is for single-host development; Kubernetes is for multi-host production orchestration — but the mental models transfer directly.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════ CHEATSHEET -->
+<section id="cheatsheet">
+  <h2>📋 Cheat Sheet</h2>
+
+  <h3>Part 1 — Key Concepts</h3>
+  <table>
+    <thead><tr><th>Concept</th><th>One-line definition</th><th>Why it matters</th></tr></thead>
+    <tbody>
+      <tr><td>Image layer</td><td>Immutable diff produced by one Dockerfile instruction</td><td>Enables caching and layer sharing across images on the same host</td></tr>
+      <tr><td>Build cache</td><td>Reuse of an unchanged layer from a previous build</td><td>Turns 2-minute rebuilds into 10-second ones</td></tr>
+      <tr><td>User-defined bridge network</td><td>Virtual LAN where containers resolve each other by container name via DNS</td><td>Required for container-to-container communication</td></tr>
+      <tr><td>Named volume</td><td>Docker-managed persistent storage area identified by a logical name</td><td>Database data survives container restarts and replacements</td></tr>
+      <tr><td>Docker Compose</td><td>Tool that starts a multi-service stack from a single declarative YAML file</td><td>Replaces a wall of <code>docker run</code> commands; enables one-command dev setup</td></tr>
+      <tr><td>Writable container layer</td><td>Ephemeral per-container layer where all runtime writes go</td><td>Discarded on container removal — must use volumes for persistence</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Key Commands</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Network commands</h4>
+      <pre><code>docker network create app-net
+docker network ls
+docker network inspect app-net
+docker run --network app-net --name svc img</code></pre>
+    </div>
+    <div class="card">
+      <h4>Volume commands</h4>
+      <pre><code>docker volume create db-data
+docker volume ls
+docker volume inspect db-data
+docker run -v db-data:/data/db mongo</code></pre>
+    </div>
+    <div class="card">
+      <h4>Compose commands</h4>
+      <pre><code>docker compose up -d
+docker compose up -d --build
+docker compose down
+docker compose down -v
+docker compose logs -f app
+docker compose ps
+docker compose exec app sh</code></pre>
+    </div>
+    <div class="card">
+      <h4>Debugging commands</h4>
+      <pre><code>docker ps
+docker ps -a
+docker logs -f &lt;container&gt;
+docker exec -it &lt;container&gt; sh
+docker stats
+docker image prune
+docker volume prune</code></pre>
+    </div>
+  </div>
+
+  <h3>Part 3 — Key Diagrams (in prose)</h3>
+  <ul>
+    <li><strong>Layer stack:</strong> FROM (base) → WORKDIR → COPY package.json → RUN npm install → COPY source → RUN build → EXPOSE → CMD. Each arrow is one immutable layer. Build logs show "CACHED" for unchanged layers.</li>
+    <li><strong>Network topology:</strong> Host machine wraps a Docker virtual bridge. Inside: node-app and mongo-server connected by the bridge. Docker DNS maps <code>mongo-server</code> to its internal IP. Port mappings tunnel from the bridge to the host for external access.</li>
+    <li><strong>Volume lifecycle:</strong> Container dies → writable layer discarded → volume untouched. New container mounts the same volume → sees all data written by the previous instance.</li>
+    <li><strong>Compose service graph:</strong> <code>docker-compose.yml</code> declares services (app, mongo-server, redis-server), one network, one volume. <code>docker compose up</code> creates network + volume + starts all containers in dependency order.</li>
+  </ul>
+
+  <h3>Part 4 — Key Definitions</h3>
+  <table>
+    <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+    <tbody>
+      <tr><td>Union File System (overlay2)</td><td>Kernel mechanism that merges multiple read-only layers and one writable layer into a single file system view using copy-on-write semantics</td></tr>
+      <tr><td>Bridge network</td><td>Docker's default network driver; creates a virtual Ethernet bridge (software switch) on the host</td></tr>
+      <tr><td>Bind mount</td><td>Maps a specific host directory into a container path; host changes are immediately visible inside the container</td></tr>
+      <tr><td>Cache invalidation cascade</td><td>When one Dockerfile layer's cache is busted, all subsequent layers must also rebuild regardless of their own inputs</td></tr>
+      <tr><td>Dangling image</td><td>An image with no tag, left behind when a newer build replaces an older one with the same tag; cleaned with <code>docker image prune</code></td></tr>
+      <tr><td>depends_on</td><td>Compose directive that controls container start order but does not wait for the service inside to be ready</td></tr>
+      <tr><td>Copy-on-write (CoW)</td><td>Technique where a file in a lower read-only layer is copied up to the writable layer before modification, keeping the original layer intact</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════ 8020 -->
+<section id="8020">
+  <h2>⚡ 80/20 Priorities</h2>
+  <p>If you have limited time, focus on these items in order. They cover the concepts and skills that appear most often in interviews, in day-to-day Docker use, and as prerequisites for Kubernetes.</p>
+
+  <ol class="flow">
+    <li>
+      <strong><span class="rank">#1</span> Optimise your Dockerfile for layer caching</strong>
+      <p>Understanding the two-step COPY pattern (package files first, source later) is the single highest-value Docker skill for a developer. It turns slow daily rebuilds into fast ones and demonstrates you understand Docker internals. This topic comes up in virtually every Docker interview at the intermediate level and above.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#2</span> Write a working docker-compose.yml from memory</strong>
+      <p>Compose is the gateway to practical multi-service development. Being able to write a Compose file for a Node.js + database stack is a core skill expected of any backend engineer. The YAML structure also directly prepares you for Kubernetes manifests — the mental models are the same.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#3</span> Understand why localhost fails between containers</strong>
+      <p>The mental model that <code>localhost</code> inside a container means the container's own loopback — not the host's — prevents the most common Docker networking bug. Once fully internalised, all container networking questions become much easier to reason about.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#4</span> Always mount a volume for database containers</strong>
+      <p>Forming the habit of always adding <code>-v volumename:/data/db</code> (or its Compose equivalent) prevents the painful experience of losing development data. It also demonstrates to interviewers that you understand the stateless-container / stateful-volume split.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#5</span> User-defined networks enable container DNS</strong>
+      <p>Knowing that you must create a user-defined bridge network — not use the default bridge — to get container-name DNS resolution is essential for any multi-container setup. This is also the mechanism Compose uses internally for its built-in network.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#6</span> Environment variables for connection strings</strong>
+      <p>Never hard-code a hostname or URL in application code. Reading connection strings from environment variables and injecting them via Compose (for dev) or Kubernetes secrets (for prod) is the correct twelve-factor app pattern and a standard interview talking point.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#7</span> Know what docker compose down -v does</strong>
+      <p>The distinction between data-preserving and data-destroying teardown is essential to know before you accidentally wipe a development database you care about. It is also a common gotcha question in Docker interviews.</p>
+    </li>
+  </ol>
+
+  <h3>Engineering Insights</h3>
+  <div class="callout story">
+    <strong>Caching is worth more than speed.</strong> Dockerfile layer ordering is one of the rare cases in software development where the <em>order</em> of logically equivalent operations produces dramatically different performance. A well-ordered Dockerfile can reduce your CI pipeline's Docker build step from five minutes to thirty seconds. Over a year of daily builds on a team of ten engineers, that is hundreds of engineering-hours saved — all from moving two lines in a file.
+  </div>
+  <div class="callout story">
+    <strong>The Compose file is living documentation.</strong> A <code>docker-compose.yml</code> is simultaneously the tool that starts your stack and the most accurate documentation of what your stack depends on. Unlike a README that goes stale, the Compose file is always current — if it were wrong, the stack would not start. Treat it as first-class documentation: review it in pull requests, version it alongside your code, and use it as the source of truth for onboarding new engineers.
+  </div>
+  <div class="callout story">
+    <strong>The road to Kubernetes runs through Compose.</strong> Every concept in Docker Compose has a direct analog in Kubernetes: services become Deployments and Services, networks become Kubernetes Services and CoreDNS, volumes become PersistentVolumeClaims, environment keys become ConfigMaps and Secrets, depends_on becomes init containers and readiness probes. Engineers who master Compose's mental model consistently report that Kubernetes feels familiar rather than alien when they encounter it in production.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Docker Part 2 Knowledge Base &mdash; Layers, Networks, Volumes &amp; Compose &mdash; Built 24 June 2026</p>
+  <p>Series: <a href="Docker-Part-1-Knowledge-Base.html">Part 1</a> &middot; <strong>Part 2 (this page)</strong> &middot; Part 3 (coming) &middot; Part 4 (coming)</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WebRTC — Peer-to-Peer Real-Time Communication — Knowledge Base</title>
+<meta name="description" content="WebRTC from first principles: signaling, SDP offer/answer, ICE/STUN/TURN, NAT traversal, media streams, data channels, and multi-party architectures (SFU/MCU). TypeScript/JS code, Mermaid diagrams, mental models, interview Q&amp;A." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">WebRTC Knowledge Base &middot; Real-Time Communication &middot; P2P Media</div>
+  <h1>WebRTC &mdash; Peer-to-Peer Real-Time Communication</h1>
+  <p class="sub">How browsers connect directly for audio, video, and data: signaling, SDP offer/answer, ICE candidates, STUN/TURN, NAT traversal, media streams, data channels, and multi-party architectures explained from first principles.</p>
+  <div class="badges">
+    <span class="badge">Language: TypeScript / JavaScript</span>
+    <span class="badge">APIs: RTCPeerConnection &middot; getUserMedia &middot; RTCDataChannel</span>
+    <span class="badge">Protocols: SDP &middot; ICE &middot; STUN &middot; TURN &middot; DTLS-SRTP</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+    <span class="badge">Note: code is illustrative — no runtime verification</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#what-is-webrtc">What is WebRTC &amp; Why</a>
+  <a href="#vs-websockets">WebRTC vs WebSockets</a>
+  <a href="#signaling-server">Signaling Server</a>
+  <a href="#sdp-offer-answer">SDP Offer / Answer</a>
+  <a href="#ice-stun-turn">ICE / STUN / TURN &amp; NAT</a>
+  <a href="#media-data-channels">Media Streams &amp; Data Channels</a>
+  <a href="#architectures">Architectures (Mesh / SFU / MCU)</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Checklist</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════ EXEC SUMMARY -->
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">WebRTC (Web Real-Time Communication) is a browser-native, open standard that enables <strong>peer-to-peer (P2P) media and data transfer</strong> — audio, video, and arbitrary data — directly between two browsers, without routing that media through a server. This knowledge base takes WebRTC from first principles: why it exists, the full signaling dance (SDP offer/answer + ICE candidates), how STUN/TURN solve the NAT traversal problem, how to wire up the browser APIs, and when to graduate from pure P2P to an SFU or MCU for multi-party calls.</p>
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All TypeScript/JavaScript examples are illustrative and have NOT been executed in the build environment. They are syntactically correct and faithful to the browser WebRTC APIs, but treat them as learning material, not production-ready copy-paste.
+</div>
+<div class="callout analogy">
+  <strong>One-sentence summary:</strong> WebRTC lets two browsers phone-call each other directly — but they still need to exchange phone numbers first (via a signaling server), and a few helpers (STUN, TURN) are needed to get past the "apartment building lobby" that is NAT.
+</div>
+<h3>Key Takeaways</h3>
+<ul>
+  <li>WebRTC is a <strong>peer-to-peer protocol</strong> — media flows browser-to-browser, not through your server.</li>
+  <li>A <strong>signaling server</strong> (typically WebSocket) is still needed to bootstrap the connection — it exchanges SDP and ICE candidates. Once connected, you can tear the signaling server down.</li>
+  <li><strong>SDP (Session Description Protocol)</strong> is the "what can I send, where can you reach me" document exchanged as offer/answer.</li>
+  <li><strong>ICE candidates</strong> are the set of possible network addresses (public IP, private IP, TURN relay) two peers can use to reach each other.</li>
+  <li><strong>STUN</strong> tells a browser its own public IP. <strong>TURN</strong> relays media when direct P2P fails (strict NAT) — it is the expensive fallback (~5% of calls).</li>
+  <li>Pure P2P does not scale past ~3–5 people. Multi-party calls require an <strong>SFU</strong> (Selective Forwarding Unit) — what Zoom, Google Meet, and every real product uses.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ OBJECTIVES -->
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>By the end of this knowledge base you should be able to:</p>
+<ol>
+  <li>Explain what WebRTC is, why it was built P2P, and the real cost savings it delivers over server-relay approaches.</li>
+  <li>Describe the full connection-setup sequence: STUN → ICE candidates → signaling server → SDP offer/answer → direct media.</li>
+  <li>Define SDP, ICE candidates, STUN server, TURN server, and signaling server — and explain why each one exists.</li>
+  <li>Understand the difference between <em>signaling</em> (setup metadata) and the <em>media path</em> (actual audio/video after connection).</li>
+  <li>Read and write <code>RTCPeerConnection</code> setup code: creating an offer, setting local/remote descriptions, exchanging ICE candidates, adding tracks.</li>
+  <li>Explain why P2P doesn't scale for large calls and compare Mesh, SFU, and MCU architectures.</li>
+  <li>Answer common interview questions about WebRTC architecture, including "design a video-calling app".</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════ PREREQUISITES -->
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Required</h4>
+    <ul>
+      <li><strong>HTTP &amp; WebSockets</strong> — understand request/response and persistent duplex connections. (<a href="WebSockets-Knowledge-Base.html">WebSockets KB</a>)</li>
+      <li><strong>Browser JS / TypeScript basics</strong> — async/await, Promises, DOM events.</li>
+      <li><strong>Basic networking</strong> — IP addresses, ports, TCP vs UDP at a conceptual level.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful but not required</h4>
+    <ul>
+      <li>NAT / network address translation internals</li>
+      <li>Audio/video codec knowledge (H.264, VP8, Opus)</li>
+      <li>Node.js for building the signaling server</li>
+      <li>Docker / cloud deployment (for TURN server — coturn)</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ BIG PICTURE -->
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>A WebRTC call has <strong>two phases</strong> — setup and media flow — that use completely different channels:</p>
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Browser A"] -. "1. Get ICE candidates" .-> S1["STUN Server"]
+  B["Browser B"] -. "2. Get ICE candidates" .-> S1
+  A -- "3. SDP Offer (via WS)" --> SIG["Signaling Server\n(WebSocket)"]
+  SIG -- "4. Forward Offer" --> B
+  B -- "5. SDP Answer (via WS)" --> SIG
+  SIG -- "6. Forward Answer" --> A
+  A == "7. Direct P2P Media\n(audio/video/data)" ==> B
+  style SIG fill:#e7e8ea,stroke:#7e848c
+  style S1 fill:#e7e8ea,stroke:#7e848c
+</div>
+<figcaption>Phase 1 (dashed): signaling setup via STUN + WebSocket signaling server. Phase 2 (bold): direct peer-to-peer media — the signaling server is no longer in the path.</figcaption>
+</figure>
+<p>The critical insight: <strong>the signaling server carries only setup metadata</strong> (SDP + ICE). After both peers have each other's SDP, media flows <em>directly</em> between browsers. You can literally shut down the signaling server mid-call and the call continues.</p>
+<div class="callout story">
+  <strong>The "exchanging phone numbers" analogy (from the lecture):</strong><br/>
+  Imagine you want to call a friend but you've both forgotten each other's number. You each call the operator (STUN server) who tells you your own number. Then you post your number to a shared notice board (signaling server). Your friend reads it, posts theirs back. Now you have each other's numbers. You can call each other directly — even if the notice board burns down, you still have the number.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ DEP GRAPH -->
+<section id="dep-graph">
+<h2>Dependency Graph — Concept Order</h2>
+<figure>
+<div class="mermaid">
+flowchart TD
+  P2P["Peer-to-Peer concept"] --> NAT["NAT &amp; private IPs"]
+  NAT --> STUN["STUN server\n(learn your public IP)"]
+  STUN --> ICE["ICE candidates\n(all addresses you're reachable on)"]
+  ICE --> SIG["Signaling server\n(exchange ICE / SDP)"]
+  SIG --> SDP["SDP Offer / Answer\n(session description)"]
+  SDP --> PC["RTCPeerConnection API"]
+  PC --> MEDIA["getUserMedia + addTrack\n(attach camera/mic)"]
+  PC --> DC["RTCDataChannel\n(arbitrary P2P data)"]
+  STUN --> TURN["TURN server\n(relay fallback for strict NAT)"]
+  MEDIA --> ARCH["Multi-party Architectures\nMesh / SFU / MCU"]
+</div>
+<figcaption>Concept dependency order — each node unlocks the next. Start at "Peer-to-Peer concept" and follow the arrows.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════ WHAT IS WEBRTC -->
+<section id="what-is-webrtc">
+<h2>What is WebRTC &amp; Why</h2>
+<article class="concept">
+  <h3>Beginner Definition</h3>
+  <p>WebRTC (Web Real-Time Communication) is an open standard and browser API that lets two browsers (or a browser and a server) exchange <strong>audio, video, and arbitrary data directly</strong>, without a relay server in the media path. It is built into Chrome, Firefox, Safari, and Edge — you don't install a plugin.</p>
+  <div class="callout analogy">
+    <strong>Analogy 1 — Direct conversation:</strong> Traditional client-server calls are like whispering to a telephone operator who relays your message to your friend and relays their reply back. WebRTC is walking across the room and talking directly. The operator only existed to tell you where your friend was standing.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 2 — P2P file sharing (BitTorrent):</strong> Like BitTorrent, WebRTC cuts out the middleman. Instead of downloading a file from a central server, peers exchange data directly. The tracker (signaling server) only introduces them; it doesn't carry the data.
+  </div>
+</article>
+
+<article class="concept">
+  <h3>Why It Was Built — The Problem Before WebRTC</h3>
+  <p>Before WebRTC, every real-time video call had to travel through a server: your video → server → friend. The server had to receive, re-encode or relay, and retransmit every frame. At scale:</p>
+  <ul>
+    <li>Server <strong>bandwidth costs explode</strong>. An EC2 instance charges for egress. A single 720p video stream is ~2–5 Mbps. 10,000 simultaneous calls × 5 Mbps = 50 Gbps of bandwidth, costing tens of thousands of dollars per month.</li>
+    <li><strong>Latency increases</strong> because every packet makes two network hops instead of one.</li>
+    <li>The server becomes a bottleneck and single point of failure.</li>
+  </ul>
+  <p>WebRTC was built to let media flow directly browser-to-browser, keeping the server out of the media path entirely.</p>
+  <div class="callout warn">
+    <strong>Instructor's caveat (from the lecture):</strong> WebRTC is less "hot" as a field today than it was in 2020–21. Libraries like MediaSoup, Pion, and Janus hide most of the complexity. You can build a production video app without knowing SDP line-by-line. But learning it from scratch teaches the vocabulary needed for interviews, debugging, and understanding what those libraries do under the hood.
+  </div>
+</article>
+
+<article class="concept">
+  <h3>What WebRTC Is Used For</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>WebRTC IS used for</h4>
+      <ul>
+        <li>Google Meet, Zoom (at the WebRTC layer, over SFU)</li>
+        <li>Omegle / random peer video calls</li>
+        <li>In-game voice/video (some titles)</li>
+        <li>Browser-to-browser file transfer (P2P data channel)</li>
+        <li>Screen sharing</li>
+        <li>WhatsApp video calls (likely P2P)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>WebRTC is NOT used for</h4>
+      <ul>
+        <li>Cricket matches / Twitch streams (HLS — 5–10 s delay is OK)</li>
+        <li>YouTube live streams (HLS or DASH)</li>
+        <li>Large broadcaster → millions of viewers (HLS scales cheaply)</li>
+      </ul>
+      <p class="muted">WebRTC is optimised for <strong>sub-second latency two-way calls</strong>. HLS is optimised for <strong>cheap one-to-many broadcast</strong> with tolerable delay.</p>
+    </div>
+  </div>
+</article>
+
+<article class="concept">
+  <h3>Security Consideration — IP Exposure (the Ninja story)</h3>
+  <p>Because media flows directly from your machine to your peer's machine, your peer's browser can inspect incoming packet headers and find <strong>your real IP address</strong>. This is famously how streamers' locations were leaked on Omegle: whoever you connected to could just watch where the packets came from. Modern Omegle-style apps now route through a TURN relay or SFU specifically to hide participant IPs.</p>
+</article>
+
+<article class="concept">
+  <h3>WebRTC is Still Peer-to-Peer… to a Server</h3>
+  <p>Here is something that trips people up: in Zoom and Google Meet, if you open <code>about:webrtc</code> (Chrome) you see a <em>single</em> peer connection — not one per participant. That single connection goes to a Google or Zoom server (an SFU), not directly to other users. The WebRTC protocol itself is peer-to-peer, but what it's "peering with" is a server, not other browsers. This is the SFU architecture — covered in the Architectures section.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ VS WEBSOCKETS -->
+<section id="vs-websockets">
+<h2>WebRTC vs WebSockets</h2>
+<p>A very common confusion: why not just use WebSockets for video? See also: <a href="WebSockets-Knowledge-Base.html">WebSockets Knowledge Base</a>.</p>
+<article class="concept">
+  <h3>The Core Difference</h3>
+  <table>
+    <thead><tr><th>Dimension</th><th>WebSockets</th><th>WebRTC</th></tr></thead>
+    <tbody>
+      <tr><td>Media path</td><td>Client → <strong>Server</strong> → Client (server relays everything)</td><td>Client → <strong>Client directly</strong> (server only bootstraps)</td></tr>
+      <tr><td>Server bandwidth for video</td><td>Very high — server handles every bit</td><td>Near-zero — server only exchanges ~few KB of SDP</td></tr>
+      <tr><td>Latency</td><td>~50–200 ms extra per hop</td><td>Minimum — no intermediate relay (when P2P succeeds)</td></tr>
+      <tr><td>Protocol</td><td>TCP-based (reliable, ordered)</td><td>UDP-based (fast, tolerates loss — fine for video)</td></tr>
+      <tr><td>Use case</td><td>Chat messages, game state, signaling, events</td><td>Audio, video, real-time data between peers</td></tr>
+      <tr><td>Setup complexity</td><td>Simple (one <code>new WebSocket(url)</code>)</td><td>Complex (STUN/TURN + signaling + SDP + ICE)</td></tr>
+    </tbody>
+  </table>
+  <div class="callout danger">
+    <strong>Why you cannot stream video over WebSockets at scale:</strong> A 720p video stream is ~2–5 Mbps. If 1,000 users are in a call and all video routes through your server, your server needs 1,000 × 5 Mbps = 5 Gbps of bandwidth, just for inbound video — and the same outbound. AWS charges ~$0.09/GB for data transfer. 5 Gbps × 3,600 s × $0.09 = thousands of dollars per hour.
+  </div>
+</article>
+<article class="concept">
+  <h3>WebSockets ARE Used Inside WebRTC — as the Signaling Channel</h3>
+  <p>This is the beautiful irony: to set up a WebRTC connection, you almost always use a WebSocket server as the <strong>signaling channel</strong>. The two technologies are complementary, not competing. WebSockets carry the tiny setup messages (SDP + ICE); WebRTC carries the heavy media after that.</p>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> WebSockets are the postal service that delivers the "here's my phone number" letter. WebRTC is the phone call itself. You needed the postal service to set up the call, but the call doesn't go through the post office.
+  </div>
+</article>
+<article class="concept">
+  <h3>When to Use Each</h3>
+  <ul>
+    <li>Use <strong>WebSockets</strong> for: chat, game events, live scores, presence/status, signaling layer for WebRTC.</li>
+    <li>Use <strong>WebRTC</strong> for: sub-second audio/video calls, real-time P2P file transfer, low-latency bidirectional media.</li>
+    <li>Use <strong>HLS/DASH</strong> for: one-to-many broadcast where a few seconds of latency is acceptable and cost matters.</li>
+  </ul>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ SIGNALING SERVER -->
+<section id="signaling-server">
+<h2>Signaling Server</h2>
+<article class="concept">
+  <h3>What is a Signaling Server?</h3>
+  <p>Two browsers cannot discover each other on their own. They don't have each other's IP addresses. A <strong>signaling server</strong> is a simple intermediary — typically a WebSocket server — that introduces the two peers so they can later talk directly.</p>
+  <p>The signaling server carries:</p>
+  <ul>
+    <li>The <strong>SDP offer</strong> from the initiating peer (Peer A) → to Peer B</li>
+    <li>The <strong>SDP answer</strong> from Peer B → back to Peer A</li>
+    <li><strong>ICE candidates</strong> (or they arrive already embedded in the SDP)</li>
+  </ul>
+  <p>That is all. The signaling server does <strong>NOT</strong> carry audio or video. It is a matchmaker, not a relay.</p>
+  <div class="callout analogy">
+    <strong>Analogy 1 — The matchmaker:</strong> A matchmaker introduces two people at a party. She says "Alice, meet Bob — he's interested in meeting you." They exchange contact details. Then the matchmaker steps away. All future conversations happen directly between Alice and Bob — the matchmaker is not involved.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 2 — The notice board:</strong> Imagine a physical notice board at a university. Alice pins her phone number. Bob reads it, pins his own. Now they call each other directly. You can tear down the notice board — they already have each other's numbers.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 3 — Postal service for setup:</strong> The signaling server is the postal service that delivers the "here is my address, here is what I support" letter. Once both parties have read each other's letter, they dial directly.
+  </div>
+</article>
+<article class="concept">
+  <h3>Implementation — A Minimal Node.js / WebSocket Signaling Server</h3>
+  <pre><code>// signaling-server.ts — minimal WebRTC signaling server
+import { WebSocketServer, WebSocket } from 'ws';
+
+const wss = new WebSocketServer({ port: 8080 });
+
+// Keep track of connected clients
+const clients = new Set&lt;WebSocket&gt;();
+
+wss.on('connection', (ws: WebSocket) =&gt; {
+  clients.add(ws);
+  console.log('Client connected. Total:', clients.size);
+
+  ws.on('message', (data: string) =&gt; {
+    const msg = JSON.parse(data);
+    // Broadcast to everyone EXCEPT the sender
+    for (const client of clients) {
+      if (client !== ws &amp;&amp; client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify(msg));
+      }
+    }
+  });
+
+  ws.on('close', () =&gt; {
+    clients.delete(ws);
+    console.log('Client disconnected. Total:', clients.size);
+  });
+});</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><strong>WebSocketServer on port 8080</strong> — any client can connect to <code>ws://localhost:8080</code>.</li>
+      <li><strong>clients Set</strong> — tracks every connected WebSocket so we can broadcast.</li>
+      <li><strong>message handler</strong> — parses incoming JSON (an SDP offer, SDP answer, or ICE candidate) and re-broadcasts it to all other connected clients. In a real app you'd match by room ID so you only forward to the right peer.</li>
+      <li><strong>close handler</strong> — removes the disconnected peer from the set.</li>
+      <li>This server carries &lt;1 KB of SDP metadata per call. Media never touches it.</li>
+    </ol>
+  </details>
+  <div class="callout">
+    <strong>Production note:</strong> In production you would add room/session IDs so the server only forwards Peer A's SDP to Peer B (and not to everyone). The pattern above works for a 2-person demo where exactly 2 browsers connect.
+  </div>
+</article>
+<article class="concept">
+  <h3>Signaling in the Full Call Flow</h3>
+  <figure>
+  <div class="mermaid">
+sequenceDiagram
+  participant A as "Browser A (Caller)"
+  participant SIG as "Signaling Server (WS)"
+  participant B as "Browser B (Callee)"
+  A->>A: new RTCPeerConnection()
+  A->>A: getUserMedia() → addTrack()
+  A->>A: createOffer() → setLocalDescription(offer)
+  A->>SIG: send {type:'offer', sdp}
+  SIG->>B: forward {type:'offer', sdp}
+  B->>B: new RTCPeerConnection()
+  B->>B: setRemoteDescription(offer)
+  B->>B: createAnswer() → setLocalDescription(answer)
+  B->>SIG: send {type:'answer', sdp}
+  SIG->>A: forward {type:'answer', sdp}
+  A->>A: setRemoteDescription(answer)
+  A-->>B: ICE candidates trickled via SIG
+  B-->>A: ICE candidates trickled via SIG
+  A->>B: Direct P2P media (UDP/DTLS-SRTP)
+</div>
+  <figcaption>Full WebRTC setup sequence. Everything above the last arrow goes through the signaling server. The final arrow (media) is direct P2P and never touches the server.</figcaption>
+  </figure>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ SDP OFFER/ANSWER -->
+<section id="sdp-offer-answer">
+<h2>SDP Offer / Answer</h2>
+<article class="concept">
+  <h3>What is SDP?</h3>
+  <p>SDP stands for <strong>Session Description Protocol</strong>. It is a plain-text format that describes a multimedia session — what media the sender wants to exchange, what codecs they support, and most importantly, all the network addresses (ICE candidates) where they can be reached.</p>
+  <p>Despite the word "protocol," SDP is not really a transport — it is a <strong>document format</strong> that gets carried by some other transport (the signaling server). Think of it as a filled-in form that says: "Hello, I'm at these IP addresses, I want to send you H.264 video and Opus audio, and here are my encryption parameters."</p>
+  <div class="callout analogy">
+    <strong>Analogy — "Languages I speak" card:</strong> Imagine two people meeting at a conference who speak different languages. Each hands the other a card: "I speak English, French, and Spanish, fluently at 30 words/sec. Here is my hotel room number." SDP is that card. The offer is Peer A handing over their card. The answer is Peer B handing back theirs.
+  </div>
+</article>
+<article class="concept">
+  <h3>SDP Contents (what really matters)</h3>
+  <p>A real SDP blob looks like a wall of cryptic text, but the important sections are:</p>
+  <table>
+    <thead><tr><th>SDP Section</th><th>What it contains</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>m=video</code></td><td>Video track details</td><td>Port, RTP payload types (96 = H.264, 98 = VP9)</td></tr>
+      <tr><td><code>m=audio</code></td><td>Audio track details</td><td>Opus codec, sample rate</td></tr>
+      <tr><td><code>a=rtpmap</code></td><td>Codec mapping</td><td><code>a=rtpmap:96 H264/90000</code></td></tr>
+      <tr><td><code>a=candidate</code></td><td>ICE candidates</td><td>IP:port combinations where the peer can be reached</td></tr>
+      <tr><td><code>a=fingerprint</code></td><td>DTLS certificate fingerprint</td><td>Used to verify the encrypted connection</td></tr>
+      <tr><td><code>a=ice-ufrag / ice-pwd</code></td><td>ICE credentials</td><td>Short username and password for ICE authentication</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <strong>Instructor note:</strong> You almost never read SDPs directly in day-to-day work. You only open them when hardcore debugging — for example, if one side's camera isn't connecting, you might diff the offer and answer SDPs to see if a codec is missing.
+  </div>
+</article>
+<article class="concept">
+  <h3>Offer / Answer — The Handshake</h3>
+  <p>The offer/answer model is a two-step handshake:</p>
+  <ol class="flow">
+    <li><strong>Peer A creates an Offer SDP</strong> — calls <code>pc.createOffer()</code>. This generates an SDP saying "here's what I can send and where I can be reached."</li>
+    <li><strong>Peer A sets Local Description</strong> — calls <code>pc.setLocalDescription(offer)</code>. This tells the browser "this is my current state." ICE gathering also begins here.</li>
+    <li><strong>Offer is sent to Peer B</strong> — via the signaling server (WebSocket message).</li>
+    <li><strong>Peer B sets Remote Description</strong> — calls <code>pc.setRemoteDescription(offer)</code>. "The other side told me this about themselves."</li>
+    <li><strong>Peer B creates an Answer SDP</strong> — calls <code>pc.createAnswer()</code>. Picks codecs that both sides support. Adds its own ICE candidates.</li>
+    <li><strong>Peer B sets Local Description</strong> — <code>pc.setLocalDescription(answer)</code>.</li>
+    <li><strong>Answer is sent to Peer A</strong> — via signaling server.</li>
+    <li><strong>Peer A sets Remote Description</strong> — <code>pc.setRemoteDescription(answer)</code>.</li>
+  </ol>
+  <p>After step 8, both peers have each other's SDP. ICE connectivity checks begin, and as soon as a working path is found, media flows.</p>
+  <div class="callout analogy">
+    <strong>Analogy — Job negotiation:</strong> A recruiter sends a job offer letter: "We offer these terms — salary X, start date Y, office in Z." The candidate reviews, counters with their own terms, and sends the letter back signed. Now both parties agree on what the engagement looks like. SDP offer/answer is exactly this — mutual capability negotiation before work begins.
+  </div>
+  <div class="callout warn">
+    <strong>Why two separate connections for bidirectional calls?</strong> If both parties are sending video (like a real video call), you technically need <em>two</em> <code>RTCPeerConnection</code> objects — one where A is offerer and one where B is offerer. In practice, a single connection supports bidirectional media via renegotiation or by adding both directions in the initial SDP. The rule: the party sending the media usually creates the offer.
+  </div>
+</article>
+<article class="concept">
+  <h3>Local vs Remote Description</h3>
+  <table>
+    <thead><tr><th>Call</th><th>Who calls it</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td><code>setLocalDescription(sdp)</code></td><td>Both peers</td><td>"This SDP represents MY capabilities / candidates"</td></tr>
+      <tr><td><code>setRemoteDescription(sdp)</code></td><td>Both peers</td><td>"This SDP describes the OTHER side's capabilities"</td></tr>
+    </tbody>
+  </table>
+  <p>These must be called explicitly — the browser does not auto-apply them. This is intentional: you might want to inspect or modify the SDP before applying it.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ ICE / STUN / TURN -->
+<section id="ice-stun-turn">
+<h2>ICE / STUN / TURN &amp; NAT Traversal</h2>
+<article class="concept">
+  <h3>The Problem: NAT and Private IPs</h3>
+  <p>Most devices connected to the internet are <em>not</em> directly reachable by their IP address. They sit behind a <strong>NAT (Network Address Translation)</strong> router — a hotel Wi-Fi router, a home broadband router, a university gateway. The router has one public IP that it shares with every device behind it. Devices inside have private addresses like <code>192.168.x.x</code> or <code>172.16.x.x</code>.</p>
+  <div class="callout analogy">
+    <strong>Analogy — Apartment building lobby:</strong> NAT is like an apartment building. The building has one street address (the public IP). Individual apartments have internal unit numbers (private IPs). If someone outside wants to reach Apartment 4B, they ring the lobby (the router), which looks up the internal table to see which apartment to ring. You can't call 4B directly from outside — you have to go through the lobby.
+  </div>
+  <p>The consequence for WebRTC: when Peer A wants to connect to Peer B, it can't just use the private IP. It needs to know B's <em>public</em> IP and the specific port mapping the router has open for B's WebRTC connection.</p>
+</article>
+<article class="concept">
+  <h3>STUN — Session Traversal Utilities for NAT</h3>
+  <p>A STUN server solves a simple but crucial problem: <strong>a browser behind NAT doesn't know its own public IP</strong>. STUN fixes this.</p>
+  <p>How it works:</p>
+  <ol>
+    <li>Your browser sends a small UDP packet to a STUN server on the internet.</li>
+    <li>The STUN server receives the packet. It can see the source IP and port — which is your router's public IP and the NAT-mapped port for this connection.</li>
+    <li>The STUN server echoes back: "I received your packet from <code>1.52.127.90:55991</code>."</li>
+    <li>Your browser now knows its own publicly-reachable address and can include it in the SDP.</li>
+  </ol>
+  <div class="callout analogy">
+    <strong>Analogy — "What's my number?":</strong> You're in a hotel and you've forgotten your room number. You call the front desk and say "I'm calling from my room — what number did this call come from?" The front desk says "Room 412." STUN is this call to the front desk. You needed an external observer to tell you your own address.
+  </div>
+  <div class="callout story">
+    <strong>Google's free STUN server (used in the lecture):</strong><br/>
+    <code>stun:stun.l.google.com:19302</code><br/>
+    Google provides this publicly because STUN is cheap — it only handles tiny UDP packets, no media. You can also self-host a STUN server.
+  </div>
+  <p>You can test your own ICE candidates at <strong>trickle-ice.appspot.com</strong> — enter Google's STUN URL, click "Gather Candidates," and you'll see your local private IP and your public IP/port returned as ICE candidates.</p>
+</article>
+<article class="concept">
+  <h3>ICE Candidates — All Possible Paths</h3>
+  <p>ICE (Interactive Connectivity Establishment) is the framework that gathers all the possible addresses a peer can be reached on. Each address is called an <strong>ICE candidate</strong>.</p>
+  <p>A typical machine produces several candidates:</p>
+  <table>
+    <thead><tr><th>Candidate Type</th><th>Example Address</th><th>Scope</th></tr></thead>
+    <tbody>
+      <tr><td>Host (local)</td><td><code>192.168.1.5:54321</code></td><td>Same local network only</td></tr>
+      <tr><td>Server Reflexive (STUN)</td><td><code>1.52.127.90:55991</code></td><td>Internet — reachable by anyone</td></tr>
+      <tr><td>Relay (TURN)</td><td><code>5.5.5.5:3478</code> (TURN server IP)</td><td>Internet via relay — always works</td></tr>
+      <tr><td>Loopback</td><td><code>127.0.0.1:port</code></td><td>Same machine only (two tabs in same browser)</td></tr>
+    </tbody>
+  </table>
+  <p>Both peers gather their full list of ICE candidates and send them to each other via the signaling server (either pre-bundled in the SDP or "trickled" incrementally as they are discovered). Then ICE runs <strong>connectivity checks</strong>: it tries each candidate pair (A's candidate vs. B's candidate) in priority order. The first pair that succeeds becomes the active connection. Higher-priority candidates are tried first (local &gt; STUN reflexive &gt; TURN relay).</p>
+  <div class="callout analogy">
+    <strong>Analogy — Swapping all possible phone numbers:</strong> Imagine you and a friend both have a landline, a mobile, and a WhatsApp number. You swap all three with each other. First you try the landline (cheapest, fastest). If it doesn't connect, try mobile. If that fails, try WhatsApp. ICE is this process — swap all candidate addresses and try them in order.
+  </div>
+</article>
+<article class="concept">
+  <h3>TURN — Traversal Using Relays around NAT</h3>
+  <p>For ~5% of calls, direct P2P connectivity fails. The most common reason: the user is on a <strong>symmetric NAT</strong> — a very strict NAT where the router only accepts packets from the exact server that was used to open the NAT mapping. If your STUN candidate was opened by a request to the STUN server at IP X, your router will only accept incoming media from IP X. Peer B (at a different IP) gets blocked.</p>
+  <p>A TURN server is the fallback. Here's what changes:</p>
+  <ol>
+    <li>Your browser contacts the TURN server and requests a relay allocation.</li>
+    <li>The TURN server assigns a relay IP:port (its own address).</li>
+    <li>You include this TURN relay address as a TURN candidate in your SDP.</li>
+    <li>Peer B sends media to the TURN server's relay address.</li>
+    <li>The TURN server forwards the media to you.</li>
+  </ol>
+  <p>The router doesn't block it because the media is coming from the TURN server — the same entity your browser registered with. The router's NAT table says "this port was opened for the TURN server — traffic from the TURN server is allowed."</p>
+  <div class="callout analogy">
+    <strong>Analogy — The relay/post office:</strong> You can't receive direct mail at your private address (the letter carrier can't get past the apartment building's locked lobby). So you rent a PO box (TURN relay). You tell your friend "send letters to my PO box — I'll pick them up." The post office (TURN server) holds them, you retrieve them. It works, but there's a middleman now — slower and more expensive.
+  </div>
+  <div class="callout warn">
+    <strong>TURN is expensive:</strong> Unlike STUN (a few UDP bytes), TURN actually carries your full media stream. If you're paying for an EC2 TURN server, bandwidth can get costly fast. The instructor recommends deploying <strong>coturn</strong> (open-source) on a cheaper cloud provider like DigitalOcean, which has lower egress costs. Since only ~5% of calls hit TURN, it's manageable, but it is the primary cost of a P2P WebRTC application.
+  </div>
+  <div class="callout">
+    <strong>coturn — the standard open-source TURN server:</strong><br/>
+    <code>sudo apt install coturn</code> — deployed on an EC2/DO instance. Add its address as a TURN configuration to <code>RTCPeerConnection</code>:
+    <pre><code>const pc = new RTCPeerConnection({
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    {
+      urls: 'turn:your-turn-server.com:3478',
+      username: 'user',
+      credential: 'password'
+    }
+  ]
+});</code></pre>
+  </div>
+</article>
+<article class="concept">
+  <h3>The Full NAT Traversal Picture</h3>
+  <figure>
+  <div class="mermaid">
+flowchart TD
+  subgraph "Peer A side"
+    A["Browser A\n(private: 192.168.1.5)"]
+    RA["Router A\n(public: 1.2.3.4)"]
+  end
+  subgraph "Peer B side"
+    B["Browser B\n(private: 10.0.0.22)"]
+    RB["Router B\n(public: 5.6.7.8)"]
+  end
+  STUN["STUN Server\n(stun.l.google.com)"]
+  TURN["TURN Server\n(coturn on EC2)"]
+  SIG["Signaling Server\n(WebSocket)"]
+
+  A -. "1. What is my public IP?" .-> STUN
+  STUN -. "1.2.3.4:port_A" .-> A
+  B -. "2. What is my public IP?" .-> STUN
+  STUN -. "5.6.7.8:port_B" .-> B
+  A -- "3. SDP with ICE candidates" --> SIG
+  SIG -- "4. Forward SDP" --> B
+  B -- "5. SDP answer" --> SIG
+  SIG -- "6. Forward answer" --> A
+  A == "7a. Direct P2P (if NAT allows)" ==> B
+  A -. "7b. Via TURN (if direct fails)" .-> TURN
+  TURN -. "relay" .-> B
+</div>
+  <figcaption>Full ICE/STUN/TURN flow. Path 7a succeeds ~95% of the time. Path 7b is the TURN fallback for strict NAT networks.</figcaption>
+  </figure>
+  <details>
+    <summary>PlantUML — WebRTC Setup Sequence (formal UML)</summary>
+    <pre>
+@startuml
+title WebRTC Setup — Full Sequence
+
+participant "Browser A" as A
+participant "STUN Server" as STUN
+participant "Signaling Server (WS)" as SIG
+participant "Browser B" as B
+
+== ICE Gathering ==
+A -&gt; STUN : UDP probe (what is my public IP:port?)
+STUN --&gt; A : reflexive address: 1.2.3.4:55991
+B -&gt; STUN : UDP probe
+STUN --&gt; B : reflexive address: 5.6.7.8:44001
+
+== Offer / Answer Handshake ==
+A -&gt; A : createOffer() -&gt; setLocalDescription(offer)
+A -&gt; SIG : {type: "offer", sdp: ...}
+SIG -&gt; B : forward offer
+B -&gt; B : setRemoteDescription(offer)
+B -&gt; B : createAnswer() -&gt; setLocalDescription(answer)
+B -&gt; SIG : {type: "answer", sdp: ...}
+SIG -&gt; A : forward answer
+A -&gt; A : setRemoteDescription(answer)
+
+== ICE Connectivity Checks ==
+A &lt;-&gt; B : try host candidate pair
+A &lt;-&gt; B : try STUN reflexive pair (usually succeeds)
+
+== Media Flows ==
+A &lt;=&gt; B : DTLS-SRTP encrypted audio/video (P2P, direct)
+
+@enduml
+</pre>
+    <p class="muted">Paste the above into plantuml.com or a local PlantUML renderer to see the formal sequence diagram with activations.</p>
+  </details>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ MEDIA & DATA -->
+<section id="media-data-channels">
+<h2>Media Streams &amp; Data Channels</h2>
+<article class="concept">
+  <h3>Getting Camera and Microphone — <code>getUserMedia</code></h3>
+  <p>Before you can send media to a peer, you need to capture it from the device. The browser API for this is <code>navigator.mediaDevices.getUserMedia()</code>. It returns a <code>MediaStream</code> containing one or more <code>MediaStreamTrack</code> objects (video track from camera, audio track from mic).</p>
+  <pre><code>// Request camera + microphone access
+const stream: MediaStream = await navigator.mediaDevices.getUserMedia({
+  video: true,  // camera
+  audio: true   // microphone
+});
+
+// Preview locally in a &lt;video&gt; element
+const localVideo = document.getElementById('local-video') as HTMLVideoElement;
+localVideo.srcObject = stream;
+localVideo.muted = true;       // mute local preview — you don't want to hear yourself
+localVideo.autoplay = true;</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>getUserMedia({ video: true, audio: true })</code> — triggers the browser permission prompt. Returns a Promise that resolves to a <code>MediaStream</code>.</li>
+      <li>The stream contains tracks — typically one video track (camera) and one audio track (mic).</li>
+      <li>Assigning the stream to a <code>&lt;video&gt;</code> element's <code>srcObject</code> shows the local camera preview.</li>
+      <li><code>muted = true</code> on the local preview prevents hearing your own voice back from speakers (echo).</li>
+    </ol>
+  </details>
+</article>
+<article class="concept">
+  <h3>RTCPeerConnection — The Core API</h3>
+  <p><code>RTCPeerConnection</code> is the main WebRTC class. Think of it as the WebRTC equivalent of <code>new WebSocket(url)</code> — instantiating it sets up the machinery for a WebRTC connection. It manages ICE, DTLS, SRTP, and the signaling state machine.</p>
+  <pre><code>// Create the peer connection with STUN + TURN config
+const pc = new RTCPeerConnection({
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },   // Google's free STUN
+    // Optional: add TURN for restricted networks
+    // { urls: 'turn:your-server:3478', username: 'u', credential: 'p' }
+  ]
+});
+
+// Add local media tracks so the peer will receive our camera/mic
+for (const track of stream.getTracks()) {
+  pc.addTrack(track, stream);  // attach each track to the connection
+}
+
+// When we receive the remote peer's media tracks
+pc.ontrack = (event: RTCTrackEvent) =&gt; {
+  const remoteVideo = document.getElementById('remote-video') as HTMLVideoElement;
+  remoteVideo.srcObject = event.streams[0];  // play the incoming stream
+  remoteVideo.autoplay = true;
+};
+
+// When ICE generates a candidate, send it to the signaling server
+pc.onicecandidate = (event: RTCPeerConnectionIceEvent) =&gt; {
+  if (event.candidate) {
+    ws.send(JSON.stringify({ type: 'ice-candidate', candidate: event.candidate }));
+  }
+};</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><strong>iceServers config</strong> — tells WebRTC which STUN/TURN servers to use when gathering ICE candidates. Google's STUN is free and sufficient for most P2P calls.</li>
+      <li><strong>addTrack()</strong> — attaches a local MediaStreamTrack to the connection. When the peer connects, these tracks will be sent to them. This must be done BEFORE creating the offer so the SDP includes the media sections.</li>
+      <li><strong>ontrack</strong> — fires when the remote peer's tracks arrive. Assign to a <code>&lt;video&gt;</code> element's srcObject to display the remote video.</li>
+      <li><strong>onicecandidate</strong> — fires each time ICE discovers a new candidate. You forward these via the signaling server so the remote peer can use them for connectivity checks.</li>
+    </ol>
+  </details>
+</article>
+<article class="concept">
+  <h3>The Full Peer Connection Setup — A Complete Example</h3>
+  <p>Below is the complete code for a two-peer video call: one side creates the offer, the other answers. Both sides use a shared WebSocket signaling server.</p>
+  <pre><code>// peer-connection.ts — complete 2-peer WebRTC video call
+// Assumes: signaling server running at ws://localhost:8080
+// Assumes: HTML has &lt;video id="local"&gt;&lt;/video&gt; and &lt;video id="remote"&gt;&lt;/video&gt;
+
+const ws = new WebSocket('ws://localhost:8080');
+
+let pc: RTCPeerConnection;
+let localStream: MediaStream;
+
+async function init(isCaller: boolean) {
+  // 1. Get local camera/mic
+  localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  const localVideo = document.getElementById('local') as HTMLVideoElement;
+  localVideo.srcObject = localStream;
+  localVideo.muted = true;
+  localVideo.autoplay = true;
+
+  // 2. Create peer connection
+  pc = new RTCPeerConnection({
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+  });
+
+  // 3. Add local tracks
+  localStream.getTracks().forEach(track =&gt; pc.addTrack(track, localStream));
+
+  // 4. Display remote video when it arrives
+  pc.ontrack = (e) =&gt; {
+    const remoteVideo = document.getElementById('remote') as HTMLVideoElement;
+    remoteVideo.srcObject = e.streams[0];
+    remoteVideo.autoplay = true;
+  };
+
+  // 5. Send ICE candidates to peer via signaling server
+  pc.onicecandidate = (e) =&gt; {
+    if (e.candidate) {
+      ws.send(JSON.stringify({ type: 'candidate', candidate: e.candidate }));
+    }
+  };
+
+  // 6. If this side is the caller, create and send the offer
+  if (isCaller) {
+    const offer = await pc.createOffer();    // generate SDP offer
+    await pc.setLocalDescription(offer);     // "this is my local state"
+    ws.send(JSON.stringify({ type: 'offer', sdp: offer }));
+  }
+}
+
+// 7. Handle messages from signaling server
+ws.onmessage = async (event) =&gt; {
+  const msg = JSON.parse(event.data);
+
+  if (msg.type === 'offer') {
+    // We are the callee — received an offer
+    await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+    const answer = await pc.createAnswer();  // generate our SDP answer
+    await pc.setLocalDescription(answer);    // "this is my local state"
+    ws.send(JSON.stringify({ type: 'answer', sdp: answer }));
+
+  } else if (msg.type === 'answer') {
+    // We are the caller — received the answer
+    await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+
+  } else if (msg.type === 'candidate') {
+    // ICE candidate from the other side — add it to our peer connection
+    await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+  }
+};</code></pre>
+  <details>
+    <summary>Walkthrough — step by step</summary>
+    <ol>
+      <li><strong>getUserMedia</strong> — capture local camera and mic. Attach to a local &lt;video&gt; for preview.</li>
+      <li><strong>new RTCPeerConnection</strong> — creates the WebRTC state machine with STUN config.</li>
+      <li><strong>addTrack()</strong> — must happen BEFORE createOffer() so the SDP describes the media we intend to send.</li>
+      <li><strong>ontrack</strong> — fires when remote media arrives. Attach to a &lt;video&gt; to display it.</li>
+      <li><strong>onicecandidate</strong> — forward each ICE candidate to the remote side via the signaling server (trickle ICE).</li>
+      <li><strong>createOffer → setLocalDescription → send</strong> — the caller initiates the offer; sets its own local description first, then forwards the offer SDP to the callee via WebSocket.</li>
+      <li><strong>ws.onmessage</strong> — handles three message types: 'offer' (received by callee), 'answer' (received by caller), 'candidate' (ICE candidate, received by either side).</li>
+      <li>For 'offer': callee sets remote description, creates answer, sets local description, sends answer back.</li>
+      <li>For 'answer': caller sets remote description — the negotiation is complete.</li>
+      <li>For 'candidate': <code>addIceCandidate()</code> — add the remote peer's ICE candidate so WebRTC can try that path.</li>
+    </ol>
+  </details>
+</article>
+<article class="concept">
+  <h3>RTCDataChannel — Arbitrary P2P Data</h3>
+  <p>WebRTC isn't only for media. <code>RTCDataChannel</code> lets you send any data (text, binary, JSON) directly between peers over the same DTLS-encrypted P2P connection. This is great for: game state sync, file transfer, collaborative editing, chat alongside a video call.</p>
+  <pre><code>// Caller side — create a data channel
+const dataChannel = pc.createDataChannel('chat');
+
+dataChannel.onopen = () =&gt; {
+  dataChannel.send('Hello from caller!');
+};
+
+dataChannel.onmessage = (e) =&gt; {
+  console.log('Received:', e.data);
+};
+
+// Callee side — receive the data channel
+pc.ondatachannel = (event: RTCDataChannelEvent) =&gt; {
+  const channel = event.channel;
+  channel.onmessage = (e) =&gt; {
+    console.log('Received:', e.data);
+    channel.send('Hello back from callee!');
+  };
+};</code></pre>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> If the video call is a phone call, the data channel is a text message side-channel running in parallel on the same connection. Same P2P path, same encryption, but carrying text or binary instead of audio/video.
+  </div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ ARCHITECTURES -->
+<section id="architectures">
+<h2>Architectures Beyond P2P</h2>
+<article class="concept">
+  <h3>Why P2P Doesn't Scale Beyond ~5 People</h3>
+  <p>In a pure peer-to-peer mesh call with N participants, every person must send their video to N-1 others and receive from N-1 others. The number of connections grows as O(N²).</p>
+  <ul>
+    <li>With 5 people: 5 × 4 / 2 = 10 connections. Each person sends 4 video streams simultaneously.</li>
+    <li>With 20 people: 190 connections. Each person sends 19 streams.</li>
+    <li>Your home Wi-Fi or 4G connection can handle maybe 2–4 upload streams of decent quality. Beyond that, everything degrades.</li>
+    <li>The browser and CPU also choke on encoding/decoding 20 simultaneous streams.</li>
+  </ul>
+  <p>This is why a Google Meet call with 6 people shows a <em>single</em> peer connection in <code>about:webrtc</code> — it's not P2P. It's SFU.</p>
+</article>
+<article class="concept">
+  <h3>Architecture 1 — Mesh (Full P2P)</h3>
+  <figure>
+  <div class="mermaid">
+flowchart LR
+  A["Peer A"] &lt;--&gt; B["Peer B"]
+  A &lt;--&gt; C["Peer C"]
+  B &lt;--&gt; C
+  B &lt;--&gt; D["Peer D"]
+  A &lt;--&gt; D
+  C &lt;--&gt; D
+</div>
+  <figcaption>Mesh: every peer connects to every other peer. Works for 2–4 people; collapses at scale.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Pros:</strong> No server needed for media. Lowest possible latency (direct).</li>
+    <li><strong>Cons:</strong> O(N²) connections. Upload bandwidth per peer = (N-1) × stream_bitrate. Unusable beyond 4–5 people.</li>
+  </ul>
+</article>
+<article class="concept">
+  <h3>Architecture 2 — SFU (Selective Forwarding Unit)</h3>
+  <p>An SFU is a server that participates in WebRTC peer connections with each participant — but only <em>forwards</em> packets. It does NOT decode, re-encode, or transcode video. It receives each participant's stream and selectively forwards it to the relevant subscribers.</p>
+  <figure>
+  <div class="mermaid">
+flowchart TD
+  A["Browser A (Sender)"] --"video stream"--> SFU["SFU Server\n(e.g. MediaSoup, Janus)"]
+  SFU --"stream A"--> B["Browser B"]
+  SFU --"stream A"--> C["Browser C"]
+  SFU --"stream A"--> D["Browser D"]
+  B --"video stream"--> SFU
+  SFU --"stream B"--> A
+  SFU --"stream B"--> C
+</div>
+  <figcaption>SFU: everyone sends one stream to the server. The SFU forwards each stream to subscribers. Scale is limited only by server bandwidth and CPU — not participant count.</figcaption>
+  </figure>
+  <p>The word "selective" is important. An SFU can:</p>
+  <ul>
+    <li>Send a participant's video only to those who are currently on a page/grid that includes them (pagination optimization).</li>
+    <li>Downscale a stream: send 720p to the pinned user and 180p to the thumbnail grid (simulcast layers).</li>
+    <li>Stop sending a video when a participant mutes their camera or leaves.</li>
+    <li>Switch between multiple resolution layers on-the-fly without restart.</li>
+  </ul>
+  <div class="callout story">
+    <strong>Google Meet SFU demo (from the lecture):</strong> In the lecture, the instructor opened a Google Meet call with 6 participants and went to <code>about:webrtc</code>. There was <strong>one</strong> peer connection — to a Google server at <code>142.250.82.233</code>. Not six connections to six peers. That single connection goes to an SFU. The instructor then pinned a participant and showed the video quality jumping from low-resolution (240p) to high-resolution (720p) in real time — the SFU selectively upgraded that stream on demand.
+  </div>
+  <p><strong>Popular open-source SFUs:</strong></p>
+  <table>
+    <thead><tr><th>Project</th><th>Language</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>MediaSoup</td><td>C++ (Node.js bindings)</td><td>High performance, popular in production. Used by many startups.</td></tr>
+      <tr><td>Janus</td><td>C</td><td>Older, well-documented. Reportedly used by Unacademy.</td></tr>
+      <tr><td>Pion</td><td>Go</td><td>WebRTC implementation in Go — a building block for custom SFUs, not an SFU by itself.</td></tr>
+      <tr><td>GStreamer / Kurento</td><td>C/Java</td><td>Full media pipeline, MCU-capable too.</td></tr>
+    </tbody>
+  </table>
+</article>
+<article class="concept">
+  <h3>Architecture 3 — MCU (Multipoint Control Unit)</h3>
+  <p>An MCU <em>decodes, mixes, re-encodes, and forwards</em> streams. Instead of each client receiving N separate streams, the MCU mixes everything into a single output stream and sends that.</p>
+  <figure>
+  <div class="mermaid">
+flowchart LR
+  A["Browser A"] --"audio+video"--> MCU["MCU Server\ndecode → mix → encode"]
+  B["Browser B"] --"audio+video"--> MCU
+  C["Browser C"] --"audio+video"--> MCU
+  MCU --"single merged stream"--> A
+  MCU --"single merged stream"--> B
+  MCU --"single merged stream"--> C
+</div>
+  <figcaption>MCU: every participant receives one single mixed stream. Simple for clients; extremely expensive on the server (decode + mix + re-encode).</figcaption>
+  </figure>
+  <p><strong>Real-world use cases for MCU (from the lecture):</strong></p>
+  <ul>
+    <li><strong>Cloud recording</strong> — Zoom's "cloud recording" feature mixes all participants' video+audio into an MP4 on the server. The MCU decodes everyone, composites the grid layout, and re-encodes to file.</li>
+    <li><strong>RTMP out / streaming to YouTube/Twitch</strong> — a "stream this call to YouTube" feature requires mixing all participants into a single video stream compatible with RTMP.</li>
+    <li><strong>Audio mixing for large calls</strong> — with 50 people in a call, each client receiving 50 separate audio tracks overloads the browser's audio engine. An MCU mixes the top-3 loudest audio tracks server-side and sends each client a single merged track (minus their own voice).</li>
+  </ul>
+  <div class="callout warn">
+    <strong>MCU is expensive and introduces latency:</strong> It requires FFmpeg-class decode/re-encode on every stream. CPU cost scales with N participants. It also introduces A/V sync issues: video (from SFU) and audio (from MCU) come from different servers with different latencies. In practice, pure MCU for video is almost never used. Hybrid: SFU for video + MCU for audio is more common.
+  </div>
+</article>
+<article class="concept">
+  <h3>Distributed SFU — Scaling to 25,000+ Viewers</h3>
+  <p>A single SFU server tops out at some point (bandwidth, CPU). Platforms like Unacademy reportedly use a <strong>distributed SFU</strong>: multiple SFU nodes that relay between themselves. The instructor's media reaches SFU-1, which fans out to SFU-2, SFU-3, and so on, distributing load across regions.</p>
+  <figure>
+  <div class="mermaid">
+flowchart LR
+  T["Teacher\n(sender)"] --"1 stream"--> SFU1["SFU Node 1\n(primary)"]
+  SFU1 --"forward"--> SFU2["SFU Node 2\n(Mumbai)"]
+  SFU1 --"forward"--> SFU3["SFU Node 3\n(US)"]
+  SFU2 --"streams"--> S1["Students\n(India)"]
+  SFU3 --"streams"--> S2["Students\n(US)"]
+</div>
+  <figcaption>Distributed SFU — edge nodes fanout the primary stream geographically. A common architecture for edu-tech at scale.</figcaption>
+  </figure>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ MENTAL MODELS -->
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+  <h3>Mental Model 1 — "The Exchange of Phone Numbers"</h3>
+  <p>WebRTC connection setup is entirely analogous to exchanging phone numbers so two strangers can call each other directly:</p>
+  <ol>
+    <li><strong>STUN = calling the operator to learn your own number.</strong> You're in an unknown hotel room and forgot the room number. You call the front desk (STUN server) and ask "I'm calling from somewhere — what number is this line?" It tells you: "Room 412" (= your public IP:port).</li>
+    <li><strong>Signaling server = the mutual friend or notice board.</strong> You post your room number on a shared notice board. Your friend reads it, posts theirs. Neither of you knew each other's number before.</li>
+    <li><strong>ICE candidates = all possible ways to reach you.</strong> You might have a room phone (private IP), a hotel extension (different internal IP), and a mobile (STUN public IP). You share all of them — let the other side try each until one works.</li>
+    <li><strong>TURN = a PO box when you can't receive direct mail.</strong> Your building's lobby won't accept random deliveries (strict NAT). You rent a PO box (TURN relay). You tell your friend to send to the PO box; you collect from there.</li>
+    <li><strong>Once numbers are exchanged:</strong> You call each other directly. The notice board (signaling server) and the operator (STUN) can go offline — you have what you need.</li>
+  </ol>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 2 — "Two Phases, Two Channels"</h3>
+  <p>Every WebRTC call has exactly two phases that use <em>completely different</em> channels:</p>
+  <ul>
+    <li><strong>Phase 1 — Setup (signaling phase):</strong> Small metadata (SDP + ICE) flows through the signaling server. Think of this as "dialing" — the phone company routes your call setup. Costs almost nothing. Takes ~1–3 seconds.</li>
+    <li><strong>Phase 2 — Media (connected phase):</strong> Audio/video/data flows directly P2P, bypassing the server entirely. This is the "conversation" — the phone company is no longer involved. This phase carries 99.99% of the bytes.</li>
+  </ul>
+  <p>Keeping these phases mentally separate prevents a lot of confusion. Questions like "does turning off the signaling server end the call?" (No — the call is already P2P) or "why is the signaling server slow for a video call?" (It doesn't carry video) become trivially easy to answer.</p>
+  <pre class="art">
+┌─────────────────────────────────────────────────────┐
+│            PHASE 1 — SETUP (via server)             │
+│  Browser A ─── WS ──► Signaling Server ─── WS ──►   │
+│         ◄─── WS ──── (SDP, ICE, ~1KB) ◄─── WS ───  │
+│                         Browser B                   │
+├─────────────────────────────────────────────────────┤
+│         PHASE 2 — MEDIA (direct P2P, NO SERVER)     │
+│  Browser A ═══════════════════════════════ Browser B│
+│       (DTLS-SRTP, audio/video, potentially Gbps)    │
+└─────────────────────────────────────────────────────┘
+  </pre>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 3 — "The Offer Is a Contract Draft"</h3>
+  <p>The SDP offer/answer is a mutual capabilities negotiation. Think of it as two parties drafting a contract:</p>
+  <ul>
+    <li>Peer A drafts a contract: "I can speak H.264 or VP8 video. I can speak Opus or PCMU audio. You can reach me at these addresses. My DTLS certificate fingerprint is X."</li>
+    <li>Peer B reads the contract, signs off on the parts it supports, and adds its own clauses: "I'll do H.264 (not VP8 — I dropped that). I'll do Opus. Here's where you can reach me."</li>
+    <li>Both parties have signed. Work begins.</li>
+  </ul>
+  <p>The critical point: after setLocalDescription and setRemoteDescription are both called on both sides, the negotiation is complete. The browser now knows exactly what codec to use, which ICE addresses to try, and has the DTLS keys to encrypt the connection.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ MISTAKES -->
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<article class="concept">
+  <div class="callout danger">
+    <span class="tag adv">Mistake 1</span><br/>
+    <strong>Wrong:</strong> "My signaling server carries the video — I'll optimize it for media throughput."<br/>
+    <strong>Why it's wrong:</strong> The signaling server only carries a few KB of SDP metadata. After the offer/answer exchange, media flows P2P directly. Putting media throughput work into the signaling server is wasted effort (and if you accidentally route media through it, you're spending a fortune on bandwidth).<br/>
+    <strong>Fix:</strong> Keep the signaling server simple (a minimal WebSocket broker). Route media through <code>RTCPeerConnection</code>, not through your server.
+  </div>
+  <div class="callout danger">
+    <span class="tag adv">Mistake 2</span><br/>
+    <strong>Wrong:</strong> Not including a TURN server — "P2P always works, right?"<br/>
+    <strong>Why it's wrong:</strong> ~5% of users are behind symmetric NAT (corporate firewalls, strict university Wi-Fi) and can't do direct P2P. Without a TURN fallback, those users will get silent call failures — the WebRTC connection simply never connects, with no user-visible error explaining why.<br/>
+    <strong>Fix:</strong> Always deploy coturn or use a TURN-as-a-service (Twilio, Cloudflare). Add it to your <code>iceServers</code> config even if only 5% of users need it.
+  </div>
+  <div class="callout danger">
+    <span class="tag adv">Mistake 3</span><br/>
+    <strong>Wrong:</strong> Calling <code>createOffer()</code> before calling <code>addTrack()</code>.<br/>
+    <strong>Why it's wrong:</strong> If you create the offer before adding tracks, the generated SDP will have no <code>m=video</code> or <code>m=audio</code> sections. The remote peer will think you want a data-only connection and won't send video back to you. Calls with no video on one side are often caused by this ordering bug.<br/>
+    <strong>Fix:</strong> Always <code>addTrack()</code> all media tracks first, then <code>createOffer()</code>.
+  </div>
+  <div class="callout danger">
+    <span class="tag adv">Mistake 4</span><br/>
+    <strong>Wrong:</strong> Trying to scale a video call for 20+ people using a pure P2P mesh architecture.<br/>
+    <strong>Why it's wrong:</strong> With 20 participants, each person must upload 19 video streams. Home internet uplink is typically 5–20 Mbps total. 19 × 720p = ~95 Mbps upload required. This is 5–20× what most users have available. Calls degrade catastrophically: frozen video, audio drops, disconnections.<br/>
+    <strong>Fix:</strong> Use an SFU (MediaSoup, Janus, LiveKit) for any call with more than 4–5 participants.
+  </div>
+  <div class="callout danger">
+    <span class="tag adv">Mistake 5</span><br/>
+    <strong>Wrong:</strong> Forgetting to handle incoming ICE candidates with <code>addIceCandidate()</code>.<br/>
+    <strong>Why it's wrong:</strong> If you set the remote description but never pass ICE candidates to <code>addIceCandidate()</code>, the connectivity checks never complete. The connection stays in a "checking" state and never reaches "connected." This is a silent failure — the SDP exchange looks fine, but no media flows.<br/>
+    <strong>Fix:</strong> In your signaling message handler, explicitly call <code>pc.addIceCandidate(new RTCIceCandidate(msg.candidate))</code> whenever you receive a <code>'candidate'</code> message type.
+  </div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ CONFUSIONS -->
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<article class="concept">
+  <div class="callout">
+    <span class="tag beg">Confusion 1</span><br/>
+    <strong>"WebRTC and WebSockets are the same thing / competing technologies"</strong><br/>
+    They are complementary. WebSockets carry the tiny setup messages (SDP offer/answer + ICE candidates) over the signaling channel. WebRTC carries the actual audio/video after the P2P connection is established. You almost always use both in the same application. WebSockets = postal service to exchange addresses. WebRTC = the phone call itself. See: <a href="WebSockets-Knowledge-Base.html">WebSockets KB</a>.
+  </div>
+  <div class="callout">
+    <span class="tag beg">Confusion 2</span><br/>
+    <strong>"The signaling server is the WebRTC server — it carries the media"</strong><br/>
+    No. The signaling server carries &lt;5 KB of SDP text to bootstrap the call. Once the P2P connection is established, the signaling server is out of the picture. Media goes directly browser-to-browser (or browser-to-TURN-to-browser for the 5% on restricted networks). You could literally run your signaling server on the cheapest $5/month VPS — it handles almost no load.
+  </div>
+  <div class="callout">
+    <span class="tag beg">Confusion 3</span><br/>
+    <strong>"STUN and TURN are the same thing / TURN replaces STUN"</strong><br/>
+    They solve different problems. STUN tells you your own public IP address (a query-response, no media). TURN is a media relay server for when direct P2P fails. You always include STUN. You include TURN as an optional fallback. STUN is free (Google provides one). TURN costs money (bandwidth).
+  </div>
+  <div class="callout">
+    <span class="tag beg">Confusion 4</span><br/>
+    <strong>"WebRTC is peer-to-peer so Zoom is peer-to-peer"</strong><br/>
+    Zoom uses WebRTC technology but not P2P. In Zoom, each browser has one peer connection — to a Zoom SFU server, not to other participants. The "peer" in the peer connection is the SFU. The WebRTC protocol is peer-to-peer, but the entity you're connecting to is a server, not another browser.
+  </div>
+  <div class="callout">
+    <span class="tag beg">Confusion 5</span><br/>
+    <strong>"I need to call setLocalDescription AND createOffer — why are they separate?"</strong><br/>
+    createOffer() generates the SDP object. setLocalDescription() registers that SDP with the browser's WebRTC state machine and begins ICE gathering. They are intentionally separate so you can inspect/modify the SDP before applying it. In modern WebRTC you can often pass the offer directly to setLocalDescription() which implicitly creates it, but explicitly separating them makes the flow clearer.
+  </div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ INTERVIEW -->
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa"><p class="q">Q1. What is WebRTC and why does it use peer-to-peer?</p><p class="a">WebRTC is a browser-native protocol for real-time audio, video, and data exchange. It uses peer-to-peer because routing media through a server is extremely expensive — bandwidth costs scale linearly with users. P2P eliminates server relay costs for media entirely. A server is still needed for bootstrapping (signaling), but not for the ongoing media stream.</p></div>
+<div class="qa"><p class="q">Q2. What is a signaling server? What does it carry?</p><p class="a">A signaling server is an intermediary (usually a WebSocket server) that helps two peers discover each other. It carries SDP (Session Description Protocol) offer/answer messages and ICE candidates — the metadata needed to set up a P2P connection. It does NOT carry audio, video, or any media. Once the P2P connection is established, the signaling server is no longer in the path.</p></div>
+<div class="qa"><p class="q">Q3. What is an ICE candidate?</p><p class="a">An ICE candidate is a possible network address (IP:port combination) at which a peer can be reached. A browser typically has multiple ICE candidates: a local/private one, a STUN-derived public one, and optionally a TURN relay one. Both peers exchange all their candidates and then try each combination in priority order. The first candidate pair that establishes connectivity is used.</p></div>
+<div class="qa"><p class="q">Q4. What does STUN do?</p><p class="a">A STUN server tells a browser its own public IP and port. Since most browsers are behind NAT (and don't know their public address), they send a UDP probe to the STUN server. The STUN server echoes back "I received your packet from 1.2.3.4:55991" — that's the browser's publicly reachable address.</p></div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa"><p class="q">Q5. Explain the SDP offer/answer flow in detail.</p><p class="a">
+  1. Peer A calls <code>createOffer()</code> → gets an SDP object describing its media capabilities and ICE candidates.<br/>
+  2. Peer A calls <code>setLocalDescription(offer)</code> → registers its state with the browser; begins ICE gathering.<br/>
+  3. Peer A sends the offer via the signaling server.<br/>
+  4. Peer B calls <code>setRemoteDescription(offer)</code> → learns A's capabilities.<br/>
+  5. Peer B calls <code>createAnswer()</code> → generates its own SDP (picking compatible codecs).<br/>
+  6. Peer B calls <code>setLocalDescription(answer)</code> → begins its ICE gathering.<br/>
+  7. Peer B sends the answer via signaling.<br/>
+  8. Peer A calls <code>setRemoteDescription(answer)</code> → negotiation complete. ICE connectivity checks proceed.
+</p></div>
+<div class="qa"><p class="q">Q6. When would a TURN server be used, and what is the cost implication?</p><p class="a">A TURN server is used when direct P2P fails — typically on symmetric NAT networks (strict corporate firewalls, university networks). The TURN server relays all media between peers. About 5% of calls require TURN. The cost implication: unlike STUN (tiny UDP packets), TURN carries the full media stream, so it incurs real bandwidth costs. Server bandwidth on EC2 is expensive; coturn on DigitalOcean with cheaper egress is a common solution.</p></div>
+<div class="qa"><p class="q">Q7. What happens if you call createOffer() before addTrack()?</p><p class="a">The offer SDP will have no m=video or m=audio lines — the SDP only describes media that has been added. The remote peer sets the remote description, sees no media, and creates an answer with no media. Result: a WebRTC connection is made but no media flows. Fix: always addTrack() before createOffer().</p></div>
+<div class="qa"><p class="q">Q8. Why does WebRTC use UDP rather than TCP?</p><p class="a">Video and audio are tolerant of packet loss — a dropped video frame results in a brief visual glitch, not data corruption. TCP's guaranteed, ordered delivery would add latency on retransmissions for packets that are already stale by the time they arrive. UDP's lower latency is worth occasional packet loss for real-time media. WebRTC does use DTLS (like TLS but over UDP) for encryption, giving security without TCP's delivery guarantees.</p></div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa"><p class="q">Q9. What is trickle ICE and why is it used?</p><p class="a">Trickle ICE is the practice of sending ICE candidates to the remote peer incrementally as they are discovered (rather than waiting for all candidates before sending the offer). This reduces connection setup latency: the remote peer can begin connectivity checks on the first candidate while more candidates are still being gathered. Without trickle ICE, you'd wait for all STUN + TURN candidates before sending the offer — adding ~500ms–2s of latency.</p></div>
+<div class="qa"><p class="q">Q10. What is DTLS-SRTP and why does WebRTC mandate it?</p><p class="a">DTLS (Datagram TLS) provides key exchange and authentication over UDP. SRTP (Secure Real-time Transport Protocol) encrypts the media. WebRTC mandates DTLS-SRTP: all media is encrypted end-to-end. This means even a rogue TURN server cannot read the media it relays — it only sees encrypted bytes. The DTLS fingerprint is embedded in the SDP, making man-in-the-middle attacks detectable.</p></div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa"><p class="q">Q11. Design a 2-person video-calling app (like Omegle).</p><p class="a">
+  <strong>Components:</strong><br/>
+  1. <em>Signaling server:</em> Node.js WebSocket server. Maintains a "waiting room" queue. Pairs the first waiting user with the next arrival. Forwards SDP offer/answer and ICE candidates between the pair. Minimal compute needed — ~1KB messages.<br/>
+  2. <em>STUN server:</em> Google's free stun.l.google.com for dev; self-hosted coturn in production.<br/>
+  3. <em>TURN server:</em> coturn on a cheap VPS (DigitalOcean ~$5–10/month). Only ~5% of calls need it.<br/>
+  4. <em>Browser client:</em> getUserMedia → RTCPeerConnection → SDP offer/answer → addTrack → ontrack. 100–200 lines of TS.<br/>
+  <strong>Data flow:</strong> Browser A (camera → local stream → addTrack → createOffer → signaling server → Browser B → setRemoteDescription → createAnswer → signaling server → Browser A → setRemoteDescription → ICE checks → P2P media).<br/>
+  <strong>Cost model:</strong> Signaling server is nearly free. STUN is free. TURN adds ~$5–20/month depending on usage. Media bandwidth is $0 (P2P).
+</p></div>
+<div class="qa"><p class="q">Q12. Design a multi-party video conferencing system (like Zoom) that scales to 10,000 concurrent participants.</p><p class="a">
+  <strong>At this scale P2P is off the table.</strong> Architecture:<br/>
+  1. <em>SFU cluster:</em> Multiple MediaSoup or Pion SFU nodes. Each browser connects to the nearest SFU via WebRTC (one peer connection per user). SFU nodes forward streams between themselves (cascade/distributed SFU).<br/>
+  2. <em>Signaling service:</em> Stateless WS service (scale horizontally). Redis pub/sub for cross-node signaling. Room-aware: only forward SDP between participants in the same room.<br/>
+  3. <em>Media routing:</em> SFU-to-SFU forwarding via region-based forwarding. Edge SFU nodes close to participants; origin SFU node per room.<br/>
+  4. <em>Adaptive bitrate:</em> SFU sends simulcast (multiple quality layers). Subscribe to high-quality for pinned speakers, low for grid thumbnails. On bandwidth pressure, downgrade subscriptions.<br/>
+  5. <em>Recording (MCU):</em> A separate recording node receives from SFU, decodes, composites the grid, re-encodes to MP4. Separate from the SFU to avoid CPU contention.<br/>
+  6. <em>Monitoring:</em> RTCP feedback from receivers to SFU; SFU adjusts bitrate (REMB/TWCC). Track packet loss, jitter, RTT per stream.<br/>
+  <strong>Cost drivers:</strong> EC2 ingress (free) + egress (expensive). Use regions close to participants. TURN relay adds ~$0.001/min/participant.
+</p></div>
+</section>
+
+<!-- ═══════════════════════════════════════════ QNA -->
+<section id="qna">
+<h2>Live Q&amp;A — From the Lecture</h2>
+<p class="muted">Real questions from the live session, cleaned and grouped by theme.</p>
+
+<h3>Theme 1 — P2P Basics &amp; Security</h3>
+<div class="qa"><p class="q">Q: If WebRTC is peer-to-peer, can the other person find my IP?</p><p class="a">Yes. Because media flows from your machine directly to theirs, they can inspect packet headers and discover your public IP. This is how streamers' locations were leaked on Omegle. If you want to hide participant IPs, route media through a TURN server or an SFU so neither side knows the other's direct IP — they only see the server's IP.</p></div>
+<div class="qa"><p class="q">Q: Can we use WebRTC and WebSockets in the same project?</p><p class="a">Yes — and you almost always do. WebSockets serve as the signaling channel that bootstraps the WebRTC connection. They carry SDP and ICE candidates. After the P2P connection is made, WebSockets are still running in parallel (for chat, signaling future events), while WebRTC carries media.</p></div>
+
+<h3>Theme 2 — STUN, TURN, ICE</h3>
+<div class="qa"><p class="q">Q: Why can't the signaling server just figure out the ICE candidates for you?</p><p class="a">The signaling server is typically an HTTP or WebSocket server and doesn't run the STUN protocol. The STUN protocol specifically probes NAT mappings using UDP. If you also ran STUN on the same server, you could — but then you'd be running a STUN server there. Most signaling servers don't bother. STUN is a separate, lightweight, purpose-built protocol, and Google provides it for free anyway.</p></div>
+<div class="qa"><p class="q">Q: TURN server blocks media from other browsers — but why doesn't it block TURN's relayed media?</p><p class="a">Great question! When you get a TURN candidate, you made a connection request TO the TURN server to get that candidate. Your router opened a NAT mapping for that connection. The media then arrives FROM the TURN server — same IP, same source. The router sees it as a response to the connection you opened, so it allows it. Contrast with a STUN candidate: you connected to the STUN server, but then your friend at a completely different IP tries to send media — the router blocks it because it was never told to expect traffic from that IP.</p></div>
+<div class="qa"><p class="q">Q: Does the TURN server become expensive?</p><p class="a">Yes, relatively. TURN actually relays all media (unlike STUN which just tells you your IP). But since only ~5% of calls need TURN, it's manageable. Deploy coturn on DigitalOcean (cheaper egress than AWS). It becomes the primary ongoing infrastructure cost for a P2P WebRTC app — everything else (signaling server, STUN via Google) is nearly free or genuinely free.</p></div>
+
+<h3>Theme 3 — SDP and Connections</h3>
+<div class="qa"><p class="q">Q: Why are there two RTCPeerConnection objects for two-way video?</p><p class="a">If Peer A is sending video to Peer B AND Peer B is sending video to Peer A, you can technically do this with one connection (using bidirectional transceivers), but it requires careful SDP handling. The simpler pattern: two peer connections, one per direction. Peer A's offer + Peer B's answer handles A→B. Peer B's offer + Peer A's answer handles B→A. This also avoids SDP glare (both sides offering simultaneously).</p></div>
+<div class="qa"><p class="q">Q: Can the browser ask for mic permission during SDP creation?</p><p class="a">No — mic/camera permission is unrelated to SDP. SDP is just a text document. You can create a WebRTC connection purely for data (RTCDataChannel) without ever requesting camera/mic. Permissions are requested by getUserMedia() separately. If you call getUserMedia() before addTrack() before createOffer(), the SDP will include audio/video sections. If you skip getUserMedia(), SDP only has a data channel section.</p></div>
+
+<h3>Theme 4 — Architectures and Scale</h3>
+<div class="qa"><p class="q">Q: In a Zoom call with 500 students, are there 500 WebRTC connections?</p><p class="a">From your perspective as a student, you have ONE WebRTC connection — to the Zoom SFU. The SFU has connections to all 500 students, but that's the server's problem. From your browser, it's one peer connection, and you receive the streams the SFU selectively forwards to you based on who you're currently viewing.</p></div>
+<div class="qa"><p class="q">Q: What is a real-world use case for MCU?</p><p class="a">Cloud recording. When you record a Zoom call to the cloud, Zoom's MCU decodes all participant streams, composites them into a single grid layout, mixes the audio, and re-encodes to MP4. Similarly, RTMP out (streaming a call to YouTube/Twitch) requires mixing all streams into a single output compatible with RTMP.</p></div>
+<div class="qa"><p class="q">Q: Does Zoom use WebRTC?</p><p class="a">Yes. If you open Chrome's about:webrtc during a Zoom or Google Meet call, you'll see peer connections — to Google/Zoom SFU servers. Zoom uses WebRTC at the protocol layer but routes everything through their SFU infrastructure. It's not browser-native WebRTC with SFU — Zoom also ships its own native client and SDK — but the underlying protocol is WebRTC-compatible.</p></div>
+</section>
+
+<!-- ═══════════════════════════════════════════ COMMANDS & TOOLS -->
+<section id="commands-tools">
+<h2>Commands &amp; Tools Reference</h2>
+
+<table>
+  <thead><tr><th>API / Tool</th><th>Purpose</th><th>Syntax / Usage</th><th>Common Errors</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>new RTCPeerConnection(config)</code></td>
+      <td>Create a WebRTC peer connection. Starts ICE agent.</td>
+      <td><code>const pc = new RTCPeerConnection({ iceServers: [...] })</code></td>
+      <td>Forgetting iceServers → STUN never fires, no public ICE candidate</td>
+    </tr>
+    <tr>
+      <td><code>getUserMedia(constraints)</code></td>
+      <td>Request camera/mic access. Returns a MediaStream.</td>
+      <td><code>navigator.mediaDevices.getUserMedia({ video: true, audio: true })</code></td>
+      <td><code>NotAllowedError</code>: user denied. <code>NotFoundError</code>: no camera device.</td>
+    </tr>
+    <tr>
+      <td><code>pc.addTrack(track, stream)</code></td>
+      <td>Attach a local media track to the connection so it gets sent.</td>
+      <td><code>stream.getTracks().forEach(t =&gt; pc.addTrack(t, stream))</code></td>
+      <td>Must be called BEFORE createOffer(). Forgetting → SDP has no m= lines → no media.</td>
+    </tr>
+    <tr>
+      <td><code>pc.createOffer()</code></td>
+      <td>Generate an SDP offer (caller side).</td>
+      <td><code>const offer = await pc.createOffer()</code></td>
+      <td>SDP has no audio/video if addTrack() was not called first.</td>
+    </tr>
+    <tr>
+      <td><code>pc.createAnswer()</code></td>
+      <td>Generate an SDP answer (callee side, after setRemoteDescription).</td>
+      <td><code>const answer = await pc.createAnswer()</code></td>
+      <td>Calling before setRemoteDescription(offer) → InvalidStateError.</td>
+    </tr>
+    <tr>
+      <td><code>pc.setLocalDescription(sdp)</code></td>
+      <td>Register our SDP with the browser; triggers ICE gathering.</td>
+      <td><code>await pc.setLocalDescription(offer)</code></td>
+      <td>Must be called before sending SDP to remote side.</td>
+    </tr>
+    <tr>
+      <td><code>pc.setRemoteDescription(sdp)</code></td>
+      <td>Apply the other side's SDP to the connection.</td>
+      <td><code>await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp))</code></td>
+      <td>Must be called before createAnswer() on callee side.</td>
+    </tr>
+    <tr>
+      <td><code>pc.addIceCandidate(candidate)</code></td>
+      <td>Add a remote ICE candidate so WebRTC can try that path.</td>
+      <td><code>await pc.addIceCandidate(new RTCIceCandidate(msg.candidate))</code></td>
+      <td>Calling before setRemoteDescription() queues fine in modern browsers; older browsers may throw.</td>
+    </tr>
+    <tr>
+      <td><code>pc.createDataChannel(label)</code></td>
+      <td>Create a P2P data channel for arbitrary data.</td>
+      <td><code>const dc = pc.createDataChannel('chat')</code></td>
+      <td>Must be done on the offerer side. Callee receives via <code>pc.ondatachannel</code>.</td>
+    </tr>
+    <tr>
+      <td><strong>coturn</strong> (TURN server)</td>
+      <td>Open-source TURN/STUN server for self-hosting.</td>
+      <td><code>sudo apt install coturn</code> → configure /etc/turnserver.conf → <code>turnserver</code></td>
+      <td>Firewall must open UDP 3478 (TURN). Credentials must match iceServers config.</td>
+    </tr>
+    <tr>
+      <td><strong>trickle-ice.appspot.com</strong></td>
+      <td>Test your ICE candidates. Enter a STUN server URL, click Gather.</td>
+      <td>Browser tool — no install needed.</td>
+      <td>If only host candidates appear, STUN server may be unreachable.</td>
+    </tr>
+    <tr>
+      <td><strong>about:webrtc</strong> (Chrome)</td>
+      <td>Inspect active WebRTC connections, ICE state, codec, stats.</td>
+      <td>Open in Chrome address bar while on a call.</td>
+      <td>Only shows connections created by the current browser process.</td>
+    </tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ═══════════════════════════════════════════ ACTION ITEMS -->
+<section id="action-items">
+<h2>Action Items — Build a 2-Peer Video Call</h2>
+<p>The best way to solidify WebRTC knowledge is to build the minimal working thing yourself.</p>
+<ol class="flow">
+  <li><strong>Scaffold the project:</strong> <code>mkdir webrtc-demo &amp;&amp; cd webrtc-demo &amp;&amp; npm init -y &amp;&amp; npm install ws typescript tsx</code>. Create <code>server.ts</code> (signaling) and <code>public/index.html</code> (client).</li>
+  <li><strong>Build the signaling server:</strong> WebSocket server that broadcasts any message to all <em>other</em> connected clients. 20 lines of code. Run it: <code>npx tsx server.ts</code>.</li>
+  <li><strong>Build the client:</strong> HTML with two <code>&lt;video&gt;</code> elements (local + remote). JavaScript that calls <code>getUserMedia</code>, creates <code>RTCPeerConnection</code>, and uses the signaling server to exchange SDP + ICE candidates.</li>
+  <li><strong>Test P2P same-machine:</strong> Open two browser tabs pointing to <code>localhost:3000</code>. Click "Start Call" in one. Watch the video appear in the other. Confirm in <code>about:webrtc</code> that a peer connection exists.</li>
+  <li><strong>Add TURN fallback:</strong> Deploy coturn on a cheap VPS. Add the TURN server to your <code>iceServers</code> config. Test on a mobile hotspot (simulates a different network). Verify calls still connect.</li>
+  <li><strong>Explore SFU:</strong> Read the MediaSoup "Getting Started" guide. Try the mediasoup-demo example. Notice how your browser still has exactly one peer connection but now connects to a server instead of another browser.</li>
+  <li><strong>Stretch goal:</strong> Add an <code>RTCDataChannel</code> for a text chat sidebar running alongside the video call. No extra signaling needed — the data channel rides the same P2P connection.</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════ REVISION -->
+<section id="revision">
+<h2>Revision Checklist</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Core Concepts</h4>
+    <ul>
+      <li>Can explain P2P vs server-relay and why WebRTC saves bandwidth</li>
+      <li>Can describe the role of signaling server (setup only, not media)</li>
+      <li>Can explain SDP: what it contains, offer vs answer, who sends what</li>
+      <li>Can explain ICE candidates: what they are, how they're used, priority order</li>
+      <li>Can explain NAT and why it complicates P2P discovery</li>
+      <li>Can explain STUN (learn your public IP) vs TURN (media relay)</li>
+      <li>Can describe when TURN is needed and its cost implications</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Code &amp; APIs</h4>
+    <ul>
+      <li>Can write RTCPeerConnection setup with iceServers config</li>
+      <li>Can write getUserMedia and attach to a video element</li>
+      <li>Can implement the full offer/answer exchange with WS signaling</li>
+      <li>Can handle ICE candidates (onicecandidate → send; receive → addIceCandidate)</li>
+      <li>Can create and use an RTCDataChannel</li>
+      <li>Knows addTrack must precede createOffer</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Architectures</h4>
+    <ul>
+      <li>Can explain why pure P2P mesh fails at scale (&gt;5 people)</li>
+      <li>Can describe SFU: what it does, what it doesn't (no decode)</li>
+      <li>Can explain selective forwarding: pagination, simulcast layers</li>
+      <li>Can describe MCU: what it does, why it's expensive, real use cases (recording)</li>
+      <li>Can sketch a distributed SFU for 25,000+ viewers</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Interview Readiness</h4>
+    <ul>
+      <li>Can answer "design a 2-person video call app" end-to-end</li>
+      <li>Can answer "design a Zoom-like system for 10,000 users"</li>
+      <li>Can explain why WebRTC uses UDP not TCP</li>
+      <li>Can explain DTLS-SRTP and what it protects</li>
+      <li>Can distinguish what a STUN, TURN, signaling server each costs</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ CHEATSHEET -->
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Part 1 — Key Definitions</h4>
+    <table>
+      <thead><tr><th>Term</th><th>One-line definition</th></tr></thead>
+      <tbody>
+        <tr><td>WebRTC</td><td>Browser API for P2P audio/video/data without server relay</td></tr>
+        <tr><td>Signaling server</td><td>WS server that bootstraps a call by exchanging SDP + ICE</td></tr>
+        <tr><td>SDP</td><td>Text document: media capabilities + ICE candidates + codec info</td></tr>
+        <tr><td>ICE candidate</td><td>One possible IP:port address to reach a peer</td></tr>
+        <tr><td>STUN</td><td>Server that tells you your own public IP:port</td></tr>
+        <tr><td>TURN</td><td>Media relay server for strict-NAT fallback (~5% of calls)</td></tr>
+        <tr><td>SFU</td><td>Server that receives one stream and forwards it to subscribers</td></tr>
+        <tr><td>MCU</td><td>Server that decodes, mixes, and re-encodes streams into one</td></tr>
+        <tr><td>DTLS-SRTP</td><td>Encryption layer for WebRTC media (mandatory)</td></tr>
+        <tr><td>RTCPeerConnection</td><td>The main browser class for a WebRTC connection</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h4>Part 2 — Connection Setup Steps (Caller Side)</h4>
+    <ol>
+      <li><code>getUserMedia()</code> → get camera/mic stream</li>
+      <li><code>new RTCPeerConnection({iceServers})</code></li>
+      <li><code>addTrack()</code> for each local track</li>
+      <li><code>createOffer()</code></li>
+      <li><code>setLocalDescription(offer)</code></li>
+      <li>Send offer via signaling server</li>
+      <li>Receive answer → <code>setRemoteDescription(answer)</code></li>
+      <li>Trickle ICE: send <code>onicecandidate</code> events; receive + <code>addIceCandidate()</code></li>
+      <li>Connection established → <code>ontrack</code> fires with remote video</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Part 3 — Architecture Comparison</h4>
+    <table>
+      <thead><tr><th>Architecture</th><th>Max participants</th><th>Server cost</th><th>Bandwidth per peer</th></tr></thead>
+      <tbody>
+        <tr><td>P2P Mesh</td><td>3–5</td><td>Signaling only (free)</td><td>Upload: (N-1) × stream</td></tr>
+        <tr><td>SFU</td><td>Hundreds–thousands</td><td>SFU server + bandwidth</td><td>Upload: 1 stream</td></tr>
+        <tr><td>MCU</td><td>Hundreds</td><td>High (decode+encode CPU)</td><td>Upload: 1 stream, 1 receive</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h4>Part 4 — Engineering Insights</h4>
+    <ul>
+      <li><strong>TURN cost:</strong> Only 5% of calls but real bandwidth cost. Use DigitalOcean over AWS for cheaper egress. coturn is free software.</li>
+      <li><strong>SFU for scale:</strong> Any app with &gt;5 participants needs SFU. MediaSoup (TypeScript/C++) is the go-to choice for Node.js stacks.</li>
+      <li><strong>Security:</strong> DTLS-SRTP encrypts all media end-to-end — even TURN relays can't read it. Only the SDP (negotiation text) needs to be secured in transit.</li>
+      <li><strong>Codec negotiation:</strong> If your SDP offer includes H.264 and VP8, and the answerer only supports VP8, the negotiated codec will be VP8. The SDP answer wins. This is why codec mismatches are diagnosed in the SDP.</li>
+      <li><strong>About:webrtc:</strong> Chrome's built-in WebRTC debugger shows ICE state, DTLS state, codec, RTT, packet loss, bitrate. Indispensable for debugging.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ 80/20 -->
+<section id="8020">
+<h2>80/20 — Highest-Leverage Ideas</h2>
+<p>If you only take away a handful of things, these are the highest-leverage concepts:</p>
+<ol>
+  <li><span class="rank">1</span> <strong>WebRTC = P2P media + signaling server for setup.</strong> These are two separate things. The signaling server carries a few KB of text. The P2P connection carries the media. Never confuse them.</li>
+  <li><span class="rank">2</span> <strong>The SDP offer/answer sequence.</strong> 8 steps: createOffer → setLocal → send → receive → setRemote → createAnswer → setLocal → send → receive → setRemote. If you can recite this, you can debug any WebRTC connection issue.</li>
+  <li><span class="rank">3</span> <strong>addTrack() must precede createOffer().</strong> The single most common WebRTC bug. If media isn't flowing, check the call order first.</li>
+  <li><span class="rank">4</span> <strong>STUN = cheap (know your IP). TURN = expensive (relay).</strong> Always include STUN. Include TURN or calls fail for 5% of users. Use coturn on cheap VPS for TURN.</li>
+  <li><span class="rank">5</span> <strong>P2P doesn't scale past ~5 people → use SFU.</strong> Every production multi-party video app uses an SFU. Knowing this immediately answers "how does Zoom work?"</li>
+  <li><span class="rank">6</span> <strong>ICE trickle candidates.</strong> Don't wait for all candidates before sending the offer. Send the offer, then send candidates as they arrive (<code>onicecandidate</code>). This reduces connection time by 500ms–2s.</li>
+  <li><span class="rank">7</span> <strong>about:webrtc is your debugger.</strong> One browser tab away — inspect any active WebRTC connection in production-like conditions.</li>
+  <li><span class="rank">8</span> <strong>The signaling server can go down after the call is established.</strong> This is the proof that media is truly P2P. If this surprises you, reread the Big Picture section.</li>
+</ol>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>WebRTC Knowledge Base &mdash; built from lecture transcript &middot; 24 Jun 2026 &mdash; illustrative code only, no runtime verification</p>
+</footer>
+</body>
+</html>

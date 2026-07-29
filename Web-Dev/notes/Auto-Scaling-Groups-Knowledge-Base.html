@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AWS Auto Scaling Groups — Knowledge Base</title>
+<meta name="description" content="AWS Auto Scaling Groups (ASG) — comprehensive knowledge base covering launch templates, scaling policies, CloudWatch integration, load balancer target groups, and production best practices. Graphite (neutral grey) theme." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(124,92,255,.22),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  footer{text-align:center;padding:28px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="eyebrow">AWS Infrastructure · Week 22</div>
+  <h1>AWS Auto Scaling Groups</h1>
+  <p class="sub">From manual EC2 toil to automatic fleet management — launch templates, scaling policies, CloudWatch alarms, and ALB target-group integration. Graphite (neutral grey) theme.</p>
+  <div class="badges">
+    <span class="badge">AWS EC2</span>
+    <span class="badge">Auto Scaling</span>
+    <span class="badge">CloudWatch</span>
+    <span class="badge">ALB</span>
+    <span class="badge">Launch Templates</span>
+    <span class="badge">Cloud Infrastructure</span>
+  </div>
+</header>
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Big Picture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#recap-scaling">Recap: Horizontal Scaling</a>
+  <a href="#why-asg">Why Auto Scaling Groups</a>
+  <a href="#launch-template">Launch Template</a>
+  <a href="#asg-settings">ASG Settings</a>
+  <a href="#scaling-policies">Scaling Policies</a>
+  <a href="#load-balancer-integration">Load Balancer Integration</a>
+  <h2>Study Tools</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Checklist</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<article class="concept">
+<p>This knowledge base covers <strong>AWS Auto Scaling Groups (ASG)</strong> — the cloud construct that lets you automatically scale a fleet of EC2 instances up and down based on demand. We move from manual EC2 management (a single machine, point-and-click toil) all the way to a fully automated, load-balanced, certificate-secured deployment where <strong>your application self-heals and elastic-scales without any human intervention</strong>.</p>
+<p>The lecture follows the 100xDevs Week 22 session taught live, building a Node.js application that horizontally scales behind an Application Load Balancer (ALB). The progression is hands-on: create an EC2 instance → install Node.js → create an AMI → create a Launch Template → create an ASG → attach an ALB + target group → add a scaling policy → attach an ACM SSL certificate + custom domain.</p>
+<div class="callout warn">
+<strong>Note on code snippets:</strong> All CLI commands and config blocks are illustrative and syntactically faithful to the lecture. They were not executed in a build environment for this document. Treat them as reference patterns and test in your own AWS account before production use.
+</div>
+<h3>Key Takeaways</h3>
+<ul>
+<li><strong>Horizontal scaling</strong> = more machines behind a load balancer, not a bigger single machine.</li>
+<li><strong>Auto Scaling Groups</strong> are AWS's primitive for automating that fleet — they maintain a desired count of healthy EC2 instances between a minimum and maximum.</li>
+<li><strong>Launch Templates</strong> are the blueprint every new instance is stamped from: AMI + instance type + security groups + user-data startup script.</li>
+<li><strong>Scaling policies</strong> (target-tracking on avg CPU ≈ 50%) drive automatic scale-out and scale-in without human clicks.</li>
+<li><strong>Target groups</strong> decouple the ALB from individual instance IPs; ASG auto-registers new instances into the target group.</li>
+<li>This "raw" EC2-level autoscaling predates containers; Kubernetes HPA + cluster-autoscaler is the modern equivalent but has a steeper learning curve.</li>
+</ul>
+</article>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<ul>
+<li>Explain the difference between vertical and horizontal scaling and state why horizontal scales further.</li>
+<li>Define an Auto Scaling Group (ASG) and state its three cardinal settings: minimum, desired, and maximum capacity.</li>
+<li>Describe what a Launch Template contains and why it is needed in addition to an AMI.</li>
+<li>Distinguish the three main scaling policy types: target-tracking, step/simple, and scheduled.</li>
+<li>Draw the full traffic path: User → Route 53 / DNS → ALB → Target Group → ASG EC2 instance → Node.js process.</li>
+<li>Explain how the ALB health-check determines instance health and how ASG replaces unhealthy instances (self-healing).</li>
+<li>Wire CloudWatch alarms to ASG scaling policies for both CPU-based and custom-metric (ad-hoc) scaling.</li>
+<li>Attach an ACM SSL certificate and custom domain to an ALB listener.</li>
+<li>Use the AWS CLI and SDK to programmatically set desired capacity (ad-hoc scaling pattern).</li>
+<li>Identify the four most expensive resources to clean up: ASG, load balancer, EC2 instances, AMIs.</li>
+</ul>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<div class="grid2">
+<div class="card">
+<h4>Core Concepts</h4>
+<ul>
+<li>Vertical scaling vs horizontal scaling — see <a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling KB</a></li>
+<li>Node.js cluster module (multi-process vertical scale)</li>
+<li>What a Linux process is; PID, port binding</li>
+<li>TCP, HTTP/HTTPS, ports 80 / 443 / 22</li>
+<li>DNS — A records, CNAME records</li>
+</ul>
+</div>
+<div class="card">
+<h4>AWS Basics</h4>
+<ul>
+<li>EC2 instances: launching, SSH with a key pair</li>
+<li>Security groups as stateful firewall rules</li>
+<li>Regions and Availability Zones</li>
+<li>IAM users, access keys, and scoped policies</li>
+<li>S3 basics (for understanding AMI storage)</li>
+</ul>
+</div>
+</div>
+<div class="callout">
+<strong>Helpful but not required:</strong> PM2 process manager, certbot TLS, and Terraform (mentioned as alternative to manual console work).
+</div>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>Imagine your backend as a restaurant kitchen. On a quiet Tuesday you need two cooks. On a busy Friday night you need ten. Hiring full-time staff for ten on quiet days wastes money; having only two on Fridays means cold food and angry customers. The solution is a <em>staffing agency</em> that can send extra cooks when bookings spike and recall them when the rush dies down — that is exactly what an Auto Scaling Group is for your EC2 fleet.</p>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  U["👤 End Users"] --> DNS["DNS / Route 53<br/>classweek22.100xdevs.com"]
+  DNS --> ALB["Application Load Balancer<br/>(port 80 / 443)"]
+  ALB --> TG["Target Group<br/>(health-check port 3000)"]
+  TG --> I1["EC2 Instance 1<br/>Node.js :3000"]
+  TG --> I2["EC2 Instance 2<br/>Node.js :3000"]
+  TG --> I3["EC2 Instance N<br/>Node.js :3000"]
+  ASG["Auto Scaling Group<br/>min=1 · desired=3 · max=5"] -. "manages" .-> I1
+  ASG -. "manages" .-> I2
+  ASG -. "manages" .-> I3
+  CW["CloudWatch Alarm<br/>avg CPU &gt; 50%"] -. "triggers" .-> SP["Scaling Policy"]
+  SP -. "adjusts desired" .-> ASG
+  LT["Launch Template<br/>(AMI + SG + user-data)"] -. "blueprint" .-> ASG
+</div>
+<figcaption>Full architecture: users hit the ALB → load-balanced across ASG-managed instances → CloudWatch drives scale-out/in via a scaling policy.</figcaption>
+</figure>
+
+<p>Key insight: the <strong>ALB never knows individual instance IPs</strong>. It knows a <em>target group</em>. The ASG registers newly launched instances into that target group automatically, and deregisters terminating ones. The developer writes zero routing code.</p>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>These five AWS resources must be created roughly in order — each depends on the previous:</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  EC2["EC2 Instance<br/>(seed)"] --> AMI["AMI<br/>(snapshot)"]
+  AMI --> LT["Launch Template<br/>(AMI + SG + user-data)"]
+  SG["Security Group<br/>(ports 22, 3000)"] --> LT
+  LT --> ASG["Auto Scaling Group"]
+  TG["Target Group<br/>(port 3000)"] --> ASG
+  ASG --> ALB["Application Load Balancer"]
+  TG --> ALB
+  ACM["ACM Certificate"] --> ALB
+</div>
+<figcaption>Resource dependency order. Arrows mean "required by". Create top-to-bottom; delete bottom-to-top to avoid orphaned charges.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML component diagram (formal UML companion)</summary>
+<pre>
+@startuml
+package "AWS Account" {
+  [EC2 seed instance] as EC2
+  [Amazon Machine Image] as AMI
+  [Security Group] as SG
+  [Launch Template] as LT
+  [Auto Scaling Group] as ASG
+  [Target Group] as TG
+  [Application Load Balancer] as ALB
+  [CloudWatch Alarm] as CW
+  [ACM Certificate] as ACM
+
+  EC2 --> AMI : creates
+  AMI --> LT : used by
+  SG --> LT : attached to
+  LT --> ASG : configures
+  TG --> ASG : registered with
+  ASG --> ALB : feeds instances
+  TG --> ALB : listener routes to
+  CW --> ASG : alarm drives scaling
+  ACM --> ALB : HTTPS listener
+}
+@enduml
+</pre>
+<p><em>This PlantUML shows component-level dependencies. The main Mermaid diagram above renders inline; this formal version is for tooling that can parse PlantUML.</em></p>
+</details>
+</section>
+
+<section id="recap-scaling">
+<h2>Recap: Horizontal Scaling &amp; Load Balancers</h2>
+<p>See the companion <a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling Knowledge Base</a> for the full treatment. This section is a targeted recap tying that material to today's ASG topic.</p>
+
+<article class="concept">
+<h3>Vertical vs Horizontal Scaling</h3>
+<p><strong>Vertical scaling</strong> means upgrading the machine itself — going from a <code>t2.medium</code> (2 vCPU / 4 GB) to a <code>t2.xlarge</code> (4 vCPU / 16 GB). It is quick but has three hard ceilings:</p>
+<ul>
+<li><strong>Physical ceiling:</strong> there is no machine big enough to serve a billion simultaneous users.</li>
+<li><strong>Single point of failure:</strong> one machine going down takes your entire service offline.</li>
+<li><strong>Bandwidth/latency:</strong> routing global traffic to a single datacenter introduces unacceptable latency for remote users.</li>
+</ul>
+<p>For <strong>Node.js specifically</strong> there is a fourth ceiling: JavaScript is single-threaded and can only utilize one CPU core per process. A 10-core machine is wasted unless you use the <code>cluster</code> module to fork 10 Node.js processes. Even with that, you are still limited to one machine. Hence the industry moved to <strong>horizontal scaling</strong>.</p>
+
+<div class="callout analogy">
+<strong>Analogy — The Restaurant Kitchen:</strong> Vertical scaling = hiring one master chef and asking them to cook faster. Horizontal scaling = opening a second kitchen next door and splitting orders between them. The master chef has a physical speed limit; kitchens can be multiplied indefinitely.
+</div>
+
+<h3>Horizontal Scaling: Multiple Servers Behind a Load Balancer</h3>
+<p><strong>Horizontal scaling</strong> = adding more machines, each running the same application. Users hit a single endpoint (e.g., <code>api.100xdevs.com</code>). A <strong>load balancer</strong> sits in front and routes each request to one of N backend servers.</p>
+
+<div class="callout analogy">
+<strong>Analogy — The Hotel Reception Desk:</strong> There is one front desk number that guests call. Behind it there are five receptionists. The switchboard (load balancer) routes each call to whichever receptionist is free. A guest never dials a specific receptionist directly.
+</div>
+
+<h3>Why Not Build Your Own Load Balancer?</h3>
+<p>Technically you can: spin an EC2 instance, install NGINX, configure <code>upstream</code> blocks, done. The instructor demonstrated an SSH connection to a machine running NGINX for exactly this purpose. But there are two problems with the DIY approach:</p>
+<ol>
+<li><strong>Your load balancer becomes the new single point of failure.</strong> If it goes down, 100% of traffic is lost.</li>
+<li><strong>It does not scale automatically.</strong> A single NGINX instance can handle ~100 k requests/second; a billion users will saturate it.</li>
+</ol>
+<p>AWS's <strong>Application Load Balancer (ALB)</strong> is a fully-managed, multi-AZ service that AWS scales internally. You never worry about the load balancer being a bottleneck — AWS has engineers whose entire job is to ensure it does not become one. That is the reason to delegate this responsibility to the cloud provider.</p>
+
+<h3>CPU-Based Auto Scaling — the Simplest Case</h3>
+<p>The simplest scaling rule: keep average CPU across all instances at ≈ 50%.</p>
+<ul>
+<li>Start with 1 machine. CPU climbs to 60% → add a machine → combined CPU ≈ 30%.</li>
+<li>Traffic spikes, CPU climbs again → add another → CPU ≈ 20%.</li>
+<li>Traffic falls, CPU drops to 10% → remove a machine → CPU ≈ 15%.</li>
+</ul>
+<p>This is a <em>target-tracking scaling policy</em> — exactly what the lecture implements. No custom code, no queue monitoring needed. Just tell AWS your CPU target and it handles the rest.</p>
+
+<h3>Ad-Hoc Scaling — When CPU Is the Wrong Metric</h3>
+<p>Some workloads have a domain-specific metric that better predicts required capacity:</p>
+<ul>
+<li><strong>Real-time chess game:</strong> Node.js handles ~10,000 WebSocket connections per process. If 88,000 players are online, you need 9 servers. The metric is <em>active connection count</em>, not CPU.</li>
+<li><strong>Video transcoder (YouTube-like):</strong> When users upload videos, they go into a queue. The metric is <em>queue length</em>. If 100 videos are pending, spin up 50 workers to process them in parallel. CPU usage alone does not reflect this backlog.</li>
+</ul>
+<p>For ad-hoc scaling, you publish a <strong>custom CloudWatch metric</strong> from your own code (e.g., queue length polled from SQS), then configure a CloudWatch alarm and ASG policy that reacts to it. Alternatively you call <code>setDesiredCapacity</code> directly from application logic using the AWS SDK.</p>
+</article>
+</section>
+
+<section id="why-asg">
+<h2>Why Auto Scaling Groups</h2>
+<article class="concept">
+<h3>The Manual Toil Problem</h3>
+<p>Before ASGs, horizontally scaling an application looked like this: someone gets paged at 2 AM because CPU is spiking. They log into the AWS console, launch 3 new EC2 instances, wait 3 minutes for them to boot, SSH into each one, run <code>npm install &amp;&amp; pm2 start index.js</code>, add them to the NGINX upstream config, reload NGINX. At 5 AM traffic drops. Same engineer logs in, stops the instances one by one, removes them from NGINX, reloads NGINX. This is <em>toil</em> — manual, repetitive, error-prone work that scales with load.</p>
+
+<div class="callout danger">
+<strong>The On-Call Nightmare:</strong> A single deployment with 10 machines going bad at 3 AM requires either a very awake engineer or a very robust runbook. Neither is reliable. Automation is the only sustainable answer.
+</div>
+
+<h3>What an Auto Scaling Group Is</h3>
+<p>An <strong>Auto Scaling Group (ASG)</strong> is a named AWS resource that manages a fleet of EC2 instances as a single unit. You give it three numbers and a scaling policy, and it does the rest:</p>
+<table>
+<thead><tr><th>Parameter</th><th>Meaning</th><th>Typical Value</th></tr></thead>
+<tbody>
+<tr><td><strong>Minimum</strong></td><td>Never go below this many instances (floor)</td><td>1 or 2</td></tr>
+<tr><td><strong>Desired</strong></td><td>Current target; ASG converges to this count</td><td>3</td></tr>
+<tr><td><strong>Maximum</strong></td><td>Never exceed this many instances (ceiling)</td><td>10–20</td></tr>
+</tbody>
+</table>
+<p>If you delete instances manually, the ASG restarts them to maintain <em>desired</em>. If a health check fails, the ASG terminates the sick instance and launches a replacement. This is <strong>self-healing infrastructure</strong>.</p>
+
+<div class="callout analogy">
+<strong>Analogy — Staffing Agency:</strong> An ASG is like a staffing agency that has a contract with your restaurant. The contract says: "Always have between 2 and 10 waiters on shift. When it gets busy (CPU &gt; 50%), call in more. When it quiets down, send some home. If a waiter calls in sick, find a replacement within 30 seconds." You never personally hire or fire — the agency handles it.
+</div>
+
+<div class="callout analogy">
+<strong>Analogy — Home HVAC Thermostat:</strong> You set the thermostat (desired CPU = 50%). The system automatically turns the compressor on when it gets too hot (scale out) and off when it cools down (scale in). You do not manually control the compressor motor.
+</div>
+
+<h3>What ASG Does NOT Do</h3>
+<p>It is important to know the boundaries:</p>
+<ul>
+<li>ASG manages <strong>EC2 instances</strong>, not containers. For containers use Kubernetes HPA + cluster-autoscaler (see <a href="Kubernetes-Part-6-Knowledge-Base.html">Kubernetes Part 6 KB</a>) or ECS autoscaling.</li>
+<li>ASG does not configure your application. The application must start itself via the Launch Template <em>user-data</em> script.</li>
+<li>ASG does not manage databases. Never put stateful DB servers in an ASG — use RDS, NeonDB, or a managed DB service.</li>
+<li>ASG does not prevent DDoS by itself. A DDoS with a max of 50 instances can still inflate your AWS bill massively. Use Cloudflare or AWS Shield at the DNS/edge layer.</li>
+</ul>
+
+<h3>The Raw vs. Container Trade-off</h3>
+<p>The instructor explicitly flagged this: "This is the most raw way to auto scale — how people auto-scaled before containers were a thing." Starting a new EC2 instance takes <strong>20–30 seconds</strong> (AMI boot + user-data script). A Docker container on an already-running host starts in <strong>under 1 second</strong>. For latency-sensitive scale-out (e.g., Black Friday flash sale), container orchestration is strictly superior. However:</p>
+<ul>
+<li>ASG requires no container knowledge, no Dockerfile, no registry.</li>
+<li>Elastic Beanstalk wraps ASG creation into a single CLI command — nearly zero operational overhead.</li>
+<li>Many production companies run ASGs for years without ever needing Kubernetes.</li>
+</ul>
+</article>
+</section>
+
+<section id="launch-template">
+<h2>Launch Template</h2>
+<article class="concept">
+<h3>What Is a Launch Template?</h3>
+<p>A <strong>Launch Template</strong> is a versioned, reusable blueprint for starting new EC2 instances. It captures every parameter you would otherwise fill in manually each time you click "Launch Instance" in the console. When the ASG needs to scale out, it reads the Launch Template and stamps out identical instances automatically.</p>
+
+<div class="callout analogy">
+<strong>Analogy — Job Description + Uniform:</strong> Every new hire at a fast-food chain receives the same job description (what to do when you start), the same uniform (software environment), and the same ID badge (key pair / security clearance). The Launch Template is that standardized onboarding package. No new hire ever arrives wondering what they're supposed to wear or do on day one.
+</div>
+
+<h3>AMI vs. Launch Template — The Critical Distinction</h3>
+<p>Students frequently conflate AMIs and Launch Templates. Here is the precise difference:</p>
+<table>
+<thead><tr><th>Attribute</th><th>AMI</th><th>Launch Template</th></tr></thead>
+<tbody>
+<tr><td>What it captures</td><td>File system snapshot (OS + installed packages + code)</td><td>Everything: AMI + instance type + key pair + security group + storage + network + user-data</td></tr>
+<tr><td>Captures open ports?</td><td>No</td><td>Yes (via security group reference)</td></tr>
+<tr><td>Captures startup script?</td><td>No</td><td>Yes (user-data)</td></tr>
+<tr><td>Versioned?</td><td>No (new AMI = new registration)</td><td>Yes (V1, V2, … — modify to create a new version)</td></tr>
+<tr><td>Used by ASG directly?</td><td>No (must be wrapped)</td><td>Yes</td></tr>
+</tbody>
+</table>
+<p>When you click "Launch Instance from AMI" AWS still asks: instance type? key pair? security group? disk size? The Launch Template pre-fills all of those answers. That is its entire value proposition.</p>
+
+<h3>The Four Components of a Launch Template</h3>
+
+<h4>1. Amazon Machine Image (AMI)</h4>
+<p>An AMI is a point-in-time snapshot of an EC2 instance's storage. The lecture workflow:</p>
+<ol>
+<li>Launch a fresh <code>t2.micro</code> Ubuntu instance.</li>
+<li>SSH in, install NVM, install Node.js 22, run <code>git clone &lt;your-repo&gt;</code>, verify <code>npm run start</code> works.</li>
+<li>In the console: EC2 → Actions → Images and Templates → <strong>Create Image</strong>. AWS creates an AMI with a snapshot of the current file system.</li>
+</ol>
+<p>The resulting AMI contains Ubuntu + NVM + Node.js + your cloned repository. Every machine the ASG starts inherits this exact state — no reinstallation needed on boot.</p>
+<div class="callout">
+<strong>Git Pull Pattern:</strong> After creating the AMI, code may be pushed. The user-data script should do <code>git pull &amp;&amp; npm install &amp;&amp; npm run start</code> so each new instance starts with the latest commit, not the AMI-baked commit. This avoids recreating the AMI on every deployment.
+</div>
+
+<h4>2. Security Group</h4>
+<p>A security group is a stateful firewall ruleset attached to EC2 instances. The lecture creates a dedicated security group for the ASG fleet:</p>
+<table>
+<thead><tr><th>Port</th><th>Protocol</th><th>Source</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>22</td><td>TCP</td><td>0.0.0.0/0 (or your IP)</td><td>SSH into instances for debugging</td></tr>
+<tr><td>3000</td><td>TCP</td><td>0.0.0.0/0 (or ALB SG only)</td><td>Node.js application port; the ALB health-checks here</td></tr>
+</tbody>
+</table>
+<div class="callout warn">
+<strong>Production Hardening:</strong> In production, port 3000 should only be reachable from the ALB's security group, not from 0.0.0.0/0. The lecture opens it wide for debugging convenience. Restricting this prevents users bypassing the load balancer and hitting instances directly.
+</div>
+
+<h4>3. Key Pair</h4>
+<p>The key pair (a PEM file you download once) lets you SSH into instances. Step after download: <code>chmod 700 week-22-aws-class.pem</code>. Without this permission change AWS refuses the SSH connection. Store the PEM file safely — AWS cannot re-download it.</p>
+
+<h4>4. User-Data (Startup Script)</h4>
+<p>This is the hardest and most critical part. User-data is a shell script that runs as root when the instance first boots — <em>before</em> normal user login paths are set up. The key problem: <code>npm</code> is not on <code>$PATH</code> when the script runs.</p>
+
+<pre><code>#!/bin/bash
+# user-data for Launch Template — Week 22 ASG class
+# NOTE: runs as root at first boot. $PATH does not include NVM by default.
+
+# Step 1: Add Node.js to PATH explicitly (adjust version if you installed a different one)
+export PATH="/home/ubuntu/.nvm/versions/node/v22.0.0/bin:$PATH"
+
+# Step 2: Install PM2 globally so it is available as a process manager
+npm install -g pm2
+
+# Step 3: Navigate to the cloned repository folder
+cd /home/ubuntu/week-22
+
+# Step 4: Pull latest code (AMI may have older commit)
+git pull
+
+# Step 5: Install any new dependencies from the pull
+npm install
+
+# Step 6: Start the application with PM2 (runs in background; survives SSH session end)
+pm2 start index.js
+</code></pre>
+<details>
+<summary>Walkthrough — why each line exists</summary>
+<ol>
+<li><strong>export PATH=…</strong> — when the AWS user-data script runs, it executes in a bare shell where the NVM-managed node binary has not been added to PATH. Without this, <code>npm</code> is "command not found". The path <code>/home/ubuntu/.nvm/versions/node/v22.0.0/bin</code> is where NVM places node/npm/npx binaries. If you installed Node.js 21, replace <code>v22.0.0</code> with <code>v21.x.x</code>. To confirm: SSH into the seed EC2 instance and run <code>ls ~/.nvm/versions/node/</code>.</li>
+<li><strong>npm install -g pm2</strong> — PM2 is a process manager that starts Node.js in the background and keeps it running even if the SSH session ends. Without PM2, the process would die when the user-data script exits.</li>
+<li><strong>cd /home/ubuntu/week-22</strong> — navigate to the repository directory that was baked into the AMI.</li>
+<li><strong>git pull</strong> — fetch the latest code. The AMI was created at a point in time; deploys after that need this to update.</li>
+<li><strong>npm install</strong> — install any new Node modules introduced since the AMI was built.</li>
+<li><strong>pm2 start index.js</strong> — launch the application. PM2 auto-restarts it if it crashes and keeps it alive indefinitely.</li>
+</ol>
+</details>
+
+<div class="callout warn">
+<strong>Common Trap:</strong> Many students write <code>npm run start</code> directly without the <code>export PATH</code> line and spend hours debugging why instances boot but return no health-check response. The instructor spent 9 iterations across 9 launch template versions before finding the right script pattern. Always export PATH first.
+</div>
+
+<h3>Creating the Launch Template — Step-by-Step</h3>
+<ol class="flow">
+<li>EC2 console → <strong>Launch Templates</strong> → Create launch template.</li>
+<li>Name: <code>week-22-launch-template</code></li>
+<li>AMI: My AMIs → select your custom image (<code>week-22-image</code>).</li>
+<li>Instance type: <code>t2.micro</code> (free-tier eligible). Can be left blank and specified at ASG creation time if you want mixed fleets.</li>
+<li>Key pair: select the downloaded PEM key pair.</li>
+<li>Security groups: select <code>week-22-class</code> (ports 22 + 3000 open).</li>
+<li>Advanced details → <strong>User data</strong>: paste the startup script above.</li>
+<li>Create launch template.</li>
+</ol>
+
+<div class="callout">
+<strong>Versioning:</strong> If your application changes significantly (adds Golang, changes Node version), create a new version of the Launch Template rather than a new template. The ASG can be pointed to V2 with no downtime using a rolling update.
+</div>
+
+<h3>AWS CLI Equivalent</h3>
+<pre><code># Create a launch template via CLI (HTML-escaped)
+aws ec2 create-launch-template \
+  --launch-template-name week-22-launch-template \
+  --version-description "Initial version" \
+  --launch-template-data '{
+    "ImageId": "ami-0abcdef1234567890",
+    "InstanceType": "t2.micro",
+    "KeyName": "week-22-aws-class",
+    "SecurityGroupIds": ["sg-0123456789abcdef0"],
+    "UserData": "IyEvYmluL2Jhc2gK..."
+  }'
+
+# Note: UserData must be base64-encoded when passed via JSON.
+# Use: echo "#!/bin/bash\nnpm ..." | base64
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+<li><code>--launch-template-name</code> — human-readable identifier; referenced by the ASG.</li>
+<li><code>ImageId</code> — the AMI ID (format: <code>ami-</code> + 17 hex chars). Find it in EC2 → AMIs → your image.</li>
+<li><code>SecurityGroupIds</code> — list of SG IDs. Note: IDs, not names, for the CLI.</li>
+<li><code>UserData</code> — must be base64-encoded. Run <code>base64 &lt; startup.sh</code> to generate the value.</li>
+</ol>
+</details>
+</article>
+</section>
+
+<section id="asg-settings">
+<h2>ASG Settings: Min / Desired / Max</h2>
+<article class="concept">
+<h3>The Three Cardinal Numbers</h3>
+<p>Every ASG has exactly three capacity settings. Understanding their interaction is fundamental:</p>
+
+<div class="grid2">
+<div class="card">
+<h4>Minimum Capacity</h4>
+<p>The <em>floor</em>. The ASG will never drop below this count, even if demand is zero and all scaling-in rules fire. Set this to the number of instances needed to keep the service online during off-peak hours without completely shutting down. Typical value: 1 or 2 (for HA across AZs).</p>
+</div>
+<div class="card">
+<h4>Desired Capacity</h4>
+<p>The <em>current target</em>. The ASG continuously reconciles the actual running count toward this number — launching new instances if below, terminating if above. Scaling policies change this number automatically. You can also change it manually for immediate scaling.</p>
+</div>
+</div>
+<div class="card" style="margin-top:16px">
+<h4>Maximum Capacity</h4>
+<p>The <em>ceiling</em>. Even if a scaling policy says "add more", the ASG will not exceed this. Prevents runaway scaling (e.g., a DDoS spike that would otherwise spin up 500 machines and generate a $10,000 AWS bill in minutes).</p>
+</div>
+
+<div class="callout analogy">
+<strong>Analogy — Restaurant Staffing Contract:</strong> The staffing agency contract specifies: "Always have at least 2 waiters (minimum). If it gets busy, target 5 (desired). Never send more than 10 no matter how crazy it gets (maximum)." The restaurant can call the agency and say "update desired to 7 tonight" (manual desired-capacity change). The agency never violates the minimum or maximum.
+</div>
+
+<h3>How Self-Healing Works</h3>
+<p>When an instance fails its health check (or is manually stopped), the ASG immediately starts a replacement:</p>
+<ol>
+<li>ALB health check fails 2–3 consecutive times on instance <code>i-abc123</code>.</li>
+<li>ASG marks instance as <em>unhealthy</em>.</li>
+<li>ASG terminates <code>i-abc123</code> and launches <code>i-def456</code> from the Launch Template.</li>
+<li>New instance runs user-data, starts Node.js on port 3000.</li>
+<li>ALB health check passes → instance enters <em>InService</em> state → traffic routed to it.</li>
+</ol>
+<p>This entire cycle takes ~60–90 seconds for an EC2-based ASG (dominated by AMI boot time). In a container-based system (Kubernetes) it would take &lt;10 seconds — an important trade-off to internalize.</p>
+
+<div class="callout">
+<strong>Instructor Demo:</strong> The instructor demonstrated self-healing live: set desired=3, then used EC2 console Actions → Stop on one instance. Within a minute a replacement appeared in the ASG instance list. "If you stop them, the auto scaling group will just restart them."
+</div>
+
+<h3>Availability Zones and Multi-AZ</h3>
+<p>When you select multiple Availability Zones during ASG creation, the ASG tries to balance instances evenly across AZs. If you have 3 instances and 2 AZs, ASG may move one to balance (terminating in AZ-a and relaunching in AZ-b). This is visible as unexpected termination events in the Activity log. To avoid this churn in practice, either:</p>
+<ul>
+<li>Use a single AZ if all-AZ HA is not critical (simpler ops).</li>
+<li>Use an even number of instances so balancing is clean.</li>
+<li>Accept the balancing behavior and ensure your application tolerates brief instance count fluctuations.</li>
+</ul>
+
+<h3>ASG Activity Log</h3>
+<p>The <strong>Activity</strong> tab in the ASG console is your primary observability tool. Every scaling event is logged: "Alarm triggered, capacity changed from 1 to 2 at 14:32:17 UTC." Monitor this during load tests and deployments.</p>
+
+<h3>Cleaning Up — Critical Cost Warning</h3>
+<p>The instructor emphasized this several times:</p>
+<div class="callout danger">
+<strong>Do not stop EC2 instances to save money — delete the ASG.</strong> If you stop instances manually, the ASG will restart them to maintain desired capacity. You must: (1) delete the ASG, (2) delete the load balancer, (3) de-register AMIs, (4) stop the seed EC2 instance. Load balancers especially are expensive per-hour even when idle.
+</div>
+</article>
+</section>
+
+<section id="scaling-policies">
+<h2>Scaling Policies</h2>
+<article class="concept">
+<h3>Why a Policy? The Desired-Capacity Bridge</h3>
+<p>The ASG knows how to launch and terminate instances. But it does not decide <em>when</em> — that is the policy's job. A scaling policy is the bridge between an <strong>observed metric</strong> (e.g., average CPU = 72%) and an <strong>action</strong> (increase desired capacity from 3 to 4).</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  Metric["CloudWatch Metric<br/>(avg CPU, custom)"] --> Alarm["CloudWatch Alarm<br/>(threshold breach)"]
+  Alarm --> Policy["Scaling Policy<br/>(target-tracking / step)"]
+  Policy --> ASG["ASG desired capacity<br/>+N or -N"]
+  ASG --> Launch["Launch / Terminate<br/>EC2 instances"]
+  Launch -. "health check" .-> ALB["ALB target group<br/>registers / deregisters"]
+</div>
+<figcaption>CloudWatch alarm → scaling policy → ASG desired-capacity adjustment → instance launch/terminate → ALB registration.</figcaption>
+</figure>
+
+<h3>Type 1: Target-Tracking Scaling Policy</h3>
+<p><strong>The simplest and most common policy type.</strong> You specify a target value for a metric; AWS calculates and adjusts the number of instances to keep the metric at that value.</p>
+<ul>
+<li><strong>Metric:</strong> Average CPU utilization (most common), ALB request count per target, or custom metrics.</li>
+<li><strong>Target value:</strong> 50% CPU is the lecture's choice. AWS adds instances when CPU &gt; 50% and removes them when CPU falls well below 50%.</li>
+<li><strong>How it calculates:</strong> AWS uses the ratio <em>(current metric) / (target metric)</em> × <em>(current capacity)</em> to determine new desired capacity. If 1 instance is at 80% and target is 50%, desired = ceil(80/50 × 1) = 2 instances.</li>
+</ul>
+
+<div class="callout analogy">
+<strong>Analogy — CPU Thermostat:</strong> A home thermostat keeps temperature at 22°C. When it rises to 24°C, the AC turns on. When it drops to 21°C, the AC turns off. Target-tracking CPU scaling does exactly this for compute capacity: when CPU drifts above your setpoint, add instances; when it falls, remove them.
+</div>
+
+<pre><code># Create a target-tracking policy via CLI
+aws autoscaling put-scaling-policy \
+  --auto-scaling-group-name week-22-class \
+  --policy-name cpu-target-tracking \
+  --policy-type TargetTrackingScaling \
+  --target-tracking-configuration '{
+    "PredefinedMetricSpecification": {
+      "PredefinedMetricType": "ASGAverageCPUUtilization"
+    },
+    "TargetValue": 50.0,
+    "ScaleInCooldown": 300,
+    "ScaleOutCooldown": 60
+  }'
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+<li><code>--policy-type TargetTrackingScaling</code> — tells AWS to use the closed-loop controller approach (vs. step/simple which need explicit thresholds).</li>
+<li><code>ASGAverageCPUUtilization</code> — the predefined CloudWatch metric that averages CPU across all InService instances in the ASG.</li>
+<li><code>TargetValue: 50.0</code> — keep average CPU at 50%. Tweak based on your application's response-time profile.</li>
+<li><code>ScaleInCooldown: 300</code> — wait 5 minutes after a scale-in event before allowing another. Prevents thrashing when CPU oscillates around the threshold.</li>
+<li><code>ScaleOutCooldown: 60</code> — only 1 minute before scale-out can fire again. Scale-out should be aggressive; scale-in should be cautious.</li>
+</ol>
+</details>
+
+<h3>Type 2: Step / Simple Scaling Policies</h3>
+<p>These require you to define explicit thresholds and specify how many instances to add or remove per alarm breach. More flexible but more work to configure correctly.</p>
+<table>
+<thead><tr><th>Alarm State</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>CPU ≥ 70% for 2 periods</td><td>Add 2 instances</td></tr>
+<tr><td>CPU ≥ 90% for 1 period</td><td>Add 4 instances</td></tr>
+<tr><td>CPU ≤ 20% for 5 periods</td><td>Remove 1 instance</td></tr>
+</tbody>
+</table>
+<p>Step policies are useful when the relationship between load and required capacity is non-linear — e.g., a CPU spike from 70% to 90% requires an aggressive response, not just one extra instance.</p>
+
+<h3>Type 3: Scheduled Scaling</h3>
+<p>Pre-set capacity changes at known times. Example: an e-commerce site knows Black Friday starts at 12:00 AM; set desired=20 at 11:55 PM the night before, set it back at 11:00 PM Friday.</p>
+<pre><code># Scale up before a known traffic event
+aws autoscaling put-scheduled-update-group-action \
+  --auto-scaling-group-name week-22-class \
+  --scheduled-action-name black-friday-scale-up \
+  --recurrence "55 23 * * 4" \
+  --min-size 10 \
+  --max-size 50 \
+  --desired-capacity 20
+</code></pre>
+<p>Combine scheduled and target-tracking: schedule sets a higher minimum on known peak days; target-tracking handles the fine-grained intra-day elasticity.</p>
+
+<h3>The Instructor's Live Demo: Simulating CPU Spike</h3>
+<p>The lecturer SSH'd into the single running instance and ran an infinite busy-loop:</p>
+<pre><code># On the EC2 instance — simulates 100% CPU to trigger scale-out alarm
+node -e "let i=1; while(true){ i++; }"
+</code></pre>
+<p>Within a few minutes (<strong>CloudWatch has a default 1–5 minute evaluation period</strong>), the alarm fired, the scaling policy increased desired from 1 to 2, and a second instance appeared in the Activity log. After killing the loop, the CPU dropped, the scale-in alarm eventually fired (after the cooldown), and desired returned to 1.</p>
+<div class="callout">
+<strong>Key insight from the demo:</strong> The Activity tab in the ASG console records every event: "Successfully launched instance i-0abc… in response to alarm." Always check this tab before debugging instances directly.
+</div>
+
+<h3>Ad-Hoc (Custom Metric) Scaling via the AWS SDK</h3>
+<p>When CPU is the wrong metric, you can drive desired capacity directly from application code:</p>
+<pre><code>// Node.js — programmatic desired-capacity change
+// Requires IAM user with autoscaling:UpdateAutoScalingGroup permission
+const { AutoScalingClient, SetDesiredCapacityCommand } = require("@aws-sdk/client-auto-scaling");
+
+const client = new AutoScalingClient({
+  region: "ap-south-1",
+  credentials: {
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID,       // from IAM user "auto-scaler"
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+  }
+});
+
+async function updateDesiredCapacity(asgName, capacity) {
+  const cmd = new SetDesiredCapacityCommand({
+    AutoScalingGroupName: asgName,    // "week-22-class"
+    DesiredCapacity: capacity,        // e.g., Math.ceil(queueLength / 2)
+    HonorCooldown: false
+  });
+  await client.send(cmd);
+  console.log(`Desired capacity set to ${capacity}`);
+}
+
+// Example: scale based on SQS queue depth
+const queueLength = await getQueueLength();          // your custom metric
+const requiredWorkers = Math.ceil(queueLength / 50); // 50 jobs per worker
+await updateDesiredCapacity("week-22-class", Math.max(1, requiredWorkers));
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+<li>Import the AWS SDK v3 AutoScaling client (install: <code>npm install @aws-sdk/client-auto-scaling</code>).</li>
+<li>Credentials come from environment variables set for the <em>restricted</em> IAM user <code>auto-scaler</code> that only has <code>autoscaling:UpdateAutoScalingGroup</code> permission — not your root account keys.</li>
+<li><code>SetDesiredCapacityCommand</code> directly changes the ASG's desired count. The ASG handles launch/terminate to converge to that number.</li>
+<li>The calculation <code>Math.ceil(queueLength / 50)</code> is domain-specific: if you have 150 videos in queue and each worker handles 50/hour, you need 3 workers.</li>
+<li><code>Math.max(1, …)</code> ensures you never set desired below 1 (which would violate the minimum if min=1, but this is a safety guard).</li>
+</ol>
+</details>
+
+<div class="callout warn">
+<strong>IAM Principle of Least Privilege:</strong> Never use your root account access keys in application code. Create a dedicated IAM user with only <code>autoscaling:UpdateAutoScalingGroup</code> and <code>autoscaling:DescribeAutoScalingGroups</code>. If these credentials leak, only your ASG is at risk — not your S3 buckets, RDS instances, or billing settings.
+</div>
+</article>
+</section>
+
+<section id="load-balancer-integration">
+<h2>Load Balancer + Target Group Integration</h2>
+<article class="concept">
+<h3>The Three-Layer Routing Architecture</h3>
+<p>AWS deliberately separates the routing concern into three distinct resources. Understanding each layer is essential for debugging (the lecture's biggest debugging session involved misconfiguring the port at the target-group layer):</p>
+
+<table>
+<thead><tr><th>Layer</th><th>Resource</th><th>Job</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><strong>Application Load Balancer (ALB)</strong></td><td>Accepts requests on ports 80/443 from the internet; terminates TLS; forwards to a target group based on listener rules.</td></tr>
+<tr><td>2</td><td><strong>Target Group</strong></td><td>Logical group of registered targets (EC2 instances). Defines the port to health-check (e.g., 3000). Reports healthy/unhealthy to the ALB.</td></tr>
+<tr><td>3</td><td><strong>EC2 Instances</strong></td><td>Run the actual application on port 3000. ASG auto-registers new instances into the target group; deregisters on termination.</td></tr>
+</tbody>
+</table>
+
+<div class="callout analogy">
+<strong>Analogy — Hotel Switchboard:</strong> The ALB is the hotel's main phone number. The target group is a department (e.g., "Room Service"). Individual instances are the specific cooks on duty. You call the hotel number → switchboard connects you to Room Service → Room Service routes to whoever is available. You never know which cook picked up.
+</div>
+
+<h3>Why a Target Group Instead of Direct Instance Routing?</h3>
+<p>The ALB could theoretically list instance IPs directly. AWS chose the target-group abstraction for three reasons:</p>
+<ol>
+<li><strong>Dynamic membership:</strong> Instance IPs change as ASG launches and terminates. The target group handles registration/deregistration automatically — the ALB rule never changes.</li>
+<li><strong>Multi-load-balancer sharing:</strong> Two different ALBs can point to the same target group. Useful for blue/green deployments or split traffic experiments.</li>
+<li><strong>Weighted routing:</strong> You can attach multiple target groups to a single listener rule with different weights (e.g., 90% traffic → TG-stable, 10% → TG-canary).</li>
+</ol>
+
+<h3>Health Checks — How the ALB Decides Who Gets Traffic</h3>
+<p>The target group continuously health-checks each registered instance. Default behavior:</p>
+<ul>
+<li>Every 30 seconds, the ALB sends an HTTP GET to <code>http://&lt;instance-ip&gt;:3000/</code>.</li>
+<li>If the response is HTTP 200–299 within the timeout: <strong>healthy</strong>.</li>
+<li>If it fails 2 consecutive times: <strong>unhealthy</strong> — traffic stops routing to that instance.</li>
+<li>After 3 consecutive successes again: back to <strong>healthy</strong>.</li>
+</ul>
+<p>If an instance is unhealthy, the <em>target group</em> stops sending traffic to it. If it remains unhealthy, the <em>ASG</em> terminates and replaces it (this requires the ASG's health-check type to be set to "ELB" rather than "EC2").</p>
+
+<div class="callout warn">
+<strong>The Port Mismatch Bug (From the Lecture):</strong> When the ASG was created with an automatically generated target group, AWS defaulted to health-checking port 80. But the Node.js app ran on port 3000. Result: all 4 instances showed as <em>unhealthy</em> in the target group, and the load balancer returned 502. Fix: create a new target group with health-check port 3000, update the ASG to use it, update the ALB listener rule to point to it.
+</div>
+
+<h3>Step-by-Step: Full Load Balancer Setup</h3>
+<ol class="flow">
+<li><strong>Create ALB:</strong> EC2 → Load Balancers → Create → Application Load Balancer. Internet-facing, port 80. Select multiple AZs for HA.</li>
+<li><strong>Attach ALB security group:</strong> Ensure the ALB's security group allows inbound TCP 80 and 443 from 0.0.0.0/0. (This is separate from the instance security group — the lecture missed this initially and saw "security group does not allow traffic on listener port" warning.)</li>
+<li><strong>Create target group (correct port):</strong> EC2 → Target Groups → Create → Instances → Protocol HTTP, Port 3000. Health check path: <code>/</code>.</li>
+<li><strong>Create ASG:</strong> Reference the Launch Template, attach the new target group (not the auto-created one).</li>
+<li><strong>Update ALB listener:</strong> Port 80 listener → Forward to the new target group.</li>
+<li><strong>Verify:</strong> Target group → Registered targets → all should show as Healthy within 2–3 minutes.</li>
+</ol>
+
+<h3>Adding HTTPS with ACM Certificate</h3>
+<p>To serve traffic on <code>https://classweek22.100xdevs.com</code>:</p>
+<ol>
+<li><strong>Request ACM certificate:</strong> Certificate Manager → Request → Public certificate → Enter domain name → DNS validation.</li>
+<li><strong>Add CNAME to DNS provider:</strong> ACM gives you a CNAME record to add at your domain registrar (Google Domains, GoDaddy, etc.). This proves domain ownership to AWS.</li>
+<li><strong>Wait for issuance:</strong> Usually &lt;5 minutes after the CNAME propagates. Status changes from "Pending validation" to "Issued".</li>
+<li><strong>Add HTTPS listener to ALB:</strong> ALB → Listeners → Add listener → HTTPS (443) → Forward to target group → Select the ACM certificate.</li>
+<li><strong>Add CNAME for your actual domain:</strong> After the certificate is issued, add a CNAME at your DNS provider: <code>classweek22.100xdevs.com</code> → <code>&lt;alb-dns-name&gt;.elb.amazonaws.com</code>.</li>
+</ol>
+
+<div class="callout">
+<strong>ACM vs. Certbot:</strong> Certbot certificates must be manually renewed (or you set up a cron job). ACM certificates auto-renew. ACM is the right choice for ALB-fronted applications — it is tightly integrated and zero-maintenance. Certbot is appropriate for certificates installed on individual EC2 instances (e.g., a single NGINX server).
+</div>
+
+<h3>Complete Sequence Diagram: Request Lifecycle</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant User as "👤 Browser"
+  participant DNS as "DNS / Route 53"
+  participant ALB as "ALB (port 443)"
+  participant TG as "Target Group"
+  participant EC2 as "EC2 :3000 (Node.js)"
+  User->>DNS: GET classweek22.100xdevs.com
+  DNS-->>User: CNAME → alb-xxx.elb.amazonaws.com
+  User->>ALB: HTTPS GET / (TLS handshake with ACM cert)
+  ALB->>TG: HTTP GET / (stripped TLS, plain HTTP on port 3000)
+  TG->>EC2: Forward request to healthy instance
+  EC2-->>TG: 200 OK {"message":"hello world"}
+  TG-->>ALB: 200 OK
+  ALB-->>User: 200 OK (re-wrapped in TLS)
+</div>
+<figcaption>Full request path: the ALB terminates TLS and forwards plain HTTP to instances. Instances never see raw TLS — simplifying app code.</figcaption>
+</figure>
+</article>
+</section>
+
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1 — The Staffing Agency Contract</h3>
+<p><strong>The model:</strong> Your ASG is a contract with a staffing agency. The contract has three terms: <em>minimum headcount</em> (you always need this many staff on shift), <em>target headcount</em> (what you need under normal load), and <em>maximum headcount</em> (the agency can never send you more than this, period).</p>
+<p><strong>The mapping:</strong></p>
+<ul>
+<li>Minimum = 2 → "Even at 3 AM, we need 2 servers to handle baseline traffic."</li>
+<li>Desired = 4 → "Under today's load, 4 servers keep CPU around 50%."</li>
+<li>Maximum = 10 → "Even on Black Friday, never spin up more than 10 — cost control."</li>
+<li>Scaling policy = the clause that lets the agency call in extra staff when bookings exceed a threshold.</li>
+<li>User-data script = the onboarding checklist every new hire must complete before starting.</li>
+<li>AMI = the uniform and toolbelt every hire starts with.</li>
+</ul>
+<p><strong>Why this model works:</strong> It makes the desired-capacity concept intuitive. The agency always reconciles actual headcount to the desired number — if someone calls in sick (unhealthy instance), the agency immediately finds a replacement (launches a new one). You never manage individual people (instances) — you manage the contract terms.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2 — The CPU Thermostat</h3>
+<p><strong>The model:</strong> Target-tracking scaling is a closed-loop control system exactly like a home thermostat. You set a <em>setpoint</em> (CPU target = 50%). A <em>sensor</em> (CloudWatch) continuously measures the actual value. A <em>controller</em> (scaling policy) adds or removes "heating units" (instances) to drive the actual toward the setpoint.</p>
+<p><strong>Key thermostat properties that map to ASG:</strong></p>
+<ul>
+<li><em>Hysteresis (cooldown period):</em> A thermostat does not cycle the compressor on and off every 10 seconds. Cooldown periods (ScaleInCooldown, ScaleOutCooldown) prevent policy thrash.</li>
+<li><em>Dead band:</em> The thermostat does not react to 0.1°C swings. CloudWatch alarms require N consecutive evaluation periods above the threshold before firing.</li>
+<li><em>Overshoot:</em> Adding 2 instances when CPU is at 70% might drop it to 25% — slightly past the target. The controller accepts this and will scale in later. This is normal for any control system.</li>
+</ul>
+<p><strong>Why this model matters for debugging:</strong> When you see a scale-out event followed quickly by a scale-in event (thrash), it means your cooldown is too short or your threshold is too tight — exactly like an HVAC system cycling rapidly. The fix is to increase cooldown or widen the dead band.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3 — The Proxy Chain of Trust</h3>
+<p><strong>The model:</strong> The ALB does not trust individual instances directly. It trusts a <em>target group</em>, which in turn aggregates instance health. The ASG trusts the target group's assessment to decide whether to replace an instance. Think of it as a three-level trust chain:</p>
+<pre class="art">
+  ALB → "Is target group TG-1 healthy enough to receive this request?"
+    TG-1 → "Is instance i-abc healthy (HTTP 200 on :3000)?"
+      Instance i-abc → "Is my Node.js process running?"
+</pre>
+<p><strong>Why each indirection exists:</strong></p>
+<ul>
+<li>ALB → TG: so the ALB rule never changes when instances scale; only TG membership changes.</li>
+<li>TG → instance: so health data is aggregated per-group, and multiple ALBs can share a TG.</li>
+<li>TG → ASG: so the ASG can use ELB health checks (application-level) rather than just EC2-level (instance running but app crashed).</li>
+</ul>
+<p><strong>The critical debugging implication:</strong> When your load balancer returns 502, the problem is almost always at the TG→instance layer: wrong health-check port, app not started, security group blocking the health-check source. Not at the ALB→TG layer.</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<ol>
+<li>
+<h3>Wrong Health-Check Port in Target Group</h3>
+<div class="callout danger">
+<strong>Wrong:</strong> Accept the default port 80 when the auto-creating a target group from the ASG wizard. All instances show as "unhealthy"; ALB returns 502 Bad Gateway.
+</div>
+<p><strong>Why it happens:</strong> The ASG wizard creates a target group automatically using port 80 (the default HTTP port). If your application runs on a non-standard port (3000, 8080), the health check pings a port where nothing is listening, gets a connection refused, and marks every instance unhealthy.</p>
+<p><strong>Fix:</strong> Create the target group manually before creating the ASG. Specify the exact port your application listens on (e.g., 3000). Then attach this custom target group to the ASG. If you already made the mistake: create a new target group with the correct port, update the ASG's target group reference, update the ALB listener rule — exactly the three-step fix the instructor performed live.</p>
+</li>
+
+<li>
+<h3>Min = Max = Fixed Count (Defeats the Purpose)</h3>
+<div class="callout warn">
+<strong>Wrong:</strong> Set min=3, desired=3, max=3 and wonder why the ASG never scales.
+</div>
+<p><strong>Why it happens:</strong> Beginners set all three to the same value to "ensure exactly N instances" — accidentally creating a fixed fleet, not an auto-scaling one.</p>
+<p><strong>Fix:</strong> Set min (floor), max (ceiling), and desired (current target) as three different values. Typical production setup: min=2 (HA baseline), desired=3 (current load), max=10 (cost cap). Scaling policies will then adjust desired dynamically between min and max.</p>
+</li>
+
+<li>
+<h3>AMI Does Not Bootstrap the Application</h3>
+<div class="callout warn">
+<strong>Wrong:</strong> Create an AMI from a bare Ubuntu instance (just OS, no code, no Node.js). Rely on user-data to do everything: install Node, clone repo, npm install, npm run start. Machine takes 3–5 minutes to become healthy.
+</div>
+<p><strong>Why it matters:</strong> During a scale-out event under high load, every second a new instance takes to become healthy is a second of capacity gap. An AMI that already has Node.js and the codebase installed cuts startup time from 3–5 minutes to ~45 seconds (just <code>git pull &amp;&amp; npm run start</code>).</p>
+<p><strong>Fix:</strong> Bake your AMI with Node.js, NPM, and the initial code clone pre-installed. Keep user-data minimal: <code>export PATH=…; git pull; npm install; pm2 start</code>. Recreate the AMI when the base environment changes (new Node version, new major dependency).</p>
+</li>
+
+<li>
+<h3>Scaling on the Wrong Metric (CPU When Queue Length Matters)</h3>
+<div class="callout warn">
+<strong>Wrong:</strong> Use CPU scaling for a video transcoder or queue-worker service. Workers are idle (0% CPU) while 500 videos queue up — ASG sees low CPU, keeps 1 machine, queue grows forever.
+</div>
+<p><strong>Why it happens:</strong> Target-tracking CPU scaling is the easiest policy to configure, so engineers apply it everywhere without thinking about whether CPU reflects actual demand.</p>
+<p><strong>Fix:</strong> Identify the right leading indicator for your workload. Queue workers → scale on queue depth (SQS ApproximateNumberOfMessagesVisible). WebSocket servers → scale on active connections (custom CloudWatch metric). HTTP servers → CPU or request count per target works well. Only use CPU scaling when CPU actually is the bottleneck resource.</p>
+</li>
+
+<li>
+<h3>Policy Thrash (Scale-Out Then Immediately Scale-In)</h3>
+<div class="callout warn">
+<strong>Wrong:</strong> Set ScaleInCooldown = 60 seconds, ScaleOutCooldown = 60 seconds, threshold = 50% CPU. Bursty traffic causes constant fluctuation: 3 instances → 4 instances → 3 instances → 4 instances, every few minutes.
+</div>
+<p><strong>Why it happens:</strong> After a scale-out, adding an instance drops CPU well below 50%. Scale-in fires almost immediately. Traffic spikes again, scale-out fires. This wastes money (instance-hours on constantly terminating instances) and risks unhealthy cycling.</p>
+<p><strong>Fix:</strong> Set ScaleInCooldown much longer than ScaleOutCooldown (e.g., ScaleOutCooldown=120, ScaleInCooldown=600). Scale-out fast (you need capacity now); scale-in slowly (be conservative about removing capacity). Also consider setting your target slightly above 50% (e.g., 60–65%) so there is natural breathing room before scale-in triggers.</p>
+</li>
+</ol>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 1 — "The ASG IS the load balancer"</h3>
+<p><strong>What students think:</strong> ASG handles incoming user traffic and distributes it across instances.</p>
+<p><strong>Reality:</strong> ASG has <em>no inbound networking role</em>. It only manages the fleet (launches/terminates instances). The ALB handles traffic distribution. These are completely separate concerns — you can have an ASG without an ALB (for queue workers that pull jobs, not receive inbound HTTP). You can also have an ALB without an ASG (manually managed instance fleet). They integrate via the target group.</p>
+<p><strong>Clarifying question:</strong> "Who decides which server handles this HTTP request?" → The ALB. "Who decides how many servers exist?" → The ASG.</p>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 2 — "AMI and Launch Template are the same thing"</h3>
+<p><strong>What students think:</strong> Both are templates for creating instances, so they are interchangeable.</p>
+<p><strong>Reality:</strong> An AMI captures the <em>file system state</em> only — what is installed, what code is present. A Launch Template wraps an AMI plus <em>all the runtime configuration</em>: instance size, key pair, security group, storage, network, startup script. You cannot give an ASG just an AMI. It needs a Launch Template (which references an AMI inside it). Think: AMI = "what kind of computer" (software), Launch Template = "how to configure and start the computer" (hardware + software + startup).</p>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 3 — "ASG vs. Kubernetes HPA / Cluster Autoscaler"</h3>
+<p><strong>What students think:</strong> They are the same thing, just different names.</p>
+<p><strong>Reality:</strong> These operate at different levels:</p>
+<ul>
+<li><strong>AWS ASG</strong>: scales EC2 <em>virtual machines</em>. Each new "unit" is a full VM (OS + runtime + app). Startup time: 30–90 seconds. Fine-grained control but heavyweight.</li>
+<li><strong>Kubernetes HPA (Horizontal Pod Autoscaler)</strong>: scales <em>pods</em> (containers) within a fixed pool of VM nodes. Startup time: &lt;5 seconds. Much more responsive but requires Kubernetes to be running.</li>
+<li><strong>Kubernetes Cluster Autoscaler</strong>: scales the <em>VM nodes</em> themselves in the Kubernetes cluster — the Kubernetes equivalent of ASG. It adds/removes EC2 instances to the cluster when pods cannot be scheduled due to resource constraints.</li>
+</ul>
+<p>See <a href="Kubernetes-Part-6-Knowledge-Base.html">Kubernetes Part 6 — HPA &amp; Autoscaling KB</a> for the full comparison. The instructor's note: "Kubernetes is not easy. Long learning curve. ASG via Elastic Beanstalk is often the right choice for teams that have not invested in container infrastructure."</p>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 4 — "If I stop my EC2 instances, the ASG shuts down"</h3>
+<p><strong>What students think:</strong> EC2 → Instances → Stop will bring down the ASG fleet and stop charges.</p>
+<p><strong>Reality:</strong> Stopping instances manually does not affect the ASG. The ASG has a desired capacity (e.g., 3). If you stop all 3 instances, the ASG sees 0 InService instances vs. desired=3, and immediately relaunches 3 replacements. You end up paying for the stop-start cycle <em>and</em> the running replacements. To scale down an ASG: set desired=0 (or delete the ASG entirely). Delete the ASG to fully clean up.</p>
+</div>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa"><p class="q">Q: What is the difference between vertical and horizontal scaling?</p><p class="a">A: Vertical scaling = upgrading a single machine (more CPU/RAM). Horizontal scaling = adding more machines of the same size behind a load balancer. Horizontal scales further (theoretically unlimited), avoids single points of failure, and enables geo-distribution. Vertical has a physical ceiling and is a single point of failure.</p></div>
+<div class="qa"><p class="q">Q: What is an Auto Scaling Group and what problem does it solve?</p><p class="a">A: An ASG is an AWS resource that manages a fleet of EC2 instances as a unit, automatically maintaining a desired count between a minimum and maximum. It solves the toil of manually launching/terminating instances as load changes — and adds self-healing (auto-replacing unhealthy instances) that pure manual management cannot provide.</p></div>
+<div class="qa"><p class="q">Q: What is a Launch Template and why is it needed (not just an AMI)?</p><p class="a">A: An AMI captures only the file system snapshot. A Launch Template captures the full instance configuration: AMI, instance type, key pair, security groups, storage, and the user-data startup script. The ASG requires a Launch Template (or Launch Configuration) to know exactly how to start each new instance.</p></div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa"><p class="q">Q: Explain the relationship between an ALB, a target group, and an ASG. Why are target groups needed?</p><p class="a">A: The ALB has listeners (port 80/443). Each listener has rules that forward traffic to a target group. The target group is a logical group of registered EC2 instances that the ALB can route to — it health-checks each instance on a specified port. The ASG automatically registers newly launched instances into the target group and deregisters terminating ones. Target groups are needed because the ALB does not want to know individual instance IPs (which change constantly as ASG scales); it only knows the stable target group name.</p></div>
+<div class="qa"><p class="q">Q: What happens when an ASG instance fails a health check?</p><p class="a">A: The target group marks the instance unhealthy and stops routing traffic to it. If the ASG's health check type is set to "ELB" (application-level), the ASG terminates the unhealthy instance and launches a replacement from the Launch Template. The replacement runs user-data, starts the app, passes health checks, and is registered back into the target group. Total time: ~1–2 minutes for EC2-based ASG.</p></div>
+<div class="qa"><p class="q">Q: What is a target-tracking scaling policy and how does it differ from a step scaling policy?</p><p class="a">A: Target-tracking is a closed-loop controller — you specify a target metric value (e.g., CPU = 50%) and AWS automatically computes the required instance count. It creates and manages the CloudWatch alarms internally. Step scaling requires you to manually define alarm thresholds and specify how many instances to add/remove per alarm state. Target-tracking is simpler and handles most use cases; step scaling gives finer control for non-linear load patterns.</p></div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa"><p class="q">Q: Why does CPU scaling fail for a video transcoding (queue-worker) service, and what should you use instead?</p><p class="a">A: CPU scaling works when CPU correlates with incoming demand. A queue worker is idle (0% CPU) between jobs — so CPU is always low even when 500 videos are queued. The correct metric is <em>queue depth</em> (SQS ApproximateNumberOfMessagesVisible). You publish this as a custom CloudWatch metric and create a step/target-tracking policy against it: if queue &gt; 100, scale to ceil(queue/50) workers. Or call <code>setDesiredCapacity</code> directly from an orchestrator process that reads queue length.</p></div>
+<div class="qa"><p class="q">Q: How would you handle rolling deployments with zero downtime in an ASG?</p><p class="a">A: Several strategies: (1) <em>Instance refresh</em> — ASG gradually replaces instances using the new Launch Template version, maintaining minimum healthy percentage. (2) <em>Blue/Green</em> — create a second ASG with the new version, update the ALB listener to shift traffic (weighted or all-at-once) to the new target group, delete the old ASG. (3) <em>User-data git pull</em> — simpler but not truly zero-downtime: scale desired to 0 then back, all instances restart with latest code from git pull. Blue/green is the gold standard for zero-downtime.</p></div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa"><p class="q">Q: Design a YouTube-like video transcoding pipeline that auto-scales workers based on upload queue depth.</p><p class="a">A: (1) User uploads video → S3 (direct upload). (2) S3 event notification → Lambda → push job to SQS queue with video S3 key. (3) A worker ASG polls SQS; each worker processes 1 job at a time (transcode to 360/720/1080p). (4) A scheduled Lambda every 2 minutes reads SQS <code>ApproximateNumberOfMessagesVisible</code>, computes <code>desiredCapacity = ceil(queueLength / 1)</code> (1 job per worker), calls ASG <code>setDesiredCapacity</code>. (5) Workers do NOT need an ALB (no inbound HTTP); they only need outbound access to SQS and S3. (6) Set ASG min=0 (scale to zero in off-hours), max=50 (cost cap), cooldown=300s to avoid thrash.</p></div>
+<div class="qa"><p class="q">Q: A DDoS attack is scaling your ASG to max capacity (50 machines) and still not handling traffic — your AWS bill is exploding. What is the architecture fix?</p><p class="a">A: ASG auto-scaling does not defend against DDoS — it responds to it by spending money. The fix is edge protection: (1) Put Cloudflare (or AWS Shield + AWS WAF) in front of your ALB. Cloudflare absorbs/filters DDoS at the DNS level before requests reach your AWS infrastructure. (2) Rate-limit at the ALB/WAF layer by source IP. (3) Set a hard maximum on the ASG (already in place at 50) to cap the blast radius. The key insight: DDoS protection must happen before the request hits your origin — you cannot scale your way out of a volumetric DDoS attack.</p></div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A — From the Lecture</h2>
+
+<h3>Theme: DDoS and Security</h3>
+<div class="qa"><p class="q">Q (student): If a DDoS attack comes and the ASG's maximum capacity is 50 machines, does the attack fail?</p><p class="a">A (instructor): If attackers cannot saturate 50 machines, yes the attack fails. But even then, they have forced you to run 50 machines — massively inflating your AWS bill. A failed DDoS is still a costly DDoS. More importantly, if they <em>can</em> saturate 50, you need Cloudflare or AWS Shield at the edge — before requests reach your ALB. Cloudflare rate-limits and absorbs traffic at the DNS/CDN layer so bots never reach your origin.</p></div>
+
+<h3>Theme: Scaling Metrics and Use Cases</h3>
+<div class="qa"><p class="q">Q: If you don't attach a load balancer to an ASG (like a video transcoder), what's the point? How does the service know which instance handles a request?</p><p class="a">A: There is no inbound HTTP request in a queue-worker architecture. Workers <em>pull</em> jobs from a queue (SQS). Each instance connects outbound to SQS and asks "is there a job for me?" — so the arrow of communication is reversed. No one sends a request to the worker; the worker fetches work. That is why no load balancer is needed — there is no inbound traffic to route.</p></div>
+<div class="qa"><p class="q">Q: How do you update running instances in the ASG when you push new code to GitHub?</p><p class="a">A: If user-data does a <code>git pull</code> before starting the app, new instances automatically get the latest code. For existing running instances: either (a) scale desired to 0, wait for all to terminate, scale back up — all new instances run the latest code; or (b) use the ASG's Instance Refresh feature, which replaces instances rolling-style with a configurable healthy-instance percentage floor. For a CI/CD pipeline, option (b) is preferred — it triggers a rolling replacement without downtime.</p></div>
+
+<h3>Theme: Resource Management and Cost</h3>
+<div class="qa"><p class="q">Q: Can I try this on the free tier without being charged?</p><p class="a">A: T2.micro instances are free-tier eligible (750 hours/month). The main costs to watch out for: (1) Application Load Balancers — they are NOT free-tier eligible and accrue hourly charges even when idle. (2) AMIs stored in S3 — small but non-zero. (3) Data transfer charges. Recommendation: use Elastic Beanstalk for experiments — it cleans up all resources (ASG, ALB, AMI, Launch Template) when you delete the application, preventing orphaned charge sources.</p></div>
+<div class="qa"><p class="q">Q: How often should you re-create the AMI snapshot?</p><p class="a">A: If your user-data script does <code>git pull</code>, you only need to re-create the AMI when the <em>base environment</em> changes: new Node.js version, new system library, significant change to the pre-installed software. The application code updates automatically via git pull on every new instance start. Without git pull in user-data, you need a new AMI on every deployment — which is expensive and slow.</p></div>
+
+<h3>Theme: Elastic Beanstalk vs. Raw ASG</h3>
+<div class="qa"><p class="q">Q: Does Elastic Beanstalk replace everything we built manually today?</p><p class="a">A: Yes, under the hood. When you create an Elastic Beanstalk application (upload a ZIP of your Node.js code), EB automatically creates: the EC2 instance, the AMI, the Launch Template, the Auto Scaling Group, and the Load Balancer. When you delete the EB application, all resources are cleaned up. The tradeoff: less control, less visibility into the individual pieces. For learning and debugging, the manual approach (as in this class) teaches you exactly what EB abstracts. In production, if you do not need Kubernetes, EB + manual ASG tuning is a very reasonable choice.</p></div>
+</section>
+
+<section id="commands-tools">
+<h2>Commands &amp; Tools</h2>
+
+<article class="concept">
+<h3>aws ec2 create-launch-template</h3>
+<table>
+<thead><tr><th>Attribute</th><th>Details</th></tr></thead>
+<tbody>
+<tr><td><strong>Purpose</strong></td><td>Create a versioned blueprint for starting EC2 instances; required by ASG</td></tr>
+<tr><td><strong>Syntax</strong></td><td><code>aws ec2 create-launch-template --launch-template-name &lt;name&gt; --launch-template-data '&lt;JSON&gt;'</code></td></tr>
+<tr><td><strong>Key fields</strong></td><td>ImageId, InstanceType, KeyName, SecurityGroupIds, UserData (base64)</td></tr>
+<tr><td><strong>Common Errors</strong></td><td><code>InvalidParameterValue: User data must be base64 encoded</code> — encode with <code>base64 &lt; script.sh</code></td></tr>
+</tbody>
+</table>
+
+<h3>aws autoscaling create-auto-scaling-group</h3>
+<pre><code>aws autoscaling create-auto-scaling-group \
+  --auto-scaling-group-name week-22-class \
+  --launch-template LaunchTemplateName=week-22-launch-template,Version='$Latest' \
+  --min-size 1 \
+  --max-size 5 \
+  --desired-capacity 2 \
+  --target-group-arns arn:aws:elasticloadbalancing:ap-south-1:123456789:targetgroup/week-22-tg2/abc \
+  --availability-zones ap-south-1a ap-south-1b \
+  --health-check-type ELB \
+  --health-check-grace-period 120
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+<li><code>--launch-template</code> — references the Launch Template by name and version. <code>$Latest</code> always uses the most recent version.</li>
+<li><code>--min-size 1 --max-size 5 --desired-capacity 2</code> — the three cardinal numbers. ASG will launch 2 instances immediately.</li>
+<li><code>--target-group-arns</code> — new instances auto-register here; the ALB routes to this target group.</li>
+<li><code>--health-check-type ELB</code> — use ALB health checks (application-level 200 OK) rather than EC2-level (instance running). This enables true self-healing on app crashes.</li>
+<li><code>--health-check-grace-period 120</code> — wait 120 seconds before starting health checks on a new instance (gives user-data time to start the app).</li>
+</ol>
+</details>
+<table>
+<thead><tr><th>Common Error</th><th>Cause</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>ValidationError: Target group ARN not found</code></td><td>Target group in different region or wrong ARN</td><td>Run <code>aws elbv2 describe-target-groups</code> to get correct ARN</td></tr>
+<tr><td>Instances stay unhealthy</td><td>Health check port mismatch or app not started</td><td>Check user-data script; verify <code>nc -zv instance-ip 3000</code></td></tr>
+</tbody>
+</table>
+
+<h3>aws autoscaling put-scaling-policy</h3>
+<pre><code># Target-tracking CPU policy (most common)
+aws autoscaling put-scaling-policy \
+  --auto-scaling-group-name week-22-class \
+  --policy-name cpu-50-percent \
+  --policy-type TargetTrackingScaling \
+  --target-tracking-configuration \
+    PredefinedMetricSpecification={PredefinedMetricType=ASGAverageCPUUtilization},\
+TargetValue=50.0,ScaleInCooldown=300,ScaleOutCooldown=60
+</code></pre>
+
+<h3>aws autoscaling set-desired-capacity (Ad-Hoc Scaling)</h3>
+<pre><code># Immediately change the running count (for ad-hoc / manual scaling)
+aws autoscaling set-desired-capacity \
+  --auto-scaling-group-name week-22-class \
+  --desired-capacity 7 \
+  --honor-cooldown false
+</code></pre>
+<p>Use <code>--honor-cooldown false</code> only for emergency manual overrides. In normal scaling operations, respect cooldowns.</p>
+
+<h3>aws autoscaling describe-auto-scaling-groups</h3>
+<pre><code># Check current state of an ASG
+aws autoscaling describe-auto-scaling-groups \
+  --auto-scaling-group-names week-22-class \
+  --query 'AutoScalingGroups[0].{
+    Min:MinSize,
+    Desired:DesiredCapacity,
+    Max:MaxSize,
+    Instances:Instances[*].{ID:InstanceId,State:LifecycleState,Health:HealthStatus}
+  }'
+</code></pre>
+
+<h3>SSH into an ASG Instance for Debugging</h3>
+<pre><code># Step 1: Find instance public IP from ASG console or CLI
+aws ec2 describe-instances --filters Name=tag:aws:autoscaling:groupName,Values=week-22-class \
+  --query 'Reservations[*].Instances[*].PublicIpAddress'
+
+# Step 2: SSH using the key pair PEM file
+chmod 700 week-22-aws-class.pem
+ssh -i week-22-aws-class.pem ubuntu@&lt;instance-public-ip&gt;
+
+# Step 3: Check if PM2 is running the app
+pm2 list
+pm2 logs
+
+# Step 4: Check CPU usage (see if infinite loop is still running)
+top
+htop
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+<li>The <code>chmod 700</code> step is required — AWS refuses SSH connections from a PEM file accessible to other OS users.</li>
+<li><code>ubuntu@</code> — default user for Ubuntu AMIs; use <code>ec2-user@</code> for Amazon Linux.</li>
+<li><code>pm2 list</code> shows all processes managed by PM2 with their status (online/stopped/errored).</li>
+<li><code>pm2 logs</code> shows stdout/stderr from the Node.js process — primary debugging tool for app startup failures.</li>
+</ol>
+</details>
+<table>
+<thead><tr><th>Common Error</th><th>Cause</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>Permission denied (publickey)</code></td><td>Wrong key pair, wrong username, or PEM permissions too open</td><td>Run <code>chmod 700 &lt;file&gt;.pem</code>; confirm you selected the right key pair in Launch Template</td></tr>
+<tr><td>Connection timed out</td><td>Security group does not allow port 22 inbound</td><td>Edit ASG instance security group, add TCP 22 inbound rule</td></tr>
+<tr><td>PM2 shows app in "errored" state</td><td>user-data PATH export missing; npm/node not found</td><td>Add <code>export PATH=/home/ubuntu/.nvm/versions/node/v22.0.0/bin:$PATH</code> at top of user-data</td></tr>
+</tbody>
+</table>
+</article>
+</section>
+
+<section id="action-items">
+<h2>Action Items (Mini-Lab)</h2>
+<ol>
+<li><strong>Set up the seed EC2 instance:</strong> Launch a t2.micro Ubuntu instance, SSH in, install NVM + Node.js 22, clone a simple Express "Hello World" app (responds with process PID on <code>GET /api/:id</code>), verify it runs on port 3000 and is accessible via the EC2 public IP + security group.</li>
+<li><strong>Create an AMI:</strong> EC2 → Actions → Images and Templates → Create Image. Wait for status "Available".</li>
+<li><strong>Create a security group:</strong> Allow inbound TCP 22 (SSH) and TCP 3000 (app) from 0.0.0.0/0. Note the security group ID.</li>
+<li><strong>Write the user-data script:</strong> Include the PATH export for your Node version, <code>git pull</code>, <code>npm install</code>, <code>pm2 start index.js</code>. Test it by launching a single instance manually from the AMI + Launch Template before creating the ASG.</li>
+<li><strong>Create a Launch Template:</strong> Attach AMI, t2.micro, your key pair, the security group, and the user-data.</li>
+<li><strong>Create a target group:</strong> Protocol HTTP, Port 3000, health check <code>GET /</code>.</li>
+<li><strong>Create the ASG:</strong> Attach Launch Template, min=1 max=3 desired=1, attach the target group, select 1 AZ.</li>
+<li><strong>Create an ALB:</strong> Internet-facing, port 80, add security group with TCP 80 open. Listener → Forward to your target group. Wait for instances to show healthy.</li>
+<li><strong>Hit the ALB URL:</strong> <code>curl http://&lt;alb-dns&gt;/api/1</code> multiple times. Observe changing PIDs — you are being routed to different instances and different processes.</li>
+<li><strong>Add a target-tracking scaling policy:</strong> Target = ASGAverageCPUUtilization = 50%.</li>
+<li><strong>Simulate CPU spike:</strong> SSH into the instance, run <code>node -e "let i=0;while(true){i++;}"</code>. Watch the ASG Activity log for a scale-out event.</li>
+<li><strong>Clean up immediately:</strong> Delete ASG → Delete ALB → Delete target group → De-register AMI → Terminate EC2 instances.</li>
+<li><strong>Stretch goal — ad-hoc scaling:</strong> Write a Node.js script using <code>@aws-sdk/client-auto-scaling</code> that calls <code>setDesiredCapacity</code>. Create an IAM user with only <code>autoscaling:UpdateAutoScalingGroup</code> permission. Verify the script changes instance count.</li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>Revision Checklist</h2>
+<div class="grid2">
+<div class="card">
+<h4>Core Concepts — Can you explain without notes?</h4>
+<ul>
+<li>What is an ASG and its three capacity numbers?</li>
+<li>Why does self-healing work? What event chain triggers it?</li>
+<li>AMI vs. Launch Template — exact distinction?</li>
+<li>What does user-data do and why must you export PATH?</li>
+<li>Target group vs. ALB vs. ASG — which layer does what?</li>
+<li>Target-tracking vs. step scaling — when to use each?</li>
+<li>How does ad-hoc scaling (SDK <code>setDesiredCapacity</code>) work?</li>
+</ul>
+</div>
+<div class="card">
+<h4>Operational Knowledge</h4>
+<ul>
+<li>The correct cleanup order for AWS resources</li>
+<li>How to debug: instances healthy but 502 from ALB?</li>
+<li>How to debug: user-data script fails silently?</li>
+<li>How does cooldown prevent policy thrash?</li>
+<li>What is the right metric for a queue-worker ASG?</li>
+<li>How does ACM differ from certbot for TLS certs?</li>
+<li>Why should you restrict instance SG port 3000 to ALB SG only?</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<h3>Part 1 — Key Concepts</h3>
+<table>
+<thead><tr><th>Term</th><th>One-Line Definition</th></tr></thead>
+<tbody>
+<tr><td>ASG</td><td>Manages a fleet of EC2 instances; auto-maintains desired count between min and max</td></tr>
+<tr><td>AMI</td><td>File-system snapshot of an EC2 instance; used to stamp out identical instances</td></tr>
+<tr><td>Launch Template</td><td>AMI + instance type + key pair + SG + user-data = full instance blueprint</td></tr>
+<tr><td>User-data</td><td>Shell script that runs at first boot on every new ASG instance</td></tr>
+<tr><td>Target Group</td><td>Logical group of instances; the ALB routes to it; ASG registers instances into it</td></tr>
+<tr><td>ALB</td><td>Fully-managed AWS L7 load balancer; terminates TLS; distributes traffic to target group</td></tr>
+<tr><td>Target-tracking policy</td><td>Keep avg CPU (or other metric) at a target value; AWS auto-calculates desired capacity</td></tr>
+<tr><td>Self-healing</td><td>ASG replaces unhealthy instances automatically; requires health-check-type = ELB</td></tr>
+<tr><td>Cooldown</td><td>Wait period after a scaling event before another can fire (prevents thrash)</td></tr>
+<tr><td>Ad-hoc scaling</td><td>Call <code>setDesiredCapacity</code> from app code when CPU is the wrong metric</td></tr>
+</tbody>
+</table>
+
+<h3>Part 2 — Key Commands</h3>
+<table>
+<thead><tr><th>Goal</th><th>Command / Action</th></tr></thead>
+<tbody>
+<tr><td>Create Launch Template</td><td><code>aws ec2 create-launch-template --launch-template-name … --launch-template-data '…'</code></td></tr>
+<tr><td>Create ASG</td><td><code>aws autoscaling create-auto-scaling-group … --launch-template … --min-size … --max-size … --desired-capacity …</code></td></tr>
+<tr><td>Add CPU scaling policy</td><td><code>aws autoscaling put-scaling-policy --policy-type TargetTrackingScaling --target-tracking-configuration …</code></td></tr>
+<tr><td>Manually set capacity</td><td><code>aws autoscaling set-desired-capacity --desired-capacity N</code></td></tr>
+<tr><td>Check ASG state</td><td><code>aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names …</code></td></tr>
+<tr><td>SSH into instance</td><td><code>chmod 700 key.pem &amp;&amp; ssh -i key.pem ubuntu@&lt;ip&gt;</code></td></tr>
+<tr><td>Check app via PM2</td><td><code>pm2 list &amp;&amp; pm2 logs</code></td></tr>
+</tbody>
+</table>
+
+<h3>Part 3 — Key Diagrams (Mental)</h3>
+<ul>
+<li><strong>Traffic path:</strong> User → DNS/Route53 → ALB (port 443, ACM cert) → Target Group (port 3000 health check) → EC2 instance (Node.js port 3000)</li>
+<li><strong>Scaling loop:</strong> CloudWatch metric → alarm breach → scaling policy fires → ASG desired++ → Launch Template → new EC2 → user-data → app starts → target group health check passes → receives traffic</li>
+<li><strong>Self-healing loop:</strong> ALB health check fails → target group marks unhealthy → ASG detects → terminates instance → launches replacement from Launch Template</li>
+<li><strong>Dependency order:</strong> EC2 seed → AMI → (SG) → Launch Template → Target Group → ASG → ALB → DNS CNAME</li>
+</ul>
+
+<h3>Part 4 — Key Definitions</h3>
+<ul>
+<li><strong>Minimum capacity:</strong> The floor; ASG never drops below this.</li>
+<li><strong>Maximum capacity:</strong> The ceiling; prevents runaway billing.</li>
+<li><strong>Desired capacity:</strong> Current target; ASG continuously reconciles actual count toward this.</li>
+<li><strong>Health-check grace period:</strong> Time given to new instances before health checks start (allows user-data to complete).</li>
+<li><strong>Scale-in cooldown:</strong> Minimum wait before another scale-in; should be longer than scale-out cooldown.</li>
+<li><strong>ACM:</strong> AWS Certificate Manager — issues and auto-renews TLS certificates; integrates natively with ALB.</li>
+<li><strong>Elastic Beanstalk:</strong> PaaS layer that creates/manages the full ASG + ALB + Launch Template stack for you; recommended for new teams.</li>
+</ul>
+</section>
+
+<section id="8020">
+<h2>80/20 Ranked — The Highest-Leverage Concepts</h2>
+<p>If you master only these items, you can deploy, operate, and explain an ASG-based architecture in a production environment or interview setting.</p>
+
+<ol>
+<li>
+<strong>The Three Capacity Numbers (min/desired/max) and how desired drives the fleet.</strong>
+<p>This single mental model explains every ASG behavior: scale-out, scale-in, self-healing, manual overrides. Without it, everything else is opaque.</p>
+</li>
+<li>
+<strong>Launch Template = AMI + configuration + user-data startup script.</strong>
+<p>The single most common source of bugs is a bad user-data script (missing PATH export, wrong Node version path). Understanding exactly what user-data does and when it runs eliminates an entire class of failures.</p>
+</li>
+<li>
+<strong>Target group health-check port must match the application port.</strong>
+<p>The #1 cause of "502 Bad Gateway from ALB" is this mismatch. Know it, and you will fix 80% of load balancer issues in minutes.</p>
+</li>
+<li>
+<strong>Target-tracking scaling policy (CPU ≈ 50%) as the default choice.</strong>
+<p>This is the correct starting point for almost every HTTP server workload. Understand how CloudWatch alarms feed into it and how cooldowns prevent thrash.</p>
+</li>
+<li>
+<strong>Cleanup order: delete ASG before stopping instances; delete ALB to stop hourly charges.</strong>
+<p>Prevents the surprise AWS bill. Also prevents the "why do my instances keep restarting?" confusion that comes from manually stopping instances without touching the ASG.</p>
+</li>
+<li>
+<strong>ALB → Target Group → ASG: the three-layer routing abstraction.</strong>
+<p>Understanding why each layer exists enables confident debugging of any routing issue. Especially: "which layer is the 502 coming from?"</p>
+</li>
+<li>
+<strong>When to use CPU scaling vs. custom metric (queue depth, connection count).</strong>
+<p>Distinguishes engineers who understand their system from those who copy-paste configurations. CPU scaling is wrong for queue workers and WebSocket servers; knowing the right metric for your workload is a system design skill.</p>
+</li>
+<li>
+<strong>ASG vs. Kubernetes HPA + cluster-autoscaler: same goal, different layers.</strong>
+<p>This comes up in every infrastructure-focused interview. Know that ASG scales VMs (slow, heavyweight); HPA scales pods (fast, lightweight); cluster-autoscaler scales nodes (Kubernetes equivalent of ASG).</p>
+</li>
+</ol>
+
+<h3>Engineering Insights</h3>
+<div class="grid2">
+<div class="card">
+<h4>Cost Optimization</h4>
+<ul>
+<li>EC2 instances are charged per second (min 60s). Scale in aggressively during off-hours (set min=0 for non-critical services).</li>
+<li>Spot instances can cut costs 70–90% for stateless, interruptible workloads (batch processing, transcoders). Not recommended for HTTP servers.</li>
+<li>ALBs have a fixed hourly charge (~$0.008/hr) plus per-LCU (Load Capacity Unit) charges. Delete ALBs when not in use.</li>
+<li>Use Scheduled Scaling to pre-provision for known peaks (avoid scale-out lag cost in missed requests).</li>
+</ul>
+</div>
+<div class="card">
+<h4>Reliability &amp; Operations</h4>
+<ul>
+<li>Always deploy across ≥2 AZs. If one AZ loses power (this happens), your service stays up.</li>
+<li>Health-check grace period must be ≥ your user-data execution time. If user-data takes 90 seconds, set grace period to 120+.</li>
+<li>Scale-out cooldown = 60s (be fast); scale-in cooldown = 300–600s (be conservative).</li>
+<li>Use CloudWatch Instance Refresh for zero-downtime deployments instead of delete-and-recreate.</li>
+<li>The Activity log in the ASG console is your single best debugging tool — every scaling decision is recorded there.</li>
+</ul>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h4>Warmup and Cooldown — The Timing Problem</h4>
+<p>EC2 ASG has an inherent ~30–90 second lag between "we need more capacity" and "the new instance is serving traffic". For sudden traffic spikes (e.g., a tweet goes viral, a 9 AM product launch), this lag can mean 30–90 seconds of degraded service or dropped requests. Mitigation strategies:</p>
+<ul>
+<li><strong>Over-provision minimum capacity</strong> for known peak windows (Scheduled Scaling).</li>
+<li><strong>Bake a fat AMI</strong> with all dependencies pre-installed so user-data is as short as possible.</li>
+<li><strong>Consider containers</strong> (ECS/EKS) for sub-10-second scale-out when your workload demands it.</li>
+<li><strong>Buffer with a queue</strong>: absorb burst traffic into SQS; worker ASG processes it at its own pace without needing instantaneous scale-out.</li>
+</ul>
+</div>
+</section>
+
+</main>
+</div>
+<footer>AWS Auto Scaling Groups Knowledge Base · Week 22 · Built from lecture transcript · Code snippets not runtime-verified — treat as reference patterns.</footer>
+</body>
+</html>

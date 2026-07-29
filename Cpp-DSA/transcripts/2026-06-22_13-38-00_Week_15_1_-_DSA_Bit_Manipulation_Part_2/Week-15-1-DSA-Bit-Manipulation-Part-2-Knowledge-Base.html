@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bit Manipulation Part 2 — Engineering Knowledge Base</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#181b22; --ink:#e7ebf0; --muted:#9aa5b1;
+    --accent:#5db0ff; --accent2:#7ee787; --warn:#ffb454; --bad:#ff6b6b;
+    --line:#2a2f3a; --code:#11141a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+  header.top{padding:32px 20px;background:linear-gradient(135deg,#1b2433,#10141d);border-bottom:1px solid var(--line)}
+  header.top h1{margin:0 0 8px;font-size:30px}
+  header.top p{margin:0;color:var(--muted)}
+  .wrap{display:flex;gap:24px;max-width:1200px;margin:0 auto;padding:24px 20px}
+  nav.toc{flex:0 0 260px;position:sticky;top:16px;align-self:flex-start;max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  nav.toc h3{margin:6px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+  nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 6px;border-radius:6px;font-size:14px}
+  nav.toc a:hover{background:#222733;color:var(--ink)}
+  main{flex:1;min-width:0}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:0 0 22px}
+  h2{margin-top:0;font-size:24px;border-bottom:2px solid var(--line);padding-bottom:8px;color:var(--accent)}
+  h3{color:var(--accent2);margin-top:26px}
+  h4{color:var(--warn);margin-bottom:6px}
+  code{background:var(--code);padding:2px 6px;border-radius:5px;font-family:"JetBrains Mono",Consolas,monospace;font-size:.92em;color:#ffd9a0}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-family:"JetBrains Mono",Consolas,monospace;font-size:13.5px;line-height:1.5}
+  pre.mermaid,pre.uml{color:#cfe6ff}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14.5px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#202531;color:var(--accent)}
+  details{background:#13161d;border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:12px 0}
+  summary{cursor:pointer;font-weight:600;color:var(--accent2)}
+  .callout{border-left:4px solid var(--accent);background:#141a24;padding:10px 14px;border-radius:8px;margin:14px 0}
+  .warn{border-left-color:var(--warn);background:#231d12}
+  .bad{border-left-color:var(--bad);background:#241317}
+  .good{border-left-color:var(--accent2);background:#13201a}
+  .pill{display:inline-block;background:#222a38;border:1px solid var(--line);color:var(--accent);padding:2px 9px;border-radius:999px;font-size:12px;margin:2px 4px 2px 0}
+  figure{margin:16px 0;background:#11141a;border:1px solid var(--line);border-radius:10px;padding:12px}
+  figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.wrap{flex-direction:column}.grid2{grid-template-columns:1fr}nav.toc{position:relative;max-height:none;width:100%}}
+  footer{color:var(--muted);text-align:center;padding:30px;border-top:1px solid var(--line)}
+  .bittable td{font-family:monospace;text-align:center}
+  .hi{color:var(--accent2);font-weight:700}
+  .x{color:var(--bad)}
+</style>
+<script>
+  // load mermaid (optional, degrades gracefully to readable text)
+  window.addEventListener('load',function(){
+    var s=document.createElement('script');
+    s.src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
+    s.onload=function(){mermaid.initialize({startOnLoad:true,theme:'dark'});};
+    document.body.appendChild(s);
+  });
+</script>
+</head>
+<body>
+
+<header class="top">
+  <h1>Bit Manipulation — Part 2 (Week 15.1)</h1>
+  <p>A complete engineering study guide: masks, single-bit operations, <code>n&amp;(n-1)</code>, XOR tricks, subsets via bitmasks, and signed-number internals.</p>
+</header>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h3>Contents</h3>
+  <a href="#summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prereq">Prerequisites</a>
+  <a href="#big">Big Picture</a>
+  <a href="#depgraph">Concept Dependency Graph</a>
+  <a href="#mask">1. Masks &amp; Powers of 2</a>
+  <a href="#bitops">2. The 4 Bit Operations</a>
+  <a href="#nminus1">3. n &amp; (n-1)</a>
+  <a href="#count">4. Count Set Bits</a>
+  <a href="#power2">5. Power of 2 Check</a>
+  <a href="#oddeven">6. Odd / Even Check</a>
+  <a href="#swap">7. XOR Swap</a>
+  <a href="#arrayagg">8. AND/OR/XOR of Array</a>
+  <a href="#single1">9. Single Number (pairs)</a>
+  <a href="#single3">10. Single Number (triples)</a>
+  <a href="#single2">11. Two Single Numbers</a>
+  <a href="#binary">12. Print Binary</a>
+  <a href="#subsets">13. Print All Subsets</a>
+  <a href="#signed">14. Signed Numbers &amp; 2's Complement</a>
+  <a href="#mentalmodels">Mental Models</a>
+  <a href="#knowledge">Knowledge Graph</a>
+  <a href="#insights">Engineering Insights</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qa">Live Lecture Q&amp;A</a>
+  <a href="#labs">Action Items / Labs</a>
+  <a href="#revision">Revision Guide</a>
+  <a href="#cheat">Cheat Sheet</a>
+  <a href="#8020">80/20 Analysis</a>
+</nav>
+
+<main>
+
+<!-- ================= SUMMARY ================= -->
+<section id="summary">
+  <h2>Executive Summary</h2>
+  <p><strong>Bit manipulation</strong> is the art of solving problems by operating directly on the individual binary digits (bits) of a number, using the bitwise operators <code>&amp;</code> (AND), <code>|</code> (OR), <code>^</code> (XOR), <code>~</code> (NOT), <code>&lt;&lt;</code> (left shift) and <code>&gt;&gt;</code> (right shift).</p>
+  <ul>
+    <li><strong>What it is:</strong> a toolkit for reading, setting, clearing, toggling, and counting bits inside an integer — and for using those tricks to solve array/number puzzles in O(1) space and lightning-fast time.</li>
+    <li><strong>Why it matters:</strong> bitwise operators run in a single CPU instruction. They are faster than <code>+ - * / %</code> and let you replace whole loops or hash maps with one expression.</li>
+    <li><strong>Who uses it:</strong> competitive programmers, systems/embedded engineers, database engineers (bitmaps), graphics, networking (flags/masks), and every interviewer at FAANG-level companies.</li>
+    <li><strong>When it is used:</strong> flag storage, permissions, subset enumeration (2ⁿ states), "find the odd one out" problems, parity checks, fast multiply/divide by powers of 2.</li>
+    <li><strong>Problems it solves in this lecture:</strong> check/set/unset/toggle a bit, count set bits, detect powers of 2, check odd/even without <code>%</code>, swap without a temp variable, find unique elements in an array, and print all subsets of an array.</li>
+  </ul>
+</section>
+
+<!-- ================= OBJECTIVES ================= -->
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After studying this document you should be able to:</p>
+  <ul>
+    <li>Express any number as a sum of distinct powers of 2 and connect that to its binary form.</li>
+    <li>Build a <em>mask</em> with <code>1 &lt;&lt; i</code> and use it to <strong>check, set, unset, and toggle</strong> the i-th bit.</li>
+    <li>Use <code>n &amp; (n-1)</code> to remove the rightmost set bit and apply it to count set bits and detect powers of 2.</li>
+    <li>Use XOR's "self-cancellation" property to find unique elements and to swap numbers without extra memory.</li>
+    <li>Enumerate all 2ⁿ subsets of an array using bitmasks.</li>
+    <li>Explain how signed integers, the sign bit, and two's complement store negative numbers.</li>
+  </ul>
+</section>
+
+<!-- ================= PREREQ ================= -->
+<section id="prereq">
+  <h2>Prerequisites</h2>
+  <table>
+    <tr><th>Concept</th><th>Beginner explanation</th></tr>
+    <tr><td><strong>Binary numbers</strong></td><td>Numbers written with only <code>0</code> and <code>1</code>. Each position is a power of 2: <code>...16 8 4 2 1</code>. <code>5 = 101 = 4+1</code>.</td></tr>
+    <tr><td><strong>Powers of 2</strong></td><td>1, 2, 4, 8, 16, 32, 64… Every binary digit corresponds to one of these.</td></tr>
+    <tr><td><strong>Integer width</strong></td><td>An <code>int</code> in C++ is stored in 32 bits; a <code>long long</code> in 64 bits. Bit index runs 0…31 (or 0…63).</td></tr>
+    <tr><td><strong>The 6 bitwise operators</strong></td><td><code>&amp;</code>=AND, <code>|</code>=OR, <code>^</code>=XOR, <code>~</code>=NOT, <code>&lt;&lt;</code>=left shift, <code>&gt;&gt;</code>=right shift (covered in Part 1, recapped below).</td></tr>
+    <tr><td><strong>Arrays &amp; loops</strong></td><td>Iterating with indices; understanding that array indexing starts at 0 (so 32 bits are indexed 0…31).</td></tr>
+  </table>
+
+  <details>
+    <summary>Truth-table refresher for the operators</summary>
+    <table class="bittable">
+      <tr><th>a</th><th>b</th><th>a&amp;b</th><th>a|b</th><th>a^b</th><th>~a</th></tr>
+      <tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+      <tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td></tr>
+      <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr>
+    </table>
+    <p><strong>Read it as:</strong> AND = "both 1", OR = "at least one 1", XOR = "different", NOT = "flip".</p>
+  </details>
+</section>
+
+<!-- ================= BIG PICTURE ================= -->
+<section id="big">
+  <h2>Big Picture</h2>
+  <p>Computers store everything in bits. So when you treat a number as just an integer, you are throwing away the ability to touch its individual bits — and that ability is sometimes the cheapest way to solve a problem.</p>
+  <p><strong>Why this technology exists:</strong> hardware gives you bitwise operations essentially for free (one instruction). Historically, memory was tiny and CPUs were slow, so packing 32 flags into one integer (a "bitmask") and twiddling them with <code>&amp;|^</code> was a survival skill. Today it still powers permission systems (<code>chmod 755</code>), network flags (TCP header bits), Bloom filters, chess engines (bitboards), and DSA interview puzzles.</p>
+  <p><strong>The recurring trick of this lecture:</strong> almost every problem reduces to the same recipe — <em>build a mask, then apply one operator (AND to check/clear, OR to set, XOR to toggle)</em>. Once you internalize that recipe, the problems start to feel like "magic" — but it's all the same four moves.</p>
+</section>
+
+<!-- ================= DEP GRAPH ================= -->
+<section id="depgraph">
+  <h2>Concept Dependency Graph</h2>
+  <figure>
+<pre class="mermaid">
+flowchart TD
+  A[Binary &amp; Powers of 2] --> B[Mask = 1 &lt;&lt; i]
+  B --> C[Check i-th bit: n &amp; mask]
+  B --> D[Set i-th bit: n &#124; mask]
+  B --> E[Unset i-th bit: n &amp; ~mask]
+  B --> F[Toggle i-th bit: n ^ mask]
+  C --> G[Print Binary]
+  C --> H[Odd/Even: n &amp; 1]
+  E --> I[n &amp; (n-1): clear rightmost set bit]
+  I --> J[Count Set Bits]
+  I --> K[Power of 2 check]
+  F --> L[XOR self-cancel]
+  L --> M[XOR Swap]
+  L --> N[Single Number - pairs]
+  L --> O[Two Single Numbers]
+  J --> P[Single Number - triples / column sum mod 3]
+  B --> Q[Subsets via bitmask 0..2^n-1]
+</pre>
+  <figcaption>Learn left-to-right, top-to-bottom. Masks sit at the root of everything.</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 1 MASK ================= -->
+<section id="mask">
+  <h2>1. Masks &amp; Representing a Number as Powers of 2</h2>
+
+  <h3>Beginner Explanation</h3>
+  <p>A <strong>mask</strong> is a specially-crafted number whose bits you use to "spotlight" one bit position of another number. The most common mask is <code>1 &lt;&lt; i</code> — the number <code>1</code> shifted left <code>i</code> places, giving a single <code>1</code> at position <code>i</code> and <code>0</code> everywhere else.</p>
+  <p>The whole topic rests on one idea from grade school: <strong>any number is a unique sum of distinct powers of 2</strong>. The instructor walked through <code>51</code>:</p>
+  <div class="callout">
+    Start from the biggest power of 2 that fits, take it, subtract, repeat with the remainder.
+    <br>51 → take 32 (remainder 19) → take 16 (remainder 3) → can't take 8 or 4 → take 2 (remainder 1) → take 1 (remainder 0).
+    <br>So <code>51 = 32 + 16 + 2 + 1 = <span class="hi">110011</span></code>. A <code>1</code> means "this power was taken", a <code>0</code> means "skipped".
+  </div>
+
+  <figure>
+    <table class="bittable">
+      <tr><th>Power</th><td>32</td><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr>
+      <tr><th>51 bit</th><td class="hi">1</td><td class="hi">1</td><td>0</td><td>0</td><td class="hi">1</td><td class="hi">1</td></tr>
+    </table>
+    <figcaption>51 in binary = 110011</figcaption>
+  </figure>
+
+  <h3>Why It Exists</h3>
+  <p>Before masks, to read or change a single bit you'd convert the whole number to a string of 0/1, edit a character, and convert back — slow and clumsy. A mask lets you target exactly one bit with a single hardware operation.</p>
+
+  <h3>Everyday Analogies</h3>
+  <p><strong>Analogy 1 — A stencil/spray paint.</strong> A mask is a stencil with one hole cut in it. Lay it over the number and only the bit under the hole is affected; everything else is covered.</p>
+  <p><strong>Analogy 2 — A flashlight in a dark room of switches.</strong> <code>1 &lt;&lt; i</code> shines the light on exactly switch <code>i</code>. AND tells you if that switch is ON; OR flips it ON; XOR toggles it; AND-with-NOT forces it OFF.</p>
+
+  <h3>How to build the mask in code</h3>
+  <pre><code>int mask = 1 &lt;&lt; i;   // a single 1 at position i, e.g. i=5 -&gt; 00100000 (= 32)</code></pre>
+  <p><code>1 &lt;&lt; i</code> is identical to writing <code>2^i</code> (two raised to power i) — left-shifting <code>1</code> by <code>i</code> inserts <code>i</code> zeros after it.</p>
+</section>
+
+<!-- ================= 2 BITOPS ================= -->
+<section id="bitops">
+  <h2>2. The Four Single-Bit Operations</h2>
+  <p>This is the spine of the entire lecture. For a given number <code>n</code> and bit position <code>i</code>, build <code>mask = 1 &lt;&lt; i</code> and then:</p>
+
+  <table>
+    <tr><th>Operation</th><th>Goal</th><th>Operator</th><th>Code</th><th>Why it works</th></tr>
+    <tr><td><strong>Check</strong></td><td>Is bit i set?</td><td>AND</td><td><code>(n &amp; mask) != 0</code></td><td>AND zeroes every other bit; only bit i survives. Non-zero ⇒ it was 1.</td></tr>
+    <tr><td><strong>Set</strong></td><td>Force bit i to 1</td><td>OR</td><td><code>n | mask</code></td><td><code>x|1=1</code> always; <code>x|0=x</code> leaves the rest alone.</td></tr>
+    <tr><td><strong>Unset</strong></td><td>Force bit i to 0</td><td>AND with ~mask</td><td><code>n &amp; ~mask</code></td><td><code>~mask</code> is all 1s except a 0 at i. AND with 0 forces that bit off; AND with 1 keeps the rest.</td></tr>
+    <tr><td><strong>Toggle</strong></td><td>Flip bit i</td><td>XOR</td><td><code>n ^ mask</code></td><td><code>x^1</code> flips x; <code>x^0=x</code> keeps the rest.</td></tr>
+  </table>
+
+  <div class="callout good">
+    <strong>Memory hook:</strong> "<span class="hi">AND</span> to <em>ask</em> &amp; to <em>clear</em>, <span class="hi">OR</span> to turn <em>on</em>, <span class="hi">XOR</span> to <em>flip</em>." The instructor stressed: <em>set means 1, unset means 0</em>. Whenever someone says "the bit is set", picture a <code>1</code>.</p>
+  </div>
+
+  <h3>PlantUML — decision flow for the i-th bit</h3>
+  <figure>
+<img alt="diagram" src="https://kroki.io/plantuml/svg/eNpVkEELgkAQhe_7K95J1ltdXSRB1KDQQ3YNjFZa0l1x10MQ_fZ2tyw7DAzzzXtvmESbZjRT3xHfkKhv9A0x1gg6w1xBMCJaUDXwsTFCyU0Ic-USNN1m6S4kQDRyPXXGyiSCph8YnAuzxAlnGGP1ld65DhGdhYHQqPKcgXeag0q1GJd2Ki-iJY45p0NW-zjpkx6flJkey3_-vuT5WwKtq6LYZ4ud0-zhc7RRA0lsb__xAvM8VDY=">
+    <figcaption>One mask, four destinies.</figcaption>
+  </figure>
+
+  <h3>Real Engineering Example — checking a permission flag</h3>
+  <p><strong>Input:</strong> <code>permissions = 0b101</code> (read + execute), check write bit (position 1).</p>
+  <p><strong>Process:</strong> <code>permissions &amp; (1 &lt;&lt; 1)</code> = <code>101 &amp; 010</code> = <code>000</code>.</p>
+  <p><strong>Output:</strong> 0 ⇒ write is OFF. This is literally how Unix <code>chmod</code> checks file permissions.</p>
+
+  <details>
+    <summary>Runnable C++ — the four helpers</summary>
+<pre><code>#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+bool checkBit(int n, int i){ return (n &amp; (1 &lt;&lt; i)) != 0; }
+int  setBit  (int n, int i){ return  n | (1 &lt;&lt; i); }
+int  unsetBit(int n, int i){ return  n &amp; ~(1 &lt;&lt; i); }
+int  toggle  (int n, int i){ return  n ^ (1 &lt;&lt; i); }
+
+int main(){
+    int n = 51;                 // 110011
+    cout &lt;&lt; checkBit(n,2) &lt;&lt; "\n"; // bit 2 is 0 -&gt; 0
+    cout &lt;&lt; setBit(n,2)   &lt;&lt; "\n"; // 110111 = 55
+    cout &lt;&lt; unsetBit(n,0) &lt;&lt; "\n"; // 110010 = 50
+    cout &lt;&lt; toggle(n,0)   &lt;&lt; "\n"; // 110010 = 50
+}
+</code></pre>
+  </details>
+</section>
+
+<!-- ================= 3 N AND N-1 ================= -->
+<section id="nminus1">
+  <h2>3. The Super Formula: <code>n &amp; (n-1)</code></h2>
+
+  <h3>Beginner Explanation</h3>
+  <p>This one-liner <strong>removes the rightmost set bit</strong> (the lowest <code>1</code>) of a number. The instructor called it the "super super formula" and used it everywhere.</p>
+
+  <h3>Why It Works (the proof he gave)</h3>
+  <p>When you compute <code>n - 1</code>, the rightmost <code>1</code> becomes <code>0</code> and <em>everything to its right (which was all 0s) becomes all 1s</em>. AND-ing <code>n</code> with that result keeps the high bits unchanged but zeroes out the rightmost <code>1</code> and below.</p>
+
+  <figure>
+    <table class="bittable">
+      <tr><th>n</th><td>0</td><td>1</td><td>1</td><td>0</td><td class="hi">1</td><td>0</td><td>0</td></tr>
+      <tr><th>n-1</th><td>0</td><td>1</td><td>1</td><td>0</td><td class="x">0</td><td class="x">1</td><td class="x">1</td></tr>
+      <tr><th>n &amp; (n-1)</th><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    </table>
+    <figcaption>The lowest 1 (highlighted) is wiped out in a single step.</figcaption>
+  </figure>
+
+  <h3>Everyday Analogy</h3>
+  <p><strong>Odometer rollover.</strong> Subtracting 1 from <code>...1000</code> is like a car odometer rolling backward: the last "wheel" that shows a digit flips, and all the wheels after it spin to their max. ANDing keeps only the part they have in common.</p>
+
+  <div class="callout warn">
+    <strong>Don't confuse</strong> "remove rightmost set bit" (<code>n &amp; (n-1)</code>) with "remove rightmost bit / divide by 2" (<code>n &gt;&gt; 1</code>). They are different operations.
+  </div>
+</section>
+
+<!-- ================= 4 COUNT ================= -->
+<section id="count">
+  <h2>4. Count Set Bits</h2>
+  <h3>Problem</h3>
+  <p>Given <code>n</code>, count how many <code>1</code>s are in its binary form. E.g. <code>20 = 10100</code> → 2 set bits; <code>32 = 100000</code> → 1.</p>
+
+  <h3>Brute Force — walk every bit</h3>
+  <pre><code>int countBits(int n){
+    int count = 0;
+    for(int i = 0; i &lt;= 31; i++)        // K bits: 31 for int, 63 for long long
+        if(n &amp; (1 &lt;&lt; i)) count++;
+    return count;                       // always 32 iterations -&gt; O(K)
+}</code></pre>
+  <p>Correct, but it always loops 32 times even for tiny numbers — wasteful when there are many leading zeros.</p>
+
+  <h3>Optimized — Brian Kernighan's trick (<code>n &amp; (n-1)</code>)</h3>
+  <p>Each application clears one set bit, so the loop runs exactly <em>once per set bit</em>, not once per total bit.</p>
+  <pre><code>int countBits(int n){
+    int count = 0;
+    while(n != 0){          // while there is still at least one 1
+        count++;            // we know there's at least one set bit
+        n = n &amp; (n - 1);     // clear the lowest set bit
+    }
+    return count;
+}</code></pre>
+
+  <h3>Dry Run on a 4-bit number with 4 set bits (e.g. 1111 = 15)</h3>
+  <pre>
+n = 1111  count=0
+  count=1 ; n &amp; (n-1) -> 1110
+n = 1110  count=1
+  count=2 ; n &amp; (n-1) -> 1100
+n = 1100  count=2
+  count=3 ; n &amp; (n-1) -> 1000
+n = 1000  count=3
+  count=4 ; n &amp; (n-1) -> 0000
+n = 0000  -> stop. ANSWER = 4
+  </pre>
+
+  <table>
+    <tr><th>Approach</th><th>Time</th><th>Space</th></tr>
+    <tr><td>Walk all bits</td><td>O(K) = O(32) always</td><td>O(1)</td></tr>
+    <tr><td>Kernighan <code>n&amp;(n-1)</code></td><td>O(number of set bits)</td><td>O(1)</td></tr>
+  </table>
+
+  <details>
+    <summary>Code Walkthrough (line-by-line)</summary>
+    <ol>
+      <li><code>count = 0</code> — start with zero set bits found.</li>
+      <li><code>while(n != 0)</code> — as long as <em>any</em> 1 remains, there's a bit to count.</li>
+      <li><code>count++</code> — a non-zero number must contain at least one set bit, so count it now.</li>
+      <li><code>n = n &amp; (n-1)</code> — erase that lowest set bit so the loop makes progress and eventually reaches 0.</li>
+      <li><code>return count</code> — every set bit was counted exactly once.</li>
+    </ol>
+  </details>
+</section>
+
+<!-- ================= 5 POWER2 ================= -->
+<section id="power2">
+  <h2>5. Is a Number a Power of 2?</h2>
+  <h3>Beginner Explanation</h3>
+  <p>A power of 2 (1, 2, 4, 8, 16…) has <strong>exactly one set bit</strong> in binary: <code>1, 10, 100, 1000…</code>. So the question "is it a power of 2?" becomes "does it have exactly one set bit?".</p>
+
+  <h3>The trick</h3>
+  <pre><code>bool isPowerOfTwo(int n){
+    return n &gt; 0 &amp;&amp; (n &amp; (n - 1)) == 0;
+}</code></pre>
+  <p><strong>Logic:</strong> <code>n &amp; (n-1)</code> removes the lowest set bit. If after removing <em>one</em> set bit the number is already 0, then it had exactly one set bit ⇒ power of 2.</p>
+
+  <div class="callout">
+    <strong>Examples:</strong> <code>32 = 100000</code>, <code>32 &amp; 31 = 100000 &amp; 011111 = 0</code> ⇒ <span class="hi">yes</span>.
+    <br><code>17 = 10001</code>, <code>17 &amp; 16 = 10000 ≠ 0</code> ⇒ <span class="x">no</span>.
+  </div>
+
+  <h3>Why this beats "right shift" approaches</h3>
+  <p>You could keep right-shifting and counting, but you'd need a loop and you'd have to decide how many shifts. <code>n &amp; (n-1)</code> answers it in a <strong>single step</strong>, O(1).</p>
+</section>
+
+<!-- ================= 6 ODDEVEN ================= -->
+<section id="oddeven">
+  <h2>6. Odd / Even Without Modulo</h2>
+  <h3>Beginner Explanation</h3>
+  <p>The last bit (bit 0) carries the value <code>1</code>. So every <strong>even</strong> number ends in <code>0</code>, every <strong>odd</strong> number ends in <code>1</code>. Check just that one bit.</p>
+
+  <pre><code>bool isOdd(int n){
+    return (n &amp; 1) != 0;   // mask is 1 &lt;&lt; 0 = 1
+}</code></pre>
+
+  <table class="bittable">
+    <tr><th>n</th><th>binary</th><th>n &amp; 1</th><th>verdict</th></tr>
+    <tr><td>4</td><td>100</td><td>0</td><td>even</td></tr>
+    <tr><td>5</td><td>101</td><td>1</td><td>odd</td></tr>
+    <tr><td>6</td><td>110</td><td>0</td><td>even</td></tr>
+  </table>
+  <div class="callout good"><code>n &amp; 1</code> is a special case of "check the i-th bit" with <code>i = 0</code>, since <code>1 &lt;&lt; 0 = 1</code>. It's also faster than <code>n % 2</code>.</div>
+</section>
+
+<!-- ================= 7 SWAP ================= -->
+<section id="swap">
+  <h2>7. Swap Two Numbers Without a Temp Variable (XOR Swap)</h2>
+  <h3>The four ways the instructor listed</h3>
+  <ol>
+    <li>Built-in <code>swap(a,b)</code>.</li>
+    <li>Temp variable: <code>temp=a; a=b; b=temp;</code></li>
+    <li>Arithmetic (<code>+</code>/<code>-</code>) — try it yourself (risk of overflow).</li>
+    <li><strong>XOR swap</strong> — no extra variable, no overflow.</li>
+  </ol>
+
+  <pre><code>a = a ^ b;   // step 1
+b = a ^ b;   // step 2  -> now b == original a
+a = a ^ b;   // step 3  -> now a == original b</code></pre>
+
+  <h3>Why it works — XOR's self-cancel property</h3>
+  <p>The key facts: <code>x ^ x = 0</code> and <code>x ^ 0 = x</code>. So:</p>
+  <table>
+    <tr><th>Step</th><th>Stored value</th><th>Simplifies to</th></tr>
+    <tr><td><code>a = a^b</code></td><td>a^b</td><td>a^b</td></tr>
+    <tr><td><code>b = a^b</code></td><td>(a^b)^b</td><td>a^(b^b)=a^0=<span class="hi">a</span></td></tr>
+    <tr><td><code>a = a^b</code></td><td>(a^b)^a</td><td>b^(a^a)=b^0=<span class="hi">b</span></td></tr>
+  </table>
+
+  <h3>Analogy</h3>
+  <p><strong>Mixing &amp; un-mixing dye.</strong> XOR is reversible: combine A with B and you can always pull either one back out by XOR-ing with the other. Nothing is lost, so no scratch container (temp) is needed.</p>
+
+  <div class="callout warn"><strong>Gotcha:</strong> XOR swap fails if both variables are the <em>same memory location</em> (<code>a</code> and <code>a</code>) — it would zero them out. Fine for two distinct variables.</div>
+</section>
+
+<!-- ================= 8 ARRAY AGG ================= -->
+<section id="arrayagg">
+  <h2>8. AND / OR / XOR of an Entire Array</h2>
+  <h3>Beginner Explanation</h3>
+  <p>To fold an array down to one value, start with the first element and combine it with each remaining element using the operator you want.</p>
+
+  <pre><code>int andAll = a[0], orAll = a[0], xorAll = a[0];
+for(int i = 1; i &lt; n; i++){
+    andAll &amp;= a[i];
+    orAll  |= a[i];
+    xorAll ^= a[i];
+}</code></pre>
+
+  <h3>The instructor's "group marriage" analogy</h3>
+  <p>Think of combining values like couples arriving at a wedding. The <strong>accumulator</strong> (<code>answer</code>) starts as element 0 and "marries" each new element one at a time. Because these operators are <em>commutative and associative</em> (<code>a&amp;b = b&amp;a</code>, order doesn't matter), it doesn't matter who arrives first — the final result is the same even if the array is shuffled.</p>
+  <p><strong>Complexity:</strong> O(n) time, O(1) space — you only carry one accumulator.</p>
+</section>
+
+<!-- ================= 9 SINGLE 1 ================= -->
+<section id="single1">
+  <h2>9. Single Number — every element appears twice except one</h2>
+  <h3>Problem</h3>
+  <p>Array where every number appears exactly <strong>twice</strong> except one "imposter" that appears once. Find the imposter. The array may be shuffled.</p>
+
+  <h3>Approaches</h3>
+  <table>
+    <tr><th>Approach</th><th>Idea</th><th>Time</th><th>Space</th></tr>
+    <tr><td>Hash map</td><td>Count frequencies, return the one with count 1</td><td>O(n) avg</td><td>O(n)</td></tr>
+    <tr><td>Sort + scan</td><td>Pairs sit adjacent; the odd one breaks the pattern</td><td>O(n log n)</td><td>O(1)</td></tr>
+    <tr><td><strong>XOR all</strong></td><td>Pairs cancel (<code>x^x=0</code>), imposter survives</td><td><span class="hi">O(n)</span></td><td><span class="hi">O(1)</span></td></tr>
+  </table>
+
+  <h3>Optimal — XOR everything</h3>
+  <pre><code>int singleNumber(vector&lt;int&gt;&amp; a){
+    int ans = 0;
+    for(int x : a) ans ^= x;   // duplicates cancel out, lone element remains
+    return ans;
+}</code></pre>
+
+  <h3>Why it works</h3>
+  <p>XOR is commutative + associative, so you can mentally reorder the array to put each pair together. Each pair XORs to 0, and <code>0 ^ imposter = imposter</code>. Shuffling can't change the answer.</p>
+  <div class="callout">Example: <code>1^2^3^2^1^3^4 = 4</code> — the only un-paired value survives.</div>
+</section>
+
+<!-- ================= 10 SINGLE 3 ================= -->
+<section id="single3">
+  <h2>10. Single Number — every element appears <em>thrice</em> except one</h2>
+  <h3>Why XOR alone fails here</h3>
+  <p>XOR cancels things in pairs. With triples, a value XOR-ed 3 times survives once (it doesn't vanish), so plain XOR can't isolate the imposter. We need a different idea: <strong>column sums mod 3</strong>.</p>
+
+  <h3>The mental model — "everyone arrives in groups of 3"</h3>
+  <p>Write every number in binary and stack them in a table. For each <strong>bit column</strong>, add up the 1s. Since every honest number appears 3 times, its contribution to any column is a multiple of 3. The lone imposter disturbs some columns. So:</p>
+  <div class="callout good">For each bit position, <code>(sum of that column) % 3</code> equals the imposter's bit at that position (0 or 1). Reassemble those bits → the imposter.</div>
+
+  <figure>
+    <table class="bittable">
+      <tr><th>value</th><th>bit2</th><th>bit1</th><th>bit0</th></tr>
+      <tr><td>5</td><td>1</td><td>0</td><td>1</td></tr>
+      <tr><td>5</td><td>1</td><td>0</td><td>1</td></tr>
+      <tr><td>5</td><td>1</td><td>0</td><td>1</td></tr>
+      <tr><td>7</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td>7</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td>7</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td class="hi">4 (imposter)</td><td class="hi">1</td><td>0</td><td>0</td></tr>
+      <tr><th>col sum</th><td>7</td><td>3</td><td>6</td></tr>
+      <tr><th>%3</th><td class="hi">1</td><td>0</td><td>0</td></tr>
+    </table>
+    <figcaption>%3 of each column rebuilds 100 = 4, the imposter.</figcaption>
+  </figure>
+
+  <pre><code>int singleNumberThrice(vector&lt;int&gt;&amp; a){
+    int ans = 0;
+    for(int j = 0; j &lt; 32; j++){      // for each bit column
+        int sum = 0;
+        for(int x : a)                // count 1s in this column
+            if(x &amp; (1 &lt;&lt; j)) sum++;
+        if(sum % 3 != 0)              // imposter has a 1 here
+            ans = ans | (1 &lt;&lt; j);     // set that bit in the answer
+    }
+    return ans;
+}</code></pre>
+
+  <table>
+    <tr><th>Approach</th><th>Time</th><th>Space</th></tr>
+    <tr><td>Hash map</td><td>O(n) avg, O(n²) worst (bad hash)</td><td>O(n)</td></tr>
+    <tr><td>Column sum mod 3</td><td>O(32·n) = O(n)</td><td><span class="hi">O(1)</span></td></tr>
+  </table>
+  <div class="callout warn">The instructor's note: a hash map is <em>average</em> O(n) but a <em>bad</em> hash function can blow up to O(n²). The bitwise method has a guaranteed O(32·n) worst case — prefer it when you're unsure about the hash, or switch to a tree map (O(n log n) guaranteed).</div>
+</section>
+
+<!-- ================= 11 SINGLE 2 ================= -->
+<section id="single2">
+  <h2>11. Two Single Numbers — two imposters, rest in pairs</h2>
+  <h3>Problem</h3>
+  <p>Every number appears twice except <strong>two</strong> distinct imposters that appear once. Find both (e.g. answer is 4 and 7).</p>
+
+  <h3>Step 1 — XOR everything</h3>
+  <p>XOR of the whole array cancels all pairs and leaves <code>x = imposter1 ^ imposter2</code>. We can't separate them yet, but <code>x</code> holds the differences.</p>
+
+  <h3>Step 2 — find a bit where they differ</h3>
+  <p>Any bit that is <code>1</code> in <code>x</code> is a position where the two imposters <strong>disagree</strong> (one has 0, the other has 1). Pick the rightmost such set bit as a "splitter".</p>
+
+  <h3>Step 3 — split into two groups and XOR each</h3>
+  <p>Partition the array into two buckets based on whether each element has that splitter bit. Each imposter lands in a different bucket; every honest pair lands together (both copies in the same bucket, so they cancel). XOR each bucket separately ⇒ the two answers.</p>
+
+  <figure>
+<pre class="mermaid">
+flowchart TD
+  A[XOR all elements] --> B[x = imp1 ^ imp2]
+  B --> C[pick a set bit of x as splitter]
+  C --> D{has splitter bit?}
+  D -->|yes| E[Group 1 XOR -> imp1]
+  D -->|no| F[Group 2 XOR -> imp2]
+</pre>
+    <figcaption>Divide-and-XOR: the splitter bit guarantees the two imposters separate.</figcaption>
+  </figure>
+
+  <pre><code>pair&lt;int,int&gt; twoSingles(vector&lt;int&gt;&amp; a){
+    int x = 0;
+    for(int v : a) x ^= v;            // x = imp1 ^ imp2
+
+    int splitter = x &amp; (-x);          // isolate the rightmost set bit of x
+    // (-x is two's complement; x &amp; -x = lowest set bit)
+
+    int g1 = 0, g2 = 0;
+    for(int v : a){
+        if(v &amp; splitter) g1 ^= v;     // bucket A
+        else            g2 ^= v;      // bucket B
+    }
+    return {g1, g2};
+}</code></pre>
+  <div class="callout">The instructor framed it as "form two groups based on a differing bit, then XOR each group" — using <strong>check (AND)</strong> to assign groups and <strong>XOR</strong> to fold each group. The same four operations, recombined.</div>
+</section>
+
+<!-- ================= 12 BINARY ================= -->
+<section id="binary">
+  <h2>12. Print the Binary of a Number</h2>
+  <p>Walk bits from high to low, checking each one. Ignore bit 31 (sign) for a plain non-negative int.</p>
+  <pre><code>void printBinary(int n){
+    for(int i = 30; i &gt;= 0; i--)      // high to low; skip sign bit 31
+        cout &lt;&lt; ((n &amp; (1 &lt;&lt; i)) ? 1 : 0);
+    cout &lt;&lt; "\n";
+}</code></pre>
+  <p>For <code>long long</code>, loop from 62 (or 63) downward. The starting index <code>K</code> depends on the constraint: 31 covers values up to ~10⁹, 63 covers up to ~10¹⁸.</p>
+  <div class="callout">
+    <strong>Why 30/31 and not 32?</strong> Array-style indexing: 32 bits are numbered 0…31. The first is index 0, so the last is index 31. Bit 31 is the sign bit, so for unsigned values we often stop at 30.
+  </div>
+</section>
+
+<!-- ================= 13 SUBSETS ================= -->
+<section id="subsets">
+  <h2>13. Print All Subsets Using Bitmasks</h2>
+  <h3>Beginner Explanation</h3>
+  <p>An array of <code>n</code> elements has <code>2ⁿ</code> subsets, because each element is independently either <strong>taken (1)</strong> or <strong>not taken (0)</strong>. That binary "take/skip" pattern is exactly a number from <code>0</code> to <code>2ⁿ − 1</code>!</p>
+
+  <div class="callout good">Each integer <code>mask</code> from 0 to 2ⁿ−1 is one subset: if bit <code>i</code> of <code>mask</code> is 1, include <code>arr[i]</code>.</div>
+
+  <figure>
+    <table class="bittable">
+      <tr><th>mask</th><th>binary</th><th>subset of [10,7,8]</th></tr>
+      <tr><td>0</td><td>000</td><td>{ } (empty)</td></tr>
+      <tr><td>1</td><td>001</td><td>{10}</td></tr>
+      <tr><td>2</td><td>010</td><td>{7}</td></tr>
+      <tr><td>3</td><td>011</td><td>{10,7}</td></tr>
+      <tr><td>4</td><td>100</td><td>{8}</td></tr>
+      <tr><td>5</td><td>101</td><td>{10,8}</td></tr>
+      <tr><td>6</td><td>110</td><td>{7,8}</td></tr>
+      <tr><td>7</td><td>111</td><td>{10,7,8}</td></tr>
+    </table>
+    <figcaption>bit i = 1 means arr[i] is included. (arr indexed 0=10, 1=7, 2=8)</figcaption>
+  </figure>
+
+  <pre><code>void allSubsets(vector&lt;int&gt;&amp; arr){
+    int n = arr.size();
+    for(int mask = 0; mask &lt; (1 &lt;&lt; n); mask++){   // 1 &lt;&lt; n == 2^n
+        cout &lt;&lt; "{ ";
+        for(int i = 0; i &lt; n; i++)
+            if(mask &amp; (1 &lt;&lt; i))                   // check bit i: is arr[i] taken?
+                cout &lt;&lt; arr[i] &lt;&lt; " ";
+        cout &lt;&lt; "}\n";
+    }
+}</code></pre>
+
+  <details>
+    <summary>Dry run for arr = [10,7,8]</summary>
+    <pre>
+mask=000 -> nothing selected         -> { }
+mask=001 -> bit0 set                 -> { 10 }
+mask=010 -> bit1 set                 -> { 7 }
+mask=011 -> bit0,bit1                 -> { 10 7 }
+mask=100 -> bit2 set                 -> { 8 }
+mask=101 -> bit0,bit2                 -> { 10 8 }
+mask=110 -> bit1,bit2                 -> { 7 8 }
+mask=111 -> all set                  -> { 10 7 8 }
+    </pre>
+  </details>
+
+  <h3>Code Walkthrough</h3>
+  <ol>
+    <li><code>for(mask = 0 ... &lt; 1&lt;&lt;n)</code> — iterate over all 2ⁿ "include/exclude" patterns. <code>1 &lt;&lt; n</code> is how we compute 2ⁿ.</li>
+    <li><code>for(i ...)</code> — examine each element position.</li>
+    <li><code>mask &amp; (1 &lt;&lt; i)</code> — reuse the "check i-th bit" operation: is element <code>i</code> in this subset?</li>
+    <li>If yes, print it. After the inner loop we've printed exactly one subset.</li>
+  </ol>
+  <p><strong>Complexity:</strong> O(2ⁿ · n) time. This is also how DP-on-subsets ("bitmask DP") iterates over states.</p>
+</section>
+
+<!-- ================= 14 SIGNED ================= -->
+<section id="signed">
+  <h2>14. Signed Numbers, the Sign Bit &amp; Two's Complement</h2>
+  <h3>Why this matters</h3>
+  <p>In C++, a 32-bit <code>int</code> reserves its <strong>most significant bit (bit 31) as the sign bit</strong>: <code>0</code> = positive, <code>1</code> = negative. That's why bit-loops often stop at index 30 for positive numbers, and why operations on negatives behave differently. An <code>unsigned int</code> has no sign bit — all 32 bits are magnitude.</p>
+
+  <h3>How negatives are stored: Two's Complement</h3>
+  <p>To store <code>-x</code>:</p>
+  <ol>
+    <li>Write <code>x</code> in binary.</li>
+    <li>Take <strong>one's complement</strong> — flip every bit (this is <code>~x</code>): 0→1, 1→0.</li>
+    <li>Add <code>1</code>.</li>
+  </ol>
+  <div class="callout">
+    <strong>Example: −5.</strong> 5 = <code>...0101</code> → flip → <code>...1010</code> → +1 → <code>...1011</code>. That bit pattern <em>is</em> −5.
+  </div>
+
+  <h3>Analogy</h3>
+  <p><strong>Clock arithmetic.</strong> On a 12-hour clock, "−3 hours" is the same position as "+9 hours". Two's complement is the same idea on a wheel of 2³² positions: negatives wrap around from the top.</p>
+
+  <div class="callout warn">
+    Because the sign bit fills with 1s for negatives, the Kernighan count-set-bits loop on a negative <code>int</code> can run many more times. Bit-index tricks in this lecture assume <strong>non-negative</strong> integers unless you switch to <code>unsigned</code>.
+  </div>
+  <p>The instructor deliberately left deep number-theory of signed bits to a shared doc, because over-diving blocks problem-solving practice. Know the concept; don't get stuck in it.</p>
+</section>
+
+<!-- ================= MENTAL MODELS ================= -->
+<section id="mentalmodels">
+  <h2>Mental Models</h2>
+
+  <h3>Model 1 — "Build a mask, apply one operator"</h3>
+  <p><strong>Explanation:</strong> nearly every bit problem = make a spotlight (<code>1 &lt;&lt; i</code> or a complement), then choose AND (ask/clear), OR (turn on), or XOR (flip).</p>
+  <p><strong>Why it works:</strong> each operator has a fixed personality (see truth tables). <strong>How to remember:</strong> AND-ask, OR-on, XOR-flip.</p>
+
+  <h3>Model 2 — "XOR is a reversible toggle / pair-canceller"</h3>
+  <p><code>x^x=0</code>, <code>x^0=x</code>. Duplicates vanish; lone items survive. Powers swaps, single-number, two-singles. <strong>Remember:</strong> "XOR forgets matching pairs."</p>
+
+  <h3>Model 3 — "Erase the lowest 1"</h3>
+  <p><code>n &amp; (n-1)</code> strips one set bit per step. Counting bits = how many strips until zero. One strip leaves zero = power of 2. <strong>Remember:</strong> odometer rollover.</p>
+
+  <h3>Model 4 — "Everyone arrives in groups of k"</h3>
+  <p>If honest items appear k times, per-column sums are multiples of k; <code>sum % k</code> exposes the imposter. Generalizes the triples problem to any k.</p>
+
+  <h3>Model 5 — "A subset is just a binary counter"</h3>
+  <p>Counting 0…2ⁿ−1 enumerates every take/skip combination. <strong>Remember:</strong> each bit is a yes/no switch per element.</p>
+</section>
+
+<!-- ================= KNOWLEDGE GRAPH ================= -->
+<section id="knowledge">
+  <h2>Knowledge Graph</h2>
+  <pre>
+Mask (1 &lt;&lt; i)
+ ├─ Check bit  (AND)  → Print Binary, Odd/Even (i=0), Subsets
+ ├─ Set bit    (OR)   → reconstruct answers (single-number-thrice)
+ ├─ Unset bit  (AND ~)→ n &amp; (n-1) family
+ └─ Toggle bit (XOR)  → Swap, Single Number, Two Singles
+
+n &amp; (n-1)  "erase lowest set bit"
+ ├─ Count Set Bits (Kernighan)
+ └─ Power of 2 check (one step → 0)
+
+XOR self-cancel (x^x=0, x^0=x)
+ ├─ XOR Swap
+ ├─ Single Number (pairs)
+ ├─ Two Single Numbers (XOR + split)
+ └─ basis for group-of-k column trick
+
+Subsets (0 .. 2^n - 1)
+ └─ Bitmask DP (future)
+
+Signed Integers
+ ├─ Sign bit (bit 31)
+ ├─ Two's Complement (~x + 1)
+ └─ unsigned vs signed
+  </pre>
+</section>
+
+<!-- ================= INSIGHTS ================= -->
+<section id="insights">
+  <h2>Engineering Insights</h2>
+  <ul>
+    <li><strong>Performance:</strong> bitwise ops (<code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code>) all run in O(1) and are faster than arithmetic (<code>+ - * / %</code>). When you have the choice, prefer them.</li>
+    <li><strong>Fast multiply/divide by powers of 2:</strong> <code>n &lt;&lt; k == n·2ᵏ</code>, <code>n &gt;&gt; k == n/2ᵏ</code> (for non-negatives).</li>
+    <li><strong>Scaling:</strong> the bitwise single-number-thrice is O(32·n) <em>worst-case guaranteed</em>; a hash map is O(n) average but O(n²) with adversarial/poor hashing. Choose based on input trust and constraints.</li>
+    <li><strong>Constraint-driven width:</strong> use <code>K = 31</code> bits when values ≤ 10⁹ (fits in <code>int</code>); switch to <code>K = 63</code> and <code>long long</code> when values reach ~10¹⁸.</li>
+    <li><strong>Correctness/Security:</strong> assume non-negative inputs for bit-index tricks; negative numbers carry sign-extended 1s that change loop counts and results.</li>
+    <li><strong>Reliability:</strong> overflow-safe binary-search midpoint <code>mid = L + (R-L)/2</code> instead of <code>(L+R)/2</code> — the instructor flagged that many people write the unsafe version; we upgrade it here.</li>
+  </ul>
+</section>
+
+<!-- ================= MISTAKES ================= -->
+<section id="mistakes">
+  <h2>Common Beginner Confusions &amp; Mistakes</h2>
+
+  <details open>
+    <summary>Why do beginners get confused by these tricks?</summary>
+    <p>Because they memorize formulas like <code>n &amp; (n-1)</code> without seeing the bit-level picture. The instructor's whole point: <em>understand, don't cram.</em> Once you draw the bits, the "magic" disappears.</p>
+  </details>
+
+  <table>
+    <tr><th>Mistake</th><th>Why it happens</th><th>How to avoid</th></tr>
+    <tr><td>Using <code>1 &lt;&lt; i</code> on a wide bit index with plain <code>int</code></td><td>For <code>i ≥ 31</code> you overflow a 32-bit int</td><td>Use <code>1LL &lt;&lt; i</code> for <code>long long</code> shifts</td></tr>
+    <tr><td>Looping to 32 instead of 31 (off-by-one)</td><td>Forgetting bits are indexed 0…31</td><td>Remember array indexing: 32 elements → indices 0–31</td></tr>
+    <tr><td>Trying plain XOR for the "appears thrice" problem</td><td>XOR only cancels pairs</td><td>Use column-sum mod 3</td></tr>
+    <tr><td>Confusing <code>n &amp; (n-1)</code> with <code>n &gt;&gt; 1</code></td><td>Both "remove a bit"</td><td>One clears the lowest set bit; the other drops bit 0 / halves</td></tr>
+    <tr><td>Forgetting the sign bit on negatives</td><td>Bit 31 is reserved for sign</td><td>Assume non-negative, or use <code>unsigned</code></td></tr>
+    <tr><td>XOR-swapping a variable with itself</td><td>Aliasing zeros it out</td><td>Only XOR-swap two distinct variables</td></tr>
+  </table>
+</section>
+
+<!-- ================= INTERVIEW ================= -->
+<section id="interview">
+  <h2>Interview Questions (synthetic)</h2>
+
+  <h3>Beginner</h3>
+  <details><summary>How do you check if the i-th bit of n is set?</summary><p><code>(n &amp; (1 &lt;&lt; i)) != 0</code>. Build a mask with a 1 at position i and AND it.</p></details>
+  <details><summary>How do you check odd/even without modulo?</summary><p><code>n &amp; 1</code> — if 1, odd; if 0, even. The last bit holds the value 1.</p></details>
+  <details><summary>What does <code>1 &lt;&lt; i</code> equal?</summary><p>2ⁱ — a single set bit at position i.</p></details>
+
+  <h3>Intermediate</h3>
+  <details><summary>Explain <code>n &amp; (n-1)</code>.</summary><p>It clears the rightmost set bit. <code>n-1</code> turns the lowest 1 into 0 and everything below into 1s; ANDing keeps the higher bits and erases that 1.</p></details>
+  <details><summary>How to detect a power of 2 in O(1)?</summary><p><code>n &gt; 0 &amp;&amp; (n &amp; (n-1)) == 0</code> — a power of 2 has exactly one set bit, so removing it yields 0.</p></details>
+  <details><summary>Count set bits faster than O(32).</summary><p>Kernighan's loop: <code>while(n){count++; n &amp;= n-1;}</code> runs once per set bit.</p></details>
+  <details><summary>Find the element appearing once when all others appear twice.</summary><p>XOR all elements; pairs cancel, lone element remains. O(n)/O(1).</p></details>
+
+  <h3>Advanced</h3>
+  <details><summary>Two elements appear once, all others twice. Find both.</summary><p>XOR all → x = a^b. Take a set bit of x (<code>x &amp; -x</code>) as splitter. Partition into two groups by that bit; XOR each group → the two answers.</p></details>
+  <details><summary>Every element appears 3× except one. Find it, O(1) space.</summary><p>For each bit column, sum the 1s; <code>sum % 3</code> is the answer's bit at that position. Reassemble.</p></details>
+  <details><summary>Swap two ints without a temp.</summary><p>XOR swap: <code>a^=b; b^=a; a^=b;</code> Works because XOR is reversible and self-cancelling.</p></details>
+
+  <h3>System Design / Conceptual</h3>
+  <details><summary>When would you use a bitmask instead of a set/boolean array?</summary><p>When the universe is small (≤ 32 or 64 items): one integer stores all membership flags, fits in a register, and set operations (union=OR, intersection=AND, symmetric-diff=XOR) are O(1). Used in permission systems, feature flags, chess bitboards, and bitmask DP.</p></details>
+  <details><summary>Why prefer bitwise over hashing for "single number thrice"?</summary><p>Hash maps are O(n) average but degrade to O(n²) with poor/adversarial hashing and cost O(n) space. The bit method is deterministic O(32·n) time, O(1) space.</p></details>
+</section>
+
+<!-- ================= LIVE Q&A ================= -->
+<section id="qa">
+  <h2>Live Lecture Q&amp;A</h2>
+  <p>Real questions raised during the session, cleaned up and answered in full prose.</p>
+
+  <h3>Bit Operations &amp; Masks</h3>
+  <details><summary>What exactly does "set" mean — 0 or 1?</summary><p>"Set" always means <strong>1</strong>. "Unset" / "off" means 0. So "check if the i-th bit is set" means "check if it equals 1". The instructor repeated this several times because it's the #1 source of confusion.</p></details>
+  <details><summary>How do we generate the mask for the i-th bit?</summary><p><code>mask = 1 &lt;&lt; i</code>. You take a single 1 and slide it left i places, inserting i zeros after it — producing a lone 1 at position i and 0 everywhere else.</p></details>
+  <details><summary>Why use AND to check, OR to set, XOR to toggle?</summary><p>Because of each operator's truth table. AND with the mask zeroes every other bit so only bit i survives (lets you read it) — and AND with <code>~mask</code> forces it off. OR with 1 always yields 1 (turns it on) while OR with 0 leaves other bits unchanged. XOR with 1 flips a bit while XOR with 0 leaves it (toggles exactly the target).</p></details>
+
+  <h3>The n &amp; (n-1) Formula</h3>
+  <details><summary>Why does <code>n &amp; (n-1)</code> remove the rightmost set bit?</summary><p>Subtracting 1 flips the lowest set bit to 0 and turns all the 0s below it into 1s. The bits above stay the same. ANDing n with this keeps the upper bits intact but zeroes the lowest 1 and everything beneath — exactly removing the rightmost set bit.</p></details>
+  <details><summary>How does that prove a power of 2?</summary><p>A power of 2 has a single set bit. Removing it leaves 0. So if <code>n &amp; (n-1) == 0</code> (and n &gt; 0), it had exactly one set bit ⇒ power of 2. Demonstrated with 32 (→0, yes) and 17 (→16, no).</p></details>
+
+  <h3>Why 31 and not 32?</h3>
+  <details><summary>Anuj asked: why loop to 31, not 32?</summary><p>"Think of it like an array. If you have 32 elements, indices run from 0 to 31. The first bit is index 0, so the last is index 31." Bit 31 is also the sign bit, so for positive numbers we often stop at 30.</p></details>
+  <details><summary>What if the constraint grows to 10¹⁸?</summary><p>Then 31 bits aren't enough — switch to <code>long long</code> and loop to 63 (or 62). In general write <code>K</code> bits where <code>K = log2(max value of n)</code>: 31 for ~10⁹, 63 for ~10¹⁸.</p></details>
+
+  <h3>Signed Numbers</h3>
+  <details><summary>How are negative numbers stored?</summary><p>In two's complement: flip every bit of the positive value (one's complement = <code>~x</code>), then add 1. The most significant bit becomes the sign bit (1 = negative). Shown with −5 = <code>...1011</code>.</p></details>
+  <details><summary>What's the difference between signed and unsigned?</summary><p>A signed <code>int</code> reserves bit 31 for the sign, so it stores both positives and negatives. An <code>unsigned int</code> uses all 32 bits for magnitude — no negatives, larger positive range. The instructor said he'd share a dedicated doc rather than over-dive in class.</p></details>
+
+  <h3>Complexity &amp; Practical Choices</h3>
+  <details><summary>Is the bit approach really O(1), or O(log n)?</summary><p>Strictly, the "constant" 31/63 is <code>log2(max value)</code>, so loops over bits are O(log n). In an interview say "O(log n) because the number of bits depends on the value." Individual bitwise <em>operations</em> are O(1).</p></details>
+  <details><summary>Hash map vs bitwise for single-number-thrice — which is better?</summary><p>Both are "ordered" / acceptable. Hash map is O(n) average but can degrade to O(n²) if the hash function is poor, plus O(n) space. The bitwise column-sum is guaranteed O(32·n) time, O(1) space. If you're unsure about the hash, prefer the bit method, or use a tree/sorted map for a guaranteed O(n log n).</p></details>
+  <details><summary>Can binary search apply to find AND/XOR of an array?</summary><p>No — the array isn't sorted, and even sorting it (O(n log n)) doesn't help because XOR/AND don't have a search structure. Folding with a single accumulator in O(n) is optimal here.</p></details>
+
+  <h3>Career / Meta</h3>
+  <details><summary>Is the number of problems solved a good measure of progress?</summary><p>No. The instructor argued depth + breadth matter more than raw count. Someone who truly understands the patterns and can derive solutions will outperform someone who crammed many similar problems. The assignments are designed so patterns vary and don't repeat mindlessly.</p></details>
+  <details><summary>Will advanced number theory be tested?</summary><p>Apart from what's covered, advanced number theory is rarely asked. This foundation is "more than sufficient for 95–99%" of cases.</p></details>
+
+  <div class="callout">
+    <strong>Recurring meta-signals:</strong> the instructor repeatedly polled "Is everyone clear?" / "86%?", admitted some parts are hard, deferred deep signed-number theory to a shared doc, and closed with the same refrain every time: <em>"We have not crammed anything — that is the most important part. You must understand."</em> He also offered to move the final four problems (single number 1/2/3, subsets) into a weekend live session by popular vote.
+  </div>
+</section>
+
+<!-- ================= LABS ================= -->
+<section id="labs">
+  <h2>Action Items — Practice, Labs &amp; Projects</h2>
+
+  <h3>Warm-up tasks</h3>
+  <ul>
+    <li>Write all four helpers (check/set/unset/toggle) and test on n=51.</li>
+    <li>Print the binary of 51, 20, and a <code>long long</code> like 10¹⁵.</li>
+    <li>Implement odd/even with <code>n &amp; 1</code>; verify against <code>n % 2</code>.</li>
+  </ul>
+
+  <h3>Core exercises</h3>
+  <ul>
+    <li>Count set bits two ways (loop-all vs Kernighan); compare iteration counts.</li>
+    <li>Power-of-2 detector for 1…1024.</li>
+    <li>XOR swap; then try the arithmetic swap and observe overflow risk.</li>
+    <li>Single Number (pairs) via XOR.</li>
+  </ul>
+
+  <h3>Intermediate projects</h3>
+  <ul>
+    <li>Two Single Numbers (split-by-bit).</li>
+    <li>Single Number with elements appearing 3× (column sum mod 3); generalize to k.</li>
+    <li>Print all subsets of an array using bitmasks; count subsets and verify it's 2ⁿ.</li>
+  </ul>
+
+  <h3>Advanced</h3>
+  <ul>
+    <li>Build a tiny permission system (read/write/execute) using bit flags and the four operations.</li>
+    <li>Implement a fixed-size bitset with union/intersection/difference via OR/AND/XOR.</li>
+    <li>Preview bitmask DP: enumerate states 0…2ⁿ−1 for a small Travelling-Salesman-style problem.</li>
+  </ul>
+</section>
+
+<!-- ================= REVISION ================= -->
+<section id="revision">
+  <h2>Revision Guide</h2>
+
+  <h3>Key Concepts</h3>
+  <ul>
+    <li>Mask = <code>1 &lt;&lt; i</code>; four operations (AND-check/clear, OR-set, XOR-toggle).</li>
+    <li><code>n &amp; (n-1)</code> clears the lowest set bit → count bits &amp; power-of-2.</li>
+    <li>XOR self-cancels pairs → swap, single number, two singles.</li>
+    <li>Column-sum mod k → element appearing k times.</li>
+    <li>Subsets = integers 0…2ⁿ−1.</li>
+    <li>Sign bit (31) + two's complement for negatives.</li>
+  </ul>
+
+  <h3>Key One-Liners</h3>
+  <table>
+    <tr><th>Goal</th><th>Code</th></tr>
+    <tr><td>Check bit i</td><td><code>n &amp; (1&lt;&lt;i)</code></td></tr>
+    <tr><td>Set bit i</td><td><code>n | (1&lt;&lt;i)</code></td></tr>
+    <tr><td>Unset bit i</td><td><code>n &amp; ~(1&lt;&lt;i)</code></td></tr>
+    <tr><td>Toggle bit i</td><td><code>n ^ (1&lt;&lt;i)</code></td></tr>
+    <tr><td>Odd?</td><td><code>n &amp; 1</code></td></tr>
+    <tr><td>Clear lowest set bit</td><td><code>n &amp; (n-1)</code></td></tr>
+    <tr><td>Isolate lowest set bit</td><td><code>n &amp; (-n)</code></td></tr>
+    <tr><td>Power of 2?</td><td><code>n&gt;0 &amp;&amp; (n&amp;(n-1))==0</code></td></tr>
+    <tr><td>2ⁿ</td><td><code>1&lt;&lt;n</code></td></tr>
+  </table>
+
+  <h3>Key Definitions</h3>
+  <ul>
+    <li><strong>Mask:</strong> number used to spotlight specific bits.</li>
+    <li><strong>Set bit:</strong> a bit equal to 1.</li>
+    <li><strong>Two's complement:</strong> negative storage via <code>~x + 1</code>.</li>
+    <li><strong>Sign bit:</strong> MSB; 1 = negative in signed ints.</li>
+  </ul>
+</section>
+
+<!-- ================= CHEAT ================= -->
+<section id="cheat">
+  <h2>One-Page Cheat Sheet</h2>
+  <pre>
+MASK              mask = 1 &lt;&lt; i              // single 1 at position i = 2^i
+CHECK  bit i      (n &amp; mask) != 0
+SET    bit i      n | mask
+UNSET  bit i      n &amp; ~mask
+TOGGLE bit i      n ^ mask
+ODD?              n &amp; 1
+CLEAR LOW 1       n &amp; (n-1)                 // Kernighan / power-of-2
+LOWEST SET BIT    n &amp; (-n)                  // splitter for two-singles
+POWER OF 2        n&gt;0 &amp;&amp; (n&amp;(n-1))==0
+2^n               1 &lt;&lt; n
+MUL by 2^k        n &lt;&lt; k     DIV by 2^k     n &gt;&gt; k
+
+XOR LAWS          x^x = 0,  x^0 = x   (commutative + associative)
+SWAP              a^=b; b^=a; a^=b;
+SINGLE (pairs)    ans=0; for x: ans^=x
+SINGLE (triples)  per bit col: (sum%3) -&gt; answer's bit
+TWO SINGLES       x=XOR all; split by (x&amp;-x); XOR each group
+SUBSETS           for mask in 0..2^n-1: include arr[i] if mask&amp;(1&lt;&lt;i)
+NEGATIVE          two's complement = ~x + 1 ; bit31 = sign
+BIT WIDTH K       31/int (~1e9), 63/long long (~1e18)
+
+Note: bitwise ops are O(1) and FASTER than + - * / %
+Safe mid: mid = L + (R-L)/2   (not (L+R)/2)
+  </pre>
+</section>
+
+<!-- ================= 8020 ================= -->
+<section id="8020">
+  <h2>80/20 Analysis — Highest ROI</h2>
+  <ol>
+    <li class="pill">#1 The 4 mask operations (check/set/unset/toggle) — the root of everything.</li>
+    <li class="pill">#2 <code>n &amp; (n-1)</code> — count set bits + power-of-2 (extremely common interview questions).</li>
+    <li class="pill">#3 XOR self-cancel — Single Number is a classic, near-guaranteed interview problem.</li>
+    <li class="pill">#4 Subsets via bitmask — gateway to bitmask DP.</li>
+    <li class="pill">#5 Two single numbers / triples — strong "senior" signal in interviews.</li>
+    <li class="pill">#6 Two's complement &amp; sign bit — conceptual; rarely coded but often asked verbally.</li>
+  </ol>
+
+  <table>
+    <tr><th>Topic</th><th>Interview likelihood</th><th>Practical value</th></tr>
+    <tr><td>Check/Set/Unset/Toggle</td><td>High</td><td>Very High</td></tr>
+    <tr><td>n &amp; (n-1) family</td><td>Very High</td><td>High</td></tr>
+    <tr><td>XOR Single Number</td><td>Very High</td><td>High</td></tr>
+    <tr><td>Subset bitmask</td><td>High</td><td>High (DP)</td></tr>
+    <tr><td>Two/Three single numbers</td><td>Medium-High</td><td>Medium</td></tr>
+    <tr><td>Signed/2's complement</td><td>Medium</td><td>High (systems)</td></tr>
+  </table>
+
+  <div class="callout good"><strong>If you have one hour:</strong> master the four mask operations and <code>n &amp; (n-1)</code>, then drill Single Number and subset enumeration. That 20% covers ~80% of bit-manipulation interviews.</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Bit Manipulation Part 2 — Knowledge Base. Built from lecture transcript. Next up: Phase 3 — Recursion, Backtracking, Linked Lists.</p>
+  <p><em>"We have not crammed anything — you must understand. That is more important."</em></p>
+</footer>
+
+</body>
+</html>

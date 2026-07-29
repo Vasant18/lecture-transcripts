@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kubernetes Part 3 — Services, Namespaces &amp; Ingress — Knowledge Base</title>
+<meta name="description" content="Kubernetes Part 3: deep-dive into Service types (ClusterIP, NodePort, LoadBalancer), Namespaces, Ingress &amp; Ingress Controllers, and a ConfigMaps/Secrets intro. Complete YAML manifests, kubectl commands, mental models, and interview prep." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Kubernetes Knowledge Base &middot; Part 3 &middot; Services, Namespaces &amp; Ingress</div>
+  <h1>Kubernetes Part 3 — Services, Namespaces &amp; Ingress</h1>
+  <p class="sub">Deep-dive into Kubernetes Service types (ClusterIP, NodePort, LoadBalancer), Namespaces for cluster partitioning, Ingress &amp; Ingress Controllers for smart routing, and a preview of ConfigMaps &amp; Secrets. Complete YAML manifests, mental models, kubectl command reference, and interview prep.</p>
+  <div class="badges">
+    <span class="badge">Series: Kubernetes Part 3 of 4+</span>
+    <span class="badge">Topics: Services &middot; Namespaces &middot; Ingress</span>
+    <span class="badge">Pre-req: <a href="Kubernetes-Part-2-Knowledge-Base.html">Part 2 — Deployments</a></span>
+    <span class="badge">Next: Part 4 — ConfigMaps, Secrets &amp; TLS</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~70 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Orientation</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#services-recap">Services Recap</a>
+  <a href="#service-types">Service Types Deep-Dive</a>
+  <a href="#namespaces">Namespaces</a>
+  <a href="#ingress">Ingress Rules</a>
+  <a href="#ingress-controllers">Ingress Controllers</a>
+  <a href="#configmaps-secrets-intro">ConfigMaps &amp; Secrets (Intro)</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Lecture Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">Kubernetes Part 3 picks up where <a href="Kubernetes-Part-2-Knowledge-Base.html">Part 2</a> left off (Deployments, ReplicaSets) and addresses the central question: <em>once you have many pods running, how do you expose them cleanly, organise them across teams, and route internet traffic intelligently?</em></p>
+
+<div class="callout">
+<strong>What this document covers:</strong>
+<ul>
+  <li><strong>Service types</strong> — ClusterIP (internal-only), NodePort (expose a port on every node), LoadBalancer (cloud-managed, internet-facing). When to use each, with complete YAML manifests.</li>
+  <li><strong>Namespaces</strong> — logical partitioning: how large organisations run many teams on one cluster without stepping on each other's <code>kubectl get pods</code> output.</li>
+  <li><strong>Ingress &amp; Ingress Controllers</strong> — the main new topic. One shared load balancer, many routing rules. Host- and path-based routing, how the nginx ingress controller and Traefik work, Helm installation.</li>
+  <li><strong>ConfigMaps &amp; Secrets intro</strong> — passing configuration and credentials into pods without baking them into images.</li>
+</ul>
+</div>
+
+<div class="callout warn">
+<strong>Note on code snippets:</strong> All YAML manifests and kubectl/helm commands are illustrative and correct by inspection but are not executed in the build environment. Validate in your own cluster before production use.
+</div>
+
+<p>By the end of this document you will be able to deploy a full-stack application on Kubernetes with a single shared load balancer routing to multiple services — the same pattern used at companies like Replit, Uber, and any large microservices shop.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>After reading this document you will be able to:</p>
+<ol>
+  <li>Explain the three Kubernetes Service types (ClusterIP, NodePort, LoadBalancer), their trade-offs, and write a YAML manifest for each.</li>
+  <li>Understand why LoadBalancer-per-service is expensive and how Ingress solves it.</li>
+  <li>Create Kubernetes Namespaces, place resources inside them, and switch your <code>kubectl</code> context.</li>
+  <li>Distinguish between an <em>Ingress resource</em> (a routing rule you create) and an <em>Ingress Controller</em> (the process that implements those rules).</li>
+  <li>Install the nginx ingress controller via Helm, write an Ingress YAML with host- and path-based rules, and test routing locally by spoofing <code>/etc/hosts</code>.</li>
+  <li>Create a ConfigMap, reference its values as environment variables in a pod, and understand why Secrets differ from ConfigMaps.</li>
+  <li>Avoid the four most common Kubernetes networking mistakes: using NodePort in production, forgetting to install an ingress controller, wrong selector labels, and namespace confusion.</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<p>Before reading this document you should be comfortable with the concepts covered in <a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1</a> and <a href="Kubernetes-Part-2-Knowledge-Base.html">Part 2</a>:</p>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Cluster &amp; Nodes</h4>
+    <p>A <strong>cluster</strong> is a pool of machines (nodes). You create one on a cloud provider (EKS, GKE, DigitalOcean, Vultr/Walter) or locally via minikube. Each machine in the pool is a <strong>node</strong>.</p>
+  </div>
+  <div class="card">
+    <h4>Pods</h4>
+    <p>The smallest execution unit. A pod wraps one or more containers that share networking and storage. Pods are <em>ephemeral</em> — they can die and restart with a new IP address.</p>
+  </div>
+  <div class="card">
+    <h4>ReplicaSets</h4>
+    <p>Ensures N identical pods are always running. If one dies, a new one is started automatically.</p>
+  </div>
+  <div class="card">
+    <h4>Deployments</h4>
+    <p>Manages ReplicaSets to enable rolling updates — spin up new pods, verify health, scale down old pods. <em>Always use Deployments over naked pods.</em></p>
+  </div>
+  <div class="card">
+    <h4>kubectl</h4>
+    <p>The command-line tool for talking to Kubernetes. Reads your cluster credentials from <code>~/.kube/config</code>.</p>
+  </div>
+  <div class="card">
+    <h4>Docker / Containers</h4>
+    <p>Kubernetes runs containers. You should understand <code>docker build</code>, <code>docker run -e</code>, and Docker Hub image references.</p>
+  </div>
+</div>
+
+<div class="callout analogy">
+<strong>Quick analogy recap:</strong> Think of the cluster as a large office building. Nodes are individual floors. Pods are rooms on those floors. Deployments are the building manager that makes sure the right number of rooms are always furnished and ready.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>Kubernetes was born out of Google's internal container orchestration system (Borg) and open-sourced in 2014. Its core value proposition: <em>you describe what you want, Kubernetes makes it happen and keeps it that way.</em></p>
+
+<p>Parts 1 &amp; 2 covered the <strong>compute layer</strong> — starting and keeping pods alive. Part 3 covers the <strong>networking layer</strong> — how traffic flows in and out, and how you keep a tidy house when you have hundreds of services.</p>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Internet / Users"] --> B["Load Balancer<br/>(outside cluster)"]
+  B --> C["Ingress Controller Pod<br/>(nginx / Traefik)"]
+  C --> D["Ingress Rules<br/>(host / path routing)"]
+  D --> E["ClusterIP Service: frontend"]
+  D --> F["ClusterIP Service: backend"]
+  E --> G["Frontend Pods"]
+  F --> H["Backend Pods"]
+  style A fill:#e7e8ea,color:#15203a
+  style B fill:#dddfe2,color:#15203a
+  style C fill:#e7e8ea,color:#15203a
+  style D fill:#f3f4f6,color:#15203a
+  style E fill:#e7e8ea,color:#15203a
+  style F fill:#e7e8ea,color:#15203a
+  style G fill:#dddfe2,color:#15203a
+  style H fill:#dddfe2,color:#15203a
+</div>
+<figcaption>Full-stack traffic flow with Ingress: one shared LB fans out to many services via routing rules</figcaption>
+</figure>
+
+<h3>Why This Matters at Scale</h3>
+<p>A large Kubernetes cluster at a company like Replit, Uber, or a bank can have hundreds of microservices. Each service getting its own cloud LoadBalancer costs money (typically $15–$50/month per LB on AWS/GCP) and hits cloud provider quotas. Ingress collapses all external traffic into <em>one</em> load balancer, routing internally by hostname or URL path — dramatically reducing cost and complexity.</p>
+
+<p>The instructor described a real scenario: Replit assigns each user a pod; with thousands of concurrent users you cannot create thousands of load balancers. A single ingress with path-based routing (<code>/container/{id}</code>) routes each request to the right pod. That is the architecture Ingress unlocks.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="dep-graph">
+<h2>Concept Dependency Graph</h2>
+<p>The concepts in this series build sequentially. Understanding each level is required before the next makes sense:</p>
+
+<div class="formula">
+Cluster → Nodes → Pods → ReplicaSets → Deployments<br/>
+↓<br/>
+Services (ClusterIP → NodePort → LoadBalancer)<br/>
+↓<br/>
+Namespaces (isolation &amp; scoping)<br/>
+↓<br/>
+Ingress Resources + Ingress Controllers (smart routing)<br/>
+↓<br/>
+ConfigMaps &amp; Secrets (configuration injection)<br/>
+↓<br/>
+Volumes, TLS, RBAC, HPA (Part 4+)
+</div>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Cluster / Nodes<br/>(Part 1)"] --> B["Pods<br/>(Part 1)"]
+  B --> C["ReplicaSets<br/>(Part 1)"]
+  C --> D["Deployments<br/>(Part 1-2)"]
+  D --> E["Services<br/>(Part 2-3)"]
+  E --> F["Namespaces<br/>(Part 3)"]
+  F --> G["Ingress<br/>(Part 3)"]
+  G --> H["ConfigMaps<br/>&amp; Secrets<br/>(Part 3-4)"]
+  H --> I["Volumes, TLS,<br/>HPA (Part 4)"]
+  style A fill:#e7e8ea,color:#15203a
+  style B fill:#e7e8ea,color:#15203a
+  style C fill:#e7e8ea,color:#15203a
+  style D fill:#dddfe2,color:#15203a
+  style E fill:#e7e8ea,color:#15203a
+  style F fill:#dddfe2,color:#15203a
+  style G fill:#e7e8ea,color:#15203a
+  style H fill:#dddfe2,color:#15203a
+  style I fill:#f3f4f6,color:#15203a
+</div>
+<figcaption>Learning dependency chain — each concept builds on the previous. Part 3 covers the shaded boxes.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="services-recap">
+<h2>Services Recap — Why Pods Need Them</h2>
+
+<article class="concept">
+<h3>The Ephemeral Pod Problem</h3>
+<p>Pods are designed to die and restart. When a pod restarts — because a node crashed, a deployment rolled out, or a liveness probe failed — Kubernetes assigns it a brand-new IP address. If another component in your system was connecting to the old IP, that connection is now broken.</p>
+
+<div class="callout analogy">
+<strong>Analogy: Hotel room numbers.</strong> Imagine your friend is staying at a hotel but every night they get moved to a different room. If you call the front desk and ask "please connect me to my friend", the front desk always knows the current room — you never need to know the room number. A Kubernetes Service is the front desk: a stable, named endpoint that always finds the right pod(s) regardless of which node they moved to.
+</div>
+
+<p>A <strong>Service</strong> solves this with three things:</p>
+<ol>
+  <li>A <strong>stable virtual IP</strong> (called the ClusterIP) that does not change even when pods restart.</li>
+  <li>A <strong>DNS name</strong> inside the cluster, e.g. <code>backend-service.default.svc.cluster.local</code>.</li>
+  <li>A <strong>label selector</strong> that dynamically tracks which pods match, automatically updating the endpoint list as pods come and go.</li>
+</ol>
+
+<p>The control plane component that maintains this mapping is called <code>kube-proxy</code>. It runs on every node and uses <code>iptables</code> or IPVS rules to redirect traffic destined for the Service virtual IP to one of the healthy backing pods.</p>
+
+<div class="callout story">
+<strong>Story: The three-pod backend.</strong> Imagine you have three backend pods — <code>backend-6f4d-1</code>, <code>backend-6f4d-2</code>, <code>backend-6f4d-3</code> — all labelled <code>app: backend</code>. You create a Service with the selector <code>app: backend</code>. The Service gets a stable virtual IP of, say, <code>10.96.50.20</code>. Now if pod 2 crashes and is replaced by <code>backend-6f4d-7</code> on a different node, your frontend simply keeps calling <code>10.96.50.20</code> (or the DNS name) and the traffic flows correctly. You never update the frontend configuration.
+</div>
+
+<h3>What Was Covered in Part 2 vs Part 3</h3>
+<p><a href="Kubernetes-Part-2-Knowledge-Base.html">Part 2</a> introduced the concept of Services and showed a basic NodePort example. Part 3 goes deeper: we compare all three Service types in detail, explain their production trade-offs, and then move on to why even LoadBalancer services fall short at scale — motivating Ingress.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="service-types">
+<h2>Service Types Deep-Dive</h2>
+
+<p>Kubernetes offers three Service types. Each solves a different exposure problem. The instructor framed it as a progression: start with ClusterIP for internal communication, use NodePort for quick testing, and reach for LoadBalancer for production internet exposure — until you have so many services that you need Ingress instead.</p>
+
+<h3>Comparison Table</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>Reachable From</th>
+      <th>Production Use?</th>
+      <th>Cloud LB?</th>
+      <th>Use Case</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>ClusterIP</code></td>
+      <td>Inside cluster only</td>
+      <td>Yes — internal comms</td>
+      <td>No</td>
+      <td>Service-to-service (backend → DB, frontend → backend API)</td>
+    </tr>
+    <tr>
+      <td><code>NodePort</code></td>
+      <td>Any node IP + high port</td>
+      <td>Only for dev/testing</td>
+      <td>No</td>
+      <td>Quick local debugging; exposes node IPs to the world</td>
+    </tr>
+    <tr>
+      <td><code>LoadBalancer</code></td>
+      <td>Public internet via LB IP</td>
+      <td>Yes — simple single-service apps</td>
+      <td>Yes (provisioned automatically)</td>
+      <td>Production-grade exposure of one service; gets expensive with many services</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ─────────────── ClusterIP ─────────────── -->
+<article class="concept" id="svc-clusterip">
+<h3>ClusterIP — The Internal Highway</h3>
+<span class="tag beg">Most Used</span>
+
+<p><strong>Beginner definition:</strong> ClusterIP is a Service type that is only reachable from within the Kubernetes cluster. No external traffic can ever hit a ClusterIP directly. Its purpose is pod-to-pod communication inside the cluster.</p>
+
+<p><strong>Why it exists:</strong> Before Services, a pod that wanted to talk to another pod had to know its exact IP. Pod IPs change on restart, making this fragile. ClusterIP gives every "group" of pods a single stable internal address that acts as a load balancer across all matching pods.</p>
+
+<div class="callout analogy">
+<strong>Analogy 1 — Office extension number:</strong> Every employee has their own desk and phone (pod). When you dial extension 2200 ("backend service"), the PBX system routes your call to whichever backend employee is available. You never need to know each employee's direct line; you just dial the extension. That extension is the ClusterIP.
+</div>
+
+<div class="callout analogy">
+<strong>Analogy 2 — Internal company email alias:</strong> You email <code>backend-team@company.com</code>. The mail server fans it out to whichever team member is currently responsible for inbox duty. Callers outside the company cannot email this alias directly — it is internal only. That is exactly ClusterIP: visible inside, invisible outside.
+</div>
+
+<h4>When to Use ClusterIP</h4>
+<ul>
+  <li>Your frontend pods need to call your backend API pods.</li>
+  <li>Your backend needs to reach a Redis or PostgreSQL pod.</li>
+  <li>Any pod-to-pod communication that should never leave the cluster.</li>
+  <li>As the backing service for an Ingress rule (the ingress controller forwards to a ClusterIP, not directly to pods).</li>
+</ul>
+
+<h4>ClusterIP Service YAML</h4>
+<pre><code># clusterip-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service      # DNS name inside cluster: backend-service.default.svc.cluster.local
+  namespace: default
+spec:
+  type: ClusterIP             # default; can be omitted — ClusterIP is implicit
+  selector:
+    app: backend              # matches pods labelled app=backend
+  ports:
+    - protocol: TCP
+      port: 80                # port THIS service listens on (what callers dial)
+      targetPort: 3000        # port on the pod containers to forward to</code></pre>
+<details>
+<summary>Walkthrough — ClusterIP YAML</summary>
+<ol>
+  <li><strong><code>type: ClusterIP</code></strong> — tells Kubernetes to allocate a virtual IP only accessible inside the cluster. This is the default; you can omit the <code>type</code> line entirely.</li>
+  <li><strong><code>selector: app: backend</code></strong> — Kubernetes watches for pods with this label. Any pod labelled <code>app: backend</code> automatically becomes a backend for this service. When pods restart with new IPs, the selector keeps tracking them — no manual update needed.</li>
+  <li><strong><code>port: 80</code></strong> — what other pods call. A frontend pod calls <code>http://backend-service/api/users</code> (port 80 is implied).</li>
+  <li><strong><code>targetPort: 3000</code></strong> — the actual port your Node.js or Java process listens on inside the container. Kubernetes does the port translation automatically.</li>
+</ol>
+</details>
+</article>
+
+<!-- ─────────────── NodePort ─────────────── -->
+<article class="concept" id="svc-nodeport">
+<h3>NodePort — The Direct Window</h3>
+<span class="tag tech">Dev / Testing</span>
+
+<p><strong>Beginner definition:</strong> NodePort opens a specific port (in the range 30000–32767) on <em>every</em> node in the cluster. External traffic can reach pods by going to <code>&lt;any-node-IP&gt;:&lt;nodePort&gt;</code>.</p>
+
+<p><strong>Why it exists:</strong> Sometimes you just need to access the application from outside the cluster without setting up a full cloud load balancer — for local development, quick demos, or CI testing on bare-metal clusters.</p>
+
+<div class="callout analogy">
+<strong>Analogy — Opening a specific window in every building door:</strong> Imagine your cluster is a large office complex with two entrances (nodes). NodePort means you cut a hole at exactly the same height (port 30007) in both entrance doors. Anyone who walks up to either door and looks through that specific hole can see inside. But now the addresses of your actual doors (node IPs) are public — every taxi driver (external user) knows how to find your building's backdoor.
+</div>
+
+<div class="callout warn">
+<strong>Why NOT to use NodePort in production:</strong> You expose your node's IP address to the world. Now your cluster's internal machines are visible to end users. If you have 3 nodes, all three IPs become public knowledge. This is a security risk and a fragile architecture — if a node's IP changes, your users' bookmarks break.
+</div>
+
+<h4>NodePort Service YAML</h4>
+<pre><code># nodeport-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+spec:
+  type: NodePort
+  selector:
+    app: nginx
+  ports:
+    - protocol: TCP
+      port: 80           # service port (used for internal cluster comms)
+      targetPort: 80     # pod container port
+      nodePort: 30007    # external port on EVERY node (must be 30000–32767)
+                         # if omitted, Kubernetes picks a random port in range</code></pre>
+<details>
+<summary>Walkthrough — NodePort YAML</summary>
+<ol>
+  <li><strong><code>type: NodePort</code></strong> — triggers kube-proxy to open port 30007 on every node's network interface.</li>
+  <li><strong><code>nodePort: 30007</code></strong> — the external port. You access the app at <code>http://&lt;node-ip&gt;:30007</code>. If you have two nodes with IPs <code>65.20.69.201</code> and <code>65.20.69.202</code>, both <code>65.20.69.201:30007</code> and <code>65.20.69.202:30007</code> will work.</li>
+  <li>Traffic path: <code>node-IP:30007 → kube-proxy → random matching pod (load balanced)</code>.</li>
+  <li>The instructor demonstrated this on Vultr (called "Walter" in the lecture) — visiting <code>65.20.69.202:30007</code> showed the nginx welcome page.</li>
+</ol>
+</details>
+</article>
+
+<!-- ─────────────── LoadBalancer ─────────────── -->
+<article class="concept" id="svc-loadbalancer">
+<h3>LoadBalancer — The Proper Front Door</h3>
+<span class="tag adv">Production Standard</span>
+
+<p><strong>Beginner definition:</strong> A LoadBalancer Service tells the cloud provider to provision a new managed load balancer <em>outside</em> the cluster. The LB gets its own public IP. Traffic from the internet hits this IP and is forwarded to your pods. Your node IPs remain private.</p>
+
+<p><strong>Why it exists:</strong> NodePort leaks node IPs. ClusterIP is internal-only. LoadBalancer is the Goldilocks option for exposing a single service to the internet in production. Cloud providers (AWS, GCP, Azure, DigitalOcean, Vultr) automatically create the LB infrastructure when you apply a <code>type: LoadBalancer</code> manifest.</p>
+
+<div class="callout analogy">
+<strong>Analogy 1 — The receptionist with a public address:</strong> Your entire company (cluster) is in a private building with no public address listed. You hire a receptionist (load balancer) who sits at a public-facing desk at street level with their own address on Google Maps. All visitors come to the receptionist, who then escorts them inside to the right department (pod). Your building's internal address stays private.
+</div>
+
+<div class="callout analogy">
+<strong>Analogy 2 — A PO Box for your business:</strong> You give customers your PO Box number (the LB's public IP). Mail arrives at the post office (the cloud LB), which forwards it to your actual (private) office address. You can move offices (replace pods) without ever changing the PO Box number customers know.
+</div>
+
+<h4>LoadBalancer Service YAML</h4>
+<pre><code># loadbalancer-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+spec:
+  type: LoadBalancer         # cloud provider creates a real LB outside the cluster
+  selector:
+    app: nginx
+  ports:
+    - protocol: TCP
+      port: 80               # LB listens on port 80
+      targetPort: 80         # forwards to container port 80</code></pre>
+<details>
+<summary>Walkthrough — LoadBalancer YAML</summary>
+<ol>
+  <li><strong><code>type: LoadBalancer</code></strong> — the key change from NodePort. Kubernetes's cloud controller manager (the component that talks to cloud APIs) sees this and calls the cloud API to create an external LB.</li>
+  <li>After applying: run <code>kubectl get svc nginx-service</code>. Watch the <code>EXTERNAL-IP</code> column. Initially it shows <code>&lt;pending&gt;</code>; in a minute or two the cloud LB is provisioned and you see the real IP (e.g. <code>65.20.70.126</code>).</li>
+  <li>The instructor demonstrated that applying the manifest on Vultr (Walter) automatically created a new entry in the cloud provider's Load Balancer dashboard — no GUI clicks needed.</li>
+  <li><strong>Cost note:</strong> Each LoadBalancer Service = one cloud LB = typically $15–$50/month. This is why you cannot create one per service at scale — motivating Ingress.</li>
+</ol>
+</details>
+
+<div class="callout warn">
+<strong>Important:</strong> LoadBalancer Services require a cloud provider. If you run Kubernetes locally (minikube, kind), the EXTERNAL-IP will stay <code>&lt;pending&gt;</code> forever. Use <code>minikube tunnel</code> or MetalLB as a workaround for local testing.
+</div>
+
+<h4>The Downside of LoadBalancer at Scale — Motivating Ingress</h4>
+<p>The instructor listed three concrete problems with having a LoadBalancer per service:</p>
+<ol class="flow">
+  <li><strong>Cost explosion:</strong> If you have 100 services, you pay for 100 cloud load balancers. A company like Replit or Uber with thousands of customer-facing services would spend a fortune — and hit cloud provider LB quotas.</li>
+  <li><strong>Certificate management hell:</strong> Every separate LB domain needs its own TLS certificate, renewed every 90 days. With hundreds of domains, this is operationally unmanageable.</li>
+  <li><strong>No centralised cross-cutting logic:</strong> Rate limiting, authentication, request logging, header rewriting — you'd have to configure these independently on every load balancer. You cannot say "all my services share 10 req/s per user" without a single entry point.</li>
+</ol>
+<p>The solution is <strong>Ingress</strong> — covered in the <a href="#ingress">Ingress section</a>.</p>
+</article>
+
+<!-- Mermaid diagram comparing the three types -->
+<figure>
+<div class="mermaid">
+flowchart TD
+  subgraph CIP["ClusterIP (internal only)"]
+    A1["Pod A (caller)"] --> B1["ClusterIP Service<br/>10.96.50.20"]
+    B1 --> C1["Backend Pod 1"]
+    B1 --> C2["Backend Pod 2"]
+  end
+  subgraph NP["NodePort (exposes node IPs)"]
+    E1["External User"] -- "node-ip:30007" --> F1["Node 1"]
+    F1 --> G1["Pod A"]
+    E1 -- "node-ip:30007" --> F2["Node 2"]
+    F2 --> G2["Pod B"]
+  end
+  subgraph LB["LoadBalancer (cloud LB)"]
+    H1["External User"] --> I1["Cloud LB<br/>65.20.70.126:80"]
+    I1 --> J1["Pod A"]
+    I1 --> J2["Pod B"]
+  end
+  style CIP fill:#f3f4f6,color:#15203a
+  style NP fill:#f3f4f6,color:#15203a
+  style LB fill:#f3f4f6,color:#15203a
+</div>
+<figcaption>Three Kubernetes Service types side by side — ClusterIP stays internal; NodePort exposes every node's IP; LoadBalancer provisions a dedicated cloud LB</figcaption>
+</figure>
+
+<!-- PlantUML formal companion -->
+<details>
+<summary>PlantUML — Service Type State Machine (formal UML companion)</summary>
+<pre>
+@startuml
+title Kubernetes Service Types — State / Exposure Levels
+
+state "ClusterIP" as CIP {
+  CIP : Scope = cluster-internal
+  CIP : DNS = svc-name.ns.svc.cluster.local
+  CIP : External IP = none
+}
+
+state "NodePort" as NP {
+  NP : Scope = any node IP
+  NP : Port range = 30000-32767
+  NP : External IP = each node's IP
+}
+
+state "LoadBalancer" as LBX {
+  LBX : Scope = internet
+  LBX : Cloud LB = provisioned automatically
+  LBX : External IP = single LB IP
+}
+
+[*] --> CIP : type omitted / ClusterIP
+CIP --> NP : change type to NodePort
+NP --> LBX : change type to LoadBalancer
+LBX --> Ingress : when cost / routing complexity grows
+@enduml
+
+-- Caption --
+State diagram showing service type progression.
+In practice you apply type: LoadBalancer for single-service production apps,
+then move to Ingress when you have multiple services to expose.
+</pre>
+</details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="namespaces">
+<h2>Namespaces</h2>
+
+<article class="concept">
+<h3>What Is a Namespace?</h3>
+<p><strong>Beginner definition:</strong> A Kubernetes Namespace is a logical partition of a cluster. All the normal Kubernetes resources — pods, services, deployments, ConfigMaps — exist <em>inside</em> a namespace. Resources in different namespaces are isolated from each other's <code>kubectl get</code> output by default, even though they physically run on the same nodes.</p>
+
+<p><strong>Why it exists:</strong> Without namespaces, every developer on every team shares one flat list of pods, services, and deployments. At a company with dozens of teams all sharing one large cluster, running <code>kubectl get pods</code> would return thousands of lines — most of them irrelevant to you. Namespaces let each team work in their own "view" of the cluster.</p>
+
+<div class="callout analogy">
+<strong>Analogy 1 — Separate floors of one building:</strong> Imagine a 50-story skyscraper (the cluster). The building infrastructure — electricity, elevators, plumbing — is shared (the physical nodes). But each floor belongs to a different company (namespace). When you arrive at floor 12 (backend namespace), you only see your own desks and meeting rooms. Floor 15 (frontend namespace) is just as busy, but you don't see their mess. The elevator (the scheduler) still uses the entire building.
+</div>
+
+<div class="callout analogy">
+<strong>Analogy 2 — C++ namespaces (the instructor's comparison):</strong> If you have used C++, you know <code>std::cout</code> vs just <code>cout</code> after <code>using namespace std</code>. Kubernetes namespaces are the same concept: they scope resource names so that two teams can both have a Service named <code>backend-service</code> without conflict, just like two C++ namespaces can both have a function named <code>connect()</code>.
+</div>
+
+<h3>Built-in Namespaces</h3>
+<p>Every fresh Kubernetes cluster comes with four namespaces:</p>
+<table>
+  <thead>
+    <tr><th>Namespace</th><th>Purpose</th><th>Your Pods?</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>default</code></td>
+      <td>Resources with no explicit namespace go here</td>
+      <td>Yes (this is where you start)</td>
+    </tr>
+    <tr>
+      <td><code>kube-system</code></td>
+      <td>Kubernetes' own control-plane pods (API server, scheduler, etcd, kube-proxy)</td>
+      <td>No — never touch these</td>
+    </tr>
+    <tr>
+      <td><code>kube-public</code></td>
+      <td>Publicly readable cluster metadata</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td><code>kube-node-lease</code></td>
+      <td>Node heartbeat lease objects for the control plane</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The instructor showed that <code>kubectl get pods</code> only shows pods in the <code>default</code> namespace. Running <code>kubectl get pods --all-namespaces</code> revealed ~20 pods — mostly Kubernetes' own control-plane components running in <code>kube-system</code>. This is intentional: those system pods stay hidden in day-to-day work.</p>
+
+<h3>Creating and Using Namespaces</h3>
+<pre><code># Create namespaces for two teams
+kubectl create namespace backend
+kubectl create namespace frontend
+
+# List all namespaces
+kubectl get namespaces
+# NAME              STATUS   AGE
+# default           Active   5d
+# kube-node-lease   Active   5d
+# kube-public       Active   5d
+# kube-system       Active   5d
+# backend           Active   2s
+# frontend          Active   1s</code></pre>
+
+<h4>Placing a Deployment in a Namespace (YAML)</h4>
+<pre><code># deployment-backend.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-backend
+  namespace: backend           # &lt;-- assign to backend namespace
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:latest
+          ports:
+            - containerPort: 80</code></pre>
+
+<details>
+<summary>Walkthrough — Namespace in Deployment YAML</summary>
+<ol>
+  <li>Adding <code>namespace: backend</code> in the <code>metadata</code> block places this Deployment (and its resulting ReplicaSet and pods) in the <code>backend</code> namespace.</li>
+  <li>When you run <code>kubectl get pods</code> (no namespace flag), you see nothing — the default namespace is empty.</li>
+  <li>Run <code>kubectl get pods -n backend</code> or <code>kubectl get pods --namespace backend</code> to see these pods.</li>
+  <li>Key insight from the instructor: if you change the <code>name</code> or <code>namespace</code> in a manifest and re-apply it, Kubernetes creates a <em>new</em> resource rather than updating the old one. The combination of <code>name + namespace</code> is the identity key.</li>
+</ol>
+</details>
+
+<h4>Changing Your Default kubectl Context</h4>
+<pre><code># Set default namespace so you don't have to type -n every time
+kubectl config set-context --current --namespace=backend
+
+# Now 'kubectl get pods' shows backend namespace pods by default
+kubectl get pods
+
+# Switch back to default namespace
+kubectl config set-context --current --namespace=default</code></pre>
+
+<h3>Why Namespaces Matter for Ingress Controllers</h3>
+<p>The instructor introduced namespaces specifically <em>before</em> installing the nginx Ingress controller. The reason: when you install an Ingress controller (via Helm or YAML), it creates its own pods, services, and deployments — and you want those to live in a dedicated namespace (<code>ingress-nginx</code>) so that they:</p>
+<ul>
+  <li>Do not clutter your <code>kubectl get pods</code> output.</li>
+  <li>Can have their own RBAC rules (access control).</li>
+  <li>Are clearly identifiable as infrastructure rather than application code.</li>
+</ul>
+
+<div class="callout">
+<strong>Real-world pattern:</strong> Large companies carve out namespaces like <code>monitoring</code> (for Prometheus/Grafana), <code>ingress-nginx</code> (for the ingress controller), <code>cert-manager</code> (for TLS certificate automation), and team-level namespaces like <code>payments-team</code>, <code>auth-service</code>. Each namespace can also have resource quotas (CPU/memory limits) applied — so one misbehaving team cannot starve others of cluster resources.
+</div>
+
+<pre class="art">
+CLUSTER (one big box of machines)
+┌─────────────────────────────────────────────────────────────┐
+│  namespace: kube-system          namespace: ingress-nginx   │
+│  ┌────────────────────┐          ┌────────────────────┐     │
+│  │ api-server pod     │          │ nginx-controller   │     │
+│  │ scheduler pod      │          │ pod                │     │
+│  │ etcd pod           │          └────────────────────┘     │
+│  └────────────────────┘                                      │
+│                                                              │
+│  namespace: backend              namespace: frontend         │
+│  ┌────────────────────┐          ┌────────────────────┐     │
+│  │ backend-pod-1      │          │ frontend-pod-1     │     │
+│  │ backend-pod-2      │          │ frontend-pod-2     │     │
+│  └────────────────────┘          └────────────────────┘     │
+│                                                              │
+│  Physical nodes: Node1 [8 CPU, 32GB], Node2 [8 CPU, 32GB]   │
+└─────────────────────────────────────────────────────────────┘
+All pods share the same physical machines regardless of namespace.
+</pre>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="ingress">
+<h2>Ingress Rules</h2>
+
+<article class="concept">
+<h3>What Is an Ingress?</h3>
+<p><strong>Beginner definition:</strong> An Ingress is a Kubernetes API resource that describes <em>routing rules</em>: how incoming HTTP/HTTPS traffic should be directed to different services inside the cluster based on the request's hostname or URL path.</p>
+
+<p>Think of it as a configuration document, not a running process. It says: "if a request arrives at <code>api.myapp.com</code>, send it to the backend service; if it arrives at <code>myapp.com</code>, send it to the frontend service." Something else — an <em>Ingress Controller</em> — actually reads these rules and enforces them.</p>
+
+<div class="callout analogy">
+<strong>Analogy 1 — The smart mailroom:</strong> Imagine your office building has one mailing address (the single load balancer IP). The mailroom (Ingress rules) receives all deliveries and reads the label: "For Marketing" → floor 5; "For Engineering" → floor 8; "For Finance" → floor 3. You no longer need a separate PO Box (separate load balancer) for every department. The mailroom routing rules are your Ingress resource.
+</div>
+
+<div class="callout analogy">
+<strong>Analogy 2 — Airport control tower:</strong> All inbound flights (requests) land at the same airport (single LB IP). The control tower (Ingress rules) reads each flight number (hostname/path) and tells it which gate to go to (which service). The airport itself doesn't care about destinations — it just follows the routing plan filed by the Ingress resource.
+</div>
+
+<h3>What Objects Do You Need for a Full Ingress Setup?</h3>
+<p>The instructor was explicit: to build the architecture of "one load balancer, two applications", you need to create exactly five Kubernetes objects:</p>
+<ol class="flow">
+  <li><strong>Deployment: frontend</strong> — runs your frontend pods (e.g. nginx serving static files)</li>
+  <li><strong>Deployment: backend</strong> — runs your backend pods (e.g. Express/Apache)</li>
+  <li><strong>Service: frontend (ClusterIP)</strong> — stable internal endpoint for frontend pods</li>
+  <li><strong>Service: backend (ClusterIP)</strong> — stable internal endpoint for backend pods</li>
+  <li><strong>Ingress resource</strong> — routing rules that tell the ingress controller where to send each request</li>
+</ol>
+<p>The Ingress automatically causes the Ingress Controller to provision a single external load balancer. You do <em>not</em> manually create a LoadBalancer service.</p>
+
+<h3>Complete Ingress YAML — Host and Path Routing</h3>
+<pre><code># ingress-full.yaml
+# Contains all 5 resources: 2 Deployments, 2 ClusterIP Services, 1 Ingress
+
+---
+# Deployment 1: nginx (frontend)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:latest
+          ports:
+            - containerPort: 80
+
+---
+# Service 1: ClusterIP for nginx
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service        # Ingress will reference this name
+spec:
+  type: ClusterIP             # internal only — Ingress controller forwards to this
+  selector:
+    app: nginx
+  ports:
+    - port: 80
+      targetPort: 80
+
+---
+# Deployment 2: apache (backend)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apache-deployment
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: apache
+  template:
+    metadata:
+      labels:
+        app: apache
+    spec:
+      containers:
+        - name: apache
+          image: httpd:latest   # Apache HTTP server — serves on port 80
+          ports:
+            - containerPort: 80
+
+---
+# Service 2: ClusterIP for apache
+apiVersion: v1
+kind: Service
+metadata:
+  name: apache-service
+spec:
+  type: ClusterIP
+  selector:
+    app: apache
+  ports:
+    - port: 80
+      targetPort: 80
+
+---
+# Ingress resource — the routing rules
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: main-ingress
+  namespace: default
+  annotations:
+    # Rewrite incoming path to "/" before forwarding to the pod.
+    # Without this, a request to /nginx reaches the pod at /nginx — 404.
+    # With this annotation, it is rewritten to / before hitting the service.
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx     # which ingress controller handles this (nginx or traefik etc.)
+  rules:
+    - host: your-domain.com   # replace with your real domain OR spoof in /etc/hosts
+      http:
+        paths:
+          - path: /nginx       # requests to your-domain.com/nginx
+            pathType: Prefix
+            backend:
+              service:
+                name: nginx-service
+                port:
+                  number: 80
+          - path: /apache      # requests to your-domain.com/apache
+            pathType: Prefix
+            backend:
+              service:
+                name: apache-service
+                port:
+                  number: 80</code></pre>
+
+<details>
+<summary>Walkthrough — Ingress YAML (line by line)</summary>
+<ol>
+  <li><strong><code>apiVersion: networking.k8s.io/v1</code></strong> — Ingress is in the <code>networking.k8s.io</code> API group (not <code>v1</code> like Services).</li>
+  <li><strong><code>annotations</code></strong> — extra configuration you pass to the Ingress Controller. Different controllers understand different annotations. The <code>rewrite-target: /</code> annotation is nginx-specific: it strips the path prefix before forwarding. Without it, a request to <code>your-domain.com/nginx</code> would be sent to the pod as <code>/nginx</code>, but nginx's default page lives at <code>/</code> — you'd get a 404.</li>
+  <li><strong><code>ingressClassName: nginx</code></strong> — tells Kubernetes which installed Ingress Controller should manage this Ingress object. Change to <code>traefik</code> if you installed Traefik instead.</li>
+  <li><strong><code>rules[].host</code></strong> — the virtual hostname to match. Kubernetes compares the HTTP <code>Host:</code> header against this. If you do not own <code>your-domain.com</code>, you can spoof it locally by adding an entry to <code>/etc/hosts</code>.</li>
+  <li><strong><code>paths[].path</code></strong> — URL path prefix to match. Requests to <code>/nginx</code> or <code>/nginx/anything</code> match this rule.</li>
+  <li><strong><code>backend.service.name</code></strong> — name of the ClusterIP Service to forward to. This is why you always create ClusterIP services as "backing" services for Ingress rules.</li>
+</ol>
+</details>
+
+<h3>Testing Locally Without Owning a Domain — /etc/hosts Spoofing</h3>
+<p>The instructor showed a neat trick: you can fake DNS locally by editing <code>/etc/hosts</code>. This lets you test domain-based routing without buying a domain.</p>
+<pre><code># Step 1: Get the Ingress Controller's load balancer IP
+kubectl get svc -n ingress-nginx
+# NAME                  TYPE           EXTERNAL-IP
+# ingress-nginx-ctrl    LoadBalancer   65.20.70.126   &lt;-- copy this IP
+
+# Step 2: Add a hosts entry on your machine (macOS/Linux)
+sudo vim /etc/hosts
+# Add this line:
+# 65.20.70.126  your-domain.com
+
+# Step 3: Test
+curl http://your-domain.com/nginx    # should return nginx welcome page
+curl http://your-domain.com/apache   # should return apache welcome page</code></pre>
+
+<h3>Real Domain DNS Setup</h3>
+<p>For a real domain you own, go to your DNS provider (Google Domains, Cloudflare, etc.) and add an A record pointing your subdomain to the Ingress LB IP:</p>
+<pre><code># DNS record (at your domain provider's dashboard)
+# Type  Name           Value (LB IP)
+# A     class28        65.20.70.126
+# Result: class28.100xdevs.com → 65.20.70.126
+
+# Then update your Ingress rule host:
+#   host: class28.100xdevs.com
+# Re-apply and wait ~5 minutes for DNS propagation.</code></pre>
+
+<h3>Path-Based vs Host-Based Routing</h3>
+<table>
+  <thead>
+    <tr><th>Strategy</th><th>Example Rule</th><th>When to Use</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Path-based</td>
+      <td><code>myapp.com/api → backend-svc</code><br/><code>myapp.com/ → frontend-svc</code></td>
+      <td>Single domain, multiple services distinguished by URL prefix</td>
+    </tr>
+    <tr>
+      <td>Host-based (virtual hosting)</td>
+      <td><code>api.myapp.com → backend-svc</code><br/><code>myapp.com → frontend-svc</code></td>
+      <td>Multiple subdomains, cleaner URLs, closer to microservices pattern</td>
+    </tr>
+    <tr>
+      <td>Combined</td>
+      <td><code>api.myapp.com/v1 → v1-svc</code><br/><code>api.myapp.com/v2 → v2-svc</code></td>
+      <td>Multi-version APIs behind a single subdomain</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Sequence Diagram — Request Through Ingress</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant User as ["User Browser"]
+  participant LB as ["Cloud Load Balancer<br/>(Ingress LB IP)"]
+  participant IC as ["Ingress Controller Pod<br/>(nginx running in cluster)"]
+  participant IR as ["Ingress Rules<br/>(Kubernetes API object)"]
+  participant SVC as ["ClusterIP Service<br/>(backend-service)"]
+  participant Pod as ["Backend Pod"]
+
+  User->>LB: GET http://api.myapp.com/users
+  LB->>IC: Forward request (Host: api.myapp.com, Path: /users)
+  IC->>IR: Look up rules for Host api.myapp.com, path /users
+  IR-->>IC: Route to backend-service:80
+  IC->>SVC: Forward to ClusterIP backend-service:80
+  SVC->>Pod: Load-balance to one of the backend pods
+  Pod-->>SVC: HTTP 200 + JSON response
+  SVC-->>IC: Response
+  IC-->>LB: Response
+  LB-->>User: HTTP 200 + JSON
+</div>
+<figcaption>Full request path through Ingress: a single LB IP routes to the correct pod via ingress rules and ClusterIP services</figcaption>
+</figure>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="ingress-controllers">
+<h2>Ingress Controllers</h2>
+
+<article class="concept">
+<h3>What Is an Ingress Controller?</h3>
+<p><strong>Beginner definition:</strong> An Ingress Controller is a running process (implemented as Kubernetes pods) that watches the cluster for Ingress resources and translates their routing rules into actual network configuration — usually by configuring a reverse proxy like nginx or HAProxy running inside the pod.</p>
+
+<div class="callout">
+<strong>Key distinction:</strong>
+<ul>
+  <li><strong>Ingress resource</strong> = a YAML declaration you write, like a deployment.yaml. It describes <em>what</em> routing you want. It is inert by itself.</li>
+  <li><strong>Ingress Controller</strong> = the running process that reads those declarations and makes them real. It is like the deployment controller that makes deployments happen.</li>
+</ul>
+In the same way you create a <code>Deployment</code> but never a <code>DeploymentController</code>, you create an <code>Ingress</code> but never an <code>IngressController</code> resource — the controller is infrastructure you install separately.
+</div>
+
+<div class="callout analogy">
+<strong>Analogy — The conductor and the score:</strong> An Ingress resource is the musical score (written rules on paper). The Ingress Controller is the orchestra conductor who reads that score and directs the musicians (routing rules enforced in real-time). The score alone makes no sound. The conductor alone has nothing to conduct. You need both.
+</div>
+
+<h3>Why Isn't an Ingress Controller Built Into Kubernetes?</h3>
+<p>Kubernetes's core team deliberately left Ingress Controller out of the base system. The reasons:</p>
+<ol>
+  <li><strong>Multiple valid implementations:</strong> nginx, HAProxy, Traefik, Envoy, AWS ALB, GCE LB — all are capable reverse proxies with different feature sets and performance characteristics. Kubernetes should not pick a winner.</li>
+  <li><strong>Commercial opportunity:</strong> Companies like Traefik, Kong, and NGINX Inc. built businesses around their enterprise Ingress Controllers with advanced features (rate limiting, authentication plugins, circuit breaking, advanced observability).</li>
+  <li><strong>Separation of concerns:</strong> App developers write Ingress routing rules (what). Infrastructure teams decide which Controller to run (how). You can switch from nginx to Traefik by changing one line (<code>ingressClassName</code>) without rewriting any Ingress YAML.</li>
+</ol>
+
+<h3>Popular Ingress Controllers</h3>
+<table>
+  <thead>
+    <tr><th>Controller</th><th>Tech Under the Hood</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://kubernetes.github.io/ingress-nginx/">ingress-nginx</a></td>
+      <td>nginx reverse proxy</td>
+      <td>Most popular; open source; maintained by Kubernetes SIG; default choice for most teams</td>
+    </tr>
+    <tr>
+      <td><a href="https://traefik.io/">Traefik</a></td>
+      <td>Go-based reverse proxy</td>
+      <td>Commercial (Traefik Labs); auto-discovery; enterprise features; richer dashboard</td>
+    </tr>
+    <tr>
+      <td><a href="https://haproxy.org/">HAProxy Ingress</a></td>
+      <td>HAProxy</td>
+      <td>High performance; battle-tested in finance/banking; very high RPS</td>
+    </tr>
+    <tr>
+      <td>AWS Load Balancer Controller</td>
+      <td>AWS ALB / NLB</td>
+      <td>AWS-native; maps Ingress to ALB natively; best on EKS</td>
+    </tr>
+    <tr>
+      <td>GCE Ingress</td>
+      <td>Google Cloud HTTP LB</td>
+      <td>GKE-native; maps to GCP's managed HTTPS load balancer</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Installing ingress-nginx via Helm</h3>
+<p><strong>Helm</strong> is the package manager for Kubernetes — it bundles all the YAML manifests for a complex deployment (like an Ingress Controller) into a single installable "chart". Installing the ingress-nginx controller manually would require applying a very long YAML file (~3000 lines). Helm reduces it to three commands:</p>
+<pre><code># Step 1: Add the ingress-nginx Helm repository
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+
+# Step 2: Update your local Helm chart cache
+helm repo update
+
+# Step 3: Install ingress-nginx into its own namespace
+helm install ingress-nginx ingress-nginx/ingress-nginx \
+  --namespace ingress-nginx \
+  --create-namespace
+# --namespace ingress-nginx   = start the controller pods in this namespace (not default)
+# --create-namespace          = create that namespace if it doesn't exist yet</code></pre>
+
+<details>
+<summary>Walkthrough — What Helm installs</summary>
+<ol>
+  <li>Helm applies dozens of YAML resources: a Deployment for the controller pod, a Service of type LoadBalancer (the Ingress-managed LB), RBAC ClusterRole, ClusterRoleBinding, ValidatingWebhookConfiguration, and more.</li>
+  <li>After installation: <code>kubectl get pods -n ingress-nginx</code> shows a pod running nginx. <code>kubectl get svc -n ingress-nginx</code> shows a LoadBalancer service — this is the single external LB IP that all Ingress traffic flows through.</li>
+  <li>The instructor saw the new LB automatically appear in the Vultr (Walter) cloud dashboard — no GUI clicks needed.</li>
+  <li>This controller pod is now watching the Kubernetes API for any <code>Ingress</code> resources you create. When you apply an Ingress YAML, this pod updates its nginx.conf and starts routing.</li>
+</ol>
+</details>
+
+<pre><code># Verify installation
+kubectl get pods -n ingress-nginx
+# NAME                                       READY   STATUS    RESTARTS
+# ingress-nginx-controller-6b49dd9bb-kt2xz   1/1     Running   0
+
+kubectl get svc -n ingress-nginx
+# NAME                     TYPE           CLUSTER-IP    EXTERNAL-IP
+# ingress-nginx-controller LoadBalancer   10.96.10.5    65.20.70.126
+
+# The EXTERNAL-IP (65.20.70.126) is what you point your domain to.
+# That single IP serves ALL your Ingress rules.</code></pre>
+
+<h3>The Ingress Controller as a Controller Loop</h3>
+<p>The instructor used the Kubernetes Controller pattern to explain Ingress Controllers. Every Kubernetes controller is an infinite loop that checks: "is actual state == desired state? If not, reconcile."</p>
+<ul>
+  <li><strong>Deployment Controller:</strong> desired=3 replicas, actual=2 → start a new pod</li>
+  <li><strong>Ingress Controller:</strong> desired=route <code>/nginx</code> to nginx-service, actual=nginx config file doesn't have that rule → update nginx.conf and reload nginx</li>
+</ul>
+
+<p>This is why Ingress Controllers run as pods (not as a separate server outside Kubernetes): they need to watch the Kubernetes API for changes to Ingress resources and update their routing tables dynamically.</p>
+
+<pre class="art">
+KUBERNETES CLUSTER
+┌──────────────────────────────────────────────────────────────────┐
+│                                                                  │
+│  CONTROL PLANE (master node)                                     │
+│  ┌────────────────────────────────────────────────────────────┐  │
+│  │ API Server  │  Scheduler  │  etcd  │  Controller Manager   │  │
+│  │             │             │        │  - DeploymentCtrl     │  │
+│  │             │             │        │  - ReplicaSetCtrl     │  │
+│  └────────────────────────────────────────────────────────────┘  │
+│                                                                  │
+│  WORKER NODES (where your pods run)                              │
+│  ┌──────────────────────┐  ┌──────────────────────────────────┐  │
+│  │ namespace: ingress-  │  │ namespace: default               │  │
+│  │ nginx                │  │                                  │  │
+│  │ [ingress-ctrl pod]   │  │ [frontend-pod-1] [frontend-pod-2]│  │
+│  │  ↑ watches API for   │  │ [backend-pod-1]  [backend-pod-2] │  │
+│  │    Ingress objects   │  │                                  │  │
+│  │  ↓ updates nginx.conf│  │                                  │  │
+│  └──────────────────────┘  └──────────────────────────────────┘  │
+│                                                                  │
+│  EXTERNAL (outside cluster)                                      │
+│  [Cloud Load Balancer 65.20.70.126] ← Ingress Controller created │
+└──────────────────────────────────────────────────────────────────┘
+</pre>
+
+<h3>Installing Traefik (Alternative Controller)</h3>
+<pre><code># Install Traefik via Helm
+helm repo add traefik https://helm.traefik.io/traefik
+helm repo update
+helm install traefik traefik/traefik --namespace traefik --create-namespace
+
+# Ingress resource using Traefik:
+# spec:
+#   ingressClassName: traefik   &lt;-- change this one line
+#   rules: ... (same as nginx)
+
+# NOTE: Traefik does NOT need the rewrite-target annotation.
+# If you use path-based routing with Traefik you may need different
+# middleware annotations for path stripping — check Traefik docs.</code></pre>
+
+<div class="callout warn">
+<strong>Common Traefik gotcha (mentioned in lecture):</strong> The nginx Ingress controller needs the <code>nginx.ingress.kubernetes.io/rewrite-target: /</code> annotation to strip path prefixes. Traefik uses a different annotation system (middleware). If you switch to Traefik without adjusting, path-based routing will send requests to <code>/nginx/</code> instead of <code>/</code> — resulting in a 404. The assignment from the instructor was to figure out the correct Traefik middleware to achieve the same rewrite behaviour.
+</div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="configmaps-secrets-intro">
+<h2>ConfigMaps &amp; Secrets — Introduction</h2>
+
+<p><em>Part 4 will cover ConfigMaps and Secrets in full depth. This section provides the essential intro from the lecture — enough to understand the concept and the motivation. Full YAML walkthroughs and volume mount patterns will be in Part 4.</em></p>
+
+<article class="concept">
+<h3>The Core Principle: Never Bake Config Into an Image</h3>
+<p><strong>The rule of thumb the instructor gave:</strong> If you are ever pushing a Docker image to Docker Hub, <em>do not bake in your secrets or configuration parameters</em>. The image should be config-free. Configuration should be injected at runtime by whoever runs the container.</p>
+
+<div class="callout analogy">
+<strong>Analogy — The .env file:</strong> Every developer who pulls a codebase creates a <code>.env</code> file and fills in their own database URL, API keys, etc. The application code reads from environment variables. The <code>.env</code> file is never committed to Git. The Docker image is like the committed code — no secrets. The <code>.env</code> equivalent in Kubernetes is a ConfigMap (for non-sensitive config) or a Secret (for sensitive values).
+</div>
+
+<h3>ConfigMaps vs Secrets</h3>
+<table>
+  <thead>
+    <tr><th>Aspect</th><th>ConfigMap</th><th>Secret</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Purpose</td>
+      <td>Non-sensitive configuration variables</td>
+      <td>Sensitive data: passwords, API keys, DB credentials</td>
+    </tr>
+    <tr>
+      <td>Storage format</td>
+      <td>Plain text in etcd</td>
+      <td>Base64-encoded in etcd (can also be encrypted at rest)</td>
+    </tr>
+    <tr>
+      <td>Examples</td>
+      <td>Poll interval: 15s, cache size: 100MB, payment gateway URL</td>
+      <td>DB password, JWT secret, Redis password, TLS private key</td>
+    </tr>
+    <tr>
+      <td>Encoding</td>
+      <td>None required</td>
+      <td>Values must be base64-encoded in YAML</td>
+    </tr>
+    <tr>
+      <td>External vault integration</td>
+      <td>Not needed</td>
+      <td>Can hook into AWS Secrets Manager, HashiCorp Vault, GCP Secret Manager</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+<strong>Important:</strong> Base64 encoding is NOT encryption. It is trivially reversible: <code>echo "SGVsbG8gd29ybGQ=" | base64 --decode</code> → <code>Hello world</code>. Secrets in Kubernetes are only "secrets" in that they are stored separately from ConfigMaps and can be access-controlled via RBAC. For true security, use encrypted etcd and/or external secret stores (AWS Secrets Manager, Vault).
+</div>
+
+<h3>ConfigMap YAML</h3>
+<pre><code># configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecom-backend-config    # reference this name from Deployments
+  namespace: default
+data:
+  DATABASE_URL: "postgres://db.internal:5432/ecom"
+  CACHE_SIZE: "100"
+  PAYMENT_GATEWAY_URL: "https://payments.stripe.com/v1"
+  POLL_INTERVAL: "15"</code></pre>
+
+<h3>Secret YAML</h3>
+<pre><code># secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ecom-backend-secret
+  namespace: default
+type: Opaque
+data:
+  # Values MUST be base64-encoded:
+  # echo -n "mypassword" | base64  →  bXlwYXNzd29yZA==
+  DB_PASSWORD: "bXlwYXNzd29yZA=="
+  JWT_SECRET: "c3VwZXJzZWNyZXRrZXkxMjM="
+  REDIS_PASSWORD: "cmVkaXNwYXNz"</code></pre>
+
+<h3>Using ConfigMap Values as Environment Variables in a Deployment</h3>
+<pre><code># deployment-with-config.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecom-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ecom-backend
+  template:
+    metadata:
+      labels:
+        app: ecom-backend
+    spec:
+      containers:
+        - name: backend
+          image: 100xdevs/env-backend:latest
+          ports:
+            - containerPort: 3000
+          env:
+            # Option A: Reference individual ConfigMap keys
+            - name: DATABASE_URL          # env var name inside the container
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config  # name of the ConfigMap
+                  key: DATABASE_URL           # key in the ConfigMap
+            - name: CACHE_SIZE
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: CACHE_SIZE
+            # Option B: Reference a Secret key
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ecom-backend-secret
+                  key: DB_PASSWORD</code></pre>
+
+<details>
+<summary>Walkthrough — ConfigMap + Secret in Deployment</summary>
+<ol>
+  <li>The <code>env</code> section in a container spec lets you define environment variables from multiple sources: literal values, ConfigMap keys, Secret keys, or entire ConfigMap/Secret objects (<code>envFrom</code>).</li>
+  <li><code>configMapKeyRef</code> — pulls one specific key from the named ConfigMap and sets it as an env var with the given <code>name</code>.</li>
+  <li><code>secretKeyRef</code> — same, but from a Secret. Kubernetes automatically base64-decodes the value before injecting it — your application receives the plain text password, not the base64 string.</li>
+  <li>The instructor demonstrated this with his <code>100xdevs/env-backend</code> image: running <code>docker run -e DATABASE_URL=test</code> showed the value injected. Using Kubernetes ConfigMaps achieves the same injection but centrally managed.</li>
+  <li>The ConfigMap must exist before applying the Deployment. Apply order: <code>kubectl apply -f configmap.yaml</code>, then <code>kubectl apply -f deployment.yaml</code>.</li>
+</ol>
+</details>
+
+<h3>Volume Mount — Injecting Config as Files</h3>
+<p>Beyond environment variables, you can mount ConfigMap entries as actual files inside a pod's filesystem. This is useful for config files (e.g. <code>nginx.conf</code>, <code>prometheus.yml</code>, <code>.env</code>) that your application reads from disk:</p>
+<pre><code># (partial deployment spec showing volumeMounts)
+spec:
+  containers:
+    - name: backend
+      image: 100xdevs/env-backend:latest
+      volumeMounts:
+        - name: config-volume       # refers to the volume defined below
+          mountPath: /app/config    # directory inside the container
+  volumes:
+    - name: config-volume
+      configMap:
+        name: ecom-backend-config   # all keys become files in /app/config/</code></pre>
+<p>With this setup, the container will have files like <code>/app/config/DATABASE_URL</code>, <code>/app/config/CACHE_SIZE</code>, etc. Each file's content is the corresponding ConfigMap value. Your application can read these with <code>fs.readFileSync</code> or equivalent.</p>
+
+<h3>kubectl Commands for ConfigMaps and Secrets</h3>
+<pre><code># Create / apply
+kubectl apply -f configmap.yaml
+kubectl apply -f secret.yaml
+
+# Inspect
+kubectl get configmaps                     # list all in default namespace
+kubectl describe configmap ecom-backend-config
+kubectl get secret ecom-backend-secret -o yaml   # base64-encoded values visible
+
+# Create a secret imperatively (base64 handled for you)
+kubectl create secret generic db-secret --from-literal=DB_PASSWORD=mypassword</code></pre>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="mental-models">
+<h2>Named Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1: The Stable Front Desk (Services)</h3>
+<p><strong>Model:</strong> A Service is a stable, named "front desk" that stands in front of a fluctuating pool of pods. Call the front desk's extension — you never need to know who's actually at their desk today.</p>
+<p><strong>Why it works:</strong> Pod IPs are ephemeral (change on restart); Service IP is eternal (assigned once, lives as long as the Service exists). The Service's label selector is the mechanism by which the "front desk" always knows which pods are currently available.</p>
+<p><strong>How to remember it:</strong> Every time you're confused about "why can't I just call the pod directly?", ask "what if the person at that desk goes home sick today?" The front desk always picks up — pods don't.</p>
+
+<h3>Mental Model 2: The Smart Mailroom (Ingress)</h3>
+<p><strong>Model:</strong> One building address (one LB IP). The mailroom reads the label on each package (hostname/path in the HTTP request) and routes it to the right department (service).</p>
+<p><strong>Why it works:</strong> It captures why Ingress is more efficient than one-LB-per-service: you need one address, not many. The routing intelligence lives in the mailroom rules (Ingress YAML), not in the building's front doors (LB).</p>
+<p><strong>What it simplifies:</strong> Explains both the cost savings (one LB) and the operational benefits (central rate limiting, TLS termination, auth — all in one place).</p>
+
+<h3>Mental Model 3: The Controller as an Infinite Reconciler</h3>
+<p><strong>Model:</strong> Every Kubernetes controller is an infinite loop asking: "Is what I see (actual state) equal to what I was told to have (desired state)? If not, fix it."</p>
+<p><strong>Why it works:</strong> This one model explains <em>all</em> Kubernetes controllers: the Deployment Controller, the ReplicaSet Controller, and the Ingress Controller. They all do the same thing conceptually — just for different resources.</p>
+<ul>
+  <li>Deployment Controller: desired=3 replicas, actual=2 → create one more pod</li>
+  <li>Ingress Controller: desired=nginx routes /api to backend, actual=nginx.conf doesn't have that rule → update config and reload</li>
+  <li>ReplicaSet Controller: a pod is unhealthy → kill it and start a fresh one</li>
+</ul>
+<p><strong>How to remember it:</strong> Kubernetes is a declarative system. You declare what you want. The controllers are the tireless workers that make it happen and keep it that way forever.</p>
+
+<h3>Mental Model 4: The Namespace as a Logical Floor</h3>
+<p><strong>Model:</strong> A cluster is one large building. Namespaces are floors. All floors share the same physical structure (nodes, networking, electricity), but each floor has its own rooms (pods), its own staff directory (service discovery), and its own access key (RBAC).</p>
+<p><strong>Why it works:</strong> Helps beginners understand that namespace isolation is <em>logical, not physical</em>. A pod in namespace <code>backend</code> and a pod in namespace <code>frontend</code> can run on the same node. Namespaces are a labelling and filtering mechanism, not a VM boundary.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<ol>
+  <li>
+    <article class="concept">
+    <h3>Mistake 1: Using NodePort in Production</h3>
+    <p><strong>Wrong:</strong> Deploying a production service with <code>type: NodePort</code> and advertising <code>65.20.69.202:30007</code> to users.</p>
+    <p><strong>Why it's wrong:</strong> Node IPs are the internal addresses of your Kubernetes worker machines. Exposing them means users know where your cluster nodes are — a security risk. If a node is replaced or its IP changes, all user bookmarks break. The port range 30000–32767 is also ugly and firewall-unfriendly.</p>
+    <p><strong>Fix:</strong> Use <code>type: LoadBalancer</code> for a single service that needs internet exposure. Use <code>type: ClusterIP</code> + Ingress for multiple services. Reserve NodePort only for quick local testing or bare-metal clusters where cloud LBs are unavailable.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3>Mistake 2: Creating an Ingress Resource Without Installing a Controller First</h3>
+    <p><strong>Wrong:</strong> Applying an Ingress YAML and wondering why traffic isn't routed — no errors, but nothing works.</p>
+    <p><strong>Why it's wrong:</strong> An Ingress resource is just a declaration. Without an Ingress Controller running in the cluster, the declaration is <em>inert</em>. No one is reading it and configuring a load balancer. The resource will be accepted by the API server (it's valid YAML) but nothing happens.</p>
+    <p><strong>Fix:</strong> Always install an Ingress Controller before creating Ingress resources. With nginx: <code>helm install ingress-nginx ingress-nginx/ingress-nginx --namespace ingress-nginx --create-namespace</code>. Verify with <code>kubectl get pods -n ingress-nginx</code>. Only then apply your Ingress YAML.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3>Mistake 3: Mismatched Label Selectors Between Service and Pods</h3>
+    <p><strong>Wrong:</strong> Deployment labels pods with <code>app: backend</code> but Service selector says <code>app: api</code>. The Service has no endpoints — requests return connection refused.</p>
+    <p><strong>Why it's wrong:</strong> Kubernetes Services use label selectors as their only mechanism to discover backing pods. If the labels don't match exactly (case-sensitive), the Service has zero endpoints and traffic has nowhere to go.</p>
+    <p><strong>How to diagnose:</strong> <code>kubectl describe svc my-service</code> — look at the <code>Endpoints</code> field. If it says <code>&lt;none&gt;</code>, your selector doesn't match any pods. <code>kubectl get pods --show-labels</code> to verify actual pod labels.</p>
+    <p><strong>Fix:</strong> Ensure the <code>selector</code> in your Service YAML exactly matches the <code>labels</code> in your Deployment's <code>template.metadata.labels</code>.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3>Mistake 4: Namespace Confusion — Resource Not Found</h3>
+    <p><strong>Wrong:</strong> You applied a Deployment to namespace <code>backend</code> but run <code>kubectl get pods</code> and see nothing. You assume the deployment failed.</p>
+    <p><strong>Why it's wrong:</strong> <code>kubectl get pods</code> without a namespace flag shows only the <code>default</code> namespace. Your pods are happily running in <code>backend</code> — you're just looking in the wrong place.</p>
+    <p><strong>Fix:</strong> Always specify the namespace: <code>kubectl get pods -n backend</code>. Or use <code>kubectl get pods --all-namespaces</code> to see everything. Better yet, set your kubectl context: <code>kubectl config set-context --current --namespace=backend</code>.</p>
+    <p><strong>Bonus trap:</strong> Services are also namespace-scoped. If your Ingress and Service are in different namespaces, the Ingress rule will fail with an "Unable to find backend" error. Keep the Ingress resource and its backing ClusterIP Services in the same namespace.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3>Mistake 5: Forgetting the rewrite-target Annotation with nginx Ingress + Path Routing</h3>
+    <p><strong>Wrong:</strong> Ingress rule routes <code>/apache</code> to the apache-service but the pod returns 404.</p>
+    <p><strong>Why it's wrong:</strong> Without <code>nginx.ingress.kubernetes.io/rewrite-target: /</code>, nginx forwards the request to the pod with the full path <code>/apache</code>. But the Apache pod's welcome page is served at <code>/</code>, not <code>/apache</code> — 404.</p>
+    <p><strong>Fix:</strong> Add the annotation to your Ingress metadata. With Traefik use different middleware annotations (path stripping). Always read the specific Ingress Controller's documentation for path rewriting.</p>
+    </article>
+  </li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<details open>
+<summary>Confusion 1: "Ingress" vs "Ingress Controller" — are they the same thing?</summary>
+<p><strong>No, they are completely different things.</strong></p>
+<p>An <strong>Ingress resource</strong> is a YAML configuration file you write. It describes routing rules: if the request has host X and path Y, send it to service Z. It is created with <code>kubectl apply -f ingress.yaml</code>, just like a Deployment or Service. It lives in the Kubernetes API server. By itself it does <em>nothing</em>.</p>
+<p>An <strong>Ingress Controller</strong> is a <em>running process</em> (implemented as pods) that watches the API server for Ingress resources and implements the rules by configuring a reverse proxy (nginx, HAProxy, Traefik). You install it separately before using Ingress.</p>
+<p><strong>Analogy:</strong> An Ingress resource is like a recipe card (written instructions). An Ingress Controller is like the chef who reads recipe cards and actually cooks. Without the chef, recipe cards are just paper.</p>
+</details>
+
+<details>
+<summary>Confusion 2: Does a namespace create physical separation? Are pods in different namespaces on different machines?</summary>
+<p><strong>No. Namespace separation is purely logical, not physical.</strong></p>
+<p>A pod in <code>namespace: backend</code> and a pod in <code>namespace: frontend</code> can, and often will, run on the <em>same</em> physical node. The Kubernetes scheduler decides pod placement based on available resources, not namespace boundaries. Namespaces affect what you see in <code>kubectl get pods</code>, access control (RBAC), and resource quotas — not where pods physically run.</p>
+<p>Think of it like filing cabinets in one room: backend documents in drawer A, frontend documents in drawer B — but both drawers are in the same office (the same nodes).</p>
+</details>
+
+<details>
+<summary>Confusion 3: If I have a LoadBalancer Service AND an Ingress, do I have two load balancers?</summary>
+<p>Potentially yes, which is wasteful. The whole point of Ingress is to consolidate to <em>one</em> load balancer. The correct pattern is:</p>
+<ul>
+  <li>Install Ingress Controller → this creates <em>one</em> LoadBalancer (the "ingress-managed LB").</li>
+  <li>All your application Services should be type <code>ClusterIP</code> — no individual cloud LBs.</li>
+  <li>The Ingress rules point at these ClusterIP services.</li>
+</ul>
+<p>If you accidentally leave a <code>type: LoadBalancer</code> service alongside Ingress, you'll have an extra cloud LB being charged to your account. Delete it and switch to ClusterIP.</p>
+</details>
+
+<details>
+<summary>Confusion 4: Why does my Ingress not work even though I applied the YAML successfully?</summary>
+<p>Most likely one of three reasons:</p>
+<ol>
+  <li><strong>No Ingress Controller installed:</strong> The Ingress resource was accepted by the API server (syntax is valid) but there's no controller to implement it. Install ingress-nginx first.</li>
+  <li><strong>Wrong <code>ingressClassName</code>:</strong> You installed the nginx controller but specified <code>ingressClassName: traefik</code> (or vice versa). The controller ignores Ingress resources that aren't addressed to it.</li>
+  <li><strong>DNS / host header mismatch:</strong> Your Ingress rule has <code>host: myapp.com</code> but you're hitting the LB IP directly (no Host header) or with a different hostname. The ingress rule won't match. Use <code>/etc/hosts</code> spoofing or verify your DNS record points to the LB IP.</li>
+</ol>
+<p>Debug with: <code>kubectl describe ingress main-ingress</code> — look for Events at the bottom. The controller logs itself there.</p>
+</details>
+
+<details>
+<summary>Confusion 5: Is base64-encoded data in a Secret actually secure?</summary>
+<p><strong>No. Base64 is encoding, not encryption.</strong></p>
+<p>Anyone who can read the Secret YAML can trivially decode the values. The purpose of Secrets vs ConfigMaps is:</p>
+<ul>
+  <li>Semantic distinction: operators know these values are sensitive and should be handled carefully.</li>
+  <li>RBAC: you can grant read access to ConfigMaps but not Secrets for certain users/service accounts.</li>
+  <li>Encryption at rest: etcd (Kubernetes' data store) can be configured to encrypt Secrets at rest — it does not encrypt ConfigMaps.</li>
+  <li>External vault integration: Secret providers can back Kubernetes Secrets with AWS Secrets Manager, HashiCorp Vault, etc.</li>
+</ul>
+<p>For production, always enable etcd encryption at rest and/or use an external secret store. Never consider base64 encoding as a security measure on its own.</p>
+</details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa">
+  <p class="q">Q1. What is a Kubernetes Service and why do pods need one?</p>
+  <p class="a">A pod's IP changes every time it restarts. A Service provides a stable virtual IP and DNS name that always routes to healthy matching pods (tracked by label selector). Without a Service, pod-to-pod communication breaks whenever any pod restarts.</p>
+</div>
+<div class="qa">
+  <p class="q">Q2. What are the three Service types? Give one use case for each.</p>
+  <p class="a"><strong>ClusterIP:</strong> internal communication only — frontend pods calling backend pods. <strong>NodePort:</strong> exposes app on every node's IP at a high port — useful for local testing. <strong>LoadBalancer:</strong> provisions a cloud LB with a public IP — used for production internet-facing services.</p>
+</div>
+<div class="qa">
+  <p class="q">Q3. What is a Kubernetes Namespace?</p>
+  <p class="a">A logical partition within a cluster. Resources (pods, services, configmaps) exist inside a namespace. It provides isolation of kubectl output, enables RBAC per namespace, and allows resource quotas. It is logical, not physical — pods in different namespaces can share the same node.</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa">
+  <p class="q">Q4. Explain the difference between an Ingress resource and an Ingress Controller.</p>
+  <p class="a">An Ingress resource is a YAML API object you create that declares routing rules (host X, path Y → service Z). An Ingress Controller is a running process (pods) that reads Ingress resources and implements the rules using a reverse proxy. The controller is separate infrastructure you install (e.g. via Helm). Without a controller, Ingress resources are inert declarations.</p>
+</div>
+<div class="qa">
+  <p class="q">Q5. Why would you choose Ingress over a LoadBalancer Service for each of your microservices?</p>
+  <p class="a">Each LoadBalancer Service creates one cloud load balancer (~$15–$50/month). With dozens of microservices, costs explode and you hit cloud provider quotas. Ingress uses <em>one</em> load balancer (the ingress-managed LB) and routes to all services using hostname/path rules — drastically cheaper. It also centralises TLS termination, rate limiting, and request authentication.</p>
+</div>
+<div class="qa">
+  <p class="q">Q6. How does a Service find which pods to send traffic to when pods restart with new IPs?</p>
+  <p class="a">Via label selectors. The Service spec contains a <code>selector</code> map (e.g. <code>app: backend</code>). Kubernetes' endpoint controller continuously watches for pods matching those labels and updates the Service's endpoint list. kube-proxy on each node then uses iptables/IPVS rules to forward traffic to current pod IPs. No manual updates needed.</p>
+</div>
+<div class="qa">
+  <p class="q">Q7. What is the difference between a ConfigMap and a Secret in Kubernetes?</p>
+  <p class="a">Both inject configuration into pods. ConfigMaps are for non-sensitive values (intervals, URLs, feature flags) stored in plain text in etcd. Secrets are for sensitive values (passwords, keys, tokens) stored base64-encoded in etcd (and optionally encrypted at rest). Secrets can also be access-controlled separately via RBAC and integrated with external vaults. Base64 encoding alone is not security — it is reversible.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa">
+  <p class="q">Q8. How does the nginx Ingress Controller implement path rewriting? Why is it necessary?</p>
+  <p class="a">The annotation <code>nginx.ingress.kubernetes.io/rewrite-target: /</code> instructs nginx to strip the matched path prefix before forwarding the request to the backend service. Without this, a request to <code>/nginx</code> is forwarded as <code>/nginx</code> to the pod — which typically has no handler at that path. Rewriting to <code>/</code> means the pod receives a request for its root endpoint. Different controllers (Traefik, HAProxy) implement path rewriting via their own annotation/middleware systems.</p>
+</div>
+<div class="qa">
+  <p class="q">Q9. A developer asks: "Can two pods in different namespaces communicate?" How do you answer?</p>
+  <p class="a">Yes. By default, pods in different namespaces can communicate using full DNS names: <code>service-name.namespace-name.svc.cluster.local</code>. Namespace isolation is logical (kubectl output, RBAC, quotas) but does not create network isolation. To enforce actual network isolation you need a NetworkPolicy — a separate Kubernetes resource that uses iptables rules to restrict pod-to-pod traffic.</p>
+</div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa">
+  <p class="q">SD1. Design the Kubernetes networking architecture for a startup with three services: a React frontend, a Node.js API, and a Redis cache. Minimize cost.</p>
+  <p class="a">
+    <ul>
+      <li>Frontend &amp; API: two Deployments, each with a ClusterIP Service.</li>
+      <li>Redis: one Deployment or StatefulSet with a ClusterIP Service (no external exposure).</li>
+      <li>Install one ingress-nginx controller (one cloud LB, ~$15/month total).</li>
+      <li>Ingress rules: <code>myapp.com/</code> → frontend-service; <code>myapp.com/api</code> → api-service.</li>
+      <li>API calls Redis via ClusterIP: <code>redis-service:6379</code>.</li>
+      <li>Cost: 1 LB instead of 2. Redis never exposed externally.</li>
+    </ul>
+  </p>
+</div>
+<div class="qa">
+  <p class="q">SD2. A company runs 200 microservices on Kubernetes. Each currently has its own LoadBalancer Service. They ask you to reduce cost. What do you propose?</p>
+  <p class="a">Migrate all services from <code>type: LoadBalancer</code> to <code>type: ClusterIP</code>. Install one Ingress Controller. Rewrite all external-facing services as Ingress rules (host-based or path-based routing). This reduces ~200 cloud LBs to 1 (or a handful for HA). For gradual migration: start with non-critical services, validate routing, then migrate critical ones. Configure TLS termination at the ingress layer — removing per-service cert management. Centralise rate limiting and auth policies as ingress annotations or middleware.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="qna">
+<h2>Live Lecture Q&amp;A</h2>
+<p class="muted">Real questions from students during the lecture, cleaned and grouped by theme. The instructor used live polls — the class reached 85–88% comprehension on Ingress by the end.</p>
+
+<h3>Theme: Services &amp; Networking</h3>
+<details>
+<summary>Q: If we use a LoadBalancer Service and kubectl port-forward for local debugging, do we even need Ingress?</summary>
+<p><strong>Instructor answer:</strong> Not necessarily. If you have a simple use case — one application, one service — a LoadBalancer Service is completely fine. Ingress becomes valuable when you have multiple services that you want to expose through a single domain, want centralised rate limiting, or want to avoid paying for many separate load balancers. For purely local debugging, <code>kubectl port-forward</code> is the easiest option.</p>
+</details>
+
+<details>
+<summary>Q: Does the Ingress load balancer run inside or outside the Kubernetes cluster?</summary>
+<p><strong>Instructor answer:</strong> Outside. The Ingress Controller itself runs as a pod <em>inside</em> the cluster (in the <code>ingress-nginx</code> namespace). But when the controller starts up, it asks the cloud provider to create an external load balancer (just like a <code>type: LoadBalancer</code> Service would). This external LB sits outside your cluster and forwards all inbound traffic to the ingress controller pod(s) running inside.</p>
+</details>
+
+<details>
+<summary>Q: Why didn't we create the apache and nginx deployments in separate namespaces?</summary>
+<p><strong>Instructor answer:</strong> For simplicity in the demo — two small applications don't really need namespace separation. You absolutely can put them in separate namespaces. It won't change how the application works. The Ingress rules still reference the ClusterIP service names, which must match whatever namespace the Ingress resource is in, or use the full DNS name. For larger organisations, namespace separation per team or per application is a best practice.</p>
+</details>
+
+<h3>Theme: Namespaces</h3>
+<details>
+<summary>Q: Can a single node have pods from multiple namespaces?</summary>
+<p><strong>Instructor answer:</strong> Yes. Namespaces are a Kubernetes logical concept, not a node-level concept. Ten pods in namespace <code>backend</code> and ten pods in namespace <code>frontend</code> can all run on Node 1. The scheduler assigns pods to nodes based on available resources (CPU, memory), not namespace. There is no physical boundary.</p>
+</details>
+
+<details>
+<summary>Q: When I did <code>kubectl get pods</code>, I saw nothing even though I just created a deployment. What happened?</summary>
+<p><strong>Instructor answer:</strong> You most likely added a <code>namespace: backend</code> field to your deployment YAML or you ran <code>kubectl apply</code> with the namespace flag. Your pods are running — just not in the <code>default</code> namespace. Run <code>kubectl get pods -n backend</code> or <code>kubectl get pods --all-namespaces</code> to see all pods across all namespaces. The instructor also showed the context trick: <code>kubectl config set-context --current --namespace=backend</code> makes backend your default.</p>
+</details>
+
+<h3>Theme: Ingress Controllers</h3>
+<details>
+<summary>Q: Can you explain the difference between Ingress and Ingress Controller again?</summary>
+<p><strong>Instructor answer:</strong> Ingress is an API resource you create — like a Deployment or Service. You write YAML and apply it. It describes rules: if this host, this path → go to this service. Ingress Controller is a running process (implemented as pods) that watches for these Ingress objects and implements them by configuring nginx, HAProxy, Traefik, or whatever reverse proxy it uses. You can't create an Ingress Controller via <code>kubectl apply</code> in the same way — you install it as separate infrastructure, usually via Helm. The analogy: you create a Deployment but you never "create" the Deployment Controller — it runs as part of Kubernetes. Similarly you create an Ingress but the Ingress Controller is infrastructure that was installed separately.</p>
+</details>
+
+<details>
+<summary>Q: Why does Traefik not need the rewrite-target annotation that nginx needs?</summary>
+<p><strong>Instructor answer:</strong> Different Ingress Controllers have different configuration mechanisms. The <code>nginx.ingress.kubernetes.io/rewrite-target: /</code> annotation is nginx-specific. Traefik uses a different system called "middleware" — you would create a Traefik-specific Middleware resource for path stripping. The Ingress YAML itself (rules, paths) is the same standard Kubernetes format, but the advanced behaviours are controller-specific via annotations or custom resources. This is the assignment: figure out the correct Traefik middleware annotation to achieve path stripping equivalent to nginx's rewrite-target.</p>
+</details>
+
+<h3>Theme: Secrets &amp; ConfigMaps</h3>
+<details>
+<summary>Q: If an environment variable is base64-encoded in a Secret, can someone still decode and get the original value?</summary>
+<p><strong>Instructor answer:</strong> Yes. Base64 is not encryption — it is just encoding. Anyone with access to the Secret YAML can decode it instantly: <code>echo "encoded-value" | base64 --decode</code>. The distinction is that Secrets are handled differently in Kubernetes: they can be access-controlled via RBAC (so not every developer can read them), they can be encrypted at rest in etcd, and they integrate with external vaults like AWS Secrets Manager or HashiCorp Vault. Config maps are stored in plain text — there's no even minimal protection. For production, always enable etcd encryption at rest for Secrets.</p>
+</details>
+
+<h3>Theme: Kubernetes General</h3>
+<details>
+<summary>Q: How do you delete a deployment?</summary>
+<p><strong>Instructor answer:</strong> <code>kubectl get deployments</code> to see the name, then <code>kubectl delete deployment &lt;name&gt;</code>. This cascades — deleting the Deployment also deletes its ReplicaSet and the pods it created. If the deployment is in a specific namespace, add <code>-n &lt;namespace&gt;</code>.</p>
+</details>
+
+<details>
+<summary>Q: Is it worth deploying a frontend application on Kubernetes?</summary>
+<p><strong>Instructor answer:</strong> Generally no. Kubernetes is designed for stateful, replicated backend services and microservices architectures. A frontend (static files or SPA) is much better served by a CDN (Cloudflare, Vercel, Netlify). Kubernetes adds operational complexity for no meaningful benefit to static assets. Only consider Kubernetes for your frontend if you have very specific requirements (e.g. server-side rendering at extreme scale) and already have a large Kubernetes setup. For most startups: frontend on CDN, backends on Kubernetes.</p>
+</details>
+
+<p class="muted"><strong>Instructor closing signals:</strong> Final comprehension poll reached 88% on Ingress. Instructor noted ConfigMaps/Secrets would be covered again in Part 4 with a full hands-on demo. Assignment: install Traefik as an ingress controller and fix the path-stripping issue (research the correct middleware annotation).</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="commands-tools">
+<h2>Commands &amp; Tools</h2>
+
+<h3>kubectl — Core Commands for This Part</h3>
+<table>
+  <thead>
+    <tr><th>Command</th><th>Purpose</th><th>Example</th><th>Common Errors</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>kubectl get svc</code></td>
+      <td>List Services</td>
+      <td><code>kubectl get svc -n default</code></td>
+      <td>No output = no services in that namespace</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get svc -n ingress-nginx</code></td>
+      <td>Show ingress controller's LoadBalancer IP</td>
+      <td>Look for EXTERNAL-IP column</td>
+      <td>EXTERNAL-IP stays &lt;pending&gt; = no cloud provider or LB quota hit</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get ingress</code></td>
+      <td>List Ingress resources</td>
+      <td><code>kubectl get ingress -n default</code></td>
+      <td>Empty = none created, or wrong namespace</td>
+    </tr>
+    <tr>
+      <td><code>kubectl describe ingress &lt;name&gt;</code></td>
+      <td>Debug Ingress — see rules, events, controller messages</td>
+      <td><code>kubectl describe ingress main-ingress</code></td>
+      <td>Check Events section for controller errors</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get namespaces</code></td>
+      <td>List all namespaces</td>
+      <td><code>kubectl get ns</code></td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><code>kubectl create namespace</code></td>
+      <td>Create a namespace</td>
+      <td><code>kubectl create namespace backend</code></td>
+      <td>Error if namespace already exists</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get pods -n &lt;ns&gt;</code></td>
+      <td>Pods in specific namespace</td>
+      <td><code>kubectl get pods -n ingress-nginx</code></td>
+      <td>No resources found = pods in different namespace</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get pods --all-namespaces</code></td>
+      <td>All pods, all namespaces</td>
+      <td><code>kubectl get pods -A</code></td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><code>kubectl config set-context --current --namespace=&lt;ns&gt;</code></td>
+      <td>Change default namespace for all kubectl commands</td>
+      <td><code>kubectl config set-context --current --namespace=backend</code></td>
+      <td>Only affects local kubeconfig; does not change cluster</td>
+    </tr>
+    <tr>
+      <td><code>kubectl apply -f &lt;file&gt;</code></td>
+      <td>Create or update resources from YAML</td>
+      <td><code>kubectl apply -f ingress-full.yaml</code></td>
+      <td>Error: no matches for kind "Ingress" = missing CRDs or wrong apiVersion</td>
+    </tr>
+    <tr>
+      <td><code>kubectl delete deployment &lt;name&gt;</code></td>
+      <td>Delete a deployment (cascades to ReplicaSet + pods)</td>
+      <td><code>kubectl delete deployment nginx-deployment</code></td>
+      <td>Add -n &lt;ns&gt; if not in default namespace</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get configmaps</code></td>
+      <td>List ConfigMaps</td>
+      <td><code>kubectl get cm -n default</code></td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><code>kubectl describe svc &lt;name&gt;</code></td>
+      <td>Debug service — check Endpoints field</td>
+      <td><code>kubectl describe svc backend-service</code></td>
+      <td>Endpoints: &lt;none&gt; = label selector mismatch</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Helm — Kubernetes Package Manager</h3>
+<table>
+  <thead>
+    <tr><th>Command</th><th>Purpose</th><th>Example</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>helm repo add &lt;name&gt; &lt;url&gt;</code></td>
+      <td>Register a Helm chart repository</td>
+      <td><code>helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx</code></td>
+    </tr>
+    <tr>
+      <td><code>helm repo update</code></td>
+      <td>Fetch latest chart versions from all registered repos</td>
+      <td><code>helm repo update</code></td>
+    </tr>
+    <tr>
+      <td><code>helm install &lt;release&gt; &lt;chart&gt;</code></td>
+      <td>Install a Helm chart to the cluster</td>
+      <td><code>helm install ingress-nginx ingress-nginx/ingress-nginx --namespace ingress-nginx --create-namespace</code></td>
+    </tr>
+    <tr>
+      <td><code>helm list -n &lt;ns&gt;</code></td>
+      <td>List installed Helm releases in a namespace</td>
+      <td><code>helm list -n ingress-nginx</code></td>
+    </tr>
+    <tr>
+      <td><code>helm uninstall &lt;release&gt; -n &lt;ns&gt;</code></td>
+      <td>Uninstall a Helm release (deletes all resources it created)</td>
+      <td><code>helm uninstall ingress-nginx -n ingress-nginx</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Debugging Network Issues — Step-by-Step</h3>
+<pre><code># 1. Is the Ingress Controller running?
+kubectl get pods -n ingress-nginx
+# Expect: STATUS=Running
+
+# 2. Does the Ingress Controller have a public IP?
+kubectl get svc -n ingress-nginx
+# Expect: EXTERNAL-IP = &lt;real-ip&gt;, not &lt;pending&gt;
+
+# 3. Is your Ingress resource created?
+kubectl get ingress
+kubectl describe ingress main-ingress   # check Events for errors
+
+# 4. Does the Service have endpoints? (label selector check)
+kubectl describe svc backend-service
+# Look for: Endpoints: 10.244.1.3:3000,10.244.2.8:3000  (not empty!)
+
+# 5. Can you reach pods directly (bypass service)?
+kubectl exec -it &lt;frontend-pod&gt; -- curl http://backend-service
+
+# 6. DNS resolution inside cluster
+kubectl exec -it &lt;any-pod&gt; -- nslookup backend-service
+kubectl exec -it &lt;any-pod&gt; -- nslookup backend-service.default.svc.cluster.local</code></pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="action-items">
+<h2>Action Items</h2>
+
+<h3>Lab 1 — Expose a Deployment via Each Service Type</h3>
+<ol class="flow">
+  <li>Create a minikube or cloud cluster. Apply a 3-replica nginx Deployment.</li>
+  <li>Create a <code>ClusterIP</code> service. Verify you can reach it from another pod using <code>kubectl exec</code> and <code>curl</code>. Confirm you <em>cannot</em> reach it from your laptop.</li>
+  <li>Delete the ClusterIP service. Create a <code>NodePort</code> service. Visit <code>&lt;node-ip&gt;:&lt;nodePort&gt;</code> in your browser. Note the ugly port number.</li>
+  <li>Switch to <code>LoadBalancer</code> type (requires a cloud cluster). Watch the EXTERNAL-IP appear in <code>kubectl get svc</code>. Visit the IP in your browser.</li>
+  <li>Record the experience: which was easiest? Which felt production-ready?</li>
+</ol>
+
+<h3>Lab 2 — Full Ingress Setup (nginx controller)</h3>
+<ol class="flow">
+  <li>Install Helm. Add the ingress-nginx repo and install the controller into <code>ingress-nginx</code> namespace.</li>
+  <li>Verify the controller pod is Running and the LB has an EXTERNAL-IP.</li>
+  <li>Apply the <code>ingress-full.yaml</code> from this KB (two Deployments, two ClusterIP Services, one Ingress).</li>
+  <li>Get the LB IP. Add an entry to <code>/etc/hosts</code>: <code>&lt;LB-IP&gt; your-domain.com</code>.</li>
+  <li>Visit <code>http://your-domain.com/nginx</code> and <code>http://your-domain.com/apache</code>. Both should serve their respective welcome pages.</li>
+  <li>Remove the <code>rewrite-target</code> annotation, re-apply, and observe the 404. Understand why.</li>
+</ol>
+
+<h3>Lab 3 — Namespaces</h3>
+<ol class="flow">
+  <li>Create <code>namespace: backend</code> and <code>namespace: frontend</code>.</li>
+  <li>Deploy the nginx-backend deployment into <code>backend</code> namespace; deploy apache into <code>frontend</code> namespace.</li>
+  <li>Set your kubectl context to <code>backend</code>. Observe <code>kubectl get pods</code> only shows backend pods.</li>
+  <li>From inside a backend pod, try to curl the apache ClusterIP service. Note: you need the full DNS name <code>apache-service.frontend.svc.cluster.local</code> to cross namespaces.</li>
+</ol>
+
+<h3>Lab 4 — ConfigMaps (Intro)</h3>
+<ol class="flow">
+  <li>Create a ConfigMap with three keys: <code>DATABASE_URL</code>, <code>CACHE_SIZE</code>, <code>POLL_INTERVAL</code>.</li>
+  <li>Deploy the <code>100xdevs/env-backend</code> image (or any Node.js image that reads process.env) and inject the ConfigMap values as environment variables.</li>
+  <li>Curl the deployment to see the env vars reflected in the response.</li>
+  <li>Update the ConfigMap value and re-deploy. Observe the change propagated.</li>
+</ol>
+
+<h3>Advanced Challenge — Traefik Migration</h3>
+<p>The instructor assigned this at the end of the lecture:</p>
+<ol>
+  <li>Install Traefik as a second Ingress Controller (in a <code>traefik</code> namespace).</li>
+  <li>Change your Ingress resource's <code>ingressClassName</code> from <code>nginx</code> to <code>traefik</code>.</li>
+  <li>Remove the <code>nginx.ingress.kubernetes.io/rewrite-target</code> annotation.</li>
+  <li>Observe: path routing now returns 404 because paths are not stripped.</li>
+  <li>Research and implement the correct Traefik middleware to strip path prefixes. Hint: look at <code>traefik.ingress.kubernetes.io/router.middlewares</code> and the Traefik <code>StripPrefix</code> middleware.</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="revision">
+<h2>Revision Notes</h2>
+
+<h3>Key Concepts (one-line each)</h3>
+<ul>
+  <li><strong>Service</strong> — stable virtual IP + DNS name that load-balances across matching pods (tracked by labels).</li>
+  <li><strong>ClusterIP</strong> — internal-only Service; default type; used for pod-to-pod comms.</li>
+  <li><strong>NodePort</strong> — opens same port (30000–32767) on every node; exposes node IPs; testing only.</li>
+  <li><strong>LoadBalancer</strong> — cloud LB provisioned automatically; best for single internet-facing service; expensive at scale.</li>
+  <li><strong>Namespace</strong> — logical partition; scopes kubectl output, RBAC, quotas; not a physical boundary.</li>
+  <li><strong>Ingress resource</strong> — YAML declaration of routing rules (host/path → service); inert without a controller.</li>
+  <li><strong>Ingress Controller</strong> — running pods (nginx, Traefik…) that implement Ingress rules; installed separately.</li>
+  <li><strong>ConfigMap</strong> — Kubernetes object to store non-sensitive config; injected as env vars or volume-mounted files.</li>
+  <li><strong>Secret</strong> — like ConfigMap but for sensitive data; base64-encoded; can be encrypted at rest.</li>
+  <li><strong>Helm</strong> — Kubernetes package manager; installs complex charts (like nginx ingress controller) with 3 commands.</li>
+</ul>
+
+<h3>Key Commands</h3>
+<pre><code>kubectl get svc                            # list services (default namespace)
+kubectl get svc -n ingress-nginx           # ingress controller LB IP
+kubectl get ingress                        # list ingress resources
+kubectl describe ingress &lt;name&gt;            # debug ingress (Events section)
+kubectl get namespaces                     # list namespaces
+kubectl create namespace &lt;name&gt;            # create namespace
+kubectl get pods -n &lt;ns&gt;                   # pods in specific namespace
+kubectl get pods --all-namespaces          # all pods everywhere
+kubectl describe svc &lt;name&gt;               # check Endpoints (label selector debug)
+kubectl config set-context --current --namespace=&lt;ns&gt;  # change default namespace
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+helm install ingress-nginx ingress-nginx/ingress-nginx --namespace ingress-nginx --create-namespace</code></pre>
+
+<h3>Key Diagrams</h3>
+<ul>
+  <li><strong>Three service types diagram</strong> — see <a href="#service-types">Service Types section</a>: ClusterIP (internal), NodePort (every node port), LoadBalancer (cloud LB).</li>
+  <li><strong>Ingress traffic flow</strong> — Internet → Cloud LB → Ingress Controller Pod → Ingress Rules → ClusterIP Service → Pods.</li>
+  <li><strong>Request sequence diagram</strong> — see <a href="#ingress">Ingress section</a>: step-by-step from browser to pod.</li>
+  <li><strong>Namespace topology</strong> — one cluster, multiple logical floors; each with their own pods but sharing nodes.</li>
+</ul>
+
+<h3>Key Definitions</h3>
+<dl>
+  <dt>Label Selector</dt><dd>A key-value filter used by Services to find matching pods. If pod labels don't match, Service has no endpoints.</dd>
+  <dt>ingressClassName</dt><dd>Field in Ingress spec that specifies which Ingress Controller should handle this resource (e.g. <code>nginx</code>, <code>traefik</code>).</dd>
+  <dt>Helm Chart</dt><dd>A packaged collection of Kubernetes YAML templates that Helm renders and applies to install complex applications.</dd>
+  <dt>etcd</dt><dd>The key-value datastore in the Kubernetes control plane where all cluster state (including Secrets and ConfigMaps) is stored.</dd>
+  <dt>rewrite-target annotation</dt><dd>nginx Ingress-specific annotation that strips the path prefix before forwarding to the backend service.</dd>
+  <dt>Controller (Kubernetes pattern)</dt><dd>An infinite loop process that reconciles actual state with desired state. Examples: Deployment Controller, ReplicaSet Controller, Ingress Controller.</dd>
+</dl>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Part 1: Service Types</h4>
+    <table>
+      <tr><td><code>ClusterIP</code></td><td>Internal only. Pod-to-pod.</td></tr>
+      <tr><td><code>NodePort</code></td><td>Expose every node. Testing only.</td></tr>
+      <tr><td><code>LoadBalancer</code></td><td>Cloud LB. Single-service production.</td></tr>
+    </table>
+    <p>Use <strong>ClusterIP + Ingress</strong> for multi-service production.</p>
+  </div>
+  <div class="card">
+    <h4>Part 2: Namespaces</h4>
+    <pre style="font-size:.78rem">kubectl create namespace backend
+kubectl get pods -n backend
+kubectl get pods --all-namespaces
+# Set context:
+kubectl config set-context \
+  --current --namespace=backend</pre>
+    <p>Default namespace if not specified: <code>default</code>.<br/>kube-system: Kubernetes own pods. Never touch.</p>
+  </div>
+  <div class="card">
+    <h4>Part 3: Ingress Setup Checklist</h4>
+    <ol style="font-size:.88rem">
+      <li>Install Ingress Controller (Helm)</li>
+      <li>Get LB External IP from <code>kubectl get svc -n ingress-nginx</code></li>
+      <li>Point domain → LB IP (DNS or /etc/hosts)</li>
+      <li>Create ClusterIP services for your apps</li>
+      <li>Apply Ingress YAML with rules + rewrite annotation</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Part 4: ConfigMaps &amp; Secrets</h4>
+    <table>
+      <tr><th>ConfigMap</th><th>Secret</th></tr>
+      <tr><td>Non-sensitive</td><td>Sensitive data</td></tr>
+      <tr><td>Plain text</td><td>Base64-encoded</td></tr>
+      <tr><td>Any config</td><td>DB pass, keys</td></tr>
+    </table>
+    <p>Inject as env vars via <code>configMapKeyRef</code> / <code>secretKeyRef</code>. Or mount as volume files.</p>
+  </div>
+</div>
+
+<h3>Ingress YAML — Minimal Template</h3>
+<pre><code>apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: my-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: myapp.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api-service
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-service
+                port:
+                  number: 80</code></pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<section id="8020">
+<h2>80/20 — Highest-Leverage Knowledge</h2>
+<p>Ranked by impact: the 20% of concepts that give you 80% of practical Kubernetes networking capability.</p>
+
+<ol>
+  <li>
+    <article class="concept">
+    <h3><span class="rank">#1</span> ClusterIP + Ingress = the production pattern</h3>
+    <p>In virtually every production Kubernetes deployment, application services are <code>ClusterIP</code>, and internet traffic enters through a single Ingress Controller. Understanding this pattern means you understand how real production clusters are architected. Everything else is detail. This is also the most common interview question framing.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3><span class="rank">#2</span> Label selectors — the glue of Kubernetes</h3>
+    <p>Services, Deployments, and ReplicaSets all use label selectors to find their resources. Mismatched labels are the most common cause of "why does my service have no endpoints?" bugs. Get fluent with <code>kubectl get pods --show-labels</code> and <code>kubectl describe svc</code> to debug selector issues.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3><span class="rank">#3</span> Ingress resource vs Ingress Controller distinction</h3>
+    <p>This distinction trips up most Kubernetes beginners and is a standard interview question. Ingress = YAML declaration (you write it). Ingress Controller = running process (you install it separately). An Ingress without a controller does nothing.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3><span class="rank">#4</span> Namespace scoping — always specify -n</h3>
+    <p>The number one source of confusion in day-to-day Kubernetes work is looking in the wrong namespace. Develop the habit of always specifying <code>-n &lt;namespace&gt;</code> or setting your kubectl context. Understand that <code>kubectl get pods</code> with no flag only shows <code>default</code>.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3><span class="rank">#5</span> Never bake config into images</h3>
+    <p>The ConfigMap/Secret philosophy is the 12-factor app principle applied to Kubernetes. A Docker image should be environment-agnostic. Configuration (DB URLs, API keys, feature flags) is injected at deploy time via env vars or volume mounts. This makes images reusable across dev/staging/prod with zero code changes.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3><span class="rank">#6</span> Helm for installing infrastructure</h3>
+    <p>You will use Helm to install the nginx Ingress controller, cert-manager, Prometheus, Grafana, and many other Kubernetes add-ons. Knowing the three commands (repo add, repo update, install) covers 90% of Helm usage for infrastructure bootstrapping.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+    <h3><span class="rank">#7</span> The controller reconciliation loop mental model</h3>
+    <p>Every Kubernetes primitive that "keeps things running" (Deployment, ReplicaSet, Ingress, HPA, cert-manager) is a controller: an infinite loop that compares desired state to actual state and reconciles. This mental model makes every Kubernetes concept intuitive — you always ask "what is this controller watching and what does it do when state diverges?"</p>
+    </article>
+  </li>
+</ol>
+
+<h3>Engineering Insights</h3>
+<div class="callout story">
+<strong>Cost insight — LB per service vs Ingress:</strong> A startup with 10 microservices using LoadBalancer services might pay $300–$500/month just on load balancers. With Ingress, that collapses to $15–$50/month for one LB. At the Replit scale (thousands of user pods), having a LB per pod is simply impossible — Ingress is the only viable architecture.
+</div>
+
+<div class="callout warn">
+<strong>Security insight — NodePort in prod:</strong> Exposing node IPs publicly shrinks your attack surface window. An attacker who discovers your node IPs can attempt port scans, brute-force ssh on port 22, or exploit any vulnerability on the node's OS. Keep nodes in a private subnet and use a single LB or Ingress as the only entry point.
+</div>
+
+<div class="callout">
+<strong>DNS/TLS preview:</strong> Part 4 will add TLS termination to the Ingress (HTTPS). The pattern is: cert-manager (another Helm-installed controller) watches Ingress resources with TLS configuration, automatically requests a Let's Encrypt certificate for each hostname, and renews it before expiry. This is the final piece that makes Ingress suitable for production: HTTPS, automatic certificate renewal, one load balancer, many services.
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Kubernetes Part 3 Knowledge Base &mdash; Services, Namespaces &amp; Ingress &mdash; Part of the Kubernetes series.<br/>
+  <a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1</a> &middot; <a href="Kubernetes-Part-2-Knowledge-Base.html">Part 2</a> &middot; <strong>Part 3 (this page)</strong> &middot; Part 4 (coming soon)<br/>
+  Snippets are illustrative; test in your own cluster before production use.</p>
+</footer>
+</body>
+</html>

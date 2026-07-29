@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CSR vs SSR vs SSG — Rendering Strategies — Knowledge Base</title>
+<meta name="description" content="Framework-agnostic deep-dive into Client-Side Rendering, Server-Side Rendering, and Static Site Generation: first-paint timelines, SEO implications, hydration, cost/freshness trade-offs, and a decision guide." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Web Dev Knowledge Base &middot; Rendering Strategies &middot; Framework-Agnostic</div>
+  <h1>CSR vs SSR vs SSG &mdash; Rendering Strategies</h1>
+  <p class="sub">How and where your HTML is produced determines first-paint speed, SEO, server cost, and data freshness. A conceptual deep-dive into Client-Side Rendering, Server-Side Rendering, and Static Site Generation &mdash; with hydration, decision frameworks, and engineering trade-offs.</p>
+  <div class="badges">
+    <span class="badge">Topic: Rendering Strategies</span>
+    <span class="badge">Level: Beginner &rarr; Advanced</span>
+    <span class="badge">Framework-Agnostic</span>
+    <span class="badge">Next.js / Nuxt / Astro examples</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#why-rendering">Why Rendering Strategy Matters</a>
+  <a href="#csr">Client-Side Rendering (CSR)</a>
+  <a href="#ssr">Server-Side Rendering (SSR)</a>
+  <a href="#ssg">Static Site Generation (SSG)</a>
+  <a href="#hydration">Hydration</a>
+  <a href="#choosing">Choosing a Strategy</a>
+
+  <h2>Understanding</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+
+  <h2>Exam &amp; Practice</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+
+  <h2>Revision</h2>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Summary</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">Every web page you visit was produced by one of three rendering strategies — <strong>Client-Side Rendering (CSR)</strong>, <strong>Server-Side Rendering (SSR)</strong>, or <strong>Static Site Generation (SSG)</strong>. The choice determines when HTML is created, where it is created, how fast a user sees something, whether search-engine crawlers can index the content, and ultimately how much your server bill will be.</p>
+  <div class="callout analogy">
+    <strong>The three-sentence version:</strong> CSR ships an empty HTML shell and lets the browser assemble the page from JavaScript. SSR assembles the full HTML on the server for every individual request. SSG assembles the HTML once at build time and serves the same pre-built file to everyone via a CDN.
+  </div>
+  <p>This knowledge base is the <strong>framework-agnostic conceptual foundation</strong>. It explains each strategy from first principles, works through the trade-offs (SEO, first-paint speed, server cost, data freshness), and gives you a decision framework you can apply to any project, framework, or cloud platform. For the Next.js-specific implementation detail, see the cross-linked KB: <a href="NextJS-Rendering-CSR-SSR-SSG-Knowledge-Base.html">Next.js Rendering Deep-Dive</a>.</p>
+
+  <h3>What this KB covers</h3>
+  <ul>
+    <li>How a browser requests and displays a web page — the foundation for understanding all three strategies.</li>
+    <li>CSR: the React/SPA model — empty HTML, JS bundle, client render; SEO blind-spots; the waterfall problem.</li>
+    <li>SSR: per-request server rendering; fast first paint; fresh data; hydration; Vercel bill reality.</li>
+    <li>SSG: build-time HTML; CDN distribution; data staleness; Incremental Static Regeneration (ISR) as the escape hatch.</li>
+    <li>Hydration: what it is, why it costs, and what a hydration mismatch looks like.</li>
+    <li>A decision table (SEO need × data freshness × interactivity × cost) to pick the right strategy per page or route.</li>
+  </ul>
+
+  <div class="callout warn">
+    <strong>Note on code snippets:</strong> Code examples in this KB are illustrative and have <em>not</em> been runtime-verified in the build environment. Always test in your own project before relying on them in production.
+  </div>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After working through this KB you should be able to:</p>
+  <ol class="flow">
+    <li>Explain in plain English what CSR, SSR, and SSG each mean, and trace the browser's request sequence for each strategy.</li>
+    <li>Identify the first-paint timeline, SEO implications, server-cost model, and data-freshness guarantee of each strategy.</li>
+    <li>Define <em>hydration</em> and describe the performance cost it introduces and why a hydration mismatch is a bug.</li>
+    <li>Use the decision table to choose the correct rendering strategy for a given page or application type.</li>
+    <li>Explain why using CSR for a public marketing page is an SEO mistake, and why SSR-everything inflates server costs.</li>
+    <li>Describe ISR (Incremental Static Regeneration) as a middle ground between SSR and pure SSG, and give a concrete use-case.</li>
+    <li>Answer Beginner, Intermediate, Advanced, and System-Design interview questions on rendering strategies.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Required knowledge</h3>
+      <ul>
+        <li>Basic HTML/CSS/JavaScript — understand what a <code>&lt;script&gt;</code> tag does.</li>
+        <li>How a browser makes an HTTP request and receives a response.</li>
+        <li>What the DOM is and why JavaScript can manipulate it.</li>
+        <li>Familiarity with the concept of a frontend framework (React, Vue, etc.) at the 100-level.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Helpful (not required)</h3>
+      <ul>
+        <li>Basic Next.js experience (see <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 Intro KB</a>).</li>
+        <li>Awareness of what a CDN is.</li>
+        <li>Having built a React SPA with <code>create-react-app</code> or Vite.</li>
+        <li>Basic understanding of what a web server does vs. what a static file host does.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout">
+    <strong>Assumed mental model:</strong> You know that when you type a URL and press Enter, your browser sends an HTTP GET request to a server and receives an HTML document in response. Everything else here builds on that.
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p class="lead">The fundamental question of rendering strategy is: <strong>who runs the code that creates the HTML, and when do they run it?</strong></p>
+  <p>Before frameworks like React (roughly before 2012), web servers always produced the full HTML. A PHP or Ruby on Rails server would receive a request, query the database, stamp the data into HTML templates, and return complete HTML. The browser simply painted what it received. This is the original server-side rendering — simple, SEO-friendly, and fast first paint.</p>
+  <p>React (2013) changed the model: developers write components, and React produces HTML from them — but React runs <em>in the browser</em>. The server only needs to serve a thin HTML shell plus a JavaScript bundle. The entire rendering burden moves to the user's device. This became Client-Side Rendering, and it powers the majority of SPAs (Single-Page Applications).</p>
+  <p>The web then swung back: SSR frameworks (Next.js, Nuxt, SvelteKit) moved React's rendering back to the server so you get the SEO and first-paint benefits of pre-rendered HTML while still writing component-based code. But server-side rendering every request is expensive — the server has to do work for every single visitor.</p>
+  <p>SSG takes a third path: render <em>once</em> at build time, store the HTML files, and serve them from a CDN. Zero server compute per request. Ideal when the content is the same for all users.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Developer writes<br/>Components / Templates"]
+  B["CSR<br/>(Browser renders,<br/>at request time)"]
+  C["SSR<br/>(Server renders,<br/>at request time)"]
+  D["SSG<br/>(Build tool renders,<br/>at build time)"]
+  A --> B
+  A --> C
+  A --> D
+  B --> E["Empty HTML + JS Bundle<br/>sent to browser"]
+  C --> F["Full HTML sent<br/>to browser (per request)"]
+  D --> G["Pre-built HTML on CDN<br/>(same file for everyone)"]
+    </div>
+    <figcaption>Figure 1 — The three rendering paths. CSR and SSR both produce HTML at request time but in different places; SSG produces HTML once at build time and serves it statically.</figcaption>
+  </figure>
+
+  <h3>The four levers</h3>
+  <p>Every rendering strategy makes a trade-off across four dimensions:</p>
+  <table>
+    <thead><tr><th>Lever</th><th>CSR</th><th>SSR</th><th>SSG</th></tr></thead>
+    <tbody>
+      <tr><td><strong>First-paint speed (TTFB + FCP)</strong></td><td>Slow — browser must download + run JS first</td><td>Fast — full HTML arrives on first response</td><td>Fastest — CDN edge serves pre-built HTML instantly</td></tr>
+      <tr><td><strong>SEO friendliness</strong></td><td>Poor — crawlers see empty HTML</td><td>Excellent — crawlers see full content</td><td>Excellent — full content, served fast</td></tr>
+      <tr><td><strong>Server/hosting cost</strong></td><td>Very cheap — static file serving only</td><td>Expensive — compute on every request</td><td>Very cheap — CDN bandwidth only</td></tr>
+      <tr><td><strong>Data freshness</strong></td><td>Always fresh (client fetches at runtime)</td><td>Always fresh (rendered per request)</td><td>Stale until rebuild (ISR mitigates)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>The concepts in this KB build on each other in this order. Understanding each node makes the next one click.</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["HTTP Request/Response basics"]
+  B["How a browser parses HTML &amp; runs JS"]
+  C["What the DOM is"]
+  D["Client-Side Rendering (CSR)"]
+  E["Server-Side Rendering (SSR)"]
+  F["Static Site Generation (SSG)"]
+  G["Hydration"]
+  H["ISR — Incremental Static Regeneration"]
+  I["Choosing a strategy per route"]
+  A --> B --> C
+  C --> D
+  C --> E
+  D --> G
+  E --> G
+  E --> F
+  F --> H
+  D --> I
+  E --> I
+  F --> I
+  G --> I
+    </div>
+    <figcaption>Figure 2 — Concept dependency graph. Arrow = "you should understand X before Y". All paths converge on the strategy-selection decision.</figcaption>
+  </figure>
+  <p>If you already know HTTP basics and the DOM, you can jump directly to the <a href="#why-rendering">Why Rendering Strategy Matters</a> section. If hydration is new, read CSR and SSR first — hydration only makes sense after you understand both.</p>
+</section>
+
+<section id="why-rendering">
+  <h2>Why Rendering Strategy Matters</h2>
+  <p class="lead">The rendering strategy is not an implementation detail — it is one of the most impactful architectural decisions you make for a web application. It affects what users see in the first 100 milliseconds, whether your pages appear in Google search results, and how much you pay to run the site at scale.</p>
+
+  <h3>What "rendering" means</h3>
+  <p>In web development, <strong>rendering</strong> means the process of converting your code (React components, Vue templates, server-side template strings, etc.) into HTML that the browser can paint on screen. Rendering always produces the same thing — an HTML document — but it can happen in three places at three different times:</p>
+  <ul>
+    <li><strong>In the browser (CSR)</strong> — at the time the user visits the page.</li>
+    <li><strong>On the server (SSR)</strong> — at the time the user's request arrives, before the HTML travels over the network.</li>
+    <li><strong>During the build process (SSG)</strong> — before any user has even visited, when you run <code>npm run build</code>.</li>
+  </ul>
+
+  <h3>Why the choice matters for users</h3>
+  <div class="callout story">
+    <strong>Imagine two users on a slow 3G connection:</strong> User A visits a CSR React app. Their browser receives 2 KB of HTML (empty), then downloads a 300 KB JavaScript bundle, then finally runs the JS and paints the page — 4 seconds of white screen. User B visits the same app rebuilt with SSG. Their CDN edge node (geographically close to them) returns the full 8 KB HTML file in 180 ms. They see content immediately. Same data, same design, radically different experience.
+  </div>
+
+  <h3>Why the choice matters for SEO</h3>
+  <p>Search engine crawlers (Googlebot, Bingbot, etc.) work by fetching the HTML of a URL and reading the text content to understand what the page is about. A crawler does not reliably execute JavaScript. For a CSR page, the crawler fetches the HTML and sees:</p>
+  <pre><code>&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+  &lt;head&gt;&lt;title&gt;My App&lt;/title&gt;&lt;/head&gt;
+  &lt;body&gt;
+    &lt;div id="root"&gt;&lt;/div&gt;         &lt;!-- EMPTY — crawler sees nothing --&gt;
+    &lt;script src="/assets/main.js"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+  <p>The crawler has no idea what this page contains. It cannot index the content. The page will not rank in search results. For a public-facing site, this is a serious business problem.</p>
+  <div class="callout analogy">
+    <strong>Analogy — the blind guest:</strong> A search engine crawler is like a blind guest who reads the HTML text aloud. CSR is like handing that guest a sealed envelope with a note that says "open this on your device after connecting to Wi-Fi" — the guest learns nothing. SSR and SSG hand the guest a fully-printed transcript the moment they arrive.
+  </div>
+
+  <h3>Why the choice matters for cost</h3>
+  <p>SSR means a server is doing compute work — converting components to HTML — for every single page view. At 1 request/second that is negligible. At 10,000 requests/second, that is significant CPU/memory load and a matching cloud compute bill. SSG and CSR both serve static files, which are essentially free (pennies per GB of bandwidth). Understanding this trade-off is why senior engineers push back on "let's just SSR everything."</p>
+
+  <h3>The three strategies at a glance — ASCII timeline</h3>
+  <pre class="art">
+  CSR Timeline
+  ─────────────────────────────────────────────────────────────────────
+  t=0   Browser → Server: GET /index.html
+  t=50ms Server → Browser: [EMPTY HTML shell + &lt;script src=bundle.js&gt;]
+  t=51ms Browser parses HTML... sees &lt;div id="root"&gt;&lt;/div&gt;
+         USER SEES: ████ BLANK WHITE PAGE ████
+  t=100ms Browser → Server: GET /assets/bundle.js  (300 KB!)
+  t=800ms JS downloaded, parsed, executed
+  t=900ms React renders into #root, DOM updated
+         USER SEES: Actual page content
+  Total: ~900ms - 3000ms depending on bundle size + device speed
+
+  SSR Timeline
+  ─────────────────────────────────────────────────────────────────────
+  t=0   Browser → Server: GET /page
+  t=50ms Server begins rendering: fetches DB/API, runs component tree
+  t=120ms Server sends FULL HTML (with real content) back
+         USER SEES: Full page content (no blank flash!)
+  t=200ms Browser also loads JS bundle for interactivity
+  t=350ms Hydration complete — page is now interactive
+  Total: ~120-400ms for first content paint
+
+  SSG Timeline
+  ─────────────────────────────────────────────────────────────────────
+  (BUILD TIME, before any user visits)
+  npm run build → server renders page once → writes page.html to disk
+  page.html uploaded to CDN edge nodes globally
+
+  t=0   Browser → CDN edge (nearby): GET /page
+  t=30ms CDN responds with pre-built page.html
+         USER SEES: Full page content (fastest possible!)
+  t=200ms JS bundle loads, hydration runs
+  Total: ~30-200ms — the absolute fastest possible first paint
+  </pre>
+</section>
+
+<section id="csr">
+  <h2>Client-Side Rendering (CSR)</h2>
+
+  <article class="concept">
+    <h3>Beginner definition</h3>
+    <p>Client-Side Rendering is the approach where your web server sends a nearly-empty HTML file to the browser, along with a JavaScript bundle. The JavaScript runs inside the browser (the "client") and constructs the actual HTML that users see. The browser does the rendering work, not the server.</p>
+    <p>This is how plain React (created with <code>create-react-app</code> or <code>vite</code>) works by default. When you write React components, you are not writing HTML — you are writing JavaScript that <em>produces</em> HTML. That production happens in the browser.</p>
+  </article>
+
+  <h3>Why CSR exists — the history</h3>
+  <p>Before frameworks like React (pre-2013), developers wrote HTML directly. A page was a long <code>.html</code> file. Server-side languages (PHP, Ruby, Python) stamped data into HTML templates and served the result. Interactivity required reloading the whole page. Libraries like jQuery made it easier to tweak the DOM without a reload, but the core model was server-generated HTML.</p>
+  <p>React changed the programming model: <em>describe your UI as a tree of components, and let the framework figure out the DOM</em>. React runs this component-to-DOM reconciliation entirely in JavaScript, entirely in the browser. The result is CSR — and it enabled the "Single-Page Application" pattern where navigating between pages feels instant because you never do a full HTTP round-trip.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — flat-pack furniture (IKEA model):</strong> CSR is like ordering furniture that arrives as flat-packed pieces with an instruction manual. The box (HTML shell) lands at your door quickly and weighs very little. But you (the browser) must assemble it yourself. It takes time and effort before you have something usable. The <em>server's</em> job was easy — it just shipped the box. Your <em>job</em> (as the browser) is where the real work happens.
+  </div>
+
+  <h3>Step-by-step request sequence</h3>
+  <ol class="flow">
+    <li><strong>Browser requests the page</strong> — <code>GET /</code> goes to the server (or CDN).</li>
+    <li><strong>Server returns empty HTML</strong> — a file with a <code>&lt;div id="root"&gt;&lt;/div&gt;</code>, a <code>&lt;link&gt;</code> to a CSS file, and a <code>&lt;script src="bundle.js"&gt;</code>. No real content yet.</li>
+    <li><strong>Browser sees empty page</strong> — the DOM has a single empty div. The user sees a blank screen or a loading spinner if one was hardcoded in the HTML.</li>
+    <li><strong>Browser requests the JS bundle</strong> — <code>GET /assets/main-[hash].js</code>. This file may be hundreds of KB.</li>
+    <li><strong>Browser downloads, parses, executes JS</strong> — React bootstraps, your component tree is evaluated, virtual DOM is created.</li>
+    <li><strong>React renders into the DOM</strong> — the empty <code>#root</code> div is filled with real HTML nodes.</li>
+    <li><strong>Browser requests API data (if needed)</strong> — a <code>useEffect</code> fires, calls <code>fetch('/api/todos')</code>, and once the response comes back, React re-renders with the data.</li>
+  </ol>
+
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  participant B as ["Browser"]
+  participant S as ["Static Server / CDN"]
+  participant A as ["API Server"]
+  B->>S: GET /index.html
+  S-->>B: &lt;div id="root"&gt;&lt;/div&gt; + script tag
+  Note over B: User sees blank page
+  B->>S: GET /bundle.js
+  S-->>B: React bundle (300 KB)
+  Note over B: JS executes, React renders initial shell
+  B->>A: GET /api/data (useEffect fires)
+  A-->>B: JSON data
+  Note over B: React re-renders with data — user sees content
+    </div>
+    <figcaption>Figure 3 — CSR request sequence. Three round-trips before the user sees real content. Note the "waterfall" — each step depends on the previous one completing.</figcaption>
+  </figure>
+
+  <h3>What the initial HTML actually looks like</h3>
+  <p>When you run <code>npm run build</code> on a Vite React project and inspect <code>dist/index.html</code>:</p>
+  <pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;link rel="stylesheet" href="/assets/index-DiwrgTda.css" /&gt;
+    &lt;title&gt;My App&lt;/title&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;div id="root"&gt;&lt;/div&gt;                 &lt;!-- completely empty --&gt;
+    &lt;script type="module" src="/assets/index-BjMoM7lI.js"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>The <code>&lt;div id="root"&gt;</code> is where React will inject its rendered output. Until the JavaScript runs, this div is completely empty.</li>
+      <li>The <code>&lt;script&gt;</code> tag with a hashed filename is the JS bundle. The hash changes every build so browsers don't serve a stale cached version.</li>
+      <li>There is no content — no headings, no paragraphs, no data. A crawler visiting this URL learns nothing about your page.</li>
+    </ol>
+  </details>
+
+  <h3>Advantages of CSR</h3>
+  <ul>
+    <li><strong>Very cheap server</strong> — the server or CDN just serves static files. No compute per request. Hosting costs are minimal even under heavy traffic.</li>
+    <li><strong>SPA feel after initial load</strong> — once the JS bundle is loaded, navigating between pages is instantaneous. React Router swaps components without a new HTTP request.</li>
+    <li><strong>Simple deployment</strong> — just upload the <code>dist/</code> folder to any static host (Netlify, Vercel static, GitHub Pages, S3). No server process to manage.</li>
+    <li><strong>Easy to cache aggressively</strong> — the JS bundle and CSS are immutable (hashed filenames). CDNs can cache them with very long TTLs.</li>
+  </ul>
+
+  <h3>Disadvantages of CSR</h3>
+  <div class="callout danger">
+    <strong>Critical: CSR is not SEO-optimized.</strong> Googlebot and other crawlers typically do not execute JavaScript. They crawl your URL and see an empty <code>&lt;div id="root"&gt;&lt;/div&gt;</code>. Your page's content is invisible to search engines. For any public-facing page where organic search traffic matters, CSR is a poor choice.
+  </div>
+  <ul>
+    <li><strong>Flash of empty content (FOEC)</strong> — users on slow connections see a blank white page for hundreds of milliseconds (or seconds) before content appears. This is a bad UX, especially on mobile.</li>
+    <li><strong>The waterfall problem</strong> — HTML → JS bundle → API request — all sequential. Each step waits for the previous. The more complex the data requirements, the worse this gets.</li>
+    <li><strong>Slow on weak devices</strong> — parsing and executing a large JS bundle is CPU-intensive. Budget Android phones may take 3–5 seconds just to run the JavaScript. Lighthouse performance scores suffer.</li>
+    <li><strong>No server-side logic before response</strong> — you cannot check authentication, set HTTP-only cookies, or short-circuit requests before the HTML is served. Security logic must be entirely on the client or in a separate API layer.</li>
+  </ul>
+
+  <h3>When CSR is the right choice</h3>
+  <div class="callout story">
+    <strong>CSR is ideal for dashboards behind authentication.</strong> A user's analytics dashboard, an internal admin panel, a CRM interface — these pages are not indexed by search engines (they're behind a login wall), they show highly personalized per-user data, and once the JS bundle is loaded, the SPA navigation experience is excellent. No SEO needed, SPA feel matters — CSR wins.
+  </div>
+  <table>
+    <thead><tr><th>Good CSR use-cases</th><th>Bad CSR use-cases</th></tr></thead>
+    <tbody>
+      <tr><td>Auth-protected dashboards and admin UIs</td><td>Public marketing / landing pages</td></tr>
+      <tr><td>Highly interactive single-page tools (spreadsheet editors, design tools)</td><td>Blog posts and documentation</td></tr>
+      <tr><td>Internal enterprise apps</td><td>E-commerce product pages</td></tr>
+      <tr><td>Real-time collaboration features (chat, live editors)</td><td>News articles or media sites</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The "waterfall" — visualised</h3>
+  <div class="callout analogy">
+    <strong>Analogy — a relay race with mandatory batons:</strong> In CSR, the browser is running a relay race: it must finish getting the HTML before it can start fetching the JS bundle; it must finish getting the JS bundle before it can execute React; it must finish executing React before it can fetch the API data. Each leg of the race can only start when the previous runner crosses the line. SSR and SSG collapse several of these legs into one.
+  </div>
+
+  <h3>The "use client" directive (React Server Components context)</h3>
+  <p>In Next.js 13+ with the App Router, if you add <code>"use client"</code> to the top of a component file, you are explicitly opting that component into CSR. The component will be shipped as JavaScript to the browser and rendered there. Without <code>"use client"</code>, components default to being Server Components (SSR/SSG). This is how modern Next.js lets you mix strategies per component within a single page.</p>
+</section>
+
+<section id="ssr">
+  <h2>Server-Side Rendering (SSR)</h2>
+
+  <article class="concept">
+    <h3>Beginner definition</h3>
+    <p>Server-Side Rendering is the approach where the server runs your component code, fetches any needed data, assembles the complete HTML for the page, and sends that fully-populated HTML to the browser. The user's browser receives a real page — with actual content — on the very first HTTP response. Zero blank screens. Content is visible immediately, without requiring JavaScript to execute first.</p>
+    <p>The browser still downloads a JavaScript bundle (for interactivity), but by the time it does, the user is already looking at content. The JS then "wakes up" the static HTML into an interactive app — a process called <strong>hydration</strong>.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — built-to-order furniture:</strong> SSR is like ordering custom furniture from a workshop. You place an order (HTTP request), the workshop builds your exact piece from scratch (server renders your HTML), and it arrives at your door already assembled and ready to use. Each customer gets their own bespoke piece, built on demand. The quality is excellent — but it takes skilled craftspeople and time for every order, so the workshop has high labour costs.
+  </div>
+
+  <h3>The request sequence</h3>
+  <ol class="flow">
+    <li><strong>Browser sends a request</strong> — <code>GET /dashboard</code>.</li>
+    <li><strong>Server receives the request</strong> — it identifies the user (reads auth cookies/tokens).</li>
+    <li><strong>Server fetches data</strong> — queries the database or calls downstream services while still on the server, before sending anything to the client.</li>
+    <li><strong>Server renders HTML</strong> — runs the React/Vue/template engine with the fetched data, producing a complete HTML string.</li>
+    <li><strong>Server sends full HTML</strong> — the browser receives a rich HTML document on the very first response.</li>
+    <li><strong>Browser paints immediately</strong> — the user sees real content; no blank flash.</li>
+    <li><strong>JS bundle loads + hydration</strong> — the browser also downloads the JavaScript bundle. React "re-attaches" to the existing HTML to make it interactive (see <a href="#hydration">Hydration</a>).</li>
+  </ol>
+
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  participant B as ["Browser"]
+  participant S as ["Next.js / SSR Server"]
+  participant D as ["Database / API"]
+  B->>S: GET /dashboard (with auth cookie)
+  S->>D: SELECT * FROM todos WHERE user=...
+  D-->>S: [{id:1, title:"Buy milk"}, ...]
+  S->>S: Renders React component tree with data
+  S-->>B: Full HTML (user sees content immediately!)
+  Note over B: User sees real page on first paint
+  B->>S: GET /bundle.js  (for interactivity)
+  S-->>B: React bundle
+  Note over B: Hydration: React attaches event listeners
+    </div>
+    <figcaption>Figure 4 — SSR request sequence. The server fetches data and renders before responding. User sees content immediately. Hydration happens after, asynchronously.</figcaption>
+  </figure>
+
+  <h3>What the initial HTML actually looks like (SSR)</h3>
+  <pre><code>&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+  &lt;head&gt;&lt;title&gt;My Dashboard&lt;/title&gt;&lt;/head&gt;
+  &lt;body&gt;
+    &lt;!-- Real, pre-rendered content in the HTML itself --&gt;
+    &lt;h1&gt;Your To-Dos&lt;/h1&gt;
+    &lt;ul&gt;
+      &lt;li&gt;Buy milk&lt;/li&gt;
+      &lt;li&gt;Write tests&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;!-- Plus React hydration scripts --&gt;
+    &lt;script src="/bundle.js"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+  <p>A crawler visiting this URL reads <em>actual content</em>. Google indexes "Buy milk", "Write tests", and the H1 heading. SEO works correctly.</p>
+
+  <h3>Advantages of SSR</h3>
+  <ul>
+    <li><strong>SEO-friendly</strong> — crawlers receive fully-populated HTML. Content is immediately indexable.</li>
+    <li><strong>Fast first contentful paint (FCP)</strong> — the user sees real content without waiting for JavaScript to execute.</li>
+    <li><strong>No data waterfall</strong> — server fetches all needed data before responding. The browser makes one round-trip instead of three.</li>
+    <li><strong>Per-user data in the HTML</strong> — unlike SSG, SSR can personalise every response. Your name, your profile, your data — all baked into the initial HTML.</li>
+    <li><strong>Better Core Web Vitals</strong> — Lower LCP (Largest Contentful Paint), lower TTFB (Time to First Byte for content), better FID/INP because layout doesn't shift on JS load.</li>
+  </ul>
+
+  <h3>Disadvantages of SSR — the cost problem</h3>
+  <div class="callout danger">
+    <strong>The Vercel bill story (from the lecture):</strong> One of the most common reasons developers report shock at their cloud hosting bill is SSR. Every page view triggers server-side rendering. In a React SPA, 100 concurrent users each run React in their own browser — the server does nothing. In an SSR app, all 100 users demand HTML from the server simultaneously. The server now has to run 100 render jobs in parallel. At scale (10,000 req/s), this is enormous compute — and platforms like Vercel charge per execution.
+  </div>
+  <ul>
+    <li><strong>Compute cost scales linearly with traffic</strong> — more users = more server renders = higher bill. CSR and SSG do not have this problem.</li>
+    <li><strong>Server latency adds to TTFB</strong> — the server must finish rendering before it can send the first byte. On slow database queries, users wait.</li>
+    <li><strong>Cannot be served from a static CDN</strong> — SSR requires a running server process, not just static files. You cannot host SSR on GitHub Pages or a plain S3 bucket.</li>
+    <li><strong>Server is a single point of failure</strong> — if the server crashes or is overloaded, no pages are served. Static CDN hosting is inherently more resilient.</li>
+  </ul>
+
+  <div class="callout analogy">
+    <strong>Analogy — restaurant with a chef vs. vending machine:</strong> SSR is like a restaurant where a chef cooks your meal to order. Every customer gets exactly what they asked for, freshly made. But the chef can only serve so many customers per hour — and you pay the chef for every meal served. A vending machine (CSR or SSG) costs almost nothing per transaction and never gets overwhelmed, but it only has pre-packaged options.
+  </div>
+
+  <h3>When SSR is the right choice</h3>
+  <table>
+    <thead><tr><th>Good SSR use-cases</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>E-commerce product pages</td><td>SEO critical + prices/inventory change per request</td></tr>
+      <tr><td>User profile pages / personalised feeds</td><td>Content is different per user; must be SEO-indexed in some cases</td></tr>
+      <tr><td>News articles with live update needs</td><td>Fresh data on every load; SEO essential</td></tr>
+      <tr><td>Search results pages</td><td>Query-dependent content; must be indexable</td></tr>
+    </tbody>
+  </table>
+
+  <h3>SSR in Next.js — a minimal example</h3>
+  <pre><code>// app/dashboard/page.tsx  (Next.js 13+ App Router)
+// This component is a Server Component by default — no "use client" needed.
+// It runs on the server at request time, making it SSR.
+
+async function DashboardPage() {
+  // This fetch runs on the SERVER, before the HTML is sent to the browser.
+  // The user's browser never sees this request — it's all server-side.
+  const response = await fetch('https://api.example.com/todos', {
+    cache: 'no-store'   // &lt;-- "no-store" tells Next.js: do NOT cache this.
+                        //     Re-fetch on every single request = true SSR.
+  });
+  const data = await response.json();
+
+  return (
+    &lt;ul&gt;
+      {data.todos.map((todo: { id: number; title: string }) =&gt; (
+        &lt;li key={todo.id}&gt;{todo.title}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}
+
+export default DashboardPage;</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>Because this is an <code>async</code> Server Component (no <code>"use client"</code>), Next.js runs it on the server for every request.</li>
+      <li>The <code>fetch</code> with <code>cache: 'no-store'</code> forces a fresh database/API call on every request, making this genuine SSR — data is always current.</li>
+      <li>The returned JSX is rendered to an HTML string on the server. The browser receives the fully-populated <code>&lt;ul&gt;</code> with list items already inside it.</li>
+      <li>No <code>useEffect</code>, no <code>useState</code>, no client-side data fetching — the component is purely server-side.</li>
+    </ol>
+  </details>
+
+  <h3>Engineering insight — SSR and Core Web Vitals</h3>
+  <p>SSR directly improves <strong>LCP (Largest Contentful Paint)</strong> — the metric Google uses to measure how quickly the main content appears. When the largest content element (a hero image, a heading, an article body) is in the initial HTML, the browser can start rendering it the moment it finishes reading the HTML, without waiting for JavaScript. LCP under 2.5 seconds is "good" by Google's thresholds. A typical CSR app on a slow connection can miss this by 2–3x.</p>
+</section>
+
+<section id="ssg">
+  <h2>Static Site Generation (SSG)</h2>
+
+  <article class="concept">
+    <h3>Beginner definition</h3>
+    <p>Static Site Generation is the approach where your pages are rendered <em>once</em>, at <strong>build time</strong> — when you run <code>npm run build</code> — before any user has even visited the site. The output is a set of plain HTML files, which are deployed to a CDN. When a user visits, the CDN edge node closest to them serves the pre-built HTML file in milliseconds. No server renders anything at request time. No database is queried per visit. Just fast static file delivery.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — warehouse stock:</strong> SSG is like a furniture manufacturer that builds a large batch of a popular chair model before any orders come in, and stocks them in warehouses (CDN edge nodes) around the world. When a customer (browser) walks in, there's a finished chair ready to pick up instantly — zero lead time, zero custom fabrication required. The manufacturing only happened once (build time), and every customer gets the exact same chair (same HTML). If the chair design changes, the factory runs a new production batch.
+  </div>
+
+  <h3>The key insight: static vs. dynamic</h3>
+  <p>SSG is only correct when the page content is <em>the same for everyone who visits</em>. If 100 different users all visit <code>/blog/my-post</code>, they should all see the identical HTML. The post body, the author name, the publish date — none of that changes per user. This is a perfect SSG candidate.</p>
+  <p>Contrast with a to-do list app where every user has <em>their own</em> to-dos. Pre-generating one HTML file would only show one user's data. SSG does not work for personalised content (without some workaround like client-side data fetching on top of a static shell).</p>
+
+  <h3>Build-time rendering — what actually happens</h3>
+  <p>The instructor demonstrated this in the lecture with a Next.js project. When you run <code>npm run build</code>, Next.js:</p>
+  <ol>
+    <li>Executes all Server Components / async page functions.</li>
+    <li>Performs any <code>fetch</code> calls in those components (against the actual API/database).</li>
+    <li>Renders the full component trees to HTML strings.</li>
+    <li>Writes the HTML to files in <code>.next/server/app/</code> (e.g. <code>index.html</code>, <code>todos.html</code>).</li>
+    <li>When <code>npm run start</code> is later run, those pre-built files are served. <strong>The page function never executes again at request time.</strong></li>
+  </ol>
+
+  <div class="callout story">
+    <strong>The instructor's proof:</strong> The lecturer added a <code>console.log("data found from backend")</code> inside the page component. When running <code>npm run build</code>, that log message appeared in the terminal — during the build, not during any browser request. After running <code>npm run start</code>, refreshing the page dozens of times produced no new log output. The function simply never ran again. The HTML file was served verbatim every time.
+  </div>
+
+  <h3>SSG in Next.js — default behaviour</h3>
+  <p>A surprising detail from the lecture: in Next.js 13+ with the App Router, pages are statically generated <em>by default</em>. You do not need to call any special function. Simply write an async Server Component, and unless you opt out, Next.js will generate it statically at build time.</p>
+  <pre><code>// app/page.tsx — STATICALLY GENERATED BY DEFAULT in Next.js App Router
+// No special annotation needed. Next.js generates this at build time.
+async function HomePage() {
+  const response = await fetch('https://dummyjson.com/todos');
+  // Default fetch behavior in Next.js = cache: 'force-cache' = SSG
+  // Next.js caches this response and bakes it into the HTML at build time.
+  const data = await response.json();
+
+  return (
+    &lt;ul&gt;
+      {data.todos.map((todo: { id: number; title: string }) =&gt; (
+        &lt;li key={todo.id}&gt;{todo.title}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}
+
+export default HomePage;</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>No <code>cache: 'no-store'</code> is passed to <code>fetch</code>. Next.js defaults to <code>cache: 'force-cache'</code> — meaning it caches the response permanently (until the next build).</li>
+      <li>When <code>npm run build</code> runs, Next.js calls this function, fetches the todos from the API, renders the component, and writes the resulting HTML to disk.</li>
+      <li>After the build, starting the server with <code>npm run start</code> serves that pre-built HTML. The <code>fetch</code> never runs again for normal requests.</li>
+      <li>The pre-built HTML file lives at <code>.next/server/app/index.html</code>. You can literally <code>cat</code> that file and see your todo items already in the HTML.</li>
+    </ol>
+  </details>
+
+  <h3>The freshness problem — and ISR as the solution</h3>
+  <p>The obvious limitation: what if the data changes? A blog post gets updated. A product price changes. New tracks are added to a course catalogue. Your pre-built HTML is now stale. You have two options:</p>
+  <ul>
+    <li><strong>Rebuild the site</strong> — run <code>npm run build</code> again and redeploy. Simple but manual, and slow for large sites.</li>
+    <li><strong>Incremental Static Regeneration (ISR)</strong> — tell Next.js to regenerate the page automatically after a time window.</li>
+  </ul>
+
+  <h4>ISR — time-based revalidation</h4>
+  <pre><code>// Revalidate this page every 10 seconds.
+// The first request after 10 seconds triggers a background re-render.
+// Subsequent requests see the new HTML once it's ready.
+async function HomePage() {
+  const response = await fetch('https://dummyjson.com/todos', {
+    next: { revalidate: 10 }  // &lt;-- Next.js ISR: regenerate after 10s
+  });
+  const data = await response.json();
+  // ...
+}</code></pre>
+  <p>With <code>next: { revalidate: 10 }</code>, the page is still statically generated — but it is silently regenerated in the background at most once every 10 seconds. Users always get an HTML file from the CDN/cache, but that file is never more than 10 seconds stale.</p>
+
+  <h4>ISR — on-demand revalidation (tag-based)</h4>
+  <pre><code>// Tag the fetch request so it can be invalidated explicitly:
+const response = await fetch('https://dummyjson.com/todos', {
+  next: { tags: ['todos'] }     // assign a cache tag
+});
+
+// Somewhere else (e.g. a server action triggered by a POST or a webhook):
+import { revalidateTag } from 'next/cache';
+export async function revalidateTodos() {
+  'use server';
+  revalidateTag('todos');       // invalidate all pages tagged 'todos'
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>The <code>fetch</code> is tagged with <code>'todos'</code>. Next.js associates this cache entry with that tag.</li>
+      <li>When <code>revalidateTag('todos')</code> is called (e.g. from a server action, an API route, or a webhook from your CMS), Next.js invalidates the cached HTML for every page that used data tagged <code>'todos'</code>.</li>
+      <li>The next visitor to that page triggers a background re-render, and all subsequent visitors get the fresh HTML.</li>
+      <li>This runs on the server — because the server is where the cached HTML lives.</li>
+    </ol>
+  </details>
+
+  <div class="callout story">
+    <strong>Real-world example from the lecture (projects.100x.com):</strong> The instructor mentioned that on their learning platform, the course catalogue page was statically generated. Whenever a new track (e.g. a new DSA course) was added to the database, the page didn't update automatically — the instructor had to SSH into the server and manually trigger a rebuild/redeploy. Their WhatsApp history was filled with messages saying "redeploy, redeploy" every time a new track was published. The fix: add <code>next: { revalidate: 120 }</code> (revalidate every 2 minutes) so new tracks appear automatically within 2 minutes of being added, without any manual intervention.
+  </div>
+
+  <h3>Advantages of SSG</h3>
+  <ul>
+    <li><strong>Fastest possible first-paint</strong> — pre-built HTML served from the nearest CDN edge. TTFB can be under 50 ms globally.</li>
+    <li><strong>Essentially zero server cost</strong> — no compute per request. CDN bandwidth is extremely cheap (fractions of a cent per GB).</li>
+    <li><strong>Excellent SEO</strong> — full HTML served immediately; crawlers see complete content.</li>
+    <li><strong>Infinitely scalable</strong> — a CDN can serve the same static file to millions of concurrent users without breaking a sweat. There is no "server overload" scenario.</li>
+    <li><strong>High resilience</strong> — static files on a CDN have no single point of failure. Even if your origin server is down, the CDN continues serving cached pages.</li>
+  </ul>
+
+  <h3>Disadvantages of SSG</h3>
+  <ul>
+    <li><strong>Stale data</strong> — without ISR, the HTML reflects the state of data at build time. If data changes, users see the old version until the next build.</li>
+    <li><strong>Long build times for large sites</strong> — a site with 100,000 pages must render all 100,000 at build time. A full rebuild can take minutes or hours.</li>
+    <li><strong>Cannot serve personalised content</strong> — every visitor gets the exact same HTML file. Per-user data requires a client-side fetch (mixing CSR into an SSG page) or SSR.</li>
+    <li><strong>Dynamic routes require pre-generation</strong> — to statically generate <code>/blog/[slug]</code>, you must enumerate all possible slugs at build time. If a new post is published, a rebuild (or ISR) is needed.</li>
+  </ul>
+
+  <h3>When SSG is the right choice</h3>
+  <table>
+    <thead><tr><th>Perfect SSG use-cases</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Blog posts and articles</td><td>Content is identical for all readers; rarely changes</td></tr>
+      <tr><td>Documentation sites</td><td>Static content; SEO critical; changes only on deploy</td></tr>
+      <tr><td>Marketing / landing pages</td><td>Same for everyone; SEO critical; fast load critical for conversion</td></tr>
+      <tr><td>Course catalogue pages</td><td>Content is the same for all visitors; occasional updates OK with ISR</td></tr>
+      <tr><td>Portfolio sites</td><td>Content never changes mid-visit; no server needed</td></tr>
+    </tbody>
+  </table>
+
+  <h3>SSG diagram — build-time vs. request-time</h3>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  subgraph BUILD ["Build Time (npm run build)"]
+    A["Developer runs build"]
+    B["Next.js executes page functions"]
+    C["fetch() calls go to API/DB"]
+    D["HTML files written to disk"]
+    E["Files uploaded to CDN"]
+    A --> B --> C --> D --> E
+  end
+  subgraph REQUEST ["Request Time (user visits site)"]
+    F["User browser sends request"]
+    G["CDN edge node (near user)"]
+    H["Returns pre-built HTML instantly"]
+    F --> G --> H
+  end
+  E -.->|"deployed once,<br/>served forever"| G
+    </div>
+    <figcaption>Figure 5 — SSG separates build time from request time. The expensive rendering work happens once during the build. Every subsequent user request is served instantly from a CDN.</figcaption>
+  </figure>
+</section>
+
+<section id="hydration">
+  <h2>Hydration</h2>
+
+  <article class="concept">
+    <h3>Beginner definition</h3>
+    <p>Hydration is the process by which a JavaScript framework (React, Vue, etc.) "takes over" a page that was rendered as static HTML — by SSR or SSG — and makes it interactive. The server or build process creates the HTML (the visual structure), but JavaScript is still needed for interactivity: button clicks, form submissions, state changes, animations. Hydration is the step where React loads, looks at the existing HTML, and attaches its event listeners and internal state to the already-visible DOM nodes.</p>
+    <p>After hydration, the page behaves exactly as if it had been CSR all along — it's a fully interactive React app. But the user was able to <em>see</em> the content before hydration completed.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — a mannequin coming to life:</strong> Imagine a department store mannequin dressed in beautiful clothes, perfectly posed. That's your SSR/SSG HTML — beautiful, visible, but completely inanimate. Hydration is the moment the mannequin comes to life: it can now respond to being touched, it can move, it can react. The clothes didn't change (the HTML is the same), but now there's a brain behind the face (React's JavaScript is now running and controlling behavior).
+  </div>
+
+  <div class="callout analogy">
+    <strong>Second analogy — a stage set coming alive:</strong> Think of the HTML as an elaborately painted stage backdrop — you can see all the scenery, but nothing moves. Hydration is the actors walking onto the stage. The set (HTML) was already there for the audience to see, but now the interactive drama (JavaScript event handlers) can begin.
+  </div>
+
+  <h3>What hydration actually does — step by step</h3>
+  <ol class="flow">
+    <li><strong>User receives SSR/SSG HTML</strong> — the browser paints the full page. The user sees content. The page looks complete but buttons don't work yet.</li>
+    <li><strong>Browser downloads JS bundle</strong> — React, your component code, and event handlers are in this bundle.</li>
+    <li><strong>React initialises</strong> — React calls <code>hydrateRoot()</code> (React 18) instead of <code>createRoot()</code>. This tells React "there's already HTML in the DOM — don't re-render from scratch, adopt it."</li>
+    <li><strong>React walks the virtual DOM tree</strong> — React re-runs your component tree in memory to produce the expected HTML structure.</li>
+    <li><strong>React compares virtual DOM to real DOM</strong> — React checks that its expected HTML matches what's already in the browser's DOM (the server-rendered HTML).</li>
+    <li><strong>React attaches event listeners</strong> — for every interactive element (buttons, inputs, links), React attaches JavaScript event handlers to the existing DOM nodes. It does <em>not</em> re-create the DOM from scratch.</li>
+    <li><strong>Page is now interactive</strong> — buttons fire <code>onClick</code> handlers, forms submit, state changes trigger re-renders.</li>
+  </ol>
+
+  <h3>The cost of hydration</h3>
+  <p>Hydration is not free. It requires:</p>
+  <ul>
+    <li>Downloading the JS bundle (network cost).</li>
+    <li>Parsing and executing all the JavaScript (CPU cost — significant on mobile).</li>
+    <li>React walking the entire component tree in memory (CPU cost).</li>
+    <li>React comparing virtual DOM to real DOM (CPU cost — the "reconciliation").</li>
+  </ul>
+  <p>During this window — between "HTML painted" and "hydration complete" — the page looks interactive but isn't. A user may click a button and nothing happens. This is known as the <strong>"uncanny valley" of SSR</strong>. The page looks alive but is not yet fully interactive. In practice, on modern hardware and with small pages this window is 100–300 ms. On large pages with slow mobile devices it can be 1–3 seconds.</p>
+  <div class="callout warn">
+    <strong>Engineering implication:</strong> If you have critical interactive elements (e.g., a "Buy now" button above the fold), you should ensure they either hydrate quickly (keep component trees small, split bundles) or show a loading state during hydration to set user expectations correctly.
+  </div>
+
+  <h3>Hydration mismatches — a serious bug</h3>
+  <p>A hydration mismatch occurs when React's virtual DOM (computed by re-running components in the browser) does not match the server-rendered HTML in the DOM. React logs a warning and <strong>discards the server-rendered HTML</strong>, replacing it with a client-side render. This loses all the benefits of SSR — the page will flash and re-render.</p>
+  <h4>Common causes of hydration mismatches</h4>
+  <ul>
+    <li><strong>Non-deterministic rendering</strong> — using <code>Math.random()</code>, <code>Date.now()</code>, or <code>crypto.randomUUID()</code> inside a component. Server renders with value X; browser re-renders with value Y. Mismatch.</li>
+    <li><strong>Browser-only APIs in render</strong> — accessing <code>window</code>, <code>document</code>, or <code>localStorage</code> directly during render. These don't exist on the server, so the server renders without them; the browser renders with them.</li>
+    <li><strong>Conditional rendering based on environment</strong> — <code>typeof window !== 'undefined'</code> checks that produce different JSX on server vs. client.</li>
+    <li><strong>Invalid HTML nesting</strong> — e.g. a <code>&lt;p&gt;</code> tag containing a <code>&lt;div&gt;</code>. Browsers silently "fix" invalid HTML in ways that create DOM structures React didn't expect.</li>
+  </ul>
+  <pre><code>// HYDRATION BUG — do NOT do this:
+function RandomGreeting() {
+  const id = Math.random();   // Different on server vs browser = MISMATCH
+  return &lt;div&gt;User ID: {id}&lt;/div&gt;;
+}
+
+// FIX — use useEffect for browser-only values:
+function RandomGreeting() {
+  const [id, setId] = React.useState&lt;number | null&gt;(null);
+  React.useEffect(() =&gt; {
+    setId(Math.random());     // Only runs in browser, after hydration
+  }, []);
+  return &lt;div&gt;User ID: {id ?? 'Loading...'}&lt;/div&gt;;
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>In the bug version, <code>Math.random()</code> runs on the server (returns e.g. 0.7432) and again on the client (returns e.g. 0.1234). React sees different output and triggers a mismatch error.</li>
+      <li>In the fix, <code>useState(null)</code> initialises with <code>null</code> on both server and client — same output, no mismatch.</li>
+      <li>The <code>useEffect</code> callback only runs in the browser, after hydration. It sets the random value, triggering a client-side re-render that updates the display — but this happens after the hydration step, so React doesn't complain.</li>
+    </ol>
+  </details>
+
+  <h3>PlantUML — Hydration lifecycle</h3>
+  <details>
+    <summary>PlantUML source — Hydration state machine</summary>
+    <pre>
+@startuml
+title Hydration Lifecycle
+
+[*] --> ServerRendered : SSR/SSG generates HTML
+
+state ServerRendered {
+  note right: HTML in browser DOM\nVisible but not interactive
+}
+
+ServerRendered --> BundleLoading : Browser requests JS bundle
+BundleLoading --> BundleReady : Bundle downloaded &amp; parsed
+BundleReady --> Hydrating : React calls hydrateRoot()
+
+state Hydrating {
+  note right: React walks vDOM tree\nMatches against real DOM\nAttaches event listeners
+}
+
+Hydrating --> HydrationMismatch : Server HTML ≠ Client vDOM
+HydrationMismatch --> ClientRerender : React discards server HTML\nFull client re-render
+
+Hydrating --> Interactive : Hydration successful
+Interactive --> [*]
+
+ClientRerender --> Interactive : Client render complete
+@enduml
+    </pre>
+    <p><em>Caption: Hydration starts after the JS bundle loads. If the server-rendered HTML matches React's virtual DOM, event listeners are attached cheaply. If there is a mismatch, React falls back to a full client-side re-render, discarding the SSR benefit.</em></p>
+  </details>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["SSR/SSG HTML<br/>in browser DOM<br/>(visible, static)"]
+  B["JS Bundle<br/>downloaded"]
+  C["React hydrateRoot()<br/>runs"]
+  D{"vDOM matches<br/>real DOM?"}
+  E["Attach event listeners<br/>(cheap, in-place)"]
+  F["Discard server HTML<br/>Full client re-render<br/>(expensive!)"]
+  G["Page fully<br/>interactive"]
+  A --> B --> C --> D
+  D -->|"Yes"| E --> G
+  D -->|"No — MISMATCH"| F --> G
+    </div>
+    <figcaption>Figure 6 — Hydration decision flow. A mismatch forces React to throw away the server-rendered HTML and re-render from scratch in the browser — losing all SSR performance benefits.</figcaption>
+  </figure>
+</section>
+
+<section id="choosing">
+  <h2>Choosing a Strategy</h2>
+  <p class="lead">Real applications never use one strategy for everything. Next.js, Nuxt, SvelteKit, and Astro all let you mix strategies <em>per route or per component</em>. A common pattern:</p>
+  <ul>
+    <li>Marketing / landing pages → SSG (fast, cheap, SEO-perfect)</li>
+    <li>Blog posts → SSG with ISR (fast, SEO, auto-updates on new posts)</li>
+    <li>User dashboard → SSR (personalised, fresh data)</li>
+    <li>Real-time feed / collaborative editor → CSR (client owns state, websockets)</li>
+  </ul>
+
+  <h3>Decision table</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Page type</th>
+        <th>SEO needed?</th>
+        <th>Data freshness needed?</th>
+        <th>Per-user personalisation?</th>
+        <th>Cost sensitivity?</th>
+        <th>Recommended strategy</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Marketing / landing page</td><td>Critical</td><td>Low (content rarely changes)</td><td>No</td><td>High</td><td><strong>SSG</strong></td></tr>
+      <tr><td>Blog post / documentation</td><td>Critical</td><td>Low–Medium (ISR handles it)</td><td>No</td><td>High</td><td><strong>SSG + ISR</strong></td></tr>
+      <tr><td>E-commerce product page</td><td>Critical</td><td>High (stock, price)</td><td>Partially (cart state)</td><td>Medium</td><td><strong>SSR</strong> (or SSG + ISR for price)</td></tr>
+      <tr><td>User dashboard / profile</td><td>Not needed</td><td>High</td><td>Yes</td><td>Low</td><td><strong>SSR</strong></td></tr>
+      <tr><td>Admin panel / internal tool</td><td>Not needed</td><td>High</td><td>Yes</td><td>Low</td><td><strong>CSR</strong></td></tr>
+      <tr><td>Real-time chat / live feed</td><td>Not needed</td><td>Real-time (WebSocket)</td><td>Yes</td><td>Low</td><td><strong>CSR</strong></td></tr>
+      <tr><td>Search results page</td><td>Critical</td><td>High (query-dependent)</td><td>Partially</td><td>Medium</td><td><strong>SSR</strong></td></tr>
+      <tr><td>Course catalogue</td><td>Critical</td><td>Low (new courses added occasionally)</td><td>No</td><td>High</td><td><strong>SSG + ISR</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Decision tree</h3>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  START["What rendering strategy<br/>should I use for this page?"]
+  Q1{"Does this page need<br/>to rank in Google / SEO?"}
+  Q2{"Is the content the<br/>same for all users?"}
+  Q3{"Does the data change<br/>frequently (every hour)?"}
+  Q4{"Does the page show<br/>user-specific data?"}
+  A_SSG["SSG<br/>(Static Site Generation)"]
+  A_ISR["SSG + ISR<br/>(revalidate every N minutes)"]
+  A_SSR["SSR<br/>(Server-Side Rendering)"]
+  A_CSR["CSR<br/>(Client-Side Rendering)"]
+  START --> Q1
+  Q1 -->|"No — behind auth<br/>or internal tool"| Q4
+  Q1 -->|"Yes — public page"| Q2
+  Q2 -->|"Yes — same for all"| Q3
+  Q3 -->|"No — changes rarely"| A_SSG
+  Q3 -->|"Yes — changes often"| A_ISR
+  Q2 -->|"No — per-user content"| A_SSR
+  Q4 -->|"Yes — personalised"| A_SSR
+  Q4 -->|"No — or heavy client<br/>interaction needed"| A_CSR
+    </div>
+    <figcaption>Figure 7 — Rendering strategy decision tree. Start with SEO need, then check content stability and personalisation.</figcaption>
+  </figure>
+
+  <h3>How frameworks expose the choice</h3>
+  <p>Modern full-stack frameworks let you control strategy at the route or component level:</p>
+  <table>
+    <thead><tr><th>Framework</th><th>CSR signal</th><th>SSR signal</th><th>SSG signal</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Next.js 13+ (App Router)</strong></td>
+        <td><code>"use client"</code> directive</td>
+        <td><code>cache: 'no-store'</code> on fetch (or <code>dynamic = 'force-dynamic'</code>)</td>
+        <td>Default — async Server Component with default fetch caching</td>
+      </tr>
+      <tr>
+        <td><strong>Next.js 12 (Pages Router)</strong></td>
+        <td>Use <code>useState</code>/<code>useEffect</code> only</td>
+        <td>Export <code>getServerSideProps</code></td>
+        <td>Export <code>getStaticProps</code> (+ <code>getStaticPaths</code> for dynamic routes)</td>
+      </tr>
+      <tr>
+        <td><strong>Nuxt (Vue)</strong></td>
+        <td><code>useFetch</code> on client side only</td>
+        <td>Default for pages with <code>useAsyncData</code></td>
+        <td><code>nuxt generate</code> command</td>
+      </tr>
+      <tr>
+        <td><strong>Astro</strong></td>
+        <td>Client islands: <code>client:load</code></td>
+        <td><code>export const prerender = false</code></td>
+        <td>Default for all <code>.astro</code> pages</td>
+      </tr>
+      <tr>
+        <td><strong>SvelteKit</strong></td>
+        <td>Disable SSR: <code>export const ssr = false</code></td>
+        <td>Default with <code>+page.server.ts</code> load functions</td>
+        <td><code>export const prerender = true</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Engineering insight — mixing strategies per route</h3>
+  <div class="callout story">
+    <strong>A real Next.js app might look like this:</strong>
+    <ul>
+      <li><code>/</code> (home / landing) — SSG: blazing fast, CDN-served, SEO-perfect.</li>
+      <li><code>/blog/[slug]</code> — SSG with ISR (revalidate: 3600): posts cached for an hour, auto-refreshed.</li>
+      <li><code>/dashboard</code> — SSR: requires auth, shows user-specific data, must be fresh.</li>
+      <li><code>/editor</code> — CSR: a rich text editor that requires heavy browser APIs, behind auth, no SEO needed.</li>
+    </ul>
+    Each route chooses independently. The framework stitches them together seamlessly.
+  </div>
+
+  <h3>Cross-links</h3>
+  <p>For the Next.js-specific implementation of these concepts — including App Router vs Pages Router syntax, <code>getServerSideProps</code>, <code>getStaticProps</code>, Server Components, and the <code>"use client"</code> boundary — see:</p>
+  <ul>
+    <li><a href="NextJS-Rendering-CSR-SSR-SSG-Knowledge-Base.html">Next.js Rendering Deep-Dive Knowledge Base</a> — framework-specific implementation, all three strategies with App Router + Pages Router syntax.</li>
+    <li><a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 Intro Knowledge Base</a> — foundational Next.js concepts, file-based routing, server vs client components.</li>
+  </ul>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+  <p>These three named mental models are tools for reasoning quickly about rendering strategy decisions. Each one captures a different dimension of the trade-off.</p>
+
+  <article class="concept">
+    <h3>Mental Model 1: The "Where and When" Matrix</h3>
+    <p>Every rendering strategy can be placed on two axes: <strong>where</strong> the rendering happens (client vs. server), and <strong>when</strong> it happens (build time vs. request time). This 2x2 matrix makes the trade-offs obvious:</p>
+    <table>
+      <thead><tr><th></th><th>Build Time</th><th>Request Time</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Server-side</strong></td><td>SSG — render once, store on CDN</td><td>SSR — render on every request</td></tr>
+        <tr><td><strong>Client-side</strong></td><td>N/A (you can't render in the browser before a request)</td><td>CSR — browser runs JS, renders HTML after load</td></tr>
+      </tbody>
+    </table>
+    <p>The "build time server" cell is SSG — the rendering happens on a server, but only once, during the build. The "request time server" cell is SSR — every request triggers fresh rendering. The "request time client" cell is CSR — the browser is the renderer. There is no "build time client" — you cannot pre-render in the user's browser before they visit.</p>
+    <div class="callout">
+      <strong>When to apply this model:</strong> When deciding a strategy, ask "where and when should the HTML be produced?" If you can produce it once upfront (SSG), do so. If you must produce it fresh per request (SSR), accept the cost. If the server's involvement isn't needed at all (CSR), embrace the simplicity.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2: The "Freshness vs. Cost" Trade-off Triangle</h3>
+    <p>You can optimise for at most two of these three goals simultaneously:</p>
+    <ul>
+      <li><strong>Fresh data</strong> — the HTML reflects the latest state of the database.</li>
+      <li><strong>Low server cost</strong> — minimal compute needed per page view.</li>
+      <li><strong>Fast first-paint</strong> — user sees content instantly.</li>
+    </ul>
+    <ul>
+      <li><strong>SSR</strong>: Fresh + Fast, but expensive. Renders on every request — always fresh, always fast first-paint, but your Vercel bill grows with traffic.</li>
+      <li><strong>SSG</strong>: Cheap + Fast, but potentially stale. Pre-built on CDN — instant delivery, zero compute cost, but data may be hours old until the next build or ISR cycle.</li>
+      <li><strong>CSR</strong>: Fresh + Cheap, but slow first-paint. Client fetches latest data every time, server costs are minimal (static files), but the user waits for JS and then an API round-trip.</li>
+      <li><strong>SSG + ISR</strong> is the practical attempt to get all three: fast (CDN), cheap (no per-request compute), and reasonably fresh (automatic revalidation). It is the sweet spot for most content-driven sites.</li>
+    </ul>
+    <div class="callout analogy">
+      <strong>The newspaper analogy:</strong> SSG is like a newspaper printed once and distributed to everyone — cheap and fast to deliver, but the news is from this morning. SSR is like a live broadcast — always current, but requires a crew and equipment for every viewer. CSR is like each reader having their own internet-connected device that pulls the latest news on demand — fresh, but they have to wait for their own device to load.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3: The "Rendering Burden" Transfer</h3>
+    <p>Rendering HTML from components requires CPU and memory. Someone has to do this work. The question is: <em>who bears the burden?</em></p>
+    <ul>
+      <li><strong>CSR</strong>: The rendering burden is entirely on the user's device (browser). The server does nothing per request. 1,000 concurrent users = 1,000 browsers doing render work in parallel. The server's job is trivially cheap.</li>
+      <li><strong>SSR</strong>: The rendering burden is entirely on the server. 1,000 concurrent users = 1,000 server render jobs. Your server must be sized and scaled to handle peak traffic.</li>
+      <li><strong>SSG</strong>: The rendering burden is amortised. It is paid once (by the build server/CI machine), once, upfront. Every subsequent user gets the result for free. 1,000,000 users = same cost as 1 user at request time (just CDN bandwidth).</li>
+    </ul>
+    <p>This mental model directly explains the "Vercel bill" problem: SSR transfers the rendering burden from millions of browsers to one (or few) server instances. As traffic grows, the server cost scales linearly. SSG and CSR do not have this property.</p>
+    <div class="callout warn">
+      <strong>Corollary:</strong> If you move from a React SPA (CSR) to Next.js (SSR) without understanding this, you may find your hosting bill increases by an order of magnitude at scale. The user experience improves — but the cost model fundamentally changes.
+    </div>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+  <p>These are the four most common engineering mistakes developers make with rendering strategies. Each entry follows the format: <em>Wrong → Why it's wrong → The fix</em>.</p>
+
+  <article class="concept">
+    <h3>Mistake 1: Using pure CSR for a public / marketing site</h3>
+    <span class="tag danger">SEO-Killer</span>
+    <p><strong>Wrong:</strong> Building a company landing page, blog, or product page as a plain React SPA (CSR).</p>
+    <p><strong>Why it's wrong:</strong> Search engine crawlers see an empty <code>&lt;div id="root"&gt;&lt;/div&gt;</code>. The page has no indexable content. Organic search traffic is zero or near-zero. Additionally, the blank-page flash before JavaScript renders degrades Core Web Vitals (LCP, FID), which directly affects Google ranking.</p>
+    <p><strong>The fix:</strong> Use SSG (for static content like blogs and landing pages) or SSR (for dynamically personalised public pages like e-commerce product pages). Both deliver full HTML to crawlers. If you must stay with a React SPA, use a pre-rendering service (react-snap, Prerender.io) — though this adds complexity.</p>
+    <div class="callout danger">
+      <strong>Business impact:</strong> A major e-commerce site discovered their CSR migration had dropped organic search traffic by 60% in 3 months — not because content changed, but because Google could no longer read the product descriptions. Restoring SSR recovered rankings within 6 weeks.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 2: SSR-ing everything, including pages that should be SSG</h3>
+    <span class="tag warn">Cost-Multiplier</span>
+    <p><strong>Wrong:</strong> Deploying every page of a marketing site or blog as SSR (per-request rendering), even though the content is identical for every visitor.</p>
+    <p><strong>Why it's wrong:</strong> If 10,000 users/hour visit your blog post, the server renders the exact same HTML 10,000 times. The output never changes (the post content is static), but you pay compute cost 10,000 times. At scale on Vercel or similar platforms, this translates directly to a much higher bill — often 10–100x the cost of the equivalent SSG deployment. The instructor explicitly called out the Vercel bill spike as a motivating reason to understand SSG.</p>
+    <p><strong>The fix:</strong> Audit each route. Ask: "Is this content the same for everyone? Does it change more often than every few minutes?" If yes to first and no to second — use SSG. Reserve SSR for routes that genuinely require per-user or real-time data.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 3: Expecting SSG data to always be fresh without ISR</h3>
+    <span class="tag warn">Stale-Data Bug</span>
+    <p><strong>Wrong:</strong> Using SSG for a page that fetches data at build time, then being confused that new data (new blog posts, updated prices, new course tracks) doesn't appear on the site after a database update.</p>
+    <p><strong>Why it's wrong:</strong> SSG by definition caches the HTML at build time. The data is frozen at the moment <code>npm run build</code> ran. Any changes to the underlying data are invisible until the next build + deploy cycle. Many developers discover this unexpectedly and resort to manual "please redeploy" messages (exactly what the instructor described for projects.100x.com).</p>
+    <p><strong>The fix:</strong> For content that changes periodically, add ISR with an appropriate revalidation interval: <code>next: { revalidate: 300 }</code> (every 5 minutes). For content that must update on-demand (e.g. when a CMS editor saves a post), use tag-based revalidation with <code>revalidateTag()</code> called from a webhook.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 4: Causing a hydration mismatch with non-deterministic rendering</h3>
+    <span class="tag danger">Hydration Bug</span>
+    <p><strong>Wrong:</strong> Using values that differ between server and client inside a component's render output — <code>Math.random()</code>, <code>Date.now()</code>, <code>window.innerWidth</code>, <code>localStorage.getItem()</code>, or any value that only exists in the browser.</p>
+    <p><strong>Why it's wrong:</strong> SSR/SSG renders the component on the server using one value. Hydration re-renders the component in the browser with a different value. React detects the mismatch, logs a console error (<code>Hydration failed because the initial UI does not match...</code>), and discards the server-rendered HTML to do a full client-side re-render. You lose the first-paint speed benefit of SSR, get a visual flash, and the page may look broken for a brief moment.</p>
+    <p><strong>The fix:</strong> Keep render output deterministic. Move non-deterministic or browser-only logic into <code>useEffect</code> (which only runs after hydration, in the browser). Use <code>useState(null)</code> for browser-specific values and set them only in <code>useEffect</code>. Use the <code>suppressHydrationWarning</code> prop only as a last resort (e.g. on timestamp elements where minor differences are acceptable).</p>
+  </article>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <article class="concept">
+    <h3>Confusion 1: "Isn't CSR just normal React? Isn't SSR just Next.js?"</h3>
+    <p><strong>The confusion:</strong> Many developers learn React as CSR and Next.js as SSR, leading them to conflate the framework with the strategy.</p>
+    <p><strong>The clarification:</strong> CSR, SSR, and SSG are <em>strategies</em>, not frameworks. React can do SSR (with ReactDOMServer.renderToString). Next.js supports all three strategies and lets you choose per route. Nuxt (Vue), SvelteKit (Svelte), and Astro also support all three. Plain React (Vite/CRA) defaults to CSR but can be configured for SSR. The strategy is a property of how you configure your rendering pipeline, not a property of which framework you chose.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 2: "If SSR sends HTML, why do I also need the JavaScript bundle?"</h3>
+    <p><strong>The confusion:</strong> If the server already sent me the full HTML with my content, why does the browser still download a 300 KB JavaScript file?</p>
+    <p><strong>The clarification:</strong> HTML is passive — it describes structure and content but cannot respond to user interaction. JavaScript is needed for everything interactive: button clicks, form validation, routing, state management, real-time updates. The HTML gives you a fast first paint; the JavaScript (via hydration) makes the page actually work. If your page had zero interactivity (no buttons, no forms, just text), you could theoretically skip the JS. But almost all apps need at least some interactivity.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 3: "Does SSG mean my site can't have any dynamic content?"</h3>
+    <p><strong>The confusion:</strong> If pages are generated at build time, how can any content ever change? Does SSG mean a completely static, unchanging site?</p>
+    <p><strong>The clarification:</strong> SSG means the <em>initial HTML is generated at build time</em>, but there are several ways to add dynamic behaviour:</p>
+    <ul>
+      <li><strong>ISR</strong>: Automatically regenerate pages after a time interval. Content updates without a full redeploy.</li>
+      <li><strong>Client-side fetching on top of SSG</strong>: The SSG HTML provides the static shell; a <code>useEffect</code> then fetches fresh user-specific data from an API. The static parts load instantly; the dynamic parts load shortly after. This is how dashboards with a static layout but dynamic data often work.</li>
+      <li><strong>On-demand revalidation</strong>: A CMS webhook fires <code>revalidateTag()</code> when an editor saves a post, immediately regenerating the affected pages.</li>
+    </ul>
+    <p>SSG is not a constraint on what your site <em>can do</em> — it is a constraint on <em>when the HTML is produced</em>. The JavaScript layer can still do anything a normal web app does.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 4: "Why does CSR hurt SEO but SSR fixes it? Doesn't Google run JavaScript?"</h3>
+    <p><strong>The confusion:</strong> Google has said it can run JavaScript. So shouldn't CSR sites be fine for SEO?</p>
+    <p><strong>The clarification:</strong> Google's crawler <em>can</em> execute JavaScript, but it does so asynchronously and with significant delay. Pages may be crawled as raw HTML first, then re-crawled with JavaScript weeks later. This "two-wave crawling" means:</p>
+    <ul>
+      <li>New CSR pages may not be indexed for weeks after publish.</li>
+      <li>The crawl budget (how often Google re-visits your site) is consumed more for JS-heavy sites.</li>
+      <li>Other search engines (Bing, DuckDuckGo) may not execute JavaScript at all, or do so less reliably.</li>
+    </ul>
+    <p>With SSR or SSG, every crawler — regardless of its JS capabilities — sees full content on the first request. There is no ambiguity. This is always the safest choice for SEO-critical content.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 5: "What is the difference between SSR and SSG if both deliver HTML?"</h3>
+    <p><strong>The confusion:</strong> Both SSR and SSG send full HTML to the browser. What's actually different?</p>
+    <p><strong>The clarification:</strong> The difference is <em>when</em> the HTML is produced and <em>how many times</em>:</p>
+    <ul>
+      <li><strong>SSG</strong>: HTML is produced <em>once</em>, during <code>npm run build</code>, by the build server. The same HTML file is served to every visitor, forever (until the next build or ISR cycle). The server does zero work per request.</li>
+      <li><strong>SSR</strong>: HTML is produced <em>freshly for every request</em>, by the live server, at the moment the request arrives. Each visitor gets HTML rendered specifically for their request (possibly with their auth token, their data, their locale). The server does work for every request.</li>
+    </ul>
+    <p>If you put a <code>console.log(Date.now())</code> in a page component: in SSG, you'll see the timestamp printed once during <code>npm run build</code>. In SSR, you'll see a new timestamp printed in the server logs for every browser refresh.</p>
+  </article>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+  <p>Questions on rendering strategies appear at every level of frontend and full-stack interviews. The staple question ("explain CSR vs SSR vs SSG") is asked as-is from junior through senior, with the expected depth scaling up. System-design rounds add cost modelling, CDN architecture, and trade-off analysis.</p>
+
+  <h3>Beginner Level</h3>
+  <div class="qa">
+    <p class="q">Q1. What does "rendering" mean in the context of a web page?</p>
+    <p class="a">A: Rendering is the process of converting your code (React components, HTML templates, etc.) into an HTML document that the browser can paint on screen. It can happen in the browser (CSR), on a server (SSR), or during a build process (SSG).</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q2. What is Client-Side Rendering? Give an example of a tool that uses it by default.</p>
+    <p class="a">A: CSR is when the browser receives an empty or near-empty HTML shell and a JavaScript bundle. The JavaScript runs in the browser and constructs the HTML that users see. Plain React apps (created with Vite or Create React App) use CSR by default.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q3. Why is CSR bad for SEO?</p>
+    <p class="a">A: Search engine crawlers fetch the HTML of a URL to understand the page's content. In CSR, the HTML is an empty shell — the actual content is only injected by JavaScript after the crawlers have already processed the page. Crawlers typically don't execute JavaScript (or do so with significant delay), so they see no content and cannot index the page.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q4. What is the difference between CSR and SSR?</p>
+    <p class="a">A: In CSR, the browser receives empty HTML and renders the page itself using JavaScript. In SSR, the server runs the component code, fetches data, renders the full HTML, and sends that complete HTML to the browser. The user sees content immediately with SSR (no blank flash). SEO works correctly with SSR. The trade-off is that SSR requires server compute on every request.</p>
+  </div>
+
+  <h3>Intermediate Level</h3>
+  <div class="qa">
+    <p class="q">Q5. Explain SSG. When would you choose it over SSR?</p>
+    <p class="a">A: SSG generates HTML at build time — before any user visits. The resulting HTML files are deployed to a CDN. No server-side rendering happens at request time; users get pre-built files instantly. Choose SSG when: the content is the same for all visitors (blog posts, marketing pages, docs), the content changes infrequently, and SEO and performance are critical but server cost is a concern. Use ISR to handle periodic data updates without a full rebuild.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q6. What is hydration, and why does it matter?</p>
+    <p class="a">A: Hydration is the process by which React attaches event listeners and state management to existing server-rendered HTML, making the page interactive. The HTML from SSR/SSG is already visible but static — no JS handlers yet. Hydration runs the React component tree in the browser, compares it to the existing DOM, and attaches handlers in-place (without re-creating DOM nodes). It matters because: (1) it is the source of "hydration mismatch" bugs when server and client output differ, (2) it has a performance cost — the user sees the page but it isn't interactive until hydration completes.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q7. What is a hydration mismatch, and what causes it?</p>
+    <p class="a">A: A hydration mismatch occurs when the HTML React generates on the client (during hydration) differs from the HTML the server sent. React logs an error and discards the server HTML, falling back to a full client-side re-render — losing SSR's performance benefits. Common causes: using <code>Math.random()</code> or <code>Date.now()</code> in render, accessing browser-only APIs (<code>window</code>, <code>localStorage</code>) directly during render, or invalid HTML nesting that browsers silently "fix" differently from what React expects.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q8. What is ISR (Incremental Static Regeneration)?</p>
+    <p class="a">A: ISR is a Next.js feature that lets you regenerate static pages automatically after a time interval, without a full site rebuild. You configure it with <code>next: { revalidate: N }</code> on a <code>fetch</code> call. The page is initially generated statically at build time; after N seconds, the next visitor triggers a background re-render that updates the cached HTML. Subsequent visitors get the fresh version. ISR gives you most of the benefits of SSG (speed, low cost) while keeping data reasonably fresh.</p>
+  </div>
+
+  <h3>Advanced Level</h3>
+  <div class="qa">
+    <p class="q">Q9. How does SSR impact your infrastructure and cost at scale compared to CSR?</p>
+    <p class="a">A: With CSR, the rendering burden is on each user's browser. The server only serves static files — cheap, infinitely cacheable, scales for free via CDN. With SSR, the server renders HTML for every request. Rendering is CPU/memory-intensive. At 10,000 req/s, the server runs 10,000 render jobs per second. This requires significant compute capacity, scales as traffic grows, and maps directly to cloud costs (Vercel charges per function invocation). The cost can be 10–100x higher than equivalent SSG at traffic scale. The engineering answer: use SSR only where the freshness/personalisation genuinely justifies the cost; use SSG + ISR for everything else.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q10. How would you handle dynamic routes in SSG? What are the limitations?</p>
+    <p class="a">A: For SSG to pre-render dynamic routes (e.g. <code>/blog/[slug]</code>), you must enumerate all possible values of the dynamic segment at build time. In Next.js Pages Router, this is done with <code>getStaticPaths</code>. In App Router, you export a <code>generateStaticParams</code> function that returns all possible parameter values. Limitations: (1) If a new slug is added after the build, it won't have a pre-built HTML file until the next build or ISR cycle. (2) For sites with millions of dynamic pages (e.g. 1M user profiles), generating all pages at build time is impractical — build times become hours. The solution is "on-demand" generation: generate only the most popular routes at build time; fall back to SSR for the long tail.</p>
+  </div>
+
+  <h3>System-Design Level</h3>
+  <div class="qa">
+    <p class="q">Q11. You're designing a high-traffic e-commerce platform with 50,000 product pages. How do you approach rendering strategy? Consider SEO, freshness (prices update hourly), and cost.</p>
+    <p class="a">A: Use SSG with ISR as the primary strategy. Pre-generate the top 5,000 most-visited product pages at build time (fast first-paint, SEO). Set <code>revalidate: 3600</code> (1 hour) to automatically refresh prices/stock hourly without a rebuild. For the remaining 45,000 long-tail pages, use on-demand generation (Next.js generates them on first visit, then caches). Cart, checkout, and user profile pages use SSR (personalised, must be fresh). Admin tools use CSR (behind auth, no SEO). This strategy keeps CDN costs low (most requests hit cached HTML), ensures correct pricing within the ISR window, and makes all pages SEO-indexable.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q12. How do CDNs interact with SSG vs SSR, and why does this matter for global performance?</p>
+    <p class="a">A: CDNs have edge nodes geographically distributed worldwide. They can cache and serve static files from the edge node nearest each user — delivering files in 10–50 ms regardless of where the origin server is located. SSG produces static HTML files that CDNs can cache with long TTLs. A user in Tokyo gets your HTML from a Tokyo edge node, not from a server in Virginia. SSR, by contrast, requires a live server process to run the rendering. CDNs can cache SSR responses (with short TTLs), but the first request still hits the origin server. Platforms like Vercel solve this by running SSR functions at the edge — small serverless functions co-located with CDN nodes — but this adds complexity and cost. For global performance at scale, SSG + CDN is the gold standard.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p>Questions and answers from the lecture, grouped by theme. Reconstructed from the transcript with phrasing cleaned.</p>
+
+  <h3>Theme 1: Why does React use CSR? Isn't it bad?</h3>
+  <div class="qa">
+    <p class="q">Student: "If CSR creates a blank page, why do we even use React's CSR model? It sounds bad."</p>
+    <p class="a">Instructor: The blank-flash is mostly invisible on a fast connection — it's milliseconds. And the trade-off is worth it for certain use-cases: cheap hosting, great SPA navigation after load, and no server required. For auth-gated tools, dashboards, and admin interfaces where SEO doesn't matter and the user is already on a fast network, CSR is totally fine. The problem is when people use CSR for public-facing pages where SEO and first-paint performance matter. That's where Next.js and SSR/SSG come in.</p>
+  </div>
+
+  <h3>Theme 2: Why use Next.js if it makes things more expensive?</h3>
+  <div class="qa">
+    <p class="q">Student: "You said SSR is expensive and raises the Vercel bill. So why use Next.js at all?"</p>
+    <p class="a">Instructor: Two reasons. First, Next.js defaults to SSG, not SSR. Most pages in a well-architected Next.js app are statically generated — they're as cheap or cheaper than a plain React app. Second, for pages that genuinely need per-user HTML (dashboards, user profiles), SSR's cost is justified by the SEO and performance benefit. The mistake is applying SSR globally when most pages could be SSG. Next.js gives you the tools to mix strategies per route — use them.</p>
+  </div>
+
+  <h3>Theme 3: How do you prove a page is statically generated?</h3>
+  <div class="qa">
+    <p class="q">Student: "How can I tell if my Next.js page is being SSR'd or SSG'd? I didn't write any special code."</p>
+    <p class="a">Instructor: Two ways. First, add a <code>console.log</code> inside the page component. If it only prints during <code>npm run build</code> (not when you refresh the browser), the page is statically generated — the function ran once at build time, never again. If the log prints every time you refresh, it's being SSR'd per request. Second, look in <code>.next/server/app/</code> after the build. If there's a <code>.html</code> file for your route, it's SSG. You can <code>cat</code> that file and see the actual rendered HTML with your data already baked in.</p>
+  </div>
+
+  <h3>Theme 4: What happens when data changes in an SSG app?</h3>
+  <div class="qa">
+    <p class="q">Student: "On your learning platform, when you add a new course track, the page doesn't update. You have to manually redeploy. What's the fix?"</p>
+    <p class="a">Instructor: Two fixes. For content that changes on a predictable schedule, add <code>next: { revalidate: 120 }</code> to the fetch — the page auto-regenerates every 2 minutes. For on-demand updates (e.g. the moment a new track is published), use tag-based revalidation: tag the fetch with a name, and call <code>revalidateTag('that-name')</code> from a server action or webhook triggered by the CMS. The page regenerates immediately. The important thing is to never have to manually SSH and redeploy just because content changed.</p>
+  </div>
+
+  <h3>Theme 5: Next.js defaults — understanding implicit SSG</h3>
+  <div class="qa">
+    <p class="q">Student: "I never wrote <code>getStaticProps</code> or any SSG function, but you're saying my page is statically generated? How?"</p>
+    <p class="a">Instructor: In Next.js 13+ App Router, static generation is the <em>default behaviour</em>. Any async Server Component that calls <code>fetch</code> without specifying <code>cache: 'no-store'</code> is treated as SSG automatically. Next.js runs it at build time, caches the result, and serves the cached HTML. You "opted in" to SSG by simply not opting out of it. To force SSR, you must explicitly pass <code>cache: 'no-store'</code> (or set <code>export const dynamic = 'force-dynamic'</code>). This is a deliberate design decision — default to cheap and fast (SSG), require explicit opt-in for the expensive option (SSR).</p>
+  </div>
+
+  <h3>Theme 6: Dynamic route static generation</h3>
+  <div class="qa">
+    <p class="q">Student: "Can you statically generate dynamic routes like <code>/track/[id]</code>?"</p>
+    <p class="a">Instructor: Yes — this is the exercise I mentioned. You need to enumerate all possible values of the dynamic segment at build time. In the Pages Router, this was <code>getStaticPaths</code>. In the App Router, it's <code>generateStaticParams()</code> — an async function you export that returns an array of all <code>{ id: '1' }</code>, <code>{ id: '2' }</code> etc. objects. Next.js then pre-renders a page for each one at build time. For a site with 11 tracks, Next.js runs the page component 11 times and writes 11 HTML files. Every visitor to <code>/track/5</code> gets an instantly-served static file. Worth figuring out — go read the Next.js docs on <code>generateStaticParams</code>.</p>
+  </div>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+  <p>This section covers the CLI commands, conceptual tools, and observability approaches used when working with rendering strategies. No single "rendering strategy" CLI exists — instead, you use the standard build/test/deploy tools and observe their output to understand which strategy is in effect.</p>
+
+  <h3>npm / npx build and serve commands</h3>
+  <table>
+    <thead><tr><th>Command</th><th>Purpose</th><th>Rendering relevance</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>npm run build</code></td>
+        <td>Compile and bundle the app for production. In Next.js, this is when SSG pages are rendered and HTML files are written.</td>
+        <td>SSG rendering happens HERE. Watch the output — Next.js prints a table showing which routes are static (●), SSR (λ), or dynamic.</td>
+      </tr>
+      <tr>
+        <td><code>npm run start</code></td>
+        <td>Start the production server using the build output.</td>
+        <td>Use this (not <code>dev</code>) to test rendering behaviour. <code>dev</code> mode adds optimisations that can mask true CSR/SSR/SSG behaviour.</td>
+      </tr>
+      <tr>
+        <td><code>npm run dev</code></td>
+        <td>Start development server with hot-reload.</td>
+        <td>Avoid for testing rendering strategies — dev mode disables some caching and pre-rendering optimisations.</td>
+      </tr>
+      <tr>
+        <td><code>npx serve ./dist</code></td>
+        <td>Serve a static directory (like a Vite React build output) on localhost.</td>
+        <td>Simulate a real CSR deployment. The served directory has no server logic — just static files.</td>
+      </tr>
+    </tbody>
+  </table>
+  <details>
+    <summary>Next.js build output — understanding the symbols</summary>
+    <pre><code>Route (app)                    Size    First Load JS
+┌ ● / (static)                 3.14 kB       91.4 kB
+├ ● /about (static)            1.23 kB       89.5 kB
+├ λ /dashboard (dynamic, SSR)  2.34 kB       90.6 kB
+└ ● /blog/[slug] (ISR, 3600s)  4.56 kB       92.8 kB
+
+● = statically generated at build time (SSG)
+λ = server-side rendered at request time (SSR)
+    </code></pre>
+    <p>The ● symbol tells you the route is SSG. The λ symbol means SSR. Routes with ISR also show ● but display the revalidation interval. If you see λ where you expected ●, check for <code>cache: 'no-store'</code> or <code>dynamic = 'force-dynamic'</code> in your code.</p>
+  </details>
+
+  <h3>Browser DevTools — Network tab (verifying rendering strategy)</h3>
+  <table>
+    <thead><tr><th>What to check</th><th>CSR indicator</th><th>SSR/SSG indicator</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>First HTML response body</td>
+        <td>Empty <code>&lt;div id="root"&gt;&lt;/div&gt;</code> — no real content</td>
+        <td>Full HTML with real text content visible in the Response tab</td>
+      </tr>
+      <tr>
+        <td>Number of requests before content</td>
+        <td>3+ (HTML → JS bundle → API request)</td>
+        <td>1–2 (HTML already has content; JS for hydration only)</td>
+      </tr>
+      <tr>
+        <td>TTFB (Time to First Byte)</td>
+        <td>Low (fast empty shell), but FCP delayed</td>
+        <td>SSR: slightly higher TTFB (server renders first); SSG: very low TTFB (CDN responds instantly)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Google Lighthouse — auditing rendering impact on performance and SEO</h3>
+  <table>
+    <thead><tr><th>Name</th><th>Purpose</th><th>How to run</th><th>Key metrics for rendering</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Lighthouse (Chrome DevTools)</td>
+        <td>Automated audits for performance, SEO, accessibility, and best practices.</td>
+        <td>Open Chrome DevTools → Lighthouse tab → Run analysis on Desktop or Mobile.</td>
+        <td>LCP (should be &lt;2.5s), FCP (should be &lt;1.8s), TBT (related to JS parse time), SEO score (checks for indexable content)</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>A CSR-only page will typically show:</p>
+  <ul>
+    <li>High LCP if the largest element is JS-injected.</li>
+    <li>Low or zero SEO score if the main content is not in the initial HTML.</li>
+    <li>High TBT (Total Blocking Time) if the JS bundle is large.</li>
+  </ul>
+  <p>An SSG page will show much better LCP, FCP, and SEO scores.</p>
+
+  <h3>curl — checking what a crawler sees</h3>
+  <pre><code># What does a crawler (or any HTTP client that doesn't run JS) see?
+curl -s https://your-csr-app.com/ | grep -o '&lt;body&gt;.*&lt;/body&gt;'
+# CSR output: &lt;body&gt;&lt;div id="root"&gt;&lt;/div&gt;&lt;script ...&gt;&lt;/script&gt;&lt;/body&gt;
+# (Empty — crawler sees nothing meaningful)
+
+curl -s https://your-ssr-app.com/ | grep -o '&lt;h1&gt;.*&lt;/h1&gt;'
+# SSR/SSG output: &lt;h1&gt;Welcome to My App&lt;/h1&gt;
+# (Real content — crawler can index it)</code></pre>
+  <p>This is the quickest way to simulate what Googlebot sees when it visits your page. If <code>curl</code> returns your actual content, search engines will index it correctly. If it returns an empty shell, you have an SEO problem.</p>
+
+  <h3>next.config.js — forcing strategy at the file level</h3>
+  <pre><code>// next.config.js — route-level configuration (rarely needed)
+// Prefer per-component fetch config over this
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Example: log ISR revalidation events
+  onDemandEntries: {
+    maxInactiveAge: 25 * 1000,
+    pagesBufferLength: 5,
+  }
+};
+
+module.exports = nextConfig;
+
+// In page components, prefer explicit fetch options:
+// SSG (default):  fetch(url)
+// ISR:            fetch(url, { next: { revalidate: 60 } })
+// SSR:            fetch(url, { cache: 'no-store' })
+// Force SSR:      export const dynamic = 'force-dynamic'
+// Force SSG:      export const dynamic = 'force-static'</code></pre>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Hands-on exercises to cement understanding. Work through these after reading the conceptual sections.</p>
+
+  <h3>Lab 1: See CSR in action with a Vite React app</h3>
+  <ol class="flow">
+    <li>Create a new Vite React project: <code>npm create vite@latest my-csr-app -- --template react-ts</code></li>
+    <li>Run <code>npm install &amp;&amp; npm run build</code>. Open <code>dist/index.html</code> — observe the empty <code>&lt;div id="root"&gt;</code>.</li>
+    <li>Run <code>npm install -g serve &amp;&amp; serve dist</code>. Open the app in a browser.</li>
+    <li>Open DevTools → Network tab. Refresh. Observe: first response is empty HTML; second request is the JS bundle.</li>
+    <li>Run <code>curl -s http://localhost:3000/ | grep -c "root"</code> — confirm the crawler sees only the empty shell.</li>
+  </ol>
+
+  <h3>Lab 2: See SSR in action with Next.js</h3>
+  <ol class="flow">
+    <li>Create a Next.js project: <code>npx create-next-app@latest my-ssr-app</code></li>
+    <li>In <code>app/page.tsx</code>, add a fetch with <code>cache: 'no-store'</code> to force SSR. Log a timestamp to the console.</li>
+    <li>Run <code>npm run build &amp;&amp; npm run start</code>. Refresh the page several times in the browser.</li>
+    <li>Observe the terminal — the log fires on every request, proving SSR is running per-request.</li>
+    <li>Run <code>curl -s http://localhost:3000/ | grep -i "your-content"</code> — confirm the crawler sees real content.</li>
+  </ol>
+
+  <h3>Lab 3: See SSG in action with Next.js</h3>
+  <ol class="flow">
+    <li>In the same Next.js project, create <code>app/todos/page.tsx</code>. Fetch from <code>https://dummyjson.com/todos</code> (default fetch — no cache option = SSG).</li>
+    <li>Add <code>console.log('Building todos page at:', Date.now())</code> inside the component.</li>
+    <li>Run <code>npm run build</code>. Observe the timestamp prints during the build.</li>
+    <li>Run <code>npm run start</code>. Refresh <code>/todos</code> many times — the log does NOT print in the terminal again.</li>
+    <li>Inspect <code>.next/server/app/todos.html</code> — confirm the todo items are already in the HTML file.</li>
+  </ol>
+
+  <h3>Lab 4: Compare Lighthouse scores</h3>
+  <ol class="flow">
+    <li>Run Lighthouse on your Vite CSR app (<code>serve dist</code>). Record LCP, FCP, SEO score.</li>
+    <li>Run Lighthouse on the Next.js SSG todos page. Record the same metrics.</li>
+    <li>Compare the results — note the difference in LCP, FCP, and especially the SEO score (CSR will likely show "Page is not indexable").</li>
+  </ol>
+
+  <h3>Lab 5: Strategy decision practice</h3>
+  <p>For each of the following apps, decide the right rendering strategy per route and justify your choice:</p>
+  <ul>
+    <li><strong>App A — Startup landing page:</strong> Marketing hero, feature descriptions, pricing table, blog section. No auth. SEO critical. Content changes quarterly.</li>
+    <li><strong>App B — SaaS dashboard:</strong> User-specific analytics, charts, data tables. Behind login. No SEO. Heavy interactivity. Data is live-updated.</li>
+    <li><strong>App C — E-commerce store:</strong> Product listing page (same for all), product detail page (price/stock changes hourly), checkout flow (per-user, sensitive), order history (per-user, behind auth).</li>
+  </ul>
+  <details>
+    <summary>Suggested answers</summary>
+    <ul>
+      <li><strong>App A:</strong> All routes → SSG. Marketing content is the same for everyone, rarely changes, SEO is critical. Add ISR with a long revalidation for the blog posts.</li>
+      <li><strong>App B:</strong> All routes → CSR. Behind auth, no SEO needed, heavy client-side interactivity, live data updates work better with client-side state management.</li>
+      <li><strong>App C:</strong>
+        <ul>
+          <li>Product listing → SSG (same for all users, great for SEO)</li>
+          <li>Product detail → SSG + ISR (revalidate hourly for price/stock updates, SEO-critical)</li>
+          <li>Checkout → SSR (per-user, security-sensitive, must be fresh)</li>
+          <li>Order history → SSR or CSR (behind auth, personalised)</li>
+        </ul>
+      </li>
+    </ul>
+  </details>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+
+  <h3>One-paragraph summary of each strategy</h3>
+  <div class="card">
+    <h4>CSR — Client-Side Rendering</h4>
+    <p>The server sends empty HTML + a JavaScript bundle. The browser runs the JavaScript to produce the HTML and insert it into the DOM. Fast and cheap server; great SPA experience after initial load; NOT SEO-friendly (crawlers see empty HTML); blank screen before JS renders; slow first paint on weak devices. Use for: auth-gated tools, dashboards, admin interfaces, real-time apps.</p>
+  </div>
+  <div class="card">
+    <h4>SSR — Server-Side Rendering</h4>
+    <p>The server receives a request, fetches needed data, renders the full HTML on the server, and sends that to the browser. Fast first paint (no blank flash); SEO-friendly; fresh per-user data; eliminates the waterfall. Expensive — server does compute on every request, which scales your hosting bill with traffic; cannot be purely CDN-cached. Use for: SEO-critical pages with dynamic/per-user data — product pages, user profiles, search results.</p>
+  </div>
+  <div class="card">
+    <h4>SSG — Static Site Generation</h4>
+    <p>HTML is generated once at build time (<code>npm run build</code>). The HTML files are served from a CDN. Fastest first paint; cheapest hosting; excellent SEO. Data is frozen at build time — stale until the next build or ISR cycle. Use for: blogs, docs, marketing pages, course catalogues — any content that is the same for all users and doesn't need to be fresh-per-second. ISR mitigates the stale data problem.</p>
+  </div>
+  <div class="card">
+    <h4>Hydration</h4>
+    <p>The process of attaching React event listeners and state to existing server/SSG-rendered HTML. Makes a static-looking page interactive. Happens after the JS bundle downloads. Has a performance cost (JS download + execution). Can fail with a "hydration mismatch" if server and client render different output — caused by non-deterministic render, browser-only APIs, or invalid HTML nesting.</p>
+  </div>
+  <div class="card">
+    <h4>ISR — Incremental Static Regeneration</h4>
+    <p>A Next.js feature that automatically regenerates static pages after a configurable time window, without a full site rebuild. Combines SSG's speed and low cost with controlled data freshness. Configured per fetch via <code>next: { revalidate: N }</code> (time-based) or via <code>revalidateTag()</code> (on-demand). The practical sweet spot for most content-driven production sites.</p>
+  </div>
+
+  <h3>Key formulas / relationships</h3>
+  <div class="formula">SSG cost = Build cost (one-time) + CDN bandwidth (pennies/GB)</div>
+  <div class="formula">SSR cost = CDN + Server compute × requests/sec × average render time</div>
+  <div class="formula">CSR Time-to-Interactive ≈ TTFB + JS download + JS parse + JS execute + API round-trip</div>
+  <div class="formula">SSR Time-to-Interactive ≈ Server render time + TTFB + JS download + hydration</div>
+  <div class="formula">SSG Time-to-Interactive ≈ CDN TTFB (~30ms) + JS download + hydration</div>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <h3>Part 1 — Strategy Comparison Table</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Dimension</th>
+        <th>CSR</th>
+        <th>SSR</th>
+        <th>SSG</th>
+        <th>SSG + ISR</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Where HTML is built</td><td>Browser</td><td>Server (per request)</td><td>Build machine (once)</td><td>Build machine + background regen</td></tr>
+      <tr><td>When HTML is built</td><td>At request time, in browser</td><td>At request time, on server</td><td>At build time</td><td>At build time + periodically</td></tr>
+      <tr><td>First contentful paint</td><td>Slow (needs JS)</td><td>Fast</td><td>Fastest (CDN)</td><td>Fastest (CDN)</td></tr>
+      <tr><td>SEO</td><td>Poor</td><td>Excellent</td><td>Excellent</td><td>Excellent</td></tr>
+      <tr><td>Server cost</td><td>Minimal</td><td>High (scales with traffic)</td><td>Minimal</td><td>Minimal</td></tr>
+      <tr><td>Data freshness</td><td>Always fresh</td><td>Always fresh</td><td>Build-time snapshot</td><td>Stale up to revalidate window</td></tr>
+      <tr><td>Personalisation</td><td>Yes (client fetches)</td><td>Yes (server renders per user)</td><td>No (same for all)</td><td>No (same for all)</td></tr>
+      <tr><td>CDN-cacheable</td><td>Yes (JS bundle)</td><td>Limited (short TTL)</td><td>Yes (long TTL)</td><td>Yes (up to revalidate interval)</td></tr>
+      <tr><td>Best use-cases</td><td>Dashboards, admin, real-time</td><td>E-commerce PDPs, user feeds</td><td>Blogs, docs, landing pages</td><td>Course catalogues, news sites</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Next.js Quick Reference</h3>
+  <table>
+    <thead><tr><th>Goal</th><th>Next.js 13+ App Router</th><th>Next.js 12 Pages Router</th></tr></thead>
+    <tbody>
+      <tr><td>Static generation (SSG)</td><td>Default async Server Component</td><td>Export <code>getStaticProps</code></td></tr>
+      <tr><td>SSG with revalidation (ISR)</td><td><code>fetch(url, { next: { revalidate: 60 } })</code></td><td><code>getStaticProps</code> + <code>revalidate: 60</code></td></tr>
+      <tr><td>Server-Side Rendering (SSR)</td><td><code>fetch(url, { cache: 'no-store' })</code> or <code>dynamic = 'force-dynamic'</code></td><td>Export <code>getServerSideProps</code></td></tr>
+      <tr><td>Client-Side Rendering (CSR)</td><td><code>"use client"</code> + <code>useState</code>/<code>useEffect</code></td><td>Use <code>useState</code>/<code>useEffect</code></td></tr>
+      <tr><td>Static dynamic routes</td><td>Export <code>generateStaticParams()</code></td><td>Export <code>getStaticPaths</code></td></tr>
+      <tr><td>Force all CSR</td><td><code>export const dynamic = 'force-dynamic'</code></td><td>Use <code>useEffect</code> for all data</td></tr>
+      <tr><td>On-demand revalidation</td><td><code>revalidateTag('tag')</code> in a server action</td><td><code>res.revalidate('/path')</code> in API route</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 3 — Key Definitions</h3>
+  <dl>
+    <dt><strong>Client-Side Rendering (CSR)</strong></dt>
+    <dd>Rendering HTML in the browser from a JavaScript bundle. The server sends an empty HTML shell.</dd>
+    <dt><strong>Server-Side Rendering (SSR)</strong></dt>
+    <dd>Rendering HTML on the server per request. The browser receives full HTML immediately.</dd>
+    <dt><strong>Static Site Generation (SSG)</strong></dt>
+    <dd>Rendering HTML once at build time. Output is static files served from a CDN.</dd>
+    <dt><strong>Hydration</strong></dt>
+    <dd>React attaching event listeners and state to existing server/SSG HTML to make it interactive.</dd>
+    <dt><strong>Hydration mismatch</strong></dt>
+    <dd>Server-rendered HTML differs from client-rendered virtual DOM. React falls back to full client re-render.</dd>
+    <dt><strong>ISR (Incremental Static Regeneration)</strong></dt>
+    <dd>Next.js feature: static pages auto-regenerate after a configurable time, without a full rebuild.</dd>
+    <dt><strong>TTFB</strong></dt>
+    <dd>Time to First Byte — time from request to first byte of response. Low TTFB = faster server or CDN.</dd>
+    <dt><strong>FCP (First Contentful Paint)</strong></dt>
+    <dd>Time until the first piece of content (text, image) is painted. SSG/SSR improve FCP; CSR degrades it.</dd>
+    <dt><strong>LCP (Largest Contentful Paint)</strong></dt>
+    <dd>Time until the largest visible content element is painted. Core Web Vital. SSG scores best.</dd>
+    <dt><strong>revalidate</strong></dt>
+    <dd>ISR configuration: the number of seconds after which a static page should be regenerated on the next request.</dd>
+  </dl>
+
+  <h3>Part 4 — Key Diagrams Summary</h3>
+  <ul>
+    <li><a href="#big-picture">Figure 1</a> — Three rendering paths overview (developer code → CSR/SSR/SSG → browser)</li>
+    <li><a href="#why-rendering">ASCII timeline</a> — first-paint timelines for all three strategies side by side</li>
+    <li><a href="#csr">Figure 3</a> — CSR sequence diagram (three network round-trips, the waterfall)</li>
+    <li><a href="#ssr">Figure 4</a> — SSR sequence diagram (server fetches data + renders before responding)</li>
+    <li><a href="#ssg">Figure 5</a> — SSG build-time vs. request-time flow (build renders once; CDN serves forever)</li>
+    <li><a href="#hydration">Figure 6</a> — Hydration flow (match path vs. mismatch + fallback)</li>
+    <li><a href="#choosing">Figure 7</a> — Strategy decision tree (SEO → content stability → personalisation)</li>
+  </ul>
+</section>
+
+<section id="8020">
+  <h2>80/20 Summary</h2>
+  <p>20% of the concepts that explain 80% of what you need to know. Ranked by importance.</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span>
+      <strong>The "where and when" principle</strong> — HTML must be produced by someone. CSR: browser at request time. SSR: server at request time. SSG: build machine at build time. Once you have this, every strategy choice follows logically.
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>SEO is the primary driver for SSR/SSG</strong> — Crawlers don't run JavaScript reliably. If a page needs to rank in search engines, its content must be in the HTML when the server responds. CSR fails this test. SSR and SSG pass. This single fact explains why Next.js and SSG frameworks were invented.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>SSG is the default: use it unless you have a reason not to</strong> — SSG is fastest, cheapest, most scalable. The only reasons to deviate are: content changes faster than your revalidation window allows (→ SSR), or content is per-user (→ SSR or CSR). If neither applies, SSG.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong>ISR closes the SSG freshness gap</strong> — The main objection to SSG is stale data. ISR fixes it for the vast majority of use-cases. Time-based revalidation handles scheduled content; tag-based revalidation handles on-demand updates. Together they make SSG viable for almost any content-driven site.
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>SSR cost scales linearly with traffic; SSG does not</strong> — This is the single most important cost model insight. A blog with 1M monthly page views, SSG: cost ~ $0 (CDN bandwidth). Same blog with SSR: cost ~ hundreds to thousands of dollars (per-request compute). Choosing the wrong strategy here can cause budget overruns.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>Hydration is the bridge from static to interactive</strong> — SSR/SSG give you fast first-paint. Hydration is what makes the page interactive after that. Understanding hydration explains why SSR pages still need a JS bundle, why the page can look correct but not respond to clicks for a moment, and why hydration mismatches are bugs.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>Real apps mix strategies per route</strong> — Don't pick one strategy for the whole app. Landing page → SSG. Blog post → SSG + ISR. User dashboard → SSR. Admin tool → CSR. Modern frameworks (Next.js, Nuxt, Astro) support this natively. Knowing which strategy fits which route type is the practical skill interviewers test.
+    </li>
+    <li>
+      <span class="rank">#8</span>
+      <strong>The Next.js default is SSG — you opt IN to SSR</strong> — In Next.js 13+ App Router, async Server Components are statically generated by default. You must explicitly add <code>cache: 'no-store'</code> or <code>dynamic = 'force-dynamic'</code> to force SSR. This is intentional: the framework nudges you toward the cheaper option.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights — Performance, Cost, and Reliability</h3>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Core Web Vitals impact</h4>
+      <ul>
+        <li><strong>LCP:</strong> SSG/CDN &lt; SSR &lt;&lt; CSR. The largest element paints faster when it's in the initial HTML.</li>
+        <li><strong>FCP:</strong> Same ordering. SSG often achieves &lt;1s FCP globally via CDN.</li>
+        <li><strong>CLS:</strong> SSR/SSG reduce layout shift because content doesn't "pop in" via JS injection.</li>
+        <li><strong>INP:</strong> CSR SPAs can have excellent INP after hydration; SSR/SSG pages have a brief window of reduced interactivity during hydration.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Cost model at scale</h4>
+      <ul>
+        <li>SSG: ~$0 per additional page view (CDN bandwidth is essentially free).</li>
+        <li>SSR: $0.0000002 per function invocation on Vercel, × your monthly page views = real money at scale.</li>
+        <li>1M page views/month, pure SSR: ~$20–$200 depending on render time.</li>
+        <li>1M page views/month, SSG: ~$0–$5 (CDN bandwidth only).</li>
+        <li>Hybrid (SSG for most, SSR for 5% of routes): near-SSG costs, SSR capabilities where needed.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Reliability</h4>
+      <ul>
+        <li>SSG: If origin is down, CDN serves cached files — site stays up. Highest resilience.</li>
+        <li>SSR: Origin down = site down (unless edge caching catches it). Single point of failure risk.</li>
+        <li>CSR: Origin down after initial load = site still works (JS already loaded). But new visitors can't load the app.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Developer experience</h4>
+      <ul>
+        <li>CSR: Simplest to reason about — just React hooks and state. No server concerns.</li>
+        <li>SSR: More complex — must think about server/client boundaries, avoid browser APIs in server code.</li>
+        <li>SSG: Similar to SSR but add build-time awareness — think about what data is available at build time vs. runtime.</li>
+        <li>ISR: Adds cache invalidation complexity — when and how caches expire is a new failure mode.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>The TTFB / FCP / LCP hierarchy</h3>
+  <p>For each rendering strategy, the bottleneck in the time-to-visible-content pipeline is different:</p>
+  <table>
+    <thead><tr><th>Metric</th><th>CSR bottleneck</th><th>SSR bottleneck</th><th>SSG bottleneck</th></tr></thead>
+    <tbody>
+      <tr><td><strong>TTFB</strong></td><td>Fast (empty HTML shell, immediate)</td><td>Server render time (DB query + render)</td><td>CDN lookup — sub-50ms</td></tr>
+      <tr><td><strong>FCP</strong></td><td>JS bundle download + execution</td><td>TTFB + browser HTML parse</td><td>CDN TTFB + HTML parse (~30–100ms)</td></tr>
+      <tr><td><strong>LCP</strong></td><td>JS inject + API round-trip + render</td><td>Same as FCP if largest element is in HTML</td><td>Same as FCP — pre-built content</td></tr>
+      <tr><td><strong>Interactive</strong></td><td>After LCP + all JS evaluated</td><td>LCP + JS download + hydration</td><td>LCP + JS download + hydration</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout story">
+    <strong>Cross-link reminder:</strong> The concepts here are the foundational theory. For hands-on Next.js implementation — App Router vs. Pages Router syntax, Server Components vs. Client Components, <code>generateStaticParams</code>, edge runtime, and real deployment patterns — see the <a href="NextJS-Rendering-CSR-SSR-SSG-Knowledge-Base.html">Next.js Rendering Deep-Dive KB</a> and the <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 Intro KB</a>.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>CSR vs SSR vs SSG — Rendering Strategies Knowledge Base &mdash; Framework-agnostic conceptual reference.</p>
+  <p>Related: <a href="NextJS-Rendering-CSR-SSR-SSG-Knowledge-Base.html">Next.js Rendering Deep-Dive</a> &middot; <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 Intro</a></p>
+  <p class="muted">Note: code snippets in this KB are illustrative and have not been runtime-verified. Always test in your own environment.</p>
+</footer>
+
+</body>
+</html>

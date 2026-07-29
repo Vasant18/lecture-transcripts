@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monitoring with Prometheus &amp; Grafana — Part 1 — Knowledge Base</title>
+<meta name="description" content="Comprehensive knowledge base on Monitoring with Prometheus and Grafana Part 1: what monitoring is, the pull model, metric types (counter/gauge), instrumenting Node.js with prom-client, PromQL basics, and Grafana dashboards." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Dev Infra Knowledge Base &middot; Monitoring Series &middot; Part 1</div>
+  <h1>Monitoring with Prometheus &amp; Grafana — Part 1</h1>
+  <p class="sub">Why monitoring matters, the Prometheus pull model, Counter vs Gauge metric types, instrumenting a Node.js app with prom-client, PromQL basics, and building your first Grafana dashboard — from zero to observable.</p>
+  <div class="badges">
+    <span class="badge">Stack: Node.js / Express + prom-client</span>
+    <span class="badge">Tools: Prometheus, Grafana, PromQL</span>
+    <span class="badge">Part 1 of 2 — Histograms &amp; Summaries in Part 2</span>
+    <span class="badge">Date: June 2026</span>
+    <span class="badge">Reading time: ~60 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#what-is-monitoring">What Is Monitoring &amp; Why</a>
+  <a href="#metrics-pull-model">Metrics &amp; the Pull Model</a>
+  <a href="#counter-gauge">Counter vs Gauge</a>
+  <a href="#instrumenting-node">Instrumenting a Node App</a>
+  <a href="#prometheus-promql">Prometheus Setup &amp; PromQL</a>
+  <a href="#grafana">Grafana Dashboards &amp; Alerts</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>Monitoring with Prometheus &amp; Grafana — Part 1</strong>: the observability problem, how Prometheus's pull-based scrape model works, the difference between Counter and Gauge metric types, instrumenting a Node.js/Express app with <code>prom-client</code>, wiring up a <code>prometheus.yml</code> scrape config, and building your first Grafana dashboard. Histograms and advanced PromQL are covered in <a href="Prometheus-Grafana-Part-2-Knowledge-Base.html">Part 2</a>.</p>
+  <div class="callout warn">
+    <strong>Build environment note:</strong> All code and config samples in this KB are illustrative and syntactically faithful to the lecture. They have not been runtime-executed in the build environment. Always test in a real Node.js + Docker environment before deploying.
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h4>What you will know after reading</h4>
+      <ul>
+        <li>Why monitoring beats waiting for angry users to report outages</li>
+        <li>How Prometheus scrapes a <code>/metrics</code> endpoint (pull model)</li>
+        <li>Counter vs Gauge — when each applies and why</li>
+        <li>Full Express server instrumented with <code>prom-client</code></li>
+        <li>Minimal <code>prometheus.yml</code> + Docker Compose setup</li>
+        <li>PromQL <code>rate()</code> — turning cumulative counters into rates</li>
+        <li>Grafana: data source, panels, alerts</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>The Observability Trio</h4>
+      <ul>
+        <li><strong>Metrics</strong> — numerical time-series data → Prometheus</li>
+        <li><strong>Dashboards</strong> — visual graphs of metrics → Grafana</li>
+        <li><strong>Logs</strong> — raw text event streams → Loki (Part 2)</li>
+      </ul>
+      <p>Together these replace paid services like <strong>New Relic</strong> and <strong>Datadog</strong> with a fully self-hosted, open-source stack.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this knowledge base you will be able to:</p>
+  <ol class="flow">
+    <li>Explain what monitoring is and articulate why it matters for production systems, including what would happen without it.</li>
+    <li>Describe the Prometheus pull model: what "scraping" means, why it is pull-not-push, and the role of the <code>/metrics</code> endpoint.</li>
+    <li>Distinguish a <strong>Counter</strong> from a <strong>Gauge</strong> and pick the correct one for any given metric.</li>
+    <li>Instrument a Node.js/Express app with <code>prom-client</code>: create a <code>Registry</code>, define a Counter and a Gauge, attach a middleware, and expose <code>GET /metrics</code>.</li>
+    <li>Add <strong>labels (dimensions)</strong> to metrics so you can slice data by route, HTTP method, and status code.</li>
+    <li>Write a working <code>prometheus.yml</code> scrape config and start Prometheus in Docker.</li>
+    <li>Query Prometheus with basic PromQL: bare metric name, label filters, and <code>rate()</code>.</li>
+    <li>Connect Prometheus as a Grafana data source, add a panel, and set a threshold alert.</li>
+    <li>Name at least four common mistakes (wrong metric type, high-cardinality labels, alerting on raw counters, unexposed endpoint) and describe how to fix each.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Must-know</h4>
+      <ul>
+        <li>Node.js + Express basics (routes, middleware, <code>app.use</code>)</li>
+        <li>npm and TypeScript project setup (<code>tsconfig.json</code>, <code>tsc -b</code>)</li>
+        <li>Docker basics: <code>docker run</code>, <code>docker-compose up</code>, port mapping, volumes</li>
+        <li>Basic HTTP knowledge: methods, status codes</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Nice to have</h4>
+      <ul>
+        <li>Familiarity with New Relic / Datadog (context for why open-source exists)</li>
+        <li>Docker networking (why <code>localhost</code> doesn't work inside a container)</li>
+        <li>Kubernetes concepts (briefly mentioned — expanded in <a href="Kubernetes-Part-6-Knowledge-Base.html">K8s Part 6</a>)</li>
+        <li>Async/await in TypeScript (middleware examples use it)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>The full Prometheus + Grafana stack has three main moving parts: your <strong>application</strong> (which exposes a <code>/metrics</code> endpoint), <strong>Prometheus</strong> (which scrapes that endpoint on a schedule and stores time-series data), and <strong>Grafana</strong> (which queries Prometheus and renders charts, dashboards, and alerts).</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Your App<br/>(Express + prom-client)<br/>GET /metrics"] -- "Prometheus scrapes<br/>every 15 s" --> B["Prometheus<br/>(Time-Series DB)<br/>:9090"]
+  B -- "PromQL query" --> C["Grafana<br/>(Dashboard + Alerts)<br/>:3001"]
+  C -- "Alert rule<br/>threshold crossed" --> D["Alert<br/>(email / Slack)"]
+  E["Node Exporter<br/>(machine CPU/RAM/disk)"] -- "scrape" --> B
+    </div>
+    <figcaption>The Prometheus + Grafana topology. Your app and the Node Exporter each expose a <code>/metrics</code> endpoint. Prometheus scrapes both and stores time-series data. Grafana reads from Prometheus to render dashboards and fire alerts.</figcaption>
+  </figure>
+
+  <div class="callout analogy">
+    <strong>Analogy — the hospital ward:</strong> Think of Prometheus as a nurse doing regular <em>rounds</em>. Every 15 seconds the nurse visits each patient (service) and takes their vital signs (metrics). The nurse doesn't wait for a patient to call the desk; the nurse goes to them. That is the pull model. Grafana is the whiteboard in the nurses' station where all vitals are charted over time, and an alert fires the moment a reading crosses a danger threshold.
+  </div>
+
+  <h3>Why Not Just Tail Logs?</h3>
+  <p>Logs are strings — unstructured, expensive to aggregate, and ill-suited for numeric time-series queries ("show me CPU over the last 24 hours"). Metrics are pre-aggregated numbers, cheap to store, and perfect for graphs and alerts. The two tools complement each other: metrics tell you <em>something is wrong</em>; logs tell you <em>why</em>.</p>
+
+  <h3>Open-Source vs Paid (Datadog / New Relic)</h3>
+  <table>
+    <thead><tr><th>Dimension</th><th>Datadog / New Relic</th><th>Prometheus + Grafana</th></tr></thead>
+    <tbody>
+      <tr><td>Cost</td><td>Per-host monthly fee — can reach $50k+/month at scale</td><td>Infrastructure cost only (self-hosted)</td></tr>
+      <tr><td>Data ownership</td><td>Vendor's cloud — their database, their rules</td><td>Your machines, your DB</td></tr>
+      <tr><td>Setup time</td><td>Minutes (SaaS, one SDK key)</td><td>Hours for first setup; days to tune</td></tr>
+      <tr><td>Scalability</td><td>Horizontally scalable, managed</td><td>Prometheus is single-node by default; sharding is manual</td></tr>
+      <tr><td>Lock-in</td><td>High — hard to migrate once dashboards are complex</td><td>Low — open standards (OpenMetrics), portable</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout story">
+    <strong>Instructor's real example:</strong> The bootcamp's own site (<code>week25.100xdevs.com</code>) runs on an AWS machine. Its <code>/metrics</code> endpoint is visible at that URL and has been scraped by a Prometheus Docker container running alongside the app. The Grafana instance at <code>grafana.100xdevs.com</code> draws dashboards from this same Prometheus. It shows graphs of HTTP request counts, CPU usage, and storage — identical feature set to New Relic, zero SaaS cost.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>Each concept in this lecture builds on the previous one. Understanding the graph prevents jumping to code before the mental model is solid.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Monitoring basics<br/>(why dashboards + alerts)"] --> B["Prometheus architecture<br/>(pull model, /metrics, time-series DB)"]
+  B --> C["Metric types<br/>(Counter / Gauge / Histogram)"]
+  C --> D["prom-client<br/>(Node.js instrumentation)"]
+  D --> E["prometheus.yml<br/>(scrape config + Docker)"]
+  E --> F["PromQL basics<br/>(rate(), label filters)"]
+  F --> G["Grafana<br/>(data source, panels, alerts)"]
+  G -.-> H["Part 2: Histograms,<br/>Summaries, advanced PromQL"]
+    </div>
+    <figcaption>Concept dependency graph for Monitoring Part 1. Dotted arrow leads to Part 2 material.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Concept</th><th>Depends on</th><th>Enables</th></tr></thead>
+    <tbody>
+      <tr><td>What is monitoring</td><td>General system knowledge</td><td>Understanding why Prometheus exists</td></tr>
+      <tr><td>Pull model + /metrics</td><td>HTTP basics, Node.js</td><td>All metric instrumentation</td></tr>
+      <tr><td>Counter</td><td>Pull model</td><td>Tracking totals, computing rates</td></tr>
+      <tr><td>Gauge</td><td>Pull model</td><td>Tracking live state (connections, memory)</td></tr>
+      <tr><td>prom-client</td><td>Counter, Gauge concepts</td><td>Exposing metrics from real code</td></tr>
+      <tr><td>prometheus.yml</td><td>prom-client (app must already expose /metrics)</td><td>Starting Prometheus against your app</td></tr>
+      <tr><td>PromQL</td><td>Prometheus running, metrics being scraped</td><td>Grafana panels, alert rules</td></tr>
+      <tr><td>Grafana</td><td>PromQL, running Prometheus</td><td>Human-readable dashboards, alerts</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="what-is-monitoring">
+  <h2>What Is Monitoring &amp; Why</h2>
+
+  <article class="concept">
+    <h3>Plain-language definition</h3>
+    <p><strong>Monitoring</strong> is the practice of continuously observing the health and behaviour of a running software system — and getting <em>alerted automatically</em> when something goes wrong, rather than finding out from angry users an hour later.</p>
+    <p>Concretely, a monitoring system gives you:</p>
+    <ul>
+      <li>A <strong>dashboard</strong> with live charts: CPU usage, memory usage, storage percentage, HTTP request rate, error rate, response latency.</li>
+      <li><strong>Historical data</strong> — you can look back at what was happening 6 hours ago when the incident occurred, even after the machine has been restarted.</li>
+      <li><strong>Alerts</strong> — rules like "if storage &gt; 80%, email me" or "if error rate &gt; 5%, page the on-call engineer".</li>
+    </ul>
+  </article>
+
+  <h3>What did engineers do before monitoring?</h3>
+  <p>Before dedicated monitoring stacks, engineers would:</p>
+  <ul>
+    <li>SSH into a production machine and run <code>top</code>, <code>df -h</code>, or <code>ps aux</code> manually — reactive, not proactive.</li>
+    <li>Trawl through raw log files after an outage to piece together what happened.</li>
+    <li>Find out about downtime from a user tweet or a support ticket — the worst possible feedback channel.</li>
+  </ul>
+  <div class="callout danger">
+    <strong>The instructor's example:</strong> The bootcamp's EC2 instance was shut down overnight. By the next morning, all in-memory logs were gone. Without a monitoring system, there is no way to debug what caused the issue — the evidence has vanished. Monitoring stores historical metrics (and logs, via Loki) so post-mortems are possible even after the machine is dead.
+  </div>
+
+  <h3>The three things monitoring lets you do</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>1. Observe</h4>
+      <p>Real-time visibility into CPU, memory, disk, request count, error rate. You can see what is happening right now — and what was happening last Tuesday.</p>
+    </div>
+    <div class="card">
+      <h4>2. Alert</h4>
+      <p>Set thresholds. "If storage &gt; 80%, send me an email." Prometheus and Grafana both support alert rules. You are notified <em>before</em> the user is impacted.</p>
+    </div>
+    <div class="card">
+      <h4>3. Debug</h4>
+      <p>Correlate a spike in error rate with a deployment 10 minutes earlier. Slice by HTTP route, status code, or service instance. Find the needle in the haystack without SSH.</p>
+    </div>
+    <div class="card">
+      <h4>4. Capacity plan</h4>
+      <p>See the trend: "disk fills at ~2 GB/week — at this rate I need to add storage in 3 weeks." Proactive, not reactive.</p>
+    </div>
+  </div>
+
+  <h3>Analogies</h3>
+  <div class="callout analogy">
+    <strong>The car dashboard:</strong> Your car's instrument cluster shows speed (gauge — goes up and down), fuel level (gauge), engine temperature (gauge), and total odometer mileage (counter — only climbs). The <em>warning lights</em> are alerts: they fire when a sensor reading crosses a threshold. You don't pull over and lift the hood every 5 seconds to check; the dashboard does it for you. Monitoring is exactly this — a software dashboard for your production system with automatic warning lights.
+  </div>
+  <div class="callout analogy">
+    <strong>The smoke detector:</strong> A smoke detector doesn't wait for you to notice smoke. It monitors the air 24/7 and alerts you the instant CO₂ crosses a threshold. Similarly, a monitoring alert fires the moment CPU crosses 80% — before the server starts dropping requests.
+  </div>
+  <div class="callout analogy">
+    <strong>The flight cockpit:</strong> A pilot doesn't continuously stare out the window to judge airspeed. Dozens of sensors feed into the cockpit instruments and autopilot alerts. Grafana is the cockpit — it takes raw sensor readings (Prometheus metrics) and presents them as readable dials, trend lines, and alerts so a small on-call team can oversee hundreds of services.
+  </div>
+
+  <h3>The Observability Trio</h3>
+  <table>
+    <thead><tr><th>Signal</th><th>Tool</th><th>What it stores</th><th>Good for</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Metrics</strong></td><td>Prometheus</td><td>Numeric time-series (counters, gauges, histograms)</td><td>Dashboards, capacity, alerting</td></tr>
+      <tr><td><strong>Dashboards</strong></td><td>Grafana</td><td>Visualises metrics from any data source</td><td>Human-readable graphs and alerts</td></tr>
+      <tr><td><strong>Logs</strong></td><td>Loki (Grafana Labs)</td><td>Structured/unstructured log lines with labels</td><td>Debugging individual requests, tracing errors</td></tr>
+    </tbody>
+  </table>
+  <p>Together, Prometheus + Grafana + Loki give you feature parity with New Relic or Datadog — self-hosted, open-source, and with no per-host SaaS fee.</p>
+
+  <h3>Four Golden Signals (SRE framework)</h3>
+  <p>Google's SRE book defines four signals every production service should monitor:</p>
+  <table>
+    <thead><tr><th>Signal</th><th>Description</th><th>Metric type</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Latency</strong></td><td>How long requests take — distinguish success latency from error latency</td><td>Histogram (Part 2)</td></tr>
+      <tr><td><strong>Traffic</strong></td><td>How much demand the system is under (requests/second)</td><td>Counter → <code>rate()</code></td></tr>
+      <tr><td><strong>Errors</strong></td><td>Rate of failed requests (5xx, timeouts)</td><td>Counter → <code>rate()</code></td></tr>
+      <tr><td><strong>Saturation</strong></td><td>How "full" the service is — CPU, memory, queue depth</td><td>Gauge</td></tr>
+    </tbody>
+  </table>
+  <p>Part 1 covers Traffic and Saturation (Counters and Gauges). Latency (Histograms) is in <a href="Prometheus-Grafana-Part-2-Knowledge-Base.html">Part 2</a>.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="metrics-pull-model">
+  <h2>Metrics &amp; the Pull Model</h2>
+
+  <article class="concept">
+    <h3>What is Prometheus, precisely?</h3>
+    <p>Prometheus is an <strong>open-source time-series database and monitoring system</strong> written in Go. It specialises in storing <em>numeric metrics over time</em> — not logs, not traces, not events; just numbers tagged with a name, a set of key-value labels, and a timestamp.</p>
+    <p>A single Prometheus metric observation looks like this internally:</p>
+    <div class="formula">http_requests_total{method="GET", route="/user", status_code="200"} 42 1719000000000</div>
+    <p>That is: metric name + label set + value + timestamp (milliseconds since epoch). Prometheus stores millions of such observations and lets you query across them with PromQL.</p>
+  </article>
+
+  <h3>The Pull Model — how scraping works</h3>
+  <p>Most monitoring systems use a <strong>push</strong> model: your application sends metrics to a central server. Prometheus inverts this. It uses a <strong>pull</strong> model:</p>
+  <ol>
+    <li>Your application exposes a plain-text HTTP endpoint, typically <code>GET /metrics</code>, which returns the current state of all registered metrics.</li>
+    <li>Prometheus, running as a separate process, reads a config file (<code>prometheus.yml</code>) listing the targets it should scrape.</li>
+    <li>On every <code>scrape_interval</code> (default 15 seconds), Prometheus sends an HTTP GET to each target's <code>/metrics</code> endpoint.</li>
+    <li>The response is parsed and the new observations are appended to Prometheus's on-disk time-series database (a custom columnar format called TSDB).</li>
+  </ol>
+
+  <div class="callout analogy">
+    <strong>Analogy — the nurse doing rounds:</strong> Imagine a hospital ward with 20 patients. A push model would mean every patient calls the nurses' desk whenever they feel their temperature change — noisy and unreliable. The pull model is a nurse doing scheduled rounds: every 15 minutes the nurse walks to each bed, takes the patient's vitals, and records them in a central chart. Prometheus is the nurse; your services are the patients; <code>/metrics</code> is the blood-pressure cuff reading.
+  </div>
+
+  <h3>What the <code>/metrics</code> endpoint looks like</h3>
+  <p>The format is called <strong>Prometheus text format</strong> (also standardised as OpenMetrics). It is plain text — no JSON, no XML. Here is a representative snippet:</p>
+  <pre><code># HELP http_requests_total Total number of HTTP requests received
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/user",status_code="200"} 9
+http_requests_total{method="GET",route="/metrics",status_code="200"} 554
+http_requests_total{method="POST",route="/user",status_code="404"} 4
+
+# HELP active_users Number of in-flight HTTP requests
+# TYPE active_users gauge
+active_users 2</code></pre>
+  <details>
+    <summary>Walkthrough — how to read this format</summary>
+    <ol>
+      <li><code># HELP</code> — human-readable description of the metric. Grafana shows this as a tooltip.</li>
+      <li><code># TYPE</code> — declares the metric type: <code>counter</code>, <code>gauge</code>, <code>histogram</code>, or <code>summary</code>.</li>
+      <li>Each subsequent line is one <em>time series</em>: metric name + label set in <code>{}</code> + current value.</li>
+      <li>Labels create <strong>dimensions</strong>. The same counter name with different label values is a different time series. You can aggregate across them in PromQL.</li>
+      <li>Prometheus appends a timestamp when it scrapes; your app does <em>not</em> need to supply it.</li>
+    </ol>
+  </details>
+
+  <h3>Pull vs Push — the full comparison</h3>
+  <table>
+    <thead><tr><th>Aspect</th><th>Pull (Prometheus default)</th><th>Push (Push Gateway / StatsD)</th></tr></thead>
+    <tbody>
+      <tr><td>Who initiates?</td><td>Prometheus — on its own schedule</td><td>Application — on every event</td></tr>
+      <tr><td>App coupling</td><td>Low — app just exposes an endpoint</td><td>High — app must know Prometheus URL</td></tr>
+      <tr><td>Short-lived jobs</td><td>May miss them (scrape interval &gt; job lifetime)</td><td>Push Gateway handles this case</td></tr>
+      <tr><td>Service discovery</td><td>Prometheus discovers targets via config or K8s API</td><td>Pushers must be configured to push to the right place</td></tr>
+      <tr><td>Back-pressure</td><td>Prometheus controls rate</td><td>Application can flood Prometheus</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>When push is used:</strong> Short-lived batch jobs (finish in &lt; 15 seconds) cannot wait for a scrape. They push to the <strong>Push Gateway</strong> — a Prometheus sidecar that stores the metrics until Prometheus scrapes it. This is the exception, not the rule.
+  </div>
+
+  <h3>Time-series database — what Prometheus stores</h3>
+  <p>Prometheus stores data in a columnar on-disk format (TSDB) optimised for write-heavy, time-ordered numeric data. The data model:</p>
+  <pre class="art">
+  Metric: http_requests_total{method="GET", route="/user", status_code="200"}
+  Time →  t0       t1       t2       t3       t4
+  Value   2        5        7        9        12
+  </pre>
+  <p>Each unique combination of (metric name + label set) is an independent time series. If you have 10 routes × 3 methods × 5 status codes, you have 150 time series for one metric name. This is called <strong>cardinality</strong>. High cardinality (e.g., adding a label with a user ID) can cause serious memory and storage problems — see <a href="#mistakes">Common Mistakes</a>.</p>
+
+  <h3>Prometheus architecture topology</h3>
+  <figure>
+    <div class="mermaid">
+flowchart TB
+  subgraph APP["Your Linux Machine"]
+    NA["Node.js App<br/>:3000/metrics"]
+    NE["Node Exporter<br/>:9100/metrics<br/>(CPU / RAM / Disk)"]
+  end
+  subgraph PROM["Prometheus Process<br/>:9090"]
+    TSDB["Time-Series DB<br/>(TSDB on disk)"]
+    SCRAPER["Scraper<br/>(pull every 15 s)"]
+    UI["Prometheus UI<br/>PromQL queries"]
+    SCRAPER --> TSDB
+    TSDB --> UI
+  end
+  NA -. "HTTP GET /metrics<br/>every 15 s" .-> SCRAPER
+  NE -. "HTTP GET /metrics<br/>every 15 s" .-> SCRAPER
+  TSDB --> GF["Grafana<br/>(dashboards + alerts)"]
+    </div>
+    <figcaption>Full Prometheus topology. The scraper polls each target; TSDB stores results; Grafana reads TSDB via PromQL to render dashboards.</figcaption>
+  </figure>
+
+  <details>
+    <summary>PlantUML — Prometheus scrape sequence (formal UML)</summary>
+    <pre>
+@startuml
+participant "Node.js App\n:3000" as App
+participant "Prometheus\n:9090" as Prom
+participant "TSDB\n(on disk)" as DB
+participant "Grafana\n:3001" as Graf
+
+loop every 15 seconds
+  Prom -&gt; App : GET /metrics
+  App --&gt; Prom : 200 OK\n(Prometheus text format)
+  Prom -&gt; DB : append(metric_name, labels, value, ts)
+end
+
+Graf -&gt; Prom : PromQL query
+Prom -&gt; DB : scan time range
+DB --&gt; Prom : time-series data
+Prom --&gt; Graf : JSON result
+@enduml
+    </pre>
+    <p><em>Caption: The scrape loop runs every 15 s. Grafana queries on demand using PromQL. The TSDB is written by the scraper and read by Grafana (and the Prometheus UI).</em></p>
+  </details>
+
+  <h3>Multi-dimensional data model — labels</h3>
+  <p>A metric name alone (e.g., <code>http_requests_total</code>) gives you one number. Labels add dimensions that let you filter and aggregate:</p>
+  <pre><code>http_requests_total{method="GET"}           # all GET requests (any route, any status)
+http_requests_total{route="/user"}           # all requests to /user
+http_requests_total{status_code="500"}       # all 5xx errors
+http_requests_total{method="GET", route="/user", status_code="200"}   # specific slice</code></pre>
+  <p>PromQL can then aggregate: <code>sum(http_requests_total)</code> gives the grand total; <code>sum by (route) (http_requests_total)</code> gives per-route totals. This is what "multi-dimensional data model" means in the official Prometheus docs.</p>
+
+  <h3>Prometheus is single-node — horizontal scaling limitation</h3>
+  <div class="callout warn">
+    <strong>Important:</strong> By default, Prometheus is not distributed. It runs on a single machine, stores data locally, and cannot be horizontally scaled. At very large scale, teams either (a) shard by running multiple Prometheus instances each scraping a different subset of services, or (b) use Thanos or Cortex as a distributed layer on top. For most startups, a single well-sized Prometheus instance is perfectly adequate.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="counter-gauge">
+  <h2>Counter vs Gauge</h2>
+
+  <article class="concept">
+    <h3>The core distinction</h3>
+    <p>Prometheus has four metric types. Part 1 focuses on the two most common:</p>
+    <ul>
+      <li><strong>Counter</strong> — a cumulative metric that <em>only increases</em> (or resets to zero on restart). You can never decrement a counter. Good for: total requests, total errors, total bytes sent.</li>
+      <li><strong>Gauge</strong> — a metric that can <em>go up and down freely</em>. Good for: current memory usage, CPU %, active connections, queue depth.</li>
+    </ul>
+    <p>(Histograms and Summaries are covered in <a href="Prometheus-Grafana-Part-2-Knowledge-Base.html">Part 2</a>.)</p>
+  </article>
+
+  <h3>Counter — deep dive</h3>
+  <div class="callout analogy">
+    <strong>Analogy — the odometer:</strong> Your car's odometer (trip-distance counter) only ever counts upward. You cannot drive backward to subtract miles. Even if the engine stalls and restarts, the odometer resets to zero and then resumes climbing. A Prometheus counter behaves identically: it climbs monotonically and resets to zero only on application restart.
+  </div>
+
+  <p><strong>Why store a total instead of a rate?</strong> Because rates can be computed from totals, but not the other way around. Given <code>http_requests_total</code> that grows from 100 to 130 over 30 seconds, the rate is (130 - 100) / 30 = 1 req/s. PromQL's <code>rate()</code> function does exactly this calculation automatically.</p>
+
+  <p><strong>Key properties:</strong></p>
+  <ul>
+    <li>Always monotonically non-decreasing.</li>
+    <li>Automatically resets to 0 when the process restarts; Prometheus detects this and handles it gracefully.</li>
+    <li>You call <code>.inc()</code> to increment by 1, or <code>.inc(n)</code> to increment by n.</li>
+    <li>Never call <code>.dec()</code> on a counter — it does not exist in <code>prom-client</code>.</li>
+  </ul>
+
+  <p><strong>Good counter examples:</strong></p>
+  <ul>
+    <li><code>http_requests_total</code> — total HTTP requests since start</li>
+    <li><code>http_errors_total</code> — total 5xx responses since start</li>
+    <li><code>bytes_sent_total</code> — total bytes written to clients</li>
+    <li><code>db_queries_total</code> — total database queries executed</li>
+  </ul>
+
+  <h3>Gauge — deep dive</h3>
+  <div class="callout analogy">
+    <strong>Analogy — the speedometer / fuel gauge:</strong> Your car's speedometer goes from 0 to 120 mph and back down to 0 every time you stop. The fuel gauge drops as you drive and rises when you fill up. These are gauges — they reflect the <em>current state</em> of a thing, not the cumulative history. A Prometheus gauge can be set, incremented, or decremented to any value at any time.
+  </div>
+
+  <p><strong>Key properties:</strong></p>
+  <ul>
+    <li>Can be set to any value: <code>.set(42)</code>.</li>
+    <li>Can be incremented: <code>.inc()</code> or <code>.inc(n)</code>.</li>
+    <li>Can be decremented: <code>.dec()</code> or <code>.dec(n)</code>.</li>
+    <li>Does not reset on restart in the way a counter does — it simply reflects whatever value you last set.</li>
+  </ul>
+
+  <p><strong>Good gauge examples:</strong></p>
+  <ul>
+    <li><code>active_requests</code> — in-flight HTTP requests right now</li>
+    <li><code>memory_usage_bytes</code> — current process heap size</li>
+    <li><code>active_websocket_connections</code> — live WebSocket sessions</li>
+    <li><code>queue_depth</code> — pending jobs in a background queue</li>
+    <li><code>cpu_usage_percent</code> — current CPU % (usually from Node Exporter)</li>
+  </ul>
+
+  <h3>Counter vs Gauge — visual comparison</h3>
+  <pre class="art">
+  Counter (http_requests_total)          Gauge (active_requests)
+  ^                                      ^
+  |            /                         |    *   *
+  |           /                          |   / \ / \
+  |          /                           |  /   *   \    /
+  |         /                            | /          \ /
+  |        /                             |
+  +--------+-> time                      +-----------> time
+
+  Only goes up. Resets to 0 on restart.  Goes up AND down freely.
+  </pre>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  subgraph C["Counter — monotonic"]
+    C1["t=0: 0"] --> C2["t=15s: 3"] --> C3["t=30s: 7"] --> C4["t=45s: 9"]
+  end
+  subgraph G["Gauge — bidirectional"]
+    G1["t=0: 0"] --> G2["t=15s: 5"] --> G3["t=30s: 2"] --> G4["t=45s: 8"]
+  end
+    </div>
+    <figcaption>Counter values can only increase (or reset to 0). Gauge values can go up and down at any time.</figcaption>
+  </figure>
+
+  <h3>Decision rule — Counter or Gauge?</h3>
+  <div class="callout">
+    Ask yourself: <em>"Could this value ever go down during normal operation (without a restart)?"</em>
+    <ul>
+      <li><strong>No</strong> → Counter. (Total requests, total errors, total bytes.)</li>
+      <li><strong>Yes</strong> → Gauge. (Current memory, active connections, CPU %.)</li>
+    </ul>
+  </div>
+  <p>The instructor's quick rule from the lecture: <em>"If something can only go up, use a counter. If something can go up AND down, use a gauge."</em> Note that a gauge technically <em>can</em> model a counter (just never call <code>.dec()</code>), but you lose Prometheus's built-in counter-reset handling and PromQL optimisations for monotonic series.</p>
+
+  <h3>Using counters to get rates</h3>
+  <p>Prometheus stores cumulative totals. To get <em>requests per second</em> from a counter, use PromQL's <code>rate()</code>:</p>
+  <div class="formula">rate(http_requests_total[5m])&nbsp;&nbsp;&nbsp;# avg req/s over last 5 minutes</div>
+  <p><code>rate()</code> computes (Δvalue / Δtime) over the given window, handling counter resets automatically. This is the canonical way to create a "requests per second" panel in Grafana. See <a href="#prometheus-promql">Prometheus Setup &amp; PromQL</a> for full PromQL coverage.</p>
+
+  <h3>Lecture example — what the /metrics endpoint shows</h3>
+  <p>The instructor showed <code>week25.100xdevs.com/metrics</code> live. Some things visible:</p>
+  <ul>
+    <li><code>http_requests_total{method="GET",route="/metrics",status_code="200"} 554</code> — this kept climbing because Prometheus itself was scraping <code>/metrics</code> every 15 seconds.</li>
+    <li><code>http_requests_total{method="GET",route="/user",status_code="200"} 9</code></li>
+    <li><code>active_users 1</code> — the gauge showed 1 because the instructor's own browser request to <code>/metrics</code> was the active request.</li>
+    <li>The endpoint also recorded bot traffic: <code>route="/.aws/credentials"</code>, <code>route="/config.xml"</code> — bots probing for common vulnerabilities. Monitoring caught them automatically.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="instrumenting-node">
+  <h2>Instrumenting a Node App</h2>
+
+  <article class="concept">
+    <h3>What is prom-client?</h3>
+    <p><code>prom-client</code> is the official Node.js Prometheus client library. It provides:</p>
+    <ul>
+      <li>Classes for each metric type: <code>Counter</code>, <code>Gauge</code>, <code>Histogram</code>, <code>Summary</code>.</li>
+      <li>A default <code>Registry</code> that collects all created metrics.</li>
+      <li><code>client.register.metrics()</code> — serialises all registered metrics into the Prometheus text format.</li>
+      <li>Optional default system metrics (Node.js GC, event loop lag, heap size) via <code>collectDefaultMetrics()</code>.</li>
+    </ul>
+    <p>You do not need to hand-craft the text format yourself — <code>prom-client</code> does it for you.</p>
+  </article>
+
+  <h3>Step 1 — Project setup</h3>
+  <pre><code># Create a TypeScript + Express project
+npm init -y
+npx tsc --init
+
+# Edit tsconfig.json:
+#   "rootDir": "./src"
+#   "outDir": "./dist"
+
+npm install express prom-client
+npm install --save-dev @types/express typescript</code></pre>
+
+  <h3>Step 2 — Define metrics (monitoring/requestCount.ts)</h3>
+  <pre><code>import client from "prom-client";
+
+// ── Counter: total HTTP requests ──────────────────────────────────────────
+export const requestCounter = new client.Counter({
+  name: "http_requests_total",           // &lt;-- this name appears in /metrics
+  help: "Total number of HTTP requests received",
+  labelNames: ["method", "route", "status_code"] as const,
+  // Three dimensions: HTTP method, URL path, response status code
+});
+
+// ── Gauge: active in-flight requests ─────────────────────────────────────
+export const activeRequestsGauge = new client.Gauge({
+  name: "active_requests",
+  help: "Number of HTTP requests currently being processed",
+  labelNames: ["method", "route"] as const,
+});</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>client.Counter</code> / <code>client.Gauge</code> — constructors from <code>prom-client</code>. Each instance registers itself with the default Registry automatically.</li>
+      <li><code>name</code> — the metric name that appears in the <code>/metrics</code> endpoint. Choose names that follow Prometheus conventions: lowercase, underscores, suffix indicating unit (<code>_total</code> for counters, <code>_bytes</code>, <code>_seconds</code>, etc.).</li>
+      <li><code>help</code> — human-readable description. Appears as a <code># HELP</code> comment in the output and as a tooltip in Grafana.</li>
+      <li><code>labelNames</code> — the dimensions you will use when calling <code>.inc()</code> or <code>.dec()</code>. Every <code>inc()</code> call must supply values for all declared labels.</li>
+    </ol>
+  </details>
+
+  <h3>Step 3 — Middleware (monitoring/metricsMiddleware.ts)</h3>
+  <pre><code>import { Request, Response, NextFunction } from "express";
+import { requestCounter, activeRequestsGauge } from "./requestCount";
+
+export function metricsMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  const route = req.path;           // e.g. "/user"
+  const method = req.method;        // e.g. "GET"
+
+  // ── Gauge UP — request arrives ────────────────────────────────────────
+  activeRequestsGauge.inc({ method, route });
+
+  // ── Capture start time for optional latency logging ──────────────────
+  const startTime = Date.now();
+
+  // ── When response finishes ───────────────────────────────────────────
+  res.on("finish", () => {
+    const statusCode = String(res.statusCode); // "200", "404", etc.
+
+    // Counter: increment after we know the status code
+    requestCounter.inc({ method, route, status_code: statusCode });
+
+    // Gauge DOWN — request is done
+    activeRequestsGauge.dec({ method, route });
+
+    const durationMs = Date.now() - startTime;
+    // (optional) console.log(`${method} ${route} ${statusCode} ${durationMs}ms`);
+  });
+
+  next(); // pass control to the actual route handler
+}</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>The middleware is called for <em>every</em> incoming request because we attach it with <code>app.use(metricsMiddleware)</code> before any route definitions.</li>
+      <li><code>activeRequestsGauge.inc()</code> — increments the gauge as soon as the request arrives. The route is now "active".</li>
+      <li><code>res.on("finish", ...)</code> — waits for Express to fully send the response before reading <code>res.statusCode</code>. Status code is not available until the response is done.</li>
+      <li>Inside the <code>finish</code> handler: <code>requestCounter.inc()</code> with all three label values, then <code>activeRequestsGauge.dec()</code> to bring the gauge back down.</li>
+      <li><code>next()</code> — must be called, otherwise Express never reaches the actual route handler.</li>
+    </ol>
+  </details>
+
+  <h3>Step 4 — Complete Express app (src/index.ts)</h3>
+  <pre><code>import express from "express";
+import client from "prom-client";
+import { metricsMiddleware } from "./monitoring/metricsMiddleware";
+
+const app = express();
+app.use(express.json());
+
+// ── Attach metrics middleware to ALL routes ───────────────────────────────
+app.use(metricsMiddleware);
+
+// ── Application routes ────────────────────────────────────────────────────
+app.get("/user", (_req, res) =&gt; {
+  res.json({ name: "John Doe", age: 25 });
+});
+
+app.get("/todos", (_req, res) =&gt; {
+  res.json([{ id: 1, task: "Buy groceries" }]);
+});
+
+// ── Metrics endpoint — scraped by Prometheus ──────────────────────────────
+app.get("/metrics", async (_req, res) =&gt; {
+  // Set Content-Type so Prometheus knows the format
+  res.set("Content-Type", client.register.contentType);
+  // Serialise all registered metrics to Prometheus text format
+  const metrics = await client.register.metrics();
+  res.end(metrics);
+});
+
+app.listen(3000, () =&gt; {
+  console.log("App running on :3000, metrics at :3000/metrics");
+});</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>app.use(metricsMiddleware)</code> — placed before all route definitions so every request triggers the middleware. The middleware increments the gauge and attaches the <code>finish</code> listener.</li>
+      <li><code>/user</code> and <code>/todos</code> — normal application endpoints. No metrics code here; the middleware handles everything.</li>
+      <li><code>/metrics</code> — this is what Prometheus will scrape. <code>client.register.metrics()</code> returns a promise that resolves to the full Prometheus text-format string. We must <code>await</code> it.</li>
+      <li><code>client.register.contentType</code> — evaluates to <code>"text/plain; version=0.0.4; charset=utf-8"</code>. Setting this header tells Prometheus (and Grafana) the exact format version.</li>
+    </ol>
+  </details>
+
+  <h3>What the /metrics output looks like after a few requests</h3>
+  <pre><code># HELP http_requests_total Total number of HTTP requests received
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/metrics",status_code="200"} 12
+http_requests_total{method="GET",route="/user",status_code="200"} 7
+http_requests_total{method="GET",route="/todos",status_code="200"} 4
+http_requests_total{method="POST",route="/user",status_code="404"} 2
+
+# HELP active_requests Number of HTTP requests currently being processed
+# TYPE active_requests gauge
+active_requests{method="GET",route="/metrics"} 1</code></pre>
+
+  <div class="callout analogy">
+    <strong>Why is <code>/metrics</code> always 1 when you view it?</strong> The request you are making <em>right now</em> to <code>/metrics</code> has incremented the gauge. The gauge decrement only fires in the <code>finish</code> handler, which runs <em>after</em> the response is sent. So while the page is rendering, the active count for <code>/metrics</code> itself is 1. This is expected behaviour.
+  </div>
+
+  <h3>Adding labels — why and how</h3>
+  <p>Without labels, <code>http_requests_total</code> is a single number. With three labels (method, route, status_code), you get one time series <em>per unique combination</em>. This lets you answer questions like:</p>
+  <ul>
+    <li>How many 5xx errors did <code>/checkout</code> return in the last hour?</li>
+    <li>What is the GET request rate vs POST rate?</li>
+    <li>Which route is receiving the most traffic?</li>
+  </ul>
+  <div class="callout warn">
+    <strong>Cardinality warning:</strong> Never use high-cardinality values as label values — things like user IDs, session tokens, or full URL paths that include query parameters. If you have 1 million users, a <code>user_id</code> label creates 1 million time series. Prometheus keeps all active time series in memory. This will OOM your Prometheus instance. See <a href="#mistakes">Common Mistakes #2</a>.
+  </div>
+
+  <h3>Security — protecting /metrics</h3>
+  <p>The <code>/metrics</code> endpoint exposes internal operational data. You should not leave it open to the public internet:</p>
+  <pre><code>app.get("/metrics", async (req, res) =&gt; {
+  // Simple bearer-token check
+  if (req.headers.authorization !== `Bearer ${process.env.METRICS_SECRET}`) {
+    res.status(401).end("Unauthorized");
+    return;
+  }
+  res.set("Content-Type", client.register.contentType);
+  res.end(await client.register.metrics());
+});</code></pre>
+  <p>Alternatively, expose <code>/metrics</code> only on a private network interface, or use a Prometheus scrape job that includes a <code>bearer_token</code> in the scrape config.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="prometheus-promql">
+  <h2>Prometheus Setup &amp; PromQL Basics</h2>
+
+  <article class="concept">
+    <h3>What we are building</h3>
+    <p>We need two things running at the same time:</p>
+    <ol>
+      <li>Our <strong>Node.js app</strong> exposing <code>:3000/metrics</code>.</li>
+      <li>A <strong>Prometheus process</strong> on <code>:9090</code> configured to scrape <code>:3000/metrics</code> every 15 seconds.</li>
+    </ol>
+    <p>We use Docker Compose to run both as containers on the same internal network.</p>
+  </article>
+
+  <h3>The prometheus.yml config file</h3>
+  <pre><code># prometheus.yml
+global:
+  scrape_interval: 15s        # how often Prometheus scrapes each target
+  evaluation_interval: 15s    # how often alert rules are evaluated
+
+scrape_configs:
+  - job_name: "node-app"      # a logical name for this group of targets
+    static_configs:
+      - targets:
+          - "node-app:3000"   # hostname:port — use the Docker service name
+                              # NOT localhost — inside Docker, localhost
+                              # refers to the Prometheus container itself</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>scrape_interval: 15s</code> — Prometheus will GET <code>/metrics</code> on every listed target once every 15 seconds. You can override per job.</li>
+      <li><code>evaluation_interval: 15s</code> — how often Prometheus evaluates alert rules (separate from scraping).</li>
+      <li><code>scrape_configs</code> — a list of scrape jobs. Each job can have multiple targets.</li>
+      <li><code>job_name: "node-app"</code> — Prometheus adds a <code>job</code> label to every scraped metric so you can filter by service name in PromQL.</li>
+      <li><code>targets: ["node-app:3000"]</code> — the hostname is the Docker Compose service name, not <code>localhost</code>. Inside Docker, <code>localhost</code> resolves to the container itself. Services on the same Docker network resolve by their service name.</li>
+    </ol>
+  </details>
+
+  <h3>The Dockerfile for the Node app</h3>
+  <pre><code># Dockerfile
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npx tsc -b           # compile TypeScript
+EXPOSE 3000
+CMD ["node", "dist/index.js"]</code></pre>
+
+  <h3>Docker Compose — running everything together</h3>
+  <pre><code># docker-compose.yml
+version: "3.9"
+
+services:
+  node-app:                          # our Express application
+    build: .                         # build using the Dockerfile in current dir
+    ports:
+      - "3000:3000"
+    networks:
+      - monitoring
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # mounts our config into the Prometheus container
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>Both services are on the same <code>monitoring</code> network. This is what allows Prometheus to reach <code>node-app:3000</code>.</li>
+      <li><code>volumes: ./prometheus.yml:/etc/prometheus/prometheus.yml</code> — Prometheus inside the container looks for its config at <code>/etc/prometheus/prometheus.yml</code>. We mount our local file there.</li>
+      <li><code>prom/prometheus:latest</code> — the official Prometheus Docker image. It starts Prometheus on port 9090 with default flags.</li>
+      <li>Run with <code>docker compose up</code>. Both containers start. Prometheus reads the config and begins scraping <code>node-app:3000/metrics</code> every 15 seconds.</li>
+    </ol>
+  </details>
+
+  <h3>Verifying the setup</h3>
+  <ol>
+    <li>Open <code>http://localhost:9090</code> — the Prometheus UI.</li>
+    <li>Go to <strong>Status → Targets</strong>. You should see <code>node-app:3000/metrics</code> listed with state <strong>UP</strong> (green).</li>
+    <li>If state is <strong>DOWN</strong>, check: Is the Node app running? Is the hostname in <code>prometheus.yml</code> the Docker service name (not <code>localhost</code>)?</li>
+  </ol>
+
+  <div class="callout warn">
+    <strong>The most common Docker networking mistake:</strong> Writing <code>localhost:3000</code> in <code>prometheus.yml</code> when running Prometheus in Docker. From inside the Prometheus container, <code>localhost</code> refers to that container — the Node.js app is running in a different container. Use the Docker Compose service name instead (<code>node-app:3000</code>). See <a href="#mistakes">Common Mistake #3</a>.
+  </div>
+
+  <h3>Prometheus scrape in practice — the 15-second mystery</h3>
+  <p>The instructor observed that <code>http_requests_total{route="/metrics"}</code> was climbing at a perfectly constant rate. The reason: Prometheus itself was scraping <code>/metrics</code> every 15 seconds, and each scrape registered as an HTTP GET request in the counter. This is completely expected and gives you a useful sanity check: if <code>rate(http_requests_total{route="/metrics"}[5m])</code> ≈ 1/15 ≈ 0.0667 req/s, your scrape interval is correctly set to 15 s.</p>
+
+  <h3>PromQL basics</h3>
+  <p><strong>PromQL (Prometheus Query Language)</strong> is the query language used to retrieve and transform time-series data from Prometheus. It is used in:</p>
+  <ul>
+    <li>The Prometheus UI (graph tab)</li>
+    <li>Grafana panel queries</li>
+    <li>Alert rule expressions</li>
+  </ul>
+
+  <h4>Instant vector — bare metric name</h4>
+  <pre><code>http_requests_total</code></pre>
+  <p>Returns the <em>current value</em> of all time series with this name (one row per label combination). Useful for seeing the raw counter value.</p>
+
+  <h4>Label filter</h4>
+  <pre><code>http_requests_total{route="/user"}
+http_requests_total{method="GET", status_code="200"}
+http_requests_total{status_code=~"5.."}</code></pre>
+  <p><code>=~</code> is a regex match. <code>5..</code> matches 500, 502, 503, etc. Use <code>!=</code> for not-equal, <code>!~</code> for negative regex.</p>
+
+  <h4>Range vector + rate()</h4>
+  <pre><code>rate(http_requests_total[5m])</code></pre>
+  <p>Computes the per-second rate of increase of the counter averaged over the last 5 minutes. This is the canonical way to get "requests per second" from a counter. The <code>[5m]</code> is a <strong>range selector</strong> — it tells Prometheus to use the last 5 minutes of data points to compute the slope.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — odometer → speedometer:</strong> <code>rate()</code> converts an odometer reading (total miles driven) into a speedometer reading (miles per hour right now). The counter is the odometer; <code>rate()</code> gives you the speedometer.
+  </div>
+
+  <h4>Aggregation</h4>
+  <pre><code>sum(rate(http_requests_total[5m]))                      # total req/s across all routes
+sum by (route) (rate(http_requests_total[5m]))          # req/s per route
+sum by (status_code) (rate(http_requests_total[5m]))    # req/s per status code</code></pre>
+
+  <h4>Important PromQL operators summary</h4>
+  <table>
+    <thead><tr><th>Operator / Function</th><th>Purpose</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>rate(m[d])</code></td><td>Per-second rate from a counter over duration d</td><td><code>rate(http_requests_total[5m])</code></td></tr>
+      <tr><td><code>irate(m[d])</code></td><td>Instant rate (last two samples) — more responsive, noisier</td><td><code>irate(http_requests_total[1m])</code></td></tr>
+      <tr><td><code>sum(m)</code></td><td>Sum across all label combinations</td><td><code>sum(active_requests)</code></td></tr>
+      <tr><td><code>sum by (label)</code></td><td>Sum grouped by a label</td><td><code>sum by (route) (http_requests_total)</code></td></tr>
+      <tr><td><code>increase(m[d])</code></td><td>Total increase over duration (like rate × duration)</td><td><code>increase(http_requests_total[1h])</code></td></tr>
+      <tr><td><code>{label="val"}</code></td><td>Label selector / filter</td><td><code>http_requests_total{method="GET"}</code></td></tr>
+      <tr><td><code>{label=~"regex"}</code></td><td>Regex label filter</td><td><code>http_requests_total{status_code=~"5.."}</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Always use <code>rate()</code> in alerts, not raw counters.</strong> Alerting on <code>http_requests_total &gt; 1000</code> is meaningless — a healthy app will surpass 1000 total requests quickly and stay there forever. Alert on <code>rate(http_errors_total[5m]) &gt; 0.1</code> (more than 0.1 errors/second in the last 5 minutes). See <a href="#mistakes">Common Mistake #4</a>.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="grafana">
+  <h2>Grafana Dashboards &amp; Alerts</h2>
+
+  <article class="concept">
+    <h3>What is Grafana?</h3>
+    <p>Grafana is an open-source <strong>visualisation and dashboarding platform</strong>. It does not store data; it queries data from one or more <em>data sources</em> — Prometheus, MySQL, Elasticsearch, InfluxDB, Loki, and dozens more — and renders them as charts, tables, heatmaps, and alert panels.</p>
+    <p>Think of Grafana as the cockpit instrument display. Prometheus is the flight data recorder collecting raw sensor numbers. Grafana takes those numbers and renders them as readable, actionable gauges and trend lines.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — the cockpit display:</strong> A modern aircraft has hundreds of sensors measuring fuel, altitude, airspeed, temperature, and engine thrust. Pilots don't read raw sensor bytes — they look at a cockpit display that translates sensor readings into colour-coded gauges, trend graphs, and warning lights. Grafana is exactly this: it translates raw Prometheus time-series data into human-readable, actionable dashboards. Alert rules are the warning lights — they fire automatically when a sensor reading crosses a threshold.
+  </div>
+
+  <h3>Grafana in the stack — data flow</h3>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Express App<br/>:3000/metrics"] -. "pull every 15 s" .-> B["Prometheus\n:9090\n(TSDB)"]
+  B -- "PromQL" --> C["Grafana\n:3001"]
+  C --> D1["Panel: Req/s<br/>(time series graph)"]
+  C --> D2["Panel: Active Conns<br/>(stat panel)"]
+  C --> D3["Alert: error rate &gt; 5%<br/>(fires notification)"]
+  D3 --> E["Email / Slack<br/>notification"]
+    </div>
+    <figcaption>App → Prometheus → Grafana. Grafana pulls from Prometheus on demand (not on every scrape). Panels use PromQL. Alerts fire when a PromQL expression crosses a threshold.</figcaption>
+  </figure>
+
+  <h3>Adding Prometheus as a Grafana data source</h3>
+  <p>In Docker Compose, add Grafana as a third service:</p>
+  <pre><code># docker-compose.yml (add to existing file)
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3001:3000"          # Grafana listens on 3000 inside, expose as 3001
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=secret   # change in production!
+    volumes:
+      - grafana_data:/var/lib/grafana        # persist dashboards
+    networks:
+      - monitoring
+
+volumes:
+  grafana_data:</code></pre>
+
+  <p>Then in the Grafana UI (<code>http://localhost:3001</code>):</p>
+  <ol>
+    <li>Log in (admin / secret).</li>
+    <li>Go to <strong>Connections → Data Sources → Add data source</strong>.</li>
+    <li>Select <strong>Prometheus</strong>.</li>
+    <li>Set URL to <code>http://prometheus:9090</code> (Docker service name, not localhost).</li>
+    <li>Click <strong>Save &amp; Test</strong>. You should see "Data source is working".</li>
+  </ol>
+
+  <h3>Building your first dashboard panel</h3>
+  <ol>
+    <li>Click <strong>Dashboards → New Dashboard → Add visualization</strong>.</li>
+    <li>Select <strong>Prometheus</strong> as the data source.</li>
+    <li>In the query box, enter: <code>rate(http_requests_total[5m])</code></li>
+    <li>Choose panel type: <strong>Time series</strong>.</li>
+    <li>Add a legend format: <code>{{method}} {{route}}</code> — this labels each line with its dimensions.</li>
+    <li>Click <strong>Apply</strong>. You now have a "requests per second" chart.</li>
+  </ol>
+
+  <h3>Useful panels for a Node.js app</h3>
+  <table>
+    <thead><tr><th>Panel</th><th>PromQL</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>Requests per second</td><td><code>rate(http_requests_total[5m])</code></td><td>Time series</td></tr>
+      <tr><td>Error rate (%)</td><td><code>rate(http_requests_total{status_code=~"5.."}[5m]) / rate(http_requests_total[5m]) * 100</code></td><td>Time series</td></tr>
+      <tr><td>Active requests</td><td><code>sum(active_requests)</code></td><td>Stat</td></tr>
+      <tr><td>Requests by route</td><td><code>sum by (route) (rate(http_requests_total[5m]))</code></td><td>Bar chart</td></tr>
+      <tr><td>CPU usage</td><td><code>100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)</code></td><td>Gauge</td></tr>
+      <tr><td>Memory usage</td><td><code>node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100</code></td><td>Gauge</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Setting an alert</h3>
+  <ol>
+    <li>Open a panel → <strong>Alert → Create alert rule</strong>.</li>
+    <li>Set condition: <code>rate(http_requests_total{status_code=~"5.."}[5m]) &gt; 0.1</code></li>
+    <li>Set evaluation interval: every 1 minute, for 5 minutes (to avoid flapping on transient spikes).</li>
+    <li>Set notification channel: email, Slack webhook, PagerDuty, etc.</li>
+    <li>Save. Grafana will now fire a notification when error rate exceeds 0.1 errors/second.</li>
+  </ol>
+
+  <div class="callout warn">
+    <strong>Alert on rates, not totals:</strong> <code>http_errors_total &gt; 100</code> is a useless alert — your healthy app will cross 100 total errors eventually and then stay there forever. <code>rate(http_errors_total[5m]) &gt; 0.1</code> is useful — it fires only when the error rate is actively high right now.
+  </div>
+
+  <h3>Grafana vs Prometheus UI</h3>
+  <table>
+    <thead><tr><th></th><th>Prometheus UI</th><th>Grafana</th></tr></thead>
+    <tbody>
+      <tr><td>Best for</td><td>Ad-hoc PromQL exploration, debugging</td><td>Persistent dashboards, team-visible monitoring, alerts</td></tr>
+      <tr><td>Dashboards</td><td>Temporary, per-session</td><td>Saved, shareable, versioned</td></tr>
+      <tr><td>Data sources</td><td>Only Prometheus</td><td>Prometheus, Loki, MySQL, Elasticsearch, and 50+ more</td></tr>
+      <tr><td>Alerts</td><td>Basic alert rules (Alertmanager)</td><td>Rich alert UI, many notification channels</td></tr>
+      <tr><td>Multi-tenancy</td><td>None</td><td>Organisations, teams, user roles</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Real deployment — the bootcamp's self-hosted stack</h3>
+  <p>The instructor demonstrated a live setup at <code>grafana.100xdevs.com</code>. Key observations:</p>
+  <ul>
+    <li>Grafana was running on the same AWS EC2 instance as the Node.js app and Prometheus, all in Docker.</li>
+    <li>The dashboard showed charts identical in appearance to New Relic — CPU, storage, HTTP request counts — all pulled from Prometheus.</li>
+    <li>The Prometheus UI was accessible at <code>prom.100xdevs.com:9090</code>.</li>
+    <li>Total monthly cost for the whole stack (app + Prometheus + Grafana + Loki): ~$0 in SaaS fees — just EC2 instance costs.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept" id="mm1">
+    <h3>Mental Model 1 — "The Hospital Nurse" (Pull Model)</h3>
+    <p><strong>Claim:</strong> Prometheus does not receive data; it goes and fetches it.</p>
+    <p><strong>Map:</strong></p>
+    <ul>
+      <li>Nurse = Prometheus scraper</li>
+      <li>Patients = your services (Node.js app, Golang service, EC2 machine)</li>
+      <li>Vital-sign reading = a single <code>/metrics</code> response</li>
+      <li>Clipboard chart = Prometheus TSDB</li>
+      <li>15-second timer = <code>scrape_interval</code></li>
+    </ul>
+    <p><strong>Key insight:</strong> The nurse controls the schedule, not the patients. If a patient crashes, the nurse notices when she next visits (the target goes "DOWN" in Prometheus UI). Services never push unless they use the Push Gateway exception path (short-lived jobs).</p>
+    <p><strong>Why this matters:</strong> It means your app has zero knowledge of where Prometheus is. You can add a second Prometheus scraping the same app without touching the app code. You can point a different monitoring tool at the same <code>/metrics</code> endpoint. The app is decoupled from the observability stack.</p>
+  </article>
+
+  <article class="concept" id="mm2">
+    <h3>Mental Model 2 — "The Odometer vs Speedometer" (Counter vs Rate)</h3>
+    <p><strong>Claim:</strong> Prometheus stores odometer readings (totals), not speedometer readings (rates). You derive rates with PromQL.</p>
+    <p><strong>Map:</strong></p>
+    <ul>
+      <li>Odometer (ever-increasing total miles) = Counter value</li>
+      <li>Speedometer (current mph = Δmiles / Δtime) = <code>rate(counter[5m])</code></li>
+      <li>Odometer reset on engine restart = counter reset to 0 on app restart (Prometheus handles this)</li>
+    </ul>
+    <p><strong>Key insight:</strong> You should almost always graph and alert on <code>rate()</code>, not on the raw counter value. A counter value of 1,000,000 tells you nothing about current load. <code>rate(http_requests_total[5m]) = 50</code> tells you the app is handling 50 req/s right now.</p>
+    <p><strong>Why it matters for alerting:</strong> An alert on <code>http_requests_total &gt; 500</code> fires once and stays firing forever. An alert on <code>rate(http_errors_total[5m]) &gt; 5</code> fires only when the error rate is actively bad.</p>
+  </article>
+
+  <article class="concept" id="mm3">
+    <h3>Mental Model 3 — "The Multi-Dimensional Spreadsheet" (Labels)</h3>
+    <p><strong>Claim:</strong> A Prometheus metric with labels is like a spreadsheet where each label is a column. PromQL is the pivot-table tool.</p>
+    <p><strong>Map:</strong></p>
+    <ul>
+      <li>Metric name = spreadsheet name (e.g., <code>http_requests_total</code>)</li>
+      <li>Each label = a column (<code>method</code>, <code>route</code>, <code>status_code</code>)</li>
+      <li>Each time series = a row with values in those columns</li>
+      <li><code>sum by (route)</code> = pivot table grouping by the "route" column</li>
+      <li><code>{status_code=~"5.."}</code> = filtering rows where status_code starts with 5</li>
+    </ul>
+    <p><strong>Key insight:</strong> Design your label set before writing code. Labels are cheap to add; they are expensive to remove (you have to rename the metric). Never add a label whose cardinality grows without bound (user IDs, request IDs, full URLs with query parameters).</p>
+    <p><strong>Rule of thumb:</strong> If a label value can take more than ~100 distinct values over the lifetime of your app, it is probably too high-cardinality to be a label. Move it to a log field instead.</p>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <article class="concept">
+    <h4>Mistake 1 — Using a Gauge where a Counter belongs (or vice versa)</h4>
+    <p><span class="tag danger">Wrong</span> Tracking total HTTP requests with a Gauge, calling <code>.inc()</code> on every request but never <code>.dec()</code>.</p>
+    <p><strong>Why it's wrong:</strong> A Gauge that only increments works, but loses critical Prometheus features. When the app restarts and the value resets to 0, Prometheus does not know this is a reset — it looks like a massive drop in your data. PromQL's <code>rate()</code> function handles counter resets correctly (by detecting a drop and treating it as a reset), but only for metric type <code>counter</code>. A gauge with this pattern also misleads anyone reading the metric type declaration.</p>
+    <p><strong>Fix:</strong> Use <code>client.Counter</code> for anything that only ever increases. Use <code>client.Gauge</code> only when the value genuinely goes both up and down during normal operation.</p>
+  </article>
+
+  <article class="concept">
+    <h4>Mistake 2 — High-cardinality labels (exploding time-series count)</h4>
+    <p><span class="tag danger">Wrong</span> Adding a <code>user_id</code> or <code>session_id</code> label to an HTTP counter.</p>
+    <pre><code>// BAD — never do this
+requestCounter.inc({ method, route, status_code, user_id: req.user?.id });</code></pre>
+    <p><strong>Why it's wrong:</strong> Prometheus keeps all active time series in memory. With 1 million users, this creates 1 million time series for one metric. Prometheus will OOM. Scrapes will slow down because the <code>/metrics</code> endpoint generates a 100 MB response. The instructor explicitly mentioned this in the lecture: <em>"If a million people send requests to slash courses slash XYZ, you will have a million rows in your thing."</em></p>
+    <p><strong>Fix:</strong> Labels should have bounded cardinality. Route (<code>/user</code>, <code>/todos</code>) — fine. HTTP method (GET, POST, DELETE) — fine. User ID — never. If you need per-user analytics, use logs (Loki) or a separate analytics database, not Prometheus metrics.</p>
+    <p><strong>Defensive pattern:</strong> For dynamic routes like <code>/courses/123</code> and <code>/courses/456</code>, normalise the label value: <code>route = req.route?.path ?? req.path</code> (Express's <code>req.route.path</code> returns the route template <code>/courses/:id</code>, not the filled-in value).</p>
+  </article>
+
+  <article class="concept">
+    <h4>Mistake 3 — Wrong scrape target (localhost inside Docker)</h4>
+    <p><span class="tag danger">Wrong</span> Using <code>localhost:3000</code> as the scrape target in <code>prometheus.yml</code> when Prometheus runs in a Docker container.</p>
+    <pre><code># BAD — this will fail when Prometheus is in Docker
+static_configs:
+  - targets: ["localhost:3000"]</code></pre>
+    <p><strong>Why it's wrong:</strong> Inside the Prometheus container, <code>localhost</code> resolves to the Prometheus container's own loopback interface — not your host machine or the Node.js container. Prometheus will report the target as DOWN with a "connection refused" error.</p>
+    <p><strong>Fix:</strong> Use the Docker Compose service name: <code>node-app:3000</code>. Containers on the same Docker network resolve each other by service name. If running Prometheus on the host (not in Docker), use <code>host.docker.internal:3000</code> (Mac/Windows) or the host's LAN IP.</p>
+  </article>
+
+  <article class="concept">
+    <h4>Mistake 4 — Alerting on raw counter values instead of rate()</h4>
+    <p><span class="tag danger">Wrong</span></p>
+    <pre><code># BAD — this alert fires once and stays firing forever
+http_errors_total &gt; 100</code></pre>
+    <p><strong>Why it's wrong:</strong> A counter only increases. Once <code>http_errors_total</code> exceeds 100 (which happens quickly in any production app), this alert fires and never recovers, even if your error rate is now 0. This is alert fatigue: engineers learn to ignore it.</p>
+    <p><strong>Fix:</strong> Alert on the <em>rate</em> of change over a meaningful window:</p>
+    <pre><code># GOOD — fires only when error rate is actively bad
+rate(http_errors_total[5m]) &gt; 0.1</code></pre>
+    <p>This fires when more than 0.1 errors/second have occurred in the last 5 minutes, and clears automatically when the error rate drops below the threshold.</p>
+  </article>
+
+  <article class="concept">
+    <h4>Mistake 5 — Not monitoring anything until prod breaks</h4>
+    <p><span class="tag danger">Wrong</span> Only setting up monitoring after the first production incident.</p>
+    <p><strong>Why it's wrong:</strong> Without historical baseline data, you cannot tell whether a metric reading is normal or anomalous. You need weeks of data to establish baseline CPU, request rate, and error rate. After an incident, you need historical data to find the root cause. And you discover alerting gaps at the worst time — during an outage.</p>
+    <p><strong>Fix:</strong> Instrument early. Even if your app has zero users, add <code>prom-client</code> when you write your first Express route. The cost is minimal; the benefit (having baseline data when you actually need it) is enormous. See <a href="#action-items">Action Items</a> for a step-by-step setup guide.</p>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="qa">
+    <p class="q">Confusion 1 — "Prometheus is push-based, right? My app sends data to it."</p>
+    <p class="a"><strong>Reality:</strong> Prometheus is pull-based by default. Your app passively exposes a <code>/metrics</code> HTTP endpoint and does nothing else. Prometheus, on its own schedule, GETs that endpoint and stores the result. The app never opens a connection to Prometheus and has no idea where Prometheus is running. The exception is the Push Gateway for short-lived jobs — but this is the exception, not the rule. Repeating from the lecture: <em>"The Node.js process isn't pushing data. The Node.js process is simply exposing an endpoint and whenever Prometheus wants, it'll ask."</em></p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 2 — "I see the counter keeps going up forever. That's useless — I want the current rate."</p>
+    <p class="a"><strong>Reality:</strong> The counter climbing forever is <em>by design</em>. You derive the rate using PromQL's <code>rate(counter[5m])</code>. The reason Prometheus stores totals (not rates) is that rates can be computed from totals, but not the other way around. Storing totals gives you flexibility to compute any window size retrospectively. The lecture: <em>"Prometheus always gives you cumulative stats. You need to get the slope of this graph to get requests per second."</em></p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 3 — "What's the difference between metrics and logs? Can't I just grep my logs?"</p>
+    <p class="a"><strong>Reality:</strong> Metrics are pre-aggregated numeric time-series values. They are cheap to store, fast to query, and ideal for graphs and alerts. Logs are text strings — rich in detail but expensive to aggregate across millions of events. You cannot efficiently ask "what was my average request rate between 2pm and 3pm?" from raw logs without running a full scan. Prometheus metrics answer this in milliseconds. Logs (Loki) answer "what specific error message appeared at 2:47pm?" — a question metrics cannot answer. Use both.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 4 — "I have Prometheus. Why do I need Grafana? Prometheus already has a UI."</p>
+    <p class="a"><strong>Reality:</strong> The Prometheus UI is a developer tool for ad-hoc PromQL exploration. It is not designed for persistent dashboards shared across a team. Grafana provides: (a) saved dashboards that persist and are shareable, (b) multiple data source support (add Loki for logs alongside Prometheus), (c) rich visualisation types, (d) alert notifications via email/Slack/PagerDuty, (e) user roles and access control. For personal debugging, the Prometheus UI is fine. For a team monitoring a production system, Grafana is the right tool.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 5 — "I can just use a Gauge for everything. A gauge can go up, so it covers counters too."</p>
+    <p class="a"><strong>Reality:</strong> Technically possible, but wrong in practice. When a gauge-used-as-counter resets to 0 on app restart, Prometheus sees it as a value drop, not a counter reset. This corrupts your <code>rate()</code> calculations for that period. PromQL's counter-reset detection only works for metrics declared as type <code>counter</code>. Additionally, the <code># TYPE gauge</code> declaration in <code>/metrics</code> will be wrong, misleading anyone who reads the endpoint. Use the right tool: <code>Counter</code> for monotonic values, <code>Gauge</code> for bidirectional values.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 6 — "Why do I see <code>route="/metrics"</code> in my counter with a huge number? I didn't hit that endpoint."</p>
+    <p class="a"><strong>Reality:</strong> Prometheus itself hits your <code>/metrics</code> endpoint every 15 seconds when scraping. This counts as a GET request and increments your <code>http_requests_total</code> counter for the <code>/metrics</code> route. It's expected and harmless. The instructor noted: <em>"Can you guess why there have been so many requests to the metrics endpoint? Because Prometheus itself is polling it."</em> If you want to exclude it, add a condition in your middleware: <code>if (req.path === "/metrics") { next(); return; }</code>.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">Q1. What is Prometheus and what problem does it solve?</p>
+    <p class="a">A: Prometheus is an open-source time-series database and monitoring system. It scrapes numeric metrics from applications on a schedule (pull model), stores them with timestamps, and provides PromQL for querying. It solves the problem of production blindness — not knowing what is happening in your running system until users complain.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q2. What is the difference between a Counter and a Gauge in Prometheus?</p>
+    <p class="a">A: A Counter is a monotonically increasing metric — it can only go up (or reset to 0 on restart). Use it for totals: total requests, total errors. A Gauge can go both up and down. Use it for current state: active connections, memory usage, CPU percentage.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q3. What is the /metrics endpoint and what format does it use?</p>
+    <p class="a">A: <code>/metrics</code> is a plain-text HTTP endpoint exposed by your application that lists all current metric values in Prometheus text format. Each line has the form: <code>metric_name{label="value"} number</code>. Prometheus scrapes this endpoint periodically. The <code>prom-client</code> library in Node.js generates this format automatically from your registered Counter/Gauge/Histogram objects.</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">Q4. What is the pull model in Prometheus? Why does Prometheus use pull instead of push?</p>
+    <p class="a">A: Prometheus pulls — it GETs each target's <code>/metrics</code> endpoint on its own schedule. Your app just exposes the endpoint and does nothing else. Pull is preferred because: (a) it decouples the app from the monitoring stack, (b) Prometheus controls the scrape rate (no flood risk), (c) if a target goes down, Prometheus immediately knows (the scrape fails), (d) adding a new Prometheus instance requires zero app changes. The exception is the Push Gateway for short-lived jobs.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q5. How do you instrument a Node.js app with prom-client? Walk through the key steps.</p>
+    <p class="a">A: (1) <code>npm install prom-client</code>. (2) Create metric objects: <code>new client.Counter({name, help, labelNames})</code> and <code>new client.Gauge({name, help, labelNames})</code>. (3) Create an Express middleware that calls <code>counter.inc({...labels})</code> on request arrival and on <code>res.on("finish")</code>. (4) Expose <code>GET /metrics</code> that returns <code>await client.register.metrics()</code> with the correct Content-Type header. (5) Attach the middleware with <code>app.use(middleware)</code>.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q6. What is high-cardinality and why is it dangerous in Prometheus?</p>
+    <p class="a">A: Cardinality is the number of unique time series created by a metric's label combinations. High cardinality means a label takes many distinct values (e.g., user_id has 1 million distinct values = 1 million time series). Prometheus keeps all active time series in memory. High cardinality OOMs Prometheus, slows scrapes, and bloats the TSDB on disk. Fix: only use labels with bounded distinct values (&lt;100). Move high-cardinality data to logs (Loki).</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">Q7. Explain PromQL's rate() function. Why should alerts use rate() instead of raw counter values?</p>
+    <p class="a">A: <code>rate(counter[d])</code> computes the per-second rate of increase of a counter over duration d, handling counter resets (app restarts) correctly. It effectively computes (Δvalue / Δtime) using linear regression over the range window. Raw counter values are monotonically increasing and useless for alerts — they never go down and will exceed any threshold permanently. <code>rate()</code> gives you the instantaneous rate, which reflects current conditions and returns to normal when the problem resolves.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q8. Why can't you scale Prometheus horizontally? What are the workarounds?</p>
+    <p class="a">A: Prometheus stores its TSDB locally on disk in a format that is not designed for distributed writes. There is no built-in replication or sharding. Workarounds: (a) Run multiple Prometheus instances, each scraping a subset of services (sharding by service). (b) Use Thanos (sidecar + object store) for long-term storage and global query. (c) Use Cortex or Mimir for horizontally scalable multi-tenant Prometheus. For most startups, a single well-provisioned Prometheus instance handles millions of time series.</p>
+  </div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Q9. How would you monitor a microservices system with 20 services using Prometheus and Grafana?</p>
+    <p class="a">A: (1) Each service exposes <code>/metrics</code> with <code>prom-client</code> (or Go/Java equivalent). (2) A single Prometheus instance scrapes all 20 services, using Kubernetes service discovery or static config. (3) Each service uses standard labels: <code>service_name</code>, <code>method</code>, <code>route</code>, <code>status_code</code>. (4) Grafana has a "per-service" dashboard templated by <code>service_name</code> variable. (5) Alert rules cover: error rate &gt; 1%, latency p95 &gt; 500ms (Histogram — Part 2), CPU &gt; 80%. (6) Consider Thanos if data volume exceeds a single-node Prometheus capacity. (7) Add Loki for log aggregation alongside metrics.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q10. What are the four golden signals and how do you implement each with Prometheus?</p>
+    <p class="a">A: Latency — Histogram (p99 duration); Traffic — Counter (rate of requests); Errors — Counter (rate of 5xx responses); Saturation — Gauge (CPU %, memory %, queue depth). For SLO compliance: define SLIs (e.g., 99.9% of requests complete in &lt;500ms), track them with Histogram in Prometheus, and alert when error budget burns too fast.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p class="muted">Real questions from the live lecture and offline slide walkthrough, cleaned and grouped by theme.</p>
+
+  <h3>Theme 1 — Pull model &amp; scraping</h3>
+  <div class="qa">
+    <p class="q">Q: So Prometheus is asking for data at a certain interval and getting it back — the Node.js process isn't pushing?</p>
+    <p class="a">A: Exactly. The Node.js process simply exposes an endpoint. Whenever Prometheus wants data, it hits that endpoint. Your app never initiates a connection to Prometheus. The only exception is the Push Gateway for short-lived jobs that finish before the scrape interval.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why does /metrics get hit so many times compared to /user?</p>
+    <p class="a">A: Prometheus is scraping <code>/metrics</code> every 15 seconds — that is Prometheus itself incrementing your counter. The <code>/user</code> endpoint is only hit by real users (or your tests). Prometheus polling is a significant portion of traffic to <code>/metrics</code>. You can confirm: <code>rate(http_requests_total{route="/metrics"}[5m]) ≈ 1/15 ≈ 0.0667 req/s</code> when scrape interval is 15 s.</p>
+  </div>
+
+  <h3>Theme 2 — Counter vs Gauge</h3>
+  <div class="qa">
+    <p class="q">Q: Gauge vs counter — counter will only go up, you cannot decrement a counter. Gauge can go up and also go down. Is that right?</p>
+    <p class="a">A: Precisely. Counter only increments. Gauge can be set to any value, incremented, or decremented. A common mistake is treating a gauge as a counter — technically it works (just never call <code>.dec()</code>), but you lose counter-reset handling in PromQL and mislead anyone reading the metric type declaration.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why can't there be more than one active request in the demo? I opened multiple tabs.</p>
+    <p class="a">A: Browsers prevent multiple in-flight requests to the same URL from the same tab (HTTP/1.1 connection limits). The second request waits until the first completes. This is a browser behaviour, not a bug in the metrics code. The gauge logic is correct — test it with Postman or different browsers and you will see the gauge climb to 3, 4, 5.</p>
+  </div>
+
+  <h3>Theme 3 — Exposing /metrics securely</h3>
+  <div class="qa">
+    <p class="q">Q: Is exposing /metrics a security risk? Should it be behind authentication?</p>
+    <p class="a">A: Yes, <code>/metrics</code> should not be publicly accessible. It exposes internal route names, error rates, and potentially cardinality clues about your application structure. At minimum, protect it with a bearer token or restrict it to a private VPC. In production: place it on an internal port that is not exposed to the internet, or add HTTP Basic Auth / bearer token in the scrape config's <code>bearer_token</code> field and in your Express middleware.</p>
+  </div>
+
+  <h3>Theme 4 — Docker networking</h3>
+  <div class="qa">
+    <p class="q">Q: Why do I have to create a Docker network? If they're both in Docker Compose, don't they connect automatically?</p>
+    <p class="a">A: Docker Compose does create a default network automatically for all services in the same compose file. The instructor chose to create an explicit named network (<code>monitoring</code>) for clarity and to demonstrate the concept — it is slightly more readable and allows you to attach additional services later. Either approach works.</p>
+  </div>
+
+  <h3>Theme 5 — Dynamic routes and high cardinality</h3>
+  <div class="qa">
+    <p class="q">Q: What if the endpoint accepts a dynamic ID like /courses/:id — will that create a separate metric for every ID?</p>
+    <p class="a">A: If you use <code>req.path</code> as the route label, yes — each unique ID (e.g., <code>/courses/1234</code>, <code>/courses/5678</code>) becomes a separate time series. With millions of courses, this explodes cardinality. The fix: use Express's <code>req.route?.path</code> which returns the route template (<code>/courses/:id</code>), not the filled-in value. If your framework doesn't provide this, you can write a normaliser: extract the base path pattern, replacing numeric segments with <code>:id</code>.</p>
+  </div>
+
+  <h3>Theme 6 — Server restart and counter state</h3>
+  <div class="qa">
+    <p class="q">Q: If the server goes down, do counters start from zero? Is the historical data lost?</p>
+    <p class="a">A: Counters in the Node.js process start from 0 after a restart (they live in memory, not persisted by the app). However, Prometheus has already scraped and stored all previous values in its TSDB on disk. The TSDB data survives the app restart. In your graphs, you will see a brief spike (the counter drops to 0) followed by the series climbing again. PromQL's <code>rate()</code> handles this automatically by detecting the reset. Historical data in Prometheus persists for the retention period (default 15 days; configurable).</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <table>
+    <thead>
+      <tr><th>Tool / Command</th><th>Purpose</th><th>Syntax / Example</th><th>Common Errors</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>prom-client</code></td>
+        <td>Node.js Prometheus client library. Creates metric objects and serialises them to Prometheus text format.</td>
+        <td><code>npm install prom-client</code><br/>
+        <code>import client from "prom-client";</code><br/>
+        <code>new client.Counter({name, help, labelNames})</code></td>
+        <td>"Cannot read property of undefined" — you forgot to import prom-client or the metric was created after <code>register.metrics()</code> was called.</td>
+      </tr>
+      <tr>
+        <td><code>counter.inc(labels)</code></td>
+        <td>Increment a Counter by 1 (or n with <code>.inc(n)</code>). Must pass all declared labelNames.</td>
+        <td><code>requestCounter.inc({ method: "GET", route: "/user", status_code: "200" })</code></td>
+        <td>Missing label values cause a "label cardinality mismatch" error or silently creates a time series with <code>undefined</code> labels.</td>
+      </tr>
+      <tr>
+        <td><code>gauge.inc() / .dec() / .set()</code></td>
+        <td>Modify a Gauge value.</td>
+        <td><code>activeGauge.inc({ route: "/user" })</code><br/>
+        <code>activeGauge.dec({ route: "/user" })</code><br/>
+        <code>activeGauge.set(0)</code></td>
+        <td>Calling <code>.dec()</code> on a Counter throws; calling <code>.set()</code> on a Counter throws. Use the right type.</td>
+      </tr>
+      <tr>
+        <td><code>client.register.metrics()</code></td>
+        <td>Returns a Promise resolving to the full Prometheus text-format string of all registered metrics. Call this in your <code>GET /metrics</code> handler.</td>
+        <td><code>const output = await client.register.metrics();</code><br/>
+        <code>res.set("Content-Type", client.register.contentType);</code><br/>
+        <code>res.end(output);</code></td>
+        <td>Forgetting <code>await</code> sends a Promise object as the response body, which Prometheus cannot parse.</td>
+      </tr>
+      <tr>
+        <td><code>prometheus.yml</code></td>
+        <td>Prometheus configuration file. Defines global settings, scrape jobs, and targets.</td>
+        <td>Key fields: <code>scrape_interval</code>, <code>job_name</code>, <code>targets</code></td>
+        <td>Using <code>localhost</code> as a target hostname when Prometheus runs in Docker. Use Docker service name instead.</td>
+      </tr>
+      <tr>
+        <td><code>docker compose up</code></td>
+        <td>Start all services defined in <code>docker-compose.yml</code>.</td>
+        <td><code>docker compose up --build</code> (rebuild images first)<br/>
+        <code>docker compose up -d</code> (detached, background)</td>
+        <td>"Port already in use" — kill the existing process on port 3000 or 9090 before starting. "Cannot connect to Docker daemon" — Docker Desktop not running.</td>
+      </tr>
+      <tr>
+        <td><code>rate(metric[d])</code></td>
+        <td>PromQL function. Computes per-second rate of a counter over duration d. Handles counter resets.</td>
+        <td><code>rate(http_requests_total[5m])</code><br/>
+        <code>rate(http_errors_total[1m])</code></td>
+        <td>"Expected type instant vector, got range vector" — you used <code>rate()</code> in a context that expects an instant vector. This is fine in Grafana panel queries but avoid nesting improperly.</td>
+      </tr>
+      <tr>
+        <td><code>sum by (label)</code></td>
+        <td>PromQL aggregation. Sums time series, keeping only the specified label in the result.</td>
+        <td><code>sum by (route) (rate(http_requests_total[5m]))</code></td>
+        <td>Forgetting the <code>by</code> clause collapses all series into one number (total across all dimensions).</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>A concrete mini-lab to go from zero to a working Prometheus + Grafana stack in about 2 hours.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Create a new Express + TypeScript project.</strong>
+      Run <code>npm init -y &amp;&amp; npx tsc --init</code>. Set <code>rootDir: "./src"</code> and <code>outDir: "./dist"</code> in <code>tsconfig.json</code>. Install: <code>npm install express prom-client &amp;&amp; npm install -D @types/express typescript</code>.
+    </li>
+    <li>
+      <strong>Add a Counter and a Gauge using prom-client.</strong>
+      Create <code>src/monitoring/metrics.ts</code>. Define <code>httpRequestsTotal</code> (Counter, labels: method, route, status_code) and <code>activeRequests</code> (Gauge, labels: method, route). Export both.
+    </li>
+    <li>
+      <strong>Write the metrics middleware.</strong>
+      Create <code>src/monitoring/middleware.ts</code>. On each request: increment <code>activeRequests</code>, attach a <code>res.on("finish")</code> handler that increments <code>httpRequestsTotal</code> and decrements <code>activeRequests</code>. Call <code>next()</code>.
+    </li>
+    <li>
+      <strong>Expose <code>GET /metrics</code> in Express.</strong>
+      Return <code>await client.register.metrics()</code> with the correct <code>Content-Type</code>. Attach the middleware with <code>app.use(metricsMiddleware)</code>. Test: hit <code>localhost:3000/user</code> several times, then open <code>localhost:3000/metrics</code> and confirm you see the counter values.
+    </li>
+    <li>
+      <strong>Write a Dockerfile for the app.</strong>
+      Base: <code>node:20-alpine</code>. Copy <code>package*.json</code>, run <code>npm install</code>, copy source, run <code>npx tsc -b</code>, CMD <code>node dist/index.js</code>.
+    </li>
+    <li>
+      <strong>Create <code>prometheus.yml</code>.</strong>
+      Set <code>scrape_interval: 15s</code>. Add a job targeting <code>node-app:3000</code> (the Docker service name).
+    </li>
+    <li>
+      <strong>Write <code>docker-compose.yml</code>.</strong>
+      Three services: <code>node-app</code> (build from Dockerfile), <code>prometheus</code> (image: prom/prometheus, volume: ./prometheus.yml:/etc/prometheus/prometheus.yml), <code>grafana</code> (image: grafana/grafana, env: GF_SECURITY_ADMIN_PASSWORD=secret). All on the same named network.
+    </li>
+    <li>
+      <strong>Run <code>docker compose up --build</code> and verify.</strong>
+      Open <code>localhost:9090/targets</code> — the node-app target should show UP. Query <code>http_requests_total</code> in the Prometheus UI graph tab. Confirm the /metrics endpoint is being scraped every 15 s.
+    </li>
+    <li>
+      <strong>Connect Grafana.</strong>
+      Open <code>localhost:3001</code>, log in (admin/secret). Add Prometheus data source: URL = <code>http://prometheus:9090</code>. Save &amp; Test.
+    </li>
+    <li>
+      <strong>Build a dashboard.</strong>
+      Add panel, query: <code>rate(http_requests_total[5m])</code>, legend: <code>{{method}} {{route}}</code>. Add a second panel: <code>sum(active_requests)</code> as a Stat panel. Add an alert on the error panel: fire if <code>rate(http_requests_total{status_code=~"5.."}[5m]) &gt; 0</code>.
+    </li>
+  </ol>
+
+  <div class="callout analogy">
+    <strong>Stretch goal:</strong> Add a Histogram (Part 2 topic) to track request duration. Add Node Exporter as a fourth Docker service to scrape machine CPU/RAM/disk into the same Prometheus. Create a combined dashboard with both app metrics and machine metrics.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="revision">
+  <h2>Revision Notes</h2>
+  <p>Use these as a rapid flashcard sweep 24 hours before an interview or system-design session.</p>
+
+  <h3>Core facts to lock in</h3>
+  <ul>
+    <li>Prometheus = open-source time-series DB + monitoring; pull-based scraping; single-node by default.</li>
+    <li>Pull model = Prometheus GETs <code>/metrics</code> on schedule; app is passive.</li>
+    <li>Counter = monotonic, only increases. Gauge = bidirectional, goes up and down.</li>
+    <li>PromQL <code>rate(counter[d])</code> = per-second slope over window d; handles resets.</li>
+    <li>Grafana = visualisation layer; queries Prometheus via PromQL; does not store data.</li>
+    <li><code>prom-client</code> = Node.js client; <code>Counter</code>, <code>Gauge</code>, <code>Histogram</code>; <code>register.metrics()</code> serialises to text format.</li>
+    <li><code>prometheus.yml</code> = scrape config; key fields: <code>scrape_interval</code>, <code>job_name</code>, <code>targets</code>.</li>
+    <li>Docker networking: use service names as hostnames, not <code>localhost</code>.</li>
+    <li>High cardinality = too many distinct label values → OOM Prometheus → never use user_id as label.</li>
+    <li>Four golden signals: Latency, Traffic (rate), Errors (rate), Saturation (gauge).</li>
+  </ul>
+
+  <h3>Decision shortcuts</h3>
+  <table>
+    <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>Can value decrease during normal operation?</td><td>Yes → Gauge. No → Counter.</td></tr>
+      <tr><td>What PromQL for req/s from a counter?</td><td><code>rate(http_requests_total[5m])</code></td></tr>
+      <tr><td>What label cardinality is safe?</td><td>&lt;100 distinct values per label</td></tr>
+      <tr><td>Why 0.0667 req/s on /metrics?</td><td>1 scrape / 15 s = 0.0667 req/s from Prometheus itself</td></tr>
+      <tr><td>Prometheus target DOWN in Docker?</td><td>Hostname is localhost instead of Docker service name</td></tr>
+      <tr><td>Alert fires and never clears?</td><td>Alerting on raw counter, not rate()</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Cross-links</h3>
+  <ul>
+    <li><a href="Prometheus-Grafana-Part-2-Knowledge-Base.html">Part 2</a> — Histograms, Summaries, advanced PromQL, alerting rules, recording rules, Loki.</li>
+    <li><a href="Kubernetes-Part-6-Knowledge-Base.html">Kubernetes Part 6</a> — HPA uses Prometheus custom metrics for autoscaling.</li>
+    <li><a href="CI-CD-Knowledge-Base.html">CI/CD Pipeline</a> — Deploy gates can query Prometheus error rate to block bad deployments.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <h3>Part 1 — Key Concepts</h3>
+  <table>
+    <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+    <tbody>
+      <tr><td>Prometheus</td><td>Open-source time-series DB + monitoring. Pull-based. Single-node.</td></tr>
+      <tr><td>Grafana</td><td>Visualisation platform. Queries Prometheus (and 50+ other sources) via PromQL.</td></tr>
+      <tr><td>Loki</td><td>Log aggregation system (Grafana Labs). Companion to Prometheus for logs.</td></tr>
+      <tr><td>Pull model</td><td>Prometheus GETs <code>/metrics</code> on a schedule. App is passive.</td></tr>
+      <tr><td>Push Gateway</td><td>Prometheus sidecar for short-lived jobs that can't be scraped.</td></tr>
+      <tr><td>Counter</td><td>Monotonic metric. Only increases. Resets to 0 on restart.</td></tr>
+      <tr><td>Gauge</td><td>Bidirectional metric. Can increase or decrease freely.</td></tr>
+      <tr><td>Histogram</td><td>Samples observations and counts them in configurable buckets (Part 2).</td></tr>
+      <tr><td>Label / dimension</td><td>Key-value pair attached to a metric. Creates separate time series per unique combination.</td></tr>
+      <tr><td>Cardinality</td><td>Number of unique time series. High cardinality → OOM Prometheus.</td></tr>
+      <tr><td>PromQL</td><td>Prometheus query language. Used in UI, Grafana panels, and alert rules.</td></tr>
+      <tr><td>rate()</td><td>Per-second rate of a counter over a time window. Handles resets.</td></tr>
+      <tr><td>scrape_interval</td><td>How often Prometheus GETs each target's /metrics. Default 15s.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Key Commands &amp; Code Snippets</h3>
+  <pre><code># Install
+npm install prom-client
+
+# Create metrics
+const counter = new client.Counter({ name, help, labelNames });
+const gauge   = new client.Gauge({ name, help, labelNames });
+
+# Use
+counter.inc({ method: "GET", route: "/user", status_code: "200" });
+gauge.inc({ method: "GET", route: "/user" });
+gauge.dec({ method: "GET", route: "/user" });
+
+# Expose
+res.set("Content-Type", client.register.contentType);
+res.end(await client.register.metrics());
+
+# Start Prometheus in Docker
+docker run -p 9090:9090 \
+  -v ./prometheus.yml:/etc/prometheus/prometheus.yml \
+  prom/prometheus
+
+# Start everything
+docker compose up --build</code></pre>
+
+  <h3>Part 3 — Key PromQL Queries</h3>
+  <pre><code>http_requests_total                                    # raw counter values
+rate(http_requests_total[5m])                         # req/s over 5 min
+sum by (route) (rate(http_requests_total[5m]))        # req/s per route
+http_requests_total{status_code=~"5.."}               # only 5xx
+rate(http_errors_total[5m]) / rate(http_requests_total[5m]) * 100  # error %
+sum(active_requests)                                   # total active now</code></pre>
+
+  <h3>Part 4 — Key Diagrams</h3>
+  <pre class="art">
+  ┌─────────────────────────────────────────────────────────┐
+  │           Full Prometheus + Grafana Stack               │
+  │                                                         │
+  │  [Express App :3000]                                    │
+  │       │  GET /metrics every 15s                        │
+  │       ▼                                                 │
+  │  [Prometheus :9090]  ──PromQL──▶  [Grafana :3001]      │
+  │  (TSDB on disk)                   (Dashboards + Alerts) │
+  │                                        │                │
+  │  [Node Exporter :9100]                 ▼                │
+  │  (CPU / RAM / Disk)            [Email / Slack]          │
+  └─────────────────────────────────────────────────────────┘
+
+  Counter lifecycle:
+  t=0s  t=15s  t=30s  t=45s  t=60s   → app restart → t=75s
+   0  →   3  →   7  →  12  →  18   →     0       →   2
+           rate() = slope ≈ 0.2 req/s     (reset detected)
+
+  Gauge lifecycle:
+  Request in → gauge.inc()
+  Request done (res.on("finish")) → gauge.dec()
+  </pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="8020">
+  <h2>80/20 Ranked</h2>
+  <p>If you can only study a fraction of this material, prioritise in this order. The top 20% of concepts give you 80% of the practical value.</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span>
+      <strong>The pull model mental model.</strong>
+      Understanding that Prometheus polls your app — not the other way around — is the foundation for everything else. Get this wrong and nothing else makes sense. (~5% of content, ~40% of conceptual unlock.)
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>Counter vs Gauge.</strong>
+      These two types cover 90% of real-world metric needs. Know the decision rule cold: "can it decrease during normal operation?" Yes → Gauge. No → Counter. This comes up in every monitoring interview and code review.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>prom-client: Counter + Gauge + /metrics endpoint.</strong>
+      The four-step pattern (define → middleware → expose → register in app.use) is the practical core. Be able to write this from memory.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong>rate() in PromQL.</strong>
+      <code>rate(http_requests_total[5m])</code> is the single most important PromQL expression. It converts a useless ever-climbing counter into the actionable "requests per second" metric that drives dashboards and alerts.
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>Cardinality — never use user_id as a label.</strong>
+      This mistake takes down Prometheus in production. One rule: if a label value can be unbounded (user IDs, session tokens, full URLs with query params), it is not a label — it belongs in a log.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>prometheus.yml scrape config.</strong>
+      <code>scrape_interval</code>, <code>job_name</code>, <code>targets</code>. The Docker hostname trap (use service name, not localhost). Know this before you try to set up Prometheus.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>Grafana = visualisation only, Prometheus = storage.</strong>
+      They are separate concerns. Grafana queries Prometheus via PromQL on demand. This distinction matters for debugging ("why is my chart wrong?" → check the PromQL, not Grafana itself).
+    </li>
+    <li>
+      <span class="rank">#8</span>
+      <strong>Alert on rates, not totals.</strong>
+      The single most common alerting mistake. <code>http_errors_total &gt; 100</code> fires forever. <code>rate(http_errors_total[5m]) &gt; 0.1</code> fires and clears correctly.
+    </li>
+    <li>
+      <span class="rank">#9</span>
+      <strong>The four golden signals framework.</strong>
+      Latency, Traffic, Errors, Saturation. A structured answer to "how would you monitor a service" in any system-design interview.
+    </li>
+    <li>
+      <span class="rank">#10</span>
+      <strong>Histograms (Part 2 preview).</strong>
+      Understand why buckets exist (can't store per-request latency at scale) and that histograms are the tool for latency percentiles. Deep dive in Part 2.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights</h3>
+  <article class="concept">
+    <h4>Insight 1 — Retention and storage sizing</h4>
+    <p>Prometheus TSDB defaults to 15-day retention. Storage usage depends on the number of active time series and scrape interval. Rule of thumb: ~1–2 bytes per sample on disk (after compression). With 10,000 time series scraped every 15 seconds: ~1 MB/day compressed. For longer retention (90 days, 1 year), use <a href="Prometheus-Grafana-Part-2-Knowledge-Base.html">remote storage</a> (Thanos + S3 is the standard open-source option).</p>
+  </article>
+  <article class="concept">
+    <h4>Insight 2 — SLOs and error budgets</h4>
+    <p>Production monitoring at mature companies goes beyond dashboards into Service Level Objectives (SLOs). Example SLO: "99.9% of requests complete in &lt;500ms over a rolling 30-day window." You define this as an SLI (Service Level Indicator — a PromQL expression), track it in Prometheus, and compute the remaining error budget (how much more downtime you can afford this month). Alert when the error budget burn rate exceeds a threshold. This is Google SRE methodology applied to self-hosted Prometheus.</p>
+  </article>
+  <article class="concept">
+    <h4>Insight 3 — Instrumentation as documentation</h4>
+    <p>A well-instrumented app is self-documenting. When you define <code>http_requests_total{method, route, status_code}</code>, you are declaring the structure of your API in a machine-readable format. Anyone can hit <code>/metrics</code> and know what endpoints exist, which HTTP methods they accept, and what status codes they return — without reading the code. This is especially valuable in microservices where each team owns a service.</p>
+  </article>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Monitoring with Prometheus &amp; Grafana — Part 1 Knowledge Base &middot; Built from live lecture + offline slide-walk transcripts &middot; June 2026</p>
+  <p>Cross-links: <a href="Prometheus-Grafana-Part-2-Knowledge-Base.html">Part 2 (Histograms &amp; Dashboards)</a> &middot; <a href="Kubernetes-Part-6-Knowledge-Base.html">Kubernetes Part 6 (HPA &amp; Metrics)</a> &middot; <a href="CI-CD-Knowledge-Base.html">CI/CD Pipeline</a></p>
+  <p class="muted">Note: Code samples are illustrative and not runtime-verified. Always test in a real environment before deploying.</p>
+</footer>
+
+</body>
+</html>

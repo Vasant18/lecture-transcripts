@@ -1,0 +1,2188 @@
+1
+00:00:00,000 --> 00:00:03,160
+ Hi everyone, and welcome to the database bits of this week.
+
+2
+00:00:03,400 --> 00:00:04,720
+ This week was basically divided into two parts.
+
+3
+00:00:04,840 --> 00:00:07,980
+ During the live classes, we discussed how do you horizontally and vertically scale an application.
+
+4
+00:00:08,380 --> 00:00:09,520
+ We understood about something called capacity estimation.
+
+5
+00:00:09,660 --> 00:00:11,360
+ We understood auto-scaling groups in AWS.
+
+6
+00:00:11,740 --> 00:00:14,780
+ And we tried to build a few applications that scale up and down based on load or on other metrics.
+
+7
+00:00:15,260 --> 00:00:17,920
+ What we had to skip out on was indexing, normalization, and sharding.
+
+8
+00:00:18,200 --> 00:00:20,960
+ The ticks here mean things that I thought we'd be able to cover in the live class.
+
+9
+00:00:21,020 --> 00:00:22,040
+ Unfortunately, we weren't able to cover indexing.
+
+10
+00:00:22,400 --> 00:00:24,180
+ So in this video, we'll cover indexing, normalization, and sharding.
+
+11
+00:00:24,400 --> 00:00:26,940
+ The three important system design concepts when it comes to database.
+
+12
+00:00:27,040 --> 00:00:27,760
+ It's not just system design.
+
+13
+00:00:27,980 --> 00:00:28,680
+ You also need them.
+
+14
+00:00:28,680 --> 00:00:29,480
+ You also implement them.
+
+15
+00:00:29,760 --> 00:00:30,740
+ But you don't need them for a long time.
+
+16
+00:00:30,960 --> 00:00:31,760
+ Unless you have scale.
+
+17
+00:00:31,880 --> 00:00:33,060
+ And by scale, I mean maybe a million users.
+
+18
+00:00:33,400 --> 00:00:34,840
+ Unless you have a certain database that's growing a lot.
+
+19
+00:00:34,940 --> 00:00:37,840
+ Unless you have a lot of customers whose data doesn't depend on each other.
+
+20
+00:00:38,360 --> 00:00:39,620
+ These don't come into the picture.
+
+21
+00:00:39,860 --> 00:00:43,060
+ At some point when you're scaling, you have a fire one day randomly because your queries are really slow.
+
+22
+00:00:43,480 --> 00:00:45,760
+ Or there is an overall high-level discussion.
+
+23
+00:00:46,360 --> 00:00:48,560
+ We are growing our system in this specific way.
+
+24
+00:00:48,620 --> 00:00:51,420
+ For example, a small example here is, let's say you're trying to build something like Udemy.
+
+25
+00:00:51,880 --> 00:00:54,020
+ Where if you open Udemy, there's a lot of users.
+
+26
+00:00:54,460 --> 00:00:56,140
+ And a lot of times, their data doesn't need to be related.
+
+27
+00:00:56,140 --> 00:00:57,880
+ For example, by users, I mean educators.
+
+28
+00:00:58,300 --> 00:00:59,520
+ If there are 10 different courses, all the data that's fine,
+
+29
+00:00:59,520 --> 00:01:01,760
+ data that's for this course, is not related to any good data that's for this course,
+
+30
+00:01:01,800 --> 00:01:02,720
+ is not related to any data for this course.
+
+31
+00:01:03,020 --> 00:01:04,020
+ So you might be able to shard.
+
+32
+00:01:04,140 --> 00:01:05,040
+ Is sharding a good idea?
+
+33
+00:01:05,420 --> 00:01:06,560
+ What are the queries that are running?
+
+34
+00:01:06,960 --> 00:01:09,280
+ Are there specific queries that are extremely slow?
+
+35
+00:01:09,460 --> 00:01:10,100
+ Why are they slow?
+
+36
+00:01:10,220 --> 00:01:13,480
+ And is there a way to make them faster by either query optimization or by adding indexing?
+
+37
+00:01:13,940 --> 00:01:14,920
+ These are the things that we'll try to discuss today.
+
+38
+00:01:15,000 --> 00:01:18,040
+ It'll be highly theoretical, by which I mean, you know, not a lot of code writing slash commands.
+
+39
+00:01:18,320 --> 00:01:19,580
+ We might be doing some SQL here.
+
+40
+00:01:20,200 --> 00:01:22,620
+ But yeah, normalization, pretty much a bunch of, you know, theoretical discussions.
+
+41
+00:01:22,820 --> 00:01:23,220
+ Same for sharding.
+
+42
+00:01:23,600 --> 00:01:24,660
+ Without any further ado, let's get right into it.
+
+43
+00:01:25,180 --> 00:01:26,280
+ These are the things that we had already discussed.
+
+44
+00:01:26,380 --> 00:01:29,440
+ The thing that we're diving into next is how do you create indexes in Postgres?
+
+45
+00:01:29,540 --> 00:01:31,160
+ Even before that, what are indexes?
+
+46
+00:01:31,440 --> 00:01:32,080
+ There are a slide before that?
+
+47
+00:01:32,180 --> 00:01:32,480
+ No, there isn't.
+
+48
+00:01:32,520 --> 00:01:33,780
+ There probably should be a slide explaining what indexes are.
+
+49
+00:01:34,920 --> 00:01:35,820
+ But let's hit things off.
+
+50
+00:01:36,020 --> 00:01:36,440
+ What does it say?
+
+51
+00:01:36,620 --> 00:01:37,540
+ It says indexing in Postgres.
+
+52
+00:01:37,620 --> 00:01:38,760
+ We have created Postgres tables many times now.
+
+53
+00:01:38,980 --> 00:01:42,100
+ Let's see how slash if indexing helps us speed our queries.
+
+54
+00:01:42,340 --> 00:01:42,800
+ Let's get indexing.
+
+55
+00:01:42,880 --> 00:01:43,780
+ This is a new buzzword you've never introduced.
+
+56
+00:01:43,960 --> 00:01:44,120
+ Yes.
+
+57
+00:01:44,420 --> 00:01:45,120
+ Let me introduce that first.
+
+58
+00:01:45,420 --> 00:01:46,320
+ Before that, let me maybe share a bit.
+
+59
+00:01:46,740 --> 00:01:48,440
+ How does, how do queries run?
+
+60
+00:01:48,880 --> 00:01:53,380
+ When, you know, let's say there's a users table and you send a query called select stars from users.
+
+61
+00:01:53,500 --> 00:01:55,140
+ So select star from users.
+
+62
+00:01:55,140 --> 00:01:58,380
+ If this query goes to a specific database, what happens?
+
+63
+00:01:58,720 --> 00:02:01,980
+ There is a table in that database which has a bunch of rows.
+
+64
+00:02:02,640 --> 00:02:06,180
+ And right now this query is, it's a little too, you know, long of a query so let's make it slightly more constrained.
+
+65
+00:02:06,520 --> 00:02:08,780
+ Select star from users where user underscore id equal to 1.
+
+66
+00:02:08,980 --> 00:02:13,300
+ So this query should ideally just return you a single record amongst these, let's say, you know, 1 million records.
+
+67
+00:02:13,800 --> 00:02:15,180
+ What happens when you send out this search?
+
+68
+00:02:15,620 --> 00:02:16,360
+ There is a linear search that happens.
+
+69
+00:02:16,420 --> 00:02:19,220
+ Which basically means you start from the top and start to look for any row where this constraint is met.
+
+70
+00:02:19,420 --> 00:02:22,120
+ If it is ever met, you return it back to whoever asked for the query.
+
+71
+00:02:22,740 --> 00:02:24,220
+ A lot of times Postgres does some optimizations.
+
+72
+00:02:24,220 --> 00:02:26,320
+ It might do this, okay, this is the query that's being asked.
+
+73
+00:02:26,580 --> 00:02:27,580
+ So let me spawn two threads.
+
+74
+00:02:27,860 --> 00:02:32,840
+ Let me make sure I still do a full scan of the database, but I do it, you know, on two different cores of the machine.
+
+75
+00:02:33,220 --> 00:02:35,400
+ So that, you know, we're able to speed up the process by two times.
+
+76
+00:02:35,400 --> 00:02:38,960
+ Which means this specific row will look for the first, for a record like this in the first half of the database.
+
+77
+00:02:39,220 --> 00:02:42,140
+ And this specific core slash worker will look for a record in the second half.
+
+78
+00:02:42,400 --> 00:02:45,840
+ So SQL already, or Postgres in this case, already does a bunch of these optimizations.
+
+79
+00:02:46,180 --> 00:02:48,600
+ The question is, what can you do as a developer?
+
+80
+00:02:49,440 --> 00:02:52,620
+ If you know that queries are being slow, how can you make these queries faster?
+
+81
+00:02:53,900 --> 00:02:55,260
+ With data that you're providing Postgres with.
+
+82
+00:02:55,460 --> 00:02:57,220
+ Postgres already does a bunch of optimizations.
+
+83
+00:02:57,600 --> 00:03:00,080
+ What can you do on top of it to make your queries faster?
+
+84
+00:03:00,580 --> 00:03:01,520
+ Indexing is one such thing.
+
+85
+00:03:02,220 --> 00:03:05,600
+ Before we get into indexing, let's maybe try to see how long does it take for a query to run.
+
+86
+00:03:05,660 --> 00:03:06,620
+ Let's try to create a dummy database.
+
+87
+00:03:07,020 --> 00:03:08,180
+ Let's push a bunch of data inside.
+
+88
+00:03:08,560 --> 00:03:09,720
+ And let's try to run some queries.
+
+89
+00:03:09,820 --> 00:03:11,080
+ See how long does it take for a query to run.
+
+90
+00:03:11,280 --> 00:03:12,860
+ Do multiple workers get spawned from time to time?
+
+91
+00:03:12,920 --> 00:03:13,920
+ Or is there a single worker that's getting spawned?
+
+92
+00:03:14,460 --> 00:03:17,020
+ So to kick things off, start a Postgres table locally, which is this step right here.
+
+93
+00:03:17,580 --> 00:03:18,240
+ We've done this many times.
+
+94
+00:03:18,460 --> 00:03:19,340
+ You should start it using Docker.
+
+95
+00:03:19,460 --> 00:03:20,160
+ You can also start it otherwise.
+
+96
+00:03:20,260 --> 00:03:22,480
+ But Docker is the easiest way to start a Postgres table locally.
+
+97
+00:03:22,580 --> 00:03:23,520
+ So let me open a terminal on the right.
+
+98
+00:03:24,720 --> 00:03:26,300
+ Let me open the slides on the left.
+
+99
+00:03:26,500 --> 00:03:29,140
+ And let me run the, before I run the first command, let me just see if I have Docker running locally.
+
+100
+00:03:29,240 --> 00:03:29,740
+ And it seems like I don't.
+
+101
+00:03:29,800 --> 00:03:30,740
+ So let me start Docker locally.
+
+102
+00:03:34,260 --> 00:03:34,760
+ There we go.
+
+103
+00:03:35,260 --> 00:03:37,120
+ Now let me run the command Docker ps.
+
+104
+00:03:37,660 --> 00:03:39,500
+ And I have no containers running locally right now.
+
+105
+00:03:39,580 --> 00:03:40,420
+ So what is the command that I can run?
+
+106
+00:03:40,740 --> 00:03:46,740
+ Docker run with the port mapping 5432-e, an environment variable, which in our case is
+
+107
+00:03:46,740 --> 00:03:48,580
+ Postgres underscore password equal to my secret pass.
+
+108
+00:03:48,580 --> 00:03:49,400
+ You can send whatever you want.
+
+109
+00:03:49,860 --> 00:03:50,200
+ Doesn't matter.
+
+110
+00:03:50,260 --> 00:03:52,120
+ Whatever you want to, you know, have the password of your Postgres database.
+
+111
+00:03:52,480 --> 00:03:54,320
+ Followed by dash d, which means run it in the background.
+
+112
+00:03:54,480 --> 00:03:59,080
+ And then Postgres, if I run this command, if I run this command, it'll start a Docker container.
+
+113
+00:03:59,400 --> 00:04:01,840
+ It happened very quickly for me because I already have the Postgres image locally.
+
+114
+00:04:02,240 --> 00:04:03,060
+ For you, it might take a longer time.
+
+115
+00:04:03,460 --> 00:04:05,320
+ If you don't understand any of this, you should go back to the Docker classes.
+
+116
+00:04:05,980 --> 00:04:08,540
+ Docker ps shows me I have a single container currently running on my machine.
+
+117
+00:04:08,760 --> 00:04:10,000
+ And this is the ID of the container.
+
+118
+00:04:10,140 --> 00:04:12,840
+ What I've done in this step, I have just started a Postgres database locally.
+
+119
+00:04:12,840 --> 00:04:16,780
+ So I can create tables, put some dummy data inside, query the data, and figure out how long
+
+120
+00:04:16,780 --> 00:04:17,520
+ does it take for a query to run.
+
+121
+00:04:17,980 --> 00:04:22,460
+ Next step is running some bash commands on this specific container.
+
+122
+00:04:23,460 --> 00:04:26,540
+ The thing is, I don't know if you guys remember, we discussed something called psql a while
+
+123
+00:04:26,540 --> 00:04:29,260
+ back, which, you know, lets you run commands like these on a database.
+
+124
+00:04:30,020 --> 00:04:34,060
+ You can also use Node.js if this is the, sorry about that, if this is the database that we
+
+125
+00:04:34,060 --> 00:04:34,480
+ have just created.
+
+126
+00:04:34,720 --> 00:04:35,760
+ And now we have to run a few queries on it.
+
+127
+00:04:35,820 --> 00:04:40,580
+ We have to tell it, hey, create a new table or select star from something.
+
+128
+00:04:40,980 --> 00:04:42,900
+ You can do this from multiple clients.
+
+129
+00:04:42,900 --> 00:04:47,820
+ There is no single way for you to, you know, send queries to a Postgres database.
+
+130
+00:04:49,060 --> 00:04:54,120
+ But one of the ways is something called psql, which is a command line interface, a CLI that
+
+131
+00:04:54,120 --> 00:04:56,160
+ lets you send SQL commands to a database.
+
+132
+00:04:56,540 --> 00:04:58,100
+ How can you start psql locally?
+
+133
+00:04:58,180 --> 00:04:59,700
+ You can either install psql just like I have it.
+
+134
+00:04:59,960 --> 00:05:03,340
+ If I run psql, it says either connecting to socket because I haven't given it the credentials
+
+135
+00:05:03,340 --> 00:05:03,860
+ of my database.
+
+136
+00:05:04,260 --> 00:05:05,780
+ But you most probably might not have psql locally.
+
+137
+00:05:05,780 --> 00:05:09,680
+ So what you can do is you can go inside the container by running this command, docker exec
+
+138
+00:05:09,680 --> 00:05:12,620
+ dash it, the container id slash bin slash bash.
+
+139
+00:05:12,920 --> 00:05:17,400
+ If you remember from the docker classes, this specific command lets you run bash commands
+
+140
+00:05:17,400 --> 00:05:18,160
+ on the docker container.
+
+141
+00:05:18,380 --> 00:05:22,140
+ And thankfully, whenever you start a Postgres docker container, it also has psql installed
+
+142
+00:05:22,140 --> 00:05:25,500
+ inside the container so that you don't have to install psql on your mac machine.
+
+143
+00:05:25,680 --> 00:05:27,220
+ So even if you don't have psql, what can you do?
+
+144
+00:05:27,440 --> 00:05:31,220
+ You can go inside your docker container by running this command, docker exec interactively,
+
+145
+00:05:31,660 --> 00:05:33,380
+ the container id followed by slash bin slash bash.
+
+146
+00:05:33,500 --> 00:05:35,860
+ The container id will be different for you and different for me.
+
+147
+00:05:35,960 --> 00:05:36,460
+ What is it for me?
+
+148
+00:05:37,260 --> 00:05:40,060
+ It is this thing right here, 0578, so let me copy it.
+
+149
+00:05:40,420 --> 00:05:43,800
+ And then let me run the command, docker exec dash it, container id slash bin slash bash.
+
+150
+00:05:43,980 --> 00:05:47,920
+ If I run this command, as you can see, this prefix changed from this tilde to this thing right
+
+151
+00:05:47,920 --> 00:05:50,440
+ here, which means I can now run commands inside my docker container.
+
+152
+00:05:52,700 --> 00:05:54,180
+ Making sure the mic was right, thankfully it was.
+
+153
+00:05:55,460 --> 00:05:58,180
+ If I press ls here, it shows me all the contents inside my container.
+
+154
+00:05:58,380 --> 00:06:01,120
+ If I type psql here, it says connection failed.
+
+155
+00:06:01,120 --> 00:06:03,320
+ The command to run is psql dash u postgres.
+
+156
+00:06:03,460 --> 00:06:07,580
+ If you run this command, then you'll be able to reach the psql shell through which you can
+
+157
+00:06:07,580 --> 00:06:08,040
+ send queries.
+
+158
+00:06:08,220 --> 00:06:10,640
+ Through which you can, this is your CLI.
+
+159
+00:06:10,900 --> 00:06:14,480
+ psql is now your command line interface and you can send SQL queries to the database you
+
+160
+00:06:14,480 --> 00:06:15,040
+ have just started.
+
+161
+00:06:15,420 --> 00:06:18,200
+ So I have a database and now I can send SQL queries to it.
+
+162
+00:06:18,380 --> 00:06:19,120
+ What is the first one to send?
+
+163
+00:06:19,340 --> 00:06:22,960
+ Let's create some dummy users, some dummy tables, which in which you will eventually put some
+
+164
+00:06:22,960 --> 00:06:23,460
+ dummy data as well.
+
+165
+00:06:23,800 --> 00:06:24,180
+ What are the tables?
+
+166
+00:06:24,340 --> 00:06:26,480
+ There's a users table, very standard in most applications.
+
+167
+00:06:26,660 --> 00:06:28,760
+ You have users who sign up and hence you can create a users table.
+
+168
+00:06:28,880 --> 00:06:29,860
+ Let me copy this and paste it here.
+
+169
+00:06:30,420 --> 00:06:31,540
+ As you can see, it says create table.
+
+170
+00:06:31,880 --> 00:06:34,780
+ If I press the command slash dt semicolon, it will show me.
+
+171
+00:06:34,940 --> 00:06:36,920
+ I have a single table right now called users.
+
+172
+00:06:37,300 --> 00:06:37,860
+ Can I create another one?
+
+173
+00:06:38,020 --> 00:06:38,200
+ Yes.
+
+174
+00:06:38,400 --> 00:06:40,640
+ Let me copy this and create another table called posts.
+
+175
+00:06:40,940 --> 00:06:43,640
+ So if I now look at it, I have two tables, posts and users.
+
+176
+00:06:44,480 --> 00:06:46,080
+ Now let's put some dummy data inside.
+
+177
+00:06:46,300 --> 00:06:49,580
+ Let's put a bunch of users, put a bunch of posts.
+
+178
+00:06:50,040 --> 00:06:50,160
+ Why?
+
+179
+00:06:50,540 --> 00:06:54,860
+ Because we have to make sure we're able to run a bunch of queries and figure out how long
+
+180
+00:06:54,860 --> 00:06:55,560
+ did it take for a query to run.
+
+181
+00:06:55,660 --> 00:06:58,380
+ If we have no data there, then we won't be able to learn much when it comes to indexing
+
+182
+00:06:58,380 --> 00:06:58,700
+ or sharding.
+
+183
+00:06:59,000 --> 00:07:00,120
+ Hence, we need to put some dummy data.
+
+184
+00:07:00,700 --> 00:07:03,400
+ This is a long command that sort of, you know, iterates over a bunch of users.
+
+185
+00:07:03,500 --> 00:07:04,640
+ Maybe before that, I hope the schema is clear.
+
+186
+00:07:04,780 --> 00:07:06,840
+ You know, every user has user ID, email, password and name.
+
+187
+00:07:06,960 --> 00:07:07,680
+ So it has four fields.
+
+188
+00:07:07,960 --> 00:07:08,940
+ User ID is the primary key.
+
+189
+00:07:09,040 --> 00:07:09,620
+ It goes up by one.
+
+190
+00:07:09,680 --> 00:07:10,320
+ So it's serial in nature.
+
+191
+00:07:10,760 --> 00:07:14,420
+ Email, which is a variable character with a maximum length of 255.
+
+192
+00:07:14,680 --> 00:07:15,880
+ It is unique and it is not null.
+
+193
+00:07:15,940 --> 00:07:18,400
+ Every user needs to have at least an email, password and then finally name.
+
+194
+00:07:18,880 --> 00:07:19,860
+ Similarly, there's a post table.
+
+195
+00:07:19,860 --> 00:07:23,340
+ So this is an app similar to the medium app we have discussed many times by now.
+
+196
+00:07:23,700 --> 00:07:26,140
+ You have a post table where there's a post ID, user ID, title, description and image.
+
+197
+00:07:26,300 --> 00:07:29,660
+ And it has a foreign key, user ID, which references, which means this thing references the table here.
+
+198
+00:07:29,900 --> 00:07:31,000
+ It also has a foreign key constraint.
+
+199
+00:07:31,320 --> 00:07:33,020
+ All things we've already discussed when we discussed post class.
+
+200
+00:07:33,860 --> 00:07:35,360
+ Insert some dummy data is something new.
+
+201
+00:07:35,520 --> 00:07:36,540
+ Frankly, I did not know how to do this.
+
+202
+00:07:36,640 --> 00:07:37,360
+ I also Googled and figured out.
+
+203
+00:07:37,440 --> 00:07:39,340
+ So you can always run a for loop.
+
+204
+00:07:39,420 --> 00:07:41,820
+ So for I in one to five, insert users.
+
+205
+00:07:41,940 --> 00:07:43,260
+ So we're inserting five users in our database.
+
+206
+00:07:43,340 --> 00:07:43,860
+ Let me make this one screen.
+
+207
+00:07:44,580 --> 00:07:46,200
+ We're inserting five users in our database.
+
+208
+00:07:46,200 --> 00:07:51,400
+ And for every iteration, for every user, we run another loop to put in 500,000 records in the post table.
+
+209
+00:07:51,480 --> 00:07:53,300
+ So every user has 500,000 posts.
+
+210
+00:07:53,620 --> 00:07:55,500
+ That is the double for loop that we're running.
+
+211
+00:07:55,680 --> 00:07:58,200
+ Insert a user and insert 500,000 posts for that specific user.
+
+212
+00:07:58,840 --> 00:08:02,460
+ If I run this command, it will pretty much seed my table with some dummy data.
+
+213
+00:08:02,620 --> 00:08:04,300
+ If I take this over here, paste it here.
+
+214
+00:08:04,820 --> 00:08:06,880
+ As you can see, it's taking a long time because it's a lot of records to put.
+
+215
+00:08:07,240 --> 00:08:09,820
+ But once this does succeed, it will put five users.
+
+216
+00:08:10,080 --> 00:08:12,900
+ And for every user, it will put 500,000 posts in the post table.
+
+217
+00:08:13,220 --> 00:08:13,960
+ Pretty random data in there.
+
+218
+00:08:13,960 --> 00:08:14,680
+ We'll explore the data very soon.
+
+219
+00:08:14,960 --> 00:08:16,700
+ But even if you don't understand this script, it's fine.
+
+220
+00:08:16,780 --> 00:08:18,100
+ You rarely, if at all, ever use it.
+
+221
+00:08:18,520 --> 00:08:21,780
+ You should understand what it does though, which is seed your table with a lot of data.
+
+222
+00:08:21,940 --> 00:08:25,240
+ If I now run the command, select star from users, you will see I have five users.
+
+223
+00:08:25,500 --> 00:08:26,860
+ User one, user two, user three, user four, user five.
+
+224
+00:08:27,240 --> 00:08:30,000
+ And if I run select star from posts, you will see it takes a long time.
+
+225
+00:08:30,000 --> 00:08:32,380
+ So let's put, oh God, I selected everything in a very big table.
+
+226
+00:08:32,580 --> 00:08:33,940
+ So yeah, this is just, there you go.
+
+227
+00:08:34,220 --> 00:08:34,540
+ Interrupted.
+
+228
+00:08:34,660 --> 00:08:34,920
+ That's good.
+
+229
+00:08:35,280 --> 00:08:39,020
+ Let's do a select star from posts, limit five, which means just give me the five, top five posts.
+
+230
+00:08:39,080 --> 00:08:44,400
+ Don't give me everything and that's slightly faster than, you know, querying the whole table because it has 2.5 million records now.
+
+231
+00:08:45,180 --> 00:08:48,260
+ Running a query to get all the posts of a user and then log what time it took.
+
+232
+00:08:48,360 --> 00:08:49,120
+ This is something new.
+
+233
+00:08:49,300 --> 00:08:55,180
+ This explain analyze followed by select star from posts where user ID equal to one, limit five is something new.
+
+234
+00:08:55,220 --> 00:08:59,280
+ I already have a query that says select star from post limit five, but I don't know how long it took for the query to run.
+
+235
+00:08:59,280 --> 00:09:00,380
+ I don't have any stats around it.
+
+236
+00:09:01,200 --> 00:09:08,200
+ And thankfully in Postgres, you can type explain analyze and as the name suggests, it lets you analyze how long did this query took to run.
+
+237
+00:09:08,300 --> 00:09:09,260
+ And what does it say?
+
+238
+00:09:09,260 --> 00:09:11,900
+ It says the execution time was 0.021 milliseconds.
+
+239
+00:09:11,900 --> 00:09:13,700
+ So extremely low as you can see.
+
+240
+00:09:13,700 --> 00:09:17,360
+ And the reason for that is, you know, this isn't a lot of data to query through.
+
+241
+00:09:17,360 --> 00:09:19,520
+ Like now we're only getting back five records.
+
+242
+00:09:19,760 --> 00:09:24,800
+ If you look at the count that I have in this table though, from you post, it'll probably be 2.5 million.
+
+243
+00:09:24,900 --> 00:09:30,200
+ And if you look at the explain analyze again, it says I had to scan through 2.5 million views, rows, to be able to reach this specific answer.
+
+244
+00:09:30,200 --> 00:09:32,300
+ Which means there was a sequential scan that happened on posts.
+
+245
+00:09:32,300 --> 00:09:33,800
+ We haven't done any optimization yet.
+
+246
+00:09:33,800 --> 00:09:36,600
+ This is a sequential scan, which basically means what it means.
+
+247
+00:09:36,600 --> 00:09:38,760
+ We have, we went through the table from top to bottom.
+
+248
+00:09:38,760 --> 00:09:43,040
+ We did not even have any workers because there should be a log here that says, you know, the two workers was one out.
+
+249
+00:09:43,040 --> 00:09:44,760
+ So pretty much means there's a linear search done on a single core.
+
+250
+00:09:44,760 --> 00:09:47,960
+ And the execution time is, you know, 0.028 milliseconds, which is not too bad.
+
+251
+00:09:47,960 --> 00:09:52,520
+ We should probably put in some more data, if I'm being honest, because this isn't a lot of, like, this isn't too long of a query for us to put an index on.
+
+252
+00:09:52,520 --> 00:09:59,480
+ um so let's do that if i'm honest let's what let's increase uh actually the query is wrong that's
+
+253
+00:09:59,480 --> 00:10:03,720
+ my probably why the query is so fast sorry yeah i'm getting the top five records i'm not getting
+
+254
+00:10:03,720 --> 00:10:07,960
+ the top five records for a single user so what happens when i run this query is it tries to go
+
+255
+00:10:07,960 --> 00:10:11,240
+ through the table and you know one two three four five finds the five rows and returns it
+
+256
+00:10:11,240 --> 00:10:16,920
+ if i change the query to be this though give me all the users where user underscore id is
+
+257
+00:10:16,920 --> 00:10:21,960
+ to then as you can see the execution time blew up it is 47 milliseconds now might not seem like a lot
+
+258
+00:10:21,960 --> 00:10:25,640
+ but compare it to what we had before before it said 0.021 milliseconds now it says 47 milliseconds
+
+259
+00:10:25,640 --> 00:10:29,160
+ that's like a thousand times more or something like that so now comes when you start to search
+
+260
+00:10:29,160 --> 00:10:33,480
+ through a table i don't need the first five rows i need the rules that follow these constraints where
+
+261
+00:10:33,480 --> 00:10:38,680
+ user id equal to 2 is when you know um sql becomes slow as it should it might go from the top it cannot
+
+262
+00:10:38,680 --> 00:10:41,720
+ find any user for the first half a million rows then goes again cannot find any user then finally
+
+263
+00:10:41,720 --> 00:10:46,200
+ finds it so it had to go through so many records to finally reach what you want versus when we just
+
+264
+00:10:46,200 --> 00:10:49,080
+ asked it give me five records it just took the top five records and returned it to you if you run this
+
+265
+00:10:49,080 --> 00:10:53,000
+ again as you can see it still says sequential scan on posts which means you know we're still going
+
+266
+00:10:53,000 --> 00:10:56,360
+ through everything from top to bottom earlier we were able to find five very quickly now it took us
+
+267
+00:10:56,360 --> 00:10:59,720
+ a long time um if the time is slowly going down 0.130 milliseconds because you're repeating the query
+
+268
+00:10:59,720 --> 00:11:03,320
+ but if i make this something else you write equal to five it still says 88 milliseconds so you know
+
+269
+00:11:03,320 --> 00:11:09,080
+ the time is still a lot how do you make this faster this is the crux of indexing most of the times
+
+270
+00:11:09,080 --> 00:11:12,840
+ when you're querying a table you're creating it on some constraints kr give me all the posts
+
+271
+00:11:12,840 --> 00:11:17,320
+ for some user you're also you know limiting your records rarely do you ask database give me a million records most of the
+
+272
+00:11:17,320 --> 00:11:20,680
+ times you'll ask can i get five records or can i get 10 max and you know you'll have some sort of
+
+273
+00:11:20,680 --> 00:11:24,440
+ what's called pagination on your website pagination means there are pages so when a person comes to your
+
+274
+00:11:24,440 --> 00:11:27,480
+ website they will see a bunch of data here and then you know they'll see a previous button here
+
+275
+00:11:27,480 --> 00:11:33,320
+ previous page and then a next button here called the next page so at a time we expect users to only
+
+276
+00:11:33,320 --> 00:11:37,400
+ ask for you know 10 records so let's say there are 10 records here so the query sort of looks something
+
+277
+00:11:37,400 --> 00:11:41,080
+ like this where we limit the amount of things we want from database we don't want everything for a user
+
+278
+00:11:41,080 --> 00:11:45,880
+ question is how can you make this search faster how can you ensure okay when you're asking the database for some data
+
+279
+00:11:45,880 --> 00:11:49,160
+ and you have certain constraints how can you tell the database i will be having these constraints
+
+280
+00:11:49,160 --> 00:11:53,560
+ these queries please somehow make it faster cache the data put the data somewhere else maintain some
+
+281
+00:11:53,560 --> 00:11:57,400
+ data structure but i'm up front telling you okay i'm going to send you queries that look like this
+
+282
+00:11:57,400 --> 00:12:01,400
+ where i will ask you okay give me the users where user id is something please make sure you optimize
+
+283
+00:12:01,400 --> 00:12:05,000
+ this query and return me this in much less than you know whatever it's again less now but let me change
+
+284
+00:12:05,560 --> 00:12:09,960
+ this to four or three then you see it's 82 milliseconds again how can i make this lesser by telling the database
+
+285
+00:12:09,960 --> 00:12:14,920
+ upfront something what is this something i can tell the database and the answer is indexes focus on the
+
+286
+00:12:14,920 --> 00:12:18,040
+ execution time it was really high let's add an index to a user id but before we add an index we need to
+
+287
+00:12:18,040 --> 00:12:22,440
+ understand what exactly is an index and how does it make the queries faster let's understand that next
+
+288
+00:12:23,480 --> 00:12:28,440
+ all right maybe before we proceed to understand how indexing works let's try to run this way let's see
+
+289
+00:12:28,440 --> 00:12:33,480
+ does it improve the time it takes for the query to run this isn't too hard of a line to understand it says
+
+290
+00:12:33,480 --> 00:12:38,840
+ create index this is the name of my index i've called it idx underscore user underscore id on the table
+
+291
+00:12:38,840 --> 00:12:44,040
+ posts with the user id being the field that we index on where does this user id come from it comes
+
+292
+00:12:44,040 --> 00:12:49,960
+ from the fact that when we're querying our constraint is on user id if we would have constraint on other
+
+293
+00:12:49,960 --> 00:12:52,920
+ things then this specific thing would have been something else but what is this query trying to tell
+
+294
+00:12:52,920 --> 00:12:56,920
+ the database it's trying to tell the database okay i'm trying to i will query you a lot based on
+
+295
+00:12:56,920 --> 00:13:01,480
+ constraint on user id so please index yourself on this constraint now what does indexing mean we'll come
+
+296
+00:13:01,480 --> 00:13:04,760
+ to very soon but before that let's try to first what was the time that i took for a query to run let
+
+297
+00:13:04,760 --> 00:13:08,440
+ me change this to user id equal to two i've already done that so it's sort of cache let's make it one
+
+298
+00:13:09,080 --> 00:13:13,320
+ 90 milliseconds what's the time 90 milliseconds let me exit out of this and go back in so that you
+
+299
+00:13:13,320 --> 00:13:17,400
+ know it still remains like a lot of time now the execution time is really low for all let's put
+
+300
+00:13:17,400 --> 00:13:21,240
+ random user id there you go 64 milliseconds returned nose because there is no user with id 9 but that's
+
+301
+00:13:21,240 --> 00:13:25,400
+ fine let me try to use id 11 same thing 65 milliseconds let me try with user id 12 same thing
+
+302
+00:13:25,400 --> 00:13:30,360
+ execution time 63 milliseconds very expensive operation but let's try to run this line of code
+
+303
+00:13:31,640 --> 00:13:35,480
+ it says create index which means the index has been created now let's try the same thing again let's
+
+304
+00:13:35,480 --> 00:13:40,120
+ try user id equal to 13 and let's see how much how how long does it take for this query to run and as
+
+305
+00:13:40,120 --> 00:13:44,600
+ you can see it says 0.059 milliseconds that seems like a stark difference is there some caching happening
+
+306
+00:13:44,600 --> 00:13:49,640
+ let's change this id no without any caching irrespective of what query you are sending the time is
+
+307
+00:13:49,640 --> 00:13:54,760
+ extremely low what happened what did this one line of code do to take the execution time for a query in a
+
+308
+00:13:54,760 --> 00:13:59,160
+ very big database down from 63 milliseconds to just 0.045 milliseconds that's a very big difference
+
+309
+00:13:59,160 --> 00:14:03,800
+ like a thousand times faster why and the answer is indexing let's see what that means when you create
+
+310
+00:14:03,800 --> 00:14:08,840
+ an index on a field for example we have created an index on the posts table on the field user id a new
+
+311
+00:14:08,840 --> 00:14:13,800
+ data structure usually a bt but you can change this data structure is created that stores the mapping from
+
+312
+00:14:13,800 --> 00:14:17,880
+ the index column to the location of the record in the original table let's understand what that means what is
+
+313
+00:14:17,880 --> 00:14:21,400
+ the index column what is the b plus b what is the location of the record in the original table what is
+
+314
+00:14:21,400 --> 00:14:24,360
+ the current problem in our current approach if we don't have an index what is the problem the problem
+
+315
+00:14:24,360 --> 00:14:28,760
+ is we do a full scan which means if i ask it for something starts from the top goes through all the
+
+316
+00:14:28,760 --> 00:14:33,960
+ 2.5 million records that are there and then eventually takes you know 65 milliseconds to figure
+
+317
+00:14:33,960 --> 00:14:39,720
+ out okay is there any data that matches these constraints but what if i told the database hey all
+
+318
+00:14:39,720 --> 00:14:44,840
+ the users with id5 are actually present here so please start your search from here or please do whatever
+
+319
+00:14:44,840 --> 00:14:49,960
+ you're trying to do on here here here here and here what if i somehow have cached this someplace else
+
+320
+00:14:50,600 --> 00:14:55,400
+ in the index that's sort of how indexes work whenever you run this query which i ran over
+
+321
+00:14:55,400 --> 00:15:01,000
+ here a while back the query was create index idx user id on posts user id something new was created
+
+322
+00:15:01,000 --> 00:15:03,800
+ a data what is the data structure something that stores data right that's what a data structure is
+
+323
+00:15:04,440 --> 00:15:09,400
+ if an array is a data structure and objects are data structures and similarly another data
+
+324
+00:15:09,400 --> 00:15:11,640
+ structure is created what is the data structure changes based on your requirements usually
+
+325
+00:15:12,280 --> 00:15:15,960
+ but that data does something special let's see what that is let's look at this diagram here this is the
+
+326
+00:15:15,960 --> 00:15:20,680
+ full search you have zero indexes but this is what happens when you create an index a new data
+
+327
+00:15:20,680 --> 00:15:26,360
+ structure is created and it has your index column what did we index on we indexed on the user id so it
+
+328
+00:15:26,360 --> 00:15:32,600
+ stores your index column on one side and the location of this record on the other side okay what does
+
+329
+00:15:32,600 --> 00:15:36,840
+ location mean assume location is you know the actual memory address or you know actual storage may
+
+330
+00:15:36,840 --> 00:15:41,560
+ it's present on this byte let's say you know all this data is present in a file called you know a.txt
+
+331
+00:15:41,560 --> 00:15:46,120
+ assume okay you know all the rows are present in such a file called a.txt user 1 user 2 user 3 user
+
+332
+00:15:46,120 --> 00:15:52,760
+ 4 so on and so forth or you know post 1 in this case actually post 1 has title has description
+
+333
+00:15:52,760 --> 00:15:57,320
+ whatever and then post 2 has another title has another description post 3 so on and so forth let's
+
+334
+00:15:57,320 --> 00:16:01,000
+ say these are all stored like this in a file that's not how postgres stores data postgres stores data
+
+335
+00:16:01,000 --> 00:16:04,840
+ a different way but let's assume it's just present in a file like this then this mapping
+
+336
+00:16:04,840 --> 00:16:11,400
+ stores here user id 1's post is present over here user id 1's post is present over here so on and so
+
+337
+00:16:11,400 --> 00:16:15,640
+ forth all the posts of user id let's say user id had you know uh user id 1 had five posts then there
+
+338
+00:16:15,640 --> 00:16:19,640
+ would be five rows here for id 1 id 1 id 1 id 1 and the location of those posts maybe a better example
+
+339
+00:16:19,640 --> 00:16:25,640
+ to give is let me copy this specific thing right here on the left and let me add a new row here
+
+340
+00:16:27,720 --> 00:16:32,680
+ called six with user id is again one the user id one made another post user one post let's the
+
+341
+00:16:32,680 --> 00:16:36,200
+ description is also hello so i've added a sixth row here then what would the index look like the
+
+342
+00:16:36,200 --> 00:16:41,480
+ index would look something like this user underscore id and then location what is the location of the
+
+343
+00:16:42,040 --> 00:16:47,560
+ post for user id 1 it is you know it will be something over here what that thing is depends on
+
+344
+00:16:47,560 --> 00:16:51,640
+ how postgres stores data as i said it could just be you know the line number here post 1 is present on
+
+345
+00:16:51,640 --> 00:16:55,640
+ line number one but actually it's something else it's pages and offsets which is how postgres stores data
+
+346
+00:16:55,640 --> 00:17:01,000
+ but we're not going there just yet or maybe at all during this class second sixth actually it'll not be
+
+347
+00:17:01,000 --> 00:17:05,400
+ second one then you know i'll share what this is so you know just keep it random over here keep you
+
+348
+00:17:05,400 --> 00:17:09,960
+ know something random right and then two which has something and three which has something four
+
+349
+00:17:12,840 --> 00:17:17,160
+ this says okay this is an index on the post table with the user underscore id as the field we're
+
+350
+00:17:17,160 --> 00:17:23,160
+ indexing on and we have a sorted list i repeat this list is sorted one one two three four five even
+
+351
+00:17:23,160 --> 00:17:26,760
+ though user id one had the first post here in the second post at the end as you can see the thing
+
+352
+00:17:26,760 --> 00:17:32,520
+ on the right first one this thing right here points to this record the first one and the second one
+
+353
+00:17:32,520 --> 00:17:36,760
+ what do you think it points to it points to the last record right here and then two of course points
+
+354
+00:17:36,760 --> 00:17:41,400
+ here three points here four points here five points here my point is this thing is sorted the whole
+
+355
+00:17:41,400 --> 00:17:46,280
+ point of this is okay i will store everything sorted based on the constraints of the index so if user id is
+
+356
+00:17:46,280 --> 00:17:50,040
+ what we're asking a lot of questions on i have this sorted list of user id's here user id one has one
+
+357
+00:17:50,040 --> 00:17:53,880
+ posts at this location has one post on this location user id 2 has one post on this location user id 3
+
+358
+00:17:53,880 --> 00:17:57,640
+ has one post on this location if the user 3 adds another post i will add it over here i will not
+
+359
+00:17:57,640 --> 00:18:02,200
+ add it to the end of the index i will add it over here this way i have a sorted list of the person with
+
+360
+00:18:02,200 --> 00:18:06,200
+ user id 1 these are your location of posts person with user id 2 these are your location of posts for
+
+361
+00:18:06,200 --> 00:18:10,040
+ person with user id 3 this is your location of the post so on and so forth why is this good
+
+362
+00:18:10,040 --> 00:18:14,440
+ this is good because now if i ask you hey give me all the posts of user with id 3 what can you do
+
+363
+00:18:14,440 --> 00:18:17,560
+ you can binary search here first you will not do a full scan you will not start from the top
+
+364
+00:18:17,560 --> 00:18:20,680
+ catcher is this the row no is this the row no is this the row yes so you're trying to do a full scan
+
+365
+00:18:20,680 --> 00:18:23,880
+ what if i give you the id as 5 then you have to go from the top and then eventually reach the last
+
+366
+00:18:23,880 --> 00:18:28,120
+ row you know second last row so that's order of n versus now if i give you here give me the posts
+
+367
+00:18:28,120 --> 00:18:31,400
+ of a user with id 5 what will you do you'll be like okay id is 5 let me go to the index
+
+368
+00:18:31,400 --> 00:18:35,400
+ let me go to the middle of the index is 5 greater than 2 yes it is then it means it lies in this
+
+369
+00:18:35,400 --> 00:18:38,920
+ half then you'll be like is 5 greater than 4 yes it is then you'll be like it'll lie in this half
+
+370
+00:18:38,920 --> 00:18:43,960
+ and you'll finally reach the right row catcher 5 exists over here and the pointer to this points to
+
+371
+00:18:43,960 --> 00:18:48,360
+ this location right here so in order of log of n if you've done binding search this is straightforward
+
+372
+00:18:48,360 --> 00:18:51,400
+ but if you haven't you first have to understand what binary searches but that is what we're taking
+
+373
+00:18:51,400 --> 00:18:55,480
+ a benefit of over here we're saying whenever the user says select star from users where id is equal
+
+374
+00:18:55,480 --> 00:19:00,280
+ to 5 what does the user say select star from users where id equal to 5 when the user sends you this
+
+375
+00:19:00,280 --> 00:19:05,400
+ query rather than going to the table directly you first go to the index you binary search on the
+
+376
+00:19:05,400 --> 00:19:09,640
+ index you find okay what is the first record for id 5 and when you reach there is when you in order one
+
+377
+00:19:09,640 --> 00:19:13,720
+ can directly reach the pointer to the row you don't have to go from the top and you know do a linear
+
+378
+00:19:13,720 --> 00:19:17,080
+ search that is one way to create an index this isn't the popular one the thing on the right usually
+
+379
+00:19:17,080 --> 00:19:22,680
+ isn't a list that's sorted it's a btree which out of scope for this video but very not very common
+
+380
+00:19:22,680 --> 00:19:26,040
+ data structure very late advanced data structure concept called btree which pretty much does tries
+
+381
+00:19:26,040 --> 00:19:31,480
+ to do the same thing it tries to in order of log of n tries to return you a row basically a row
+
+382
+00:19:31,480 --> 00:19:36,040
+ containing you know a pointer to another record in the original table this is the original table you're
+
+383
+00:19:36,040 --> 00:19:41,000
+ trying to search the index the goal of the indexes here in order of login or in some order that's
+
+384
+00:19:41,000 --> 00:19:45,320
+ less than order of n try to return me the address of the row so that i can directly reach the row
+
+385
+00:19:45,320 --> 00:19:48,840
+ rather than doing a full search on the details that is how the query became faster now if you
+
+386
+00:19:48,840 --> 00:19:53,320
+ did not understand this it's mostly fine i never understood this and i just did it in college once
+
+387
+00:19:53,320 --> 00:19:56,440
+ and then forgot about it all in universe indexes make your query faster there are some very
+
+388
+00:19:56,440 --> 00:19:59,640
+ advanced use cases where you know you have to understand what are indexes and optimize them but
+
+389
+00:19:59,640 --> 00:20:02,360
+ most 99.9 percent of times you have to create an index forget about it when you're creating the
+
+390
+00:20:02,360 --> 00:20:05,320
+ application when you're writing the code of your application you just have to make sure you find out
+
+391
+00:20:05,320 --> 00:20:09,960
+ these constraints you find out here all the queries that we're doing all the queries that we're doing
+
+392
+00:20:09,960 --> 00:20:14,600
+ here these are the constraints we are calling again and again so i need to create an index by running
+
+393
+00:20:14,600 --> 00:20:19,320
+ this command what you don't have to worry about is this is how under the hood the queries are getting
+
+394
+00:20:19,320 --> 00:20:22,840
+ done and you know there is a new data structure that's been created that's making this query faster
+
+395
+00:20:22,840 --> 00:20:25,800
+ for a long time sometimes as i said you have to understand this and choose you know a different
+
+396
+00:20:25,800 --> 00:20:29,720
+ data structure based on the current use case but most of the times beauty just works and you know
+
+397
+00:20:29,720 --> 00:20:34,360
+ is fairly uh will cover most of the use cases uh that you'll encounter in a full stack application
+
+398
+00:20:35,560 --> 00:20:39,960
+ alrighty let's see what did we do let's do a quick recap um we said we're introducing indexing in
+
+399
+00:20:39,960 --> 00:20:44,120
+ postgres so we started in a postgres database locally we connected to it and we opened a psql shell
+
+400
+00:20:44,120 --> 00:20:48,680
+ there we created two tables inside and then we ran a query to put a lot of data in there a lot of
+
+401
+00:20:48,680 --> 00:20:53,000
+ users and a lot of posts then we tried to run a query to get all the posts of a user and log the time
+
+402
+00:20:53,000 --> 00:20:57,240
+ it took for that given a user there are 2.5 million records which is why this was taking a really long
+
+403
+00:20:57,240 --> 00:21:01,800
+ time the execution time was almost 63 seconds 63 milliseconds then we created an index and ran the
+
+404
+00:21:01,800 --> 00:21:05,400
+ same query and the execution time went down to 0.01 milliseconds something like that it became
+
+405
+00:21:05,400 --> 00:21:10,760
+ significantly faster how because we avoided a full search a full scan and we created an index which
+
+406
+00:21:10,760 --> 00:21:14,920
+ did something like this along with your original table created another data structure which in this
+
+407
+00:21:14,920 --> 00:21:18,120
+ case you know created another database as you created another database but this sorry created another
+
+408
+00:21:18,120 --> 00:21:22,680
+ table this isn't a table so don't see this out loud created another table assume it created another table
+
+409
+00:21:22,680 --> 00:21:27,240
+ that you can binary search on that is sorted already from top to bottom and whenever a query comes to
+
+410
+00:21:27,240 --> 00:21:30,920
+ you select star from posts where user id equal to 5 you binary search on this column and eventually
+
+411
+00:21:30,920 --> 00:21:34,760
+ reach this section right here the question you should have at this point is how is insertion log of
+
+412
+00:21:34,760 --> 00:21:38,600
+ n if i say i'm going to insert another post here for user id 2 how will you put it here in log of n
+
+413
+00:21:38,600 --> 00:21:41,800
+ if you try to put it here all the rows will move behind so insertion might be order of n
+
+414
+00:21:41,800 --> 00:21:48,440
+ and the answer is yes that is why you use a b3 where both insertion and query are log of n
+
+415
+00:21:50,520 --> 00:21:58,760
+ which tells you what it tells you okay if you do add if you do add an index there is an overhead
+
+416
+00:21:58,760 --> 00:22:01,640
+ if you do add an index you are not just inserting your row you are not just doing
+
+417
+00:22:04,680 --> 00:22:08,760
+ this insert you're also inserting something extra here so your right will become slower ip
+
+418
+00:22:08,760 --> 00:22:11,960
+ your right will become slower slightly you don't worry about that that's not a problem because
+
+419
+00:22:11,960 --> 00:22:16,040
+ number one most applications are read heavy number two right is becoming heavy by little bit it took
+
+420
+00:22:16,040 --> 00:22:19,640
+ 0.01 milliseconds here it'll take extra 0.01 milliseconds it's fine read becomes extremely
+
+421
+00:22:19,640 --> 00:22:23,080
+ slow if you don't have an index which is why there is an overhead you have to put things two places
+
+422
+00:22:23,080 --> 00:22:27,800
+ whenever insertion happens now when you have an index but that is fine because the reads are what you
+
+423
+00:22:27,800 --> 00:22:31,880
+ optimize for because most applications are read heavy if you go to ab.netx.com most people are asking for
+
+424
+00:22:31,880 --> 00:22:35,080
+ the content whenever you log in the content that you see most people are asking give me the content and
+
+425
+00:22:35,080 --> 00:22:39,160
+ rarely does a new video get added right once every twice every week twice every week which is why you
+
+426
+00:22:39,160 --> 00:22:41,720
+ optimize for reads and not for writes and even if the writes are a little bit more expensive it is
+
+427
+00:22:41,720 --> 00:22:45,080
+ fine as long as the reads become significantly faster the data pointer in case of postgres is
+
+428
+00:22:45,080 --> 00:22:47,880
+ something called the page and the offset at which this record can be found so you know i just put
+
+429
+00:22:47,880 --> 00:22:51,880
+ random numbers here on the right locations but when you actually store this in postgres the thing
+
+430
+00:22:51,880 --> 00:22:54,840
+ that's stored here in case of postgres is something on the page and the offset for which you have to
+
+431
+00:22:54,840 --> 00:22:58,360
+ understand how actually postgres stores data under the hood which feel free to uh but you know not
+
+432
+00:22:58,360 --> 00:23:03,400
+ really needed at all or for a really long time think of an index as the appendix of a book and the
+
+433
+00:23:03,400 --> 00:23:06,200
+ location as the page plus offset of where this data can be found i don't know how many of you have
+
+434
+00:23:06,200 --> 00:23:09,640
+ seen appendixes of book or if you read books i don't so you know i have to google this but appendix of a
+
+435
+00:23:09,640 --> 00:23:11,640
+ book basically you know looks something like this
+
+436
+00:23:11,720 --> 00:23:27,480
+ you know if you've seen it okay what's this no no it's not exactly contents uh but yeah feel
+
+437
+00:23:27,480 --> 00:23:29,160
+ free to look at this thanks can be found on page 13
+
+438
+00:23:32,440 --> 00:23:36,280
+ and hello can be found on page 15 and this thing can be found on page so you're reverse searching
+
+439
+00:23:36,280 --> 00:23:39,640
+ here given i have this word where all can i find it that's what we're doing here right okay given the
+
+440
+00:23:39,640 --> 00:23:45,640
+ point where all can i find it directly tell me please i don't want to search if i give you a
+
+441
+00:23:45,640 --> 00:23:49,800
+ book without an appendix you will have to go through the book completely from the top you will have to
+
+442
+00:23:49,800 --> 00:23:55,640
+ do a full scan on the book to find hello in the book but if i give you an index where i clearly tell
+
+443
+00:23:55,640 --> 00:24:00,440
+ you here's a hello is present here then you can go to the index quickly look at the word hello find the
+
+444
+00:24:00,440 --> 00:24:05,320
+ pointer get a very present directly go to that page that is what indexes do under the hood so very you know
+
+445
+00:24:05,320 --> 00:24:08,920
+ if you think of it from first principles it's very easy to understand what is the goal of an appendix
+
+446
+00:24:08,920 --> 00:24:10,920
+ and similar is the goal of an index
+
+447
+00:24:15,480 --> 00:24:21,640
+ in postgres with that let's move to slightly extra something called complex indexes which shouldn't
+
+448
+00:24:22,280 --> 00:24:25,960
+ be too difficult to understand if you understood indexes the thing is not every time your queries
+
+449
+00:24:25,960 --> 00:24:31,800
+ would be you know as simple okay select star from post values id equal to something a lot of times
+
+450
+00:24:31,800 --> 00:24:37,400
+ they look like this select star from posts where title equal to some title and
+
+451
+00:24:41,240 --> 00:24:44,840
+ description let's say that was a field here equal to something it will have two things to search on
+
+452
+00:24:44,840 --> 00:24:54,920
+ together not one thing i need to put single quotes everywhere something like this this suffers from
+
+453
+00:24:54,920 --> 00:24:58,040
+ the same problem if you try to do this vertical something and description equal to something and
+
+454
+00:24:58,040 --> 00:25:05,800
+ you know limit 100 explain analyze you will see it took 83 milliseconds for the query to run even
+
+455
+00:25:05,800 --> 00:25:10,840
+ though we have an index on the user id we are not searching based on user id anymore we are not
+
+456
+00:25:10,840 --> 00:25:15,400
+ searching based on user id we are searching based on title and description which means what it means
+
+457
+00:25:15,400 --> 00:25:20,360
+ the index that we had won't work anymore we have to create a fresh index the more the type of queries
+
+458
+00:25:20,360 --> 00:25:23,480
+ you have by type i mean you know this one looks for title and description another one for user id
+
+459
+00:25:23,480 --> 00:25:26,680
+ the more these types of queries you have the more type of indexes you have to create each query
+
+460
+00:25:26,680 --> 00:25:29,800
+ will have its own index based on the constraints on which you're searching
+
+461
+00:25:31,080 --> 00:25:34,120
+ so for this one how can i make this specific query faster and the answer is simple
+
+462
+00:25:35,320 --> 00:25:40,360
+ rather than creating an index on just user id i'm saying create index i have given the index a name
+
+463
+00:25:40,360 --> 00:25:45,640
+ on posts on two fields i'm creating a compound index a complex index what's the right word complex a
+
+464
+00:25:45,640 --> 00:25:51,000
+ complex index i'm saying here both description and title are what are needed in this specific query
+
+465
+00:25:51,000 --> 00:26:00,280
+ so create an index on both of them take some time we will wait there we go and now if i run the same
+
+466
+00:26:00,280 --> 00:26:04,840
+ query and let's say change your description to something random title to something random now it took 0.06
+
+467
+00:26:04,840 --> 00:26:09,880
+ milliseconds so always look at your query constraints and then create an index for it under the hood same thing is
+
+468
+00:26:09,880 --> 00:26:16,040
+ happening you know rather than having user id here we are now be having your title and then second thing
+
+469
+00:26:16,040 --> 00:26:20,920
+ will be description and then location and then you know for all the titles and descriptions that exist
+
+470
+00:26:20,920 --> 00:26:24,200
+ here for example hi there and hello we'll have the location here so the location of hi there hello title
+
+471
+00:26:24,200 --> 00:26:28,280
+ description is this and then the location of whatever you know user one post and then whatever the
+
+472
+00:26:28,280 --> 00:26:32,440
+ description is over here hello is over here again it'll be sorted which means you first have five rows of
+
+473
+00:26:32,440 --> 00:26:36,040
+ hi there hello hi there hello hi there hello hi there hello and then one row of user one post and
+
+474
+00:26:36,040 --> 00:26:39,960
+ hello it'll be sorted the sorting isn't too difficult right even if you have two fields it still means
+
+475
+00:26:39,960 --> 00:26:45,000
+ you sort based on let's say you know the combined word okay hi there hello is the first word user one
+
+476
+00:26:45,000 --> 00:26:49,800
+ post hello is the second word sort them based on your alphabetical sorting so hi there h comes before
+
+477
+00:26:49,800 --> 00:26:53,480
+ you and hence this is the first row and you will have five such rows because we have five such columns
+
+478
+00:26:53,480 --> 00:26:57,160
+ here with the same right line description and then the last row would be this so you will have
+
+479
+00:26:57,160 --> 00:27:01,000
+ first you'll have five such rows and then the last row will be this this is how the index would be
+
+480
+00:27:01,000 --> 00:27:05,720
+ created on title description earlier we saw the index on user id how will this point this will point to
+
+481
+00:27:05,720 --> 00:27:09,880
+ this row and this will point pretty much linear because in this case we got lucky and you know the
+
+482
+00:27:09,880 --> 00:27:14,040
+ data on the left is also sorted already but you cannot assume that this last row might have been
+
+483
+00:27:14,040 --> 00:27:17,640
+ inserted here way up here so the thing on the right is sorted thing on the left doesn't necessarily
+
+484
+00:27:17,640 --> 00:27:22,200
+ have to be sorted what did we learn we can also create complex indexes we have to create complex
+
+485
+00:27:22,200 --> 00:27:25,960
+ indexes if we have complex queries like these and make sure these queries where multiple constraints are
+
+486
+00:27:25,960 --> 00:27:30,440
+ present also become faster that is what a complex index is lastly we have one more thing to discuss
+
+487
+00:27:30,440 --> 00:27:34,040
+ in indexing which is okay you shared how to do this in postgres can you share how to do this
+
+488
+00:27:34,040 --> 00:27:37,320
+ in prisma and the answer is fairly straightforward prisma of course provides your construct to do
+
+489
+00:27:37,320 --> 00:27:40,760
+ this you have your schema.prisma file where you've been putting your models until now
+
+490
+00:27:40,760 --> 00:27:43,880
+ is where you can put a line like this okay i want to create an index on the field user id so
+
+491
+00:27:43,880 --> 00:27:47,800
+ that every post of the user is indexed on user id and that is all you have to do this will
+
+492
+00:27:47,800 --> 00:27:52,040
+ under the hood create that sql query if i sort of take this and put this in a prisma.schema file
+
+493
+00:27:52,040 --> 00:27:55,800
+ locally the final sql that you see you will see and create index query over there because
+
+494
+00:27:56,760 --> 00:28:00,440
+ prisma will create that query under the hood let's look at a few projects or just daily code here
+
+495
+00:28:00,440 --> 00:28:05,560
+ where i think a few places we should have indexes but we don't for example this is a model called
+
+496
+00:28:05,560 --> 00:28:09,880
+ submissions if you don't know we're adding you know lead code like problems here to projects
+
+497
+00:28:09,880 --> 00:28:13,480
+ or indexes.com and whenever you have such problems you see the user submissions this is that model it
+
+498
+00:28:13,480 --> 00:28:17,000
+ stores the user's submissions and we query the users from time to time hey how many what were
+
+499
+00:28:17,000 --> 00:28:20,120
+ my last five submissions on this problem statement what just like lead code right if i go to
+
+500
+00:28:20,120 --> 00:28:23,240
+ lead code.com um and you know go to open a problem statement i will see all of my submissions here
+
+501
+00:28:23,240 --> 00:28:26,680
+ on the left for a specific problem let's see if i'm logged in already i am so if i go to problems if i
+
+502
+00:28:26,680 --> 00:28:27,480
+ open a specific problem
+
+503
+00:28:34,600 --> 00:28:37,720
+ there's a submissions section here which shows me all the submissions i made wow i saw this in 2019
+
+504
+00:28:38,920 --> 00:28:42,200
+ this query we will also need and what do you think the constraints on the query should be for the
+
+505
+00:28:42,200 --> 00:28:46,920
+ index what is this query it looks something like this right select star from submissions
+
+506
+00:28:46,920 --> 00:28:53,160
+ submissions where user_id equal to something and problem_id equal to something where you know the
+
+507
+00:28:53,160 --> 00:28:56,600
+ problem_id here is compare version numbers and user_id is my user_id so this select star from
+
+508
+00:28:56,600 --> 00:29:00,360
+ submissions where user_id equal to something what do you think the index should be that we don't have
+
+509
+00:29:00,360 --> 00:29:03,960
+ right now on daily code but we should add what should be the index that we add to this submissions
+
+510
+00:29:03,960 --> 00:29:10,120
+ model the answer is we should do an index on user_id and the problem statement we should have an index
+
+511
+00:29:10,120 --> 00:29:13,560
+ on problem statement id and user_id because we will have a query that will ask the database for this
+
+512
+00:29:13,560 --> 00:29:16,520
+ we don't have it right now and that is fine you see this problem way down the line when
+
+513
+00:29:16,520 --> 00:29:19,720
+ you know you have a lot of users where they are either spamming your database and you have to have
+
+514
+00:29:19,720 --> 00:29:22,840
+ a lot of spam data in your database which is when you see a billion rows or if you have a real
+
+515
+00:29:22,840 --> 00:29:25,400
+ company that you know has scaled to so many users for example equal is a good example they
+
+516
+00:29:25,400 --> 00:29:28,440
+ will have probably millions of users each submitting thousands of submissions so that's like a
+
+517
+00:29:28,440 --> 00:29:32,040
+ billion records right there they do need an index on this query we don't right now but doesn't
+
+518
+00:29:32,040 --> 00:29:34,680
+ mean you don't over prepare from the beginning you know add an index here so there is one thing
+
+519
+00:29:34,680 --> 00:29:38,280
+ you want to try try adding an index here if you really want to see if i mean this is pretty straightforward
+
+520
+00:29:38,280 --> 00:29:42,120
+ right so don't add it don't create that PR we will eventually when we need to but you know try to maybe put
+
+521
+00:29:42,120 --> 00:29:46,280
+ some dummy data here see in the ui does is this query slow when i open the you know whatever when
+
+522
+00:29:46,280 --> 00:29:49,880
+ you set this project up and you open a problem statement there and you try to do a submission
+
+523
+00:29:49,880 --> 00:29:52,920
+ and then fill the submission statement with a lot of dummy data and then try to look at the submission
+
+524
+00:29:52,920 --> 00:29:56,120
+ and see how this query is really slow on the front end and then add an index and see how quickly it
+
+525
+00:29:56,120 --> 00:29:59,880
+ comes back from the database so decent exercise to do or again like take it as an official assignment at
+
+526
+00:29:59,880 --> 00:30:07,080
+ this point to number one what do you have to do set up daily code locally number two add a problem
+
+527
+00:30:07,080 --> 00:30:13,960
+ statement in there leave code like number three make some submissions number four put some dummy data
+
+528
+00:30:13,960 --> 00:30:21,080
+ in there and then number five try to query from front end see it is so slow and then lastly try to query
+
+529
+00:30:22,120 --> 00:30:31,000
+ add an index and then try to query from um fe again and see the query time go down cool this is an
+
+530
+00:30:31,000 --> 00:30:34,360
+ assignment that you should try out locally this will teach you not just sql but the important
+
+531
+00:30:34,360 --> 00:30:37,000
+ things what we're learning is like writing an index even if you don't understand it someone will say
+
+532
+00:30:37,000 --> 00:30:39,960
+ create an index whenever you join a company or now you understand it you know how and when to create
+
+533
+00:30:39,960 --> 00:30:42,840
+ an index on you know that day when the query becomes so that's usually how indexes are shoved into a
+
+534
+00:30:42,840 --> 00:30:46,600
+ company rarely do you you know from the beginning over prepare on indexes it's a good idea to do but you
+
+535
+00:30:46,600 --> 00:30:49,080
+ know people are moving fast so you don't really look at it you create your schema
+
+536
+00:30:49,080 --> 00:30:53,160
+ uh your prisma schema and you just you know forget about it um so you know that's the easy bit
+
+537
+00:30:53,160 --> 00:30:57,080
+ anyone can put a line of code here the difficult bit is doing all of this simulating it locally
+
+538
+00:30:57,080 --> 00:31:01,480
+ because you can't just put an index here and create a pull request what if it doesn't do what it says
+
+539
+00:31:01,480 --> 00:31:04,200
+ it does how do you know it has actually fixed the issue this is the difficult bit it is a one line
+
+540
+00:31:04,200 --> 00:31:07,560
+ issue it should take two minutes but it takes an hour because this you learn a lot because of this so
+
+541
+00:31:07,560 --> 00:31:11,480
+ please set it up locally do all these steps and then move from there with that indexes are done next up
+
+542
+00:31:11,480 --> 00:31:14,600
+ in the next video we'll understand normalization if you've gone through a dbms class you've probably
+
+543
+00:31:14,600 --> 00:31:17,560
+ learned more there than here if you haven't gone through a dbms class then should teach you a lot
+
+544
+00:31:17,560 --> 00:31:20,280
+ of things although this is highly first principles which means you know even if you don't understand
+
+545
+00:31:20,280 --> 00:31:23,160
+ normalization you should be able to understand that this is what it does and you know this is
+
+546
+00:31:23,160 --> 00:31:26,920
+ why you need to understand it and this is how you create tables for an sql database let's understand
+
+547
+00:31:26,920 --> 00:31:27,600
+ understand organization next.
+

@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>How Modern AI Agents Work Under the Hood — Part 2 — Knowledge Base</title>
+<meta name="description" content="Deep dive into the internals of modern AI agents: anatomy, tool-calling mechanics, context management, planning, and what makes agents reliable. Part 2 of the agent-internals series." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Agent Internals &middot; Part 2</div>
+  <h1>How Modern AI Agents Work Under the Hood — Part 2</h1>
+  <p class="sub">Deep dive into agent anatomy, tool-calling mechanics, context &amp; state management, planning strategies, and the engineering principles that make agents reliable in production. Builds on <a href="From-APIs-to-Agents-Knowledge-Base.html">Part 1</a>.</p>
+  <div class="badges">
+    <span class="badge">Series: Agent Internals</span>
+    <span class="badge">Part 2 of 2</span>
+    <span class="badge">Prerequisites: LLM basics, APIs</span>
+    <span class="badge">Date: 27 Jun 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#recap-agent-loop">Recap: The Agent Loop</a>
+  <a href="#agent-anatomy">Anatomy of a Modern Agent</a>
+  <a href="#tool-calling-internals">Tool Calling Internals</a>
+  <a href="#context-state-management">Context &amp; State Management</a>
+  <a href="#planning-control-flow">Planning &amp; Control Flow</a>
+  <a href="#what-works-what-fails">What Works &amp; What Fails</a>
+
+  <h2>Reference</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#code-reference">Code Reference</a>
+
+  <h2>Appendix</h2>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Guide</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base is Part 2 of the <em>How Modern AI Agents Work Under the Hood</em> series. Part 1 (<a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a>) established the first-principles view: what an LLM is, what an API call looks like, and how a simple reason→act→observe loop turns a model into an agent. Part 2 goes deeper — into the <strong>anatomy, orchestration, and engineering realities</strong> of a real, production-grade agent system.</p>
+<p>The lecture was delivered as a hands-on workshop in which students built a <strong>coding-agent CLI</strong> from scratch using TypeScript and Commander. That concrete exercise surfaces every abstract concept: the system prompt, the tool set (read-file, write-file), the agent loop, context passed as a growing transcript, and the harness that wires it all together. This KB extracts the durable concepts from that exercise and teaches them at the depth an engineer needs.</p>
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All Python and TypeScript examples are illustrative. They have been carefully written and checked by eye but are <em>not</em> executed at build time — no runtime is available on the build machine.
+</div>
+<h3>What you will learn</h3>
+<ul>
+  <li>The five components of every modern agent and how they interact.</li>
+  <li>Exactly how the model emits a tool call, and how the harness processes and returns the result.</li>
+  <li>Why context management is the central engineering challenge and the three strategies for handling it.</li>
+  <li>When to use a single loop vs a planner, and why the industry consensus is "keep it simple".</li>
+  <li>The four most common failure modes and how to engineer around them.</li>
+</ul>
+<h3>How to use this KB</h3>
+<p>Read <em>Recap: The Agent Loop</em> and <em>Anatomy of a Modern Agent</em> first for the mental model, then deep-dive into whichever concept section is most relevant to your current work. The <a href="#cheatsheet">Cheat Sheet</a> and <a href="#8020">80/20 Guide</a> are useful refreshers before interviews or design reviews.</p>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>By the end of this knowledge base you should be able to:</p>
+<ol>
+  <li><strong>Name and explain all five components</strong> of a modern agent (model, system prompt, tool set, context window, harness) and draw the interaction diagram from memory.</li>
+  <li><strong>Trace a single agent turn</strong> end-to-end: the model generates a tool call in JSON, the harness validates and executes it, the result is appended to the conversation, the model reads the updated context and produces its next action.</li>
+  <li><strong>Explain three context management strategies</strong> (sliding window truncation, summarization/compaction, retrieval-augmented memory) and give a concrete scenario where each is appropriate.</li>
+  <li><strong>Compare ReAct (reactive single loop) vs planner-then-executor</strong> and articulate the tradeoff with a real example such as a coding agent vs a research pipeline.</li>
+  <li><strong>List four engineering failure modes</strong> of agents (runaway loops, hallucinated tool arguments, context overflow, vague tool descriptions) and describe the mitigation for each.</li>
+  <li><strong>Design a minimal but complete agent harness</strong> in Python — the loop, tool dispatch, error handling, and a context budget — for a system-design interview.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<p>This is Part 2. Familiarity with the following is assumed:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>From Part 1</h4>
+    <ul>
+      <li>What an LLM is and how an API call works (prompt → completion).</li>
+      <li>The reason → act → observe loop at a conceptual level.</li>
+      <li>What a "tool" or "function call" is in the OpenAI/Anthropic API sense.</li>
+    </ul>
+    <p><a href="From-APIs-to-Agents-Knowledge-Base.html">Part 1: From APIs to Agents →</a></p>
+  </div>
+  <div class="card">
+    <h4>Helpful Background</h4>
+    <ul>
+      <li>Basic Python (reading code, understanding loops and dicts).</li>
+      <li>JSON as a data format.</li>
+      <li>REST API mental model (request / response).</li>
+      <li>Optionally: <a href="Transformers-Part-1-Knowledge-Base.html">how transformers work</a> (deepens the intuition for why context window size is a hard constraint).</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p class="lead">An AI agent is a system that uses a language model as its reasoning engine, gives it a set of tools, and runs a loop: the model thinks, picks an action (tool call or final answer), executes it in the world, observes the result, and thinks again. The diagram below is the full landscape of Part 2.</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  U["User / Environment"] --> H["Harness / Orchestrator"]
+  H --> SYS["System Prompt<br/>(instructions, persona, tools manifest)"]
+  H --> CTX["Context Window<br/>(conversation history)"]
+  H --> LLM["LLM Brain<br/>(model API)"]
+  LLM --> |"tool_call JSON"| TD["Tool Dispatcher"]
+  TD --> T1["read_file tool"]
+  TD --> T2["write_file tool"]
+  TD --> T3["web_search tool"]
+  T1 --> OBS["Observation<br/>(tool result)"]
+  T2 --> OBS
+  T3 --> OBS
+  OBS --> CTX
+  LLM --> |"final_answer"| U
+  H --> |"budget check,<br/>loop guard"| LLM
+  style LLM fill:#e7e8ea,stroke:#7e848c
+  style CTX fill:#dddfe2,stroke:#7e848c
+  style SYS fill:#f3f4f6,stroke:#a0a4aa
+</div>
+<figcaption>Full architecture of a modern agent. The harness orchestrates every component; the LLM only ever sees text (the context window); tools interact with the real world.</figcaption>
+</figure>
+<p>The key insight: <strong>the model never directly "does" anything in the world</strong>. It only ever produces text. The harness reads that text, decides if it is a tool call or a final answer, routes it accordingly, and feeds results back. This clean separation is what makes agents testable and observable.</p>
+<div class="callout analogy">
+  <strong>Big-picture analogy — the office worker:</strong> Imagine an extremely capable office worker (the LLM) who can only communicate by writing memos. The office manager (harness) reads the memo, carries out any requests ("please look up the sales figures"), hands back a reply note (observation), and puts it in the worker's inbox (context window). The worker reads the whole inbox and writes the next memo. The manager also keeps track of how full the inbox is getting — if it overflows, they file away older memos (context management).
+</div>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The concepts in this KB build on each other. Study them in order if you are new to agent internals; jump to any section if you need a targeted refresher.</p>
+<figure>
+<div class="mermaid">
+flowchart LR
+  PT1["Part 1:<br/>From APIs to Agents"] --> RECAP["Recap:<br/>Agent Loop"]
+  RECAP --> ANAT["Agent Anatomy<br/>(5 components)"]
+  ANAT --> TCI["Tool Calling<br/>Internals"]
+  ANAT --> CSM["Context &amp; State<br/>Management"]
+  TCI --> PCF["Planning &amp;<br/>Control Flow"]
+  CSM --> PCF
+  PCF --> WWF["What Works &amp;<br/>What Fails"]
+  WWF --> MM["Mental Models,<br/>Interview, Cheatsheet"]
+  style PT1 fill:#e7e8ea,stroke:#7e848c
+  style WWF fill:#e7e8ea,stroke:#7e848c
+</div>
+<figcaption>Concept dependency graph — each box unlocks the next. Cross-links to related KBs are shown in each section.</figcaption>
+</figure>
+<table>
+  <thead><tr><th>Section</th><th>Key question answered</th><th>Related KB</th></tr></thead>
+  <tbody>
+    <tr><td>Agent Anatomy</td><td>What are the five parts and how do they fit together?</td><td><a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals</a></td></tr>
+    <tr><td>Tool Calling Internals</td><td>How exactly does a tool call travel from model output to real-world action?</td><td>—</td></tr>
+    <tr><td>Context &amp; State Management</td><td>What happens when the conversation gets too long?</td><td><a href="Agent-Memory-Knowledge-Base.html">Agent Memory</a>, <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a></td></tr>
+    <tr><td>Planning &amp; Control Flow</td><td>Single loop or planner? How do I know which to use?</td><td><a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals</a></td></tr>
+    <tr><td>What Works &amp; What Fails</td><td>How do I make my agent reliable in production?</td><td><a href="Harness-Context-Evals-Knowledge-Base.html">Evals</a></td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="recap-agent-loop">
+<h2>Recap: The Agent Loop</h2>
+<p class="lead">Part 1 introduced the loop. Here is the precise formulation before we go deeper on each component.</p>
+<article class="concept">
+  <h3>The canonical loop in three words: Reason → Act → Observe</h3>
+  <p>Every agent, from a toy script to Claude Code or Devin, runs some version of this loop:</p>
+  <ol class="flow">
+    <li><strong>Reason</strong> — the model reads the current context (system prompt + conversation history) and produces an output: either a tool call (structured JSON) or a final answer (plain text).</li>
+    <li><strong>Act</strong> — if a tool call: the harness validates the JSON, executes the tool in the real world (reads a file, runs a shell command, queries a database), and captures the result.</li>
+    <li><strong>Observe</strong> — the tool result is appended to the conversation as a new message with role <code>tool</code> (or <code>function</code>). The loop returns to step 1.</li>
+    <li><strong>Terminate</strong> — if the model outputs a final answer (no tool call), or a loop guard fires (max steps reached, budget exceeded), the agent stops and returns the answer to the caller.</li>
+  </ol>
+</article>
+<div class="callout analogy">
+  <strong>Analogy — the detective:</strong> A detective (the model) reads the evidence file (context), decides to check fingerprints (tool call), receives the lab report (observation), adds it to the evidence file, and decides on the next step. At some point the detective has enough to charge a suspect (final answer). The police dispatcher (harness) coordinates the lab, the file clerk, and keeps the detective from going in circles.
+</div>
+<pre class="art">
+AGENT LOOP (high-level pseudocode)
+────────────────────────────────────────────────────────────────
+context = [system_prompt]
+context.append({"role": "user", "content": user_query})
+
+for step in range(MAX_STEPS):
+    response = model.complete(context)          # reason
+    if response.is_final_answer():
+        return response.text                    # terminate
+    tool_call = response.tool_call             # act
+    result    = execute_tool(tool_call)         # observe
+    context.append(tool_call_message)
+    context.append(tool_result_message(result))
+
+return "Max steps reached — partial result"
+────────────────────────────────────────────────────────────────
+</pre>
+<p>Today's lecture goes deeper on every arrow in this diagram: what exactly does "model.complete" return? How does "execute_tool" work? What happens when context gets too long? Those are the questions Part 2 answers.</p>
+<p>In the workshop, students built exactly this loop as the final command of a CLI tool — <code>open-code agent --prompt "what is this project about?"</code> — making the abstract concrete. The CLI exercise surfaces the harness, the tool set, and the context management challenge all at once.</p>
+<div class="callout">
+  <strong>Key reminder from Part 1:</strong> The agent is NOT a new kind of model. It is an <em>LLM called in a loop</em> with a carefully maintained context. The "intelligence" comes from the model; the "agency" comes from the loop and tools. See <a href="From-APIs-to-Agents-Knowledge-Base.html">Part 1</a> for the first-principles derivation.
+</div>
+</section>
+
+<section id="agent-anatomy">
+<h2>Anatomy of a Modern Agent</h2>
+<p class="lead">A production agent has exactly five components. Understanding each one — and the boundary between them — is the foundation of all agent engineering.</p>
+
+<h3>The Five Components</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>1. The Model (LLM Brain)</h4>
+    <p>The language model accessed via API. It is stateless — it has no memory between calls. Everything it "knows" about the current task comes from the context window you pass it. The model's job is to read the context and produce the next piece of text: a tool call JSON or a final answer.</p>
+    <p>The model does not "run" anything. It only <em>names</em> tools and <em>provides</em> arguments. The harness does the running.</p>
+  </div>
+  <div class="card">
+    <h4>2. The System Prompt</h4>
+    <p>The standing instruction that frames every conversation. It tells the model who it is, what it can do, what it cannot do, and — critically — what tools are available. Providers like Anthropic and OpenAI render the tool manifest as part of the system prompt automatically when you pass a tools array to the API.</p>
+    <p>In the CLI workshop the system prompt said: "You are a coding assistant. You have access to read_file and write_file tools. When the user asks about a project, read the README first." That one instruction dramatically shapes agent behavior.</p>
+  </div>
+  <div class="card">
+    <h4>3. The Tool Set</h4>
+    <p>The set of functions the model can call. Each tool has a <strong>name</strong>, a <strong>description</strong> (plain English — the model uses this to decide when to call it), and a <strong>JSON Schema</strong> for its arguments. The quality of tool descriptions is a primary determinant of agent reliability. A vague description leads to misuse; a precise one leads to correct use.</p>
+    <p>In the workshop: <code>read_file(path: str)</code> and <code>write_file(path: str, content: str)</code>. Simple, but enough to build a coding agent that can read and patch code.</p>
+  </div>
+  <div class="card">
+    <h4>4. Context / Memory</h4>
+    <p>The list of messages passed to the model on every call. It includes the system prompt, the user's original request, every tool call the model has made, every tool result, and every assistant message so far. This is the agent's "working memory" — and it is finite. The context window has a token limit. Managing what goes into it is a first-class engineering concern.</p>
+    <p>See <a href="Agent-Memory-Knowledge-Base.html">Agent Memory KB</a> for long-term memory strategies beyond the context window.</p>
+  </div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h4>5. The Harness / Orchestrator</h4>
+  <p>The code that wraps the model and runs the loop. The harness is responsible for: building the context on each step, calling the model API, parsing the response to detect tool calls, dispatching tool calls to the right function, appending observations, enforcing loop guards (max steps, budget), and returning the final answer. The harness is usually your code, not the model provider's.</p>
+  <p>In the workshop this was <code>agent.ts</code> — the handler for the <code>open-code run</code> CLI command. It built the message array, called the Anthropic or OpenAI API with a tools list, parsed the response, ran the tools, and looped.</p>
+</div>
+
+<h3>Full Architecture Diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart TB
+  subgraph Harness["Harness / Orchestrator (your code)"]
+    direction TB
+    CTX["Context Builder<br/>(message array)"]
+    LP["Loop Guard<br/>(max steps, budget)"]
+    TD["Tool Dispatcher<br/>(name → function)"]
+    PARSE["Response Parser<br/>(tool call vs final answer)"]
+  end
+  subgraph External["External World"]
+    FS["File System"]
+    WEB["Web / APIs"]
+    DB["Databases"]
+    SHELL["Shell / Code Exec"]
+  end
+  USER["User"] -->|"query"| CTX
+  CTX -->|"messages + tools"| MAPI["Model API<br/>(LLM)"]
+  SYS["System Prompt<br/>+ Tool Manifest"] --> CTX
+  MAPI -->|"response"| PARSE
+  PARSE -->|"tool_call"| TD
+  PARSE -->|"final answer"| USER
+  TD --> FS
+  TD --> WEB
+  TD --> DB
+  TD --> SHELL
+  FS -->|"result"| CTX
+  WEB -->|"result"| CTX
+  DB -->|"result"| CTX
+  SHELL -->|"result"| CTX
+  LP --> MAPI
+  style MAPI fill:#e7e8ea,stroke:#7e848c
+  style Harness fill:#f3f4f6,stroke:#a0a4aa
+</div>
+<figcaption>Complete agent architecture. The harness is the coordinator; the LLM is the brain; tools connect to the real world. Notice that everything routes through the Context Builder — the model only ever sees the accumulated message array.</figcaption>
+</figure>
+
+<div class="callout analogy">
+  <strong>Analogy — the toolbox worker:</strong> Think of the agent as a skilled worker (LLM brain) given a set of physical tools (read_file, write_file, search), a manager's written instructions pinned to the wall (system prompt), a notebook that records everything done so far (context window), and a shift supervisor (harness) who hands the worker the notebook, receives the worker's next request, fetches what was asked for, and writes the result back in the notebook. The worker never touches the outside world directly — the supervisor does all the fetching.
+</div>
+
+<h3>The CLI Workshop as a Concrete Example</h3>
+<p>The instructor had students build an <code>open-code</code> CLI with six commands: <code>providers list</code>, <code>providers login</code>, <code>providers logout</code>, <code>models list</code>, <code>models set</code>, and the final <code>run</code> command. The first five commands are configuration — they set up which model to call and where the API key is stored. The sixth command is the agent itself:</p>
+<pre><code>open-code run --prompt "What is this project and what does it do?"</code></pre>
+<p>When <code>run</code> executes it must: read the stored API key and default model from <code>~/.local/open-code/auth.json</code>, build a system prompt that names the available tools, start a message array with the user query, call the model API in a loop, dispatch <code>read_file</code> and <code>write_file</code> tool calls as they come in, append observations, and stop when the model produces a final answer. This is a minimal but complete agent harness — every production agent at any scale is fundamentally the same structure, with more tools, more sophisticated context management, and better error handling.</p>
+
+<details>
+<summary>How the tool manifest reaches the model</summary>
+<ol>
+  <li>The harness defines each tool as a JSON object with <code>name</code>, <code>description</code>, and <code>parameters</code> (JSON Schema).</li>
+  <li>These are passed to the model API in a <code>tools</code> field alongside the messages array.</li>
+  <li>The model provider (Anthropic, OpenAI) injects the tool definitions into a special section of the context the model reads — effectively a structured portion of the system prompt.</li>
+  <li>The model has been trained to recognize this format and respond with a <code>tool_use</code> block when it wants to call one of the listed tools.</li>
+  <li>The harness must read the <code>stop_reason</code> field of the response: if it is <code>tool_use</code>, parse the tool call; if it is <code>end_turn</code>, the model is done.</li>
+</ol>
+</details>
+
+<p>Cross-links: <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals KB</a> | <a href="Agent-Memory-Knowledge-Base.html">Agent Memory KB</a></p>
+</section>
+
+<section id="tool-calling-internals">
+<h2>Tool Calling Internals</h2>
+<p class="lead">Tool calling is the mechanism by which a language model interacts with the real world. Understanding the exact data flow — from model output to real-world action to model input — is essential for building reliable agents.</p>
+
+<h3>The Round Trip: From Text to Action and Back</h3>
+<div class="callout analogy">
+  <strong>Analogy — filling out a request form:</strong> The model never opens a file itself. Instead, it fills out a standardized request form: "Tool: read_file. Arguments: {'path': 'README.md'}". The harness is the clerk who picks up that form, goes to the filing cabinet, retrieves the file, and hands back a reply note with the file's contents. The model reads the reply and decides what to do next.
+</div>
+
+<p>Here is the exact data flow for a single tool call round trip:</p>
+<ol class="flow">
+  <li><strong>Model produces a tool call block</strong> — the model response contains a <code>tool_use</code> content block (Anthropic) or a <code>tool_calls</code> array (OpenAI) with fields: <code>id</code>, <code>name</code>, <code>input</code> (JSON).</li>
+  <li><strong>Harness detects the tool call</strong> — the harness checks <code>stop_reason == "tool_use"</code> (Anthropic) or <code>finish_reason == "tool_calls"</code> (OpenAI).</li>
+  <li><strong>Harness validates arguments</strong> — optionally: validate the JSON against the tool's schema, check for required fields, type-check values. Rejecting malformed calls here prevents silent failures downstream.</li>
+  <li><strong>Harness dispatches to the implementation</strong> — the harness maps <code>name</code> to a Python/TypeScript function and calls it with <code>input</code> unpacked as kwargs.</li>
+  <li><strong>Tool executes in the real world</strong> — reads a file, makes an HTTP request, runs a database query, executes a shell command, etc.</li>
+  <li><strong>Result is captured</strong> — the return value (or error message) is captured as a string or structured dict.</li>
+  <li><strong>Harness appends observation to context</strong> — adds a <code>tool_result</code> message (Anthropic) or a <code>tool</code>-role message (OpenAI) with <code>tool_use_id</code> matching the original call.</li>
+  <li><strong>Loop continues</strong> — the harness calls the model again with the updated context.</li>
+</ol>
+
+<h3>What the Raw API Messages Look Like</h3>
+<pre><code># After model responds with a tool call, messages array looks like:
+[
+  {"role": "system", "content": "You are a coding assistant..."},
+  {"role": "user",   "content": "What does this project do?"},
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id":   "toolu_01Abc",
+        "name": "read_file",
+        "input": {"path": "README.md"}
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_01Abc",
+        "content": "# MyProject\nA web scraper that..."
+      }
+    ]
+  }
+]
+# Next call: model reads all four messages and decides what to do next</code></pre>
+
+<h3>Parallel Tool Calls</h3>
+<p>Modern models can emit <em>multiple</em> tool calls in a single response — parallel tool calls. The model outputs a list of <code>tool_use</code> blocks; the harness can execute them concurrently (using <code>asyncio.gather</code> or equivalent) and append all results before calling the model again. This is a significant performance optimization: a search agent that needs three different queries can fire all three at once rather than sequentially.</p>
+<pre><code># Parallel tool dispatch in Python
+import asyncio
+
+async def dispatch_parallel(tool_calls: list[dict], tool_map: dict) -&gt; list[dict]:
+    tasks = [
+        asyncio.to_thread(tool_map[tc["name"]], **tc["input"])
+        for tc in tool_calls
+    ]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    return [
+        {
+            "type": "tool_result",
+            "tool_use_id": tc["id"],
+            "content": str(r) if not isinstance(r, Exception) else f"Error: {r}"
+        }
+        for tc, r in zip(tool_calls, results)
+    ]</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li>Each tool call in the list gets an asyncio task via <code>asyncio.to_thread</code> (runs synchronous tool implementations in a thread pool).</li>
+  <li><code>asyncio.gather</code> runs all tasks concurrently; <code>return_exceptions=True</code> means one failure doesn't cancel others.</li>
+  <li>Results are zipped with their original tool call objects so each result carries the correct <code>tool_use_id</code> — the model uses this ID to match results to calls.</li>
+  <li>Errors are surfaced as strings so the model sees what went wrong and can decide to retry or abandon.</li>
+</ol>
+</details>
+
+<h3>Error Handling in Tool Calls</h3>
+<p>The model will sometimes produce malformed tool arguments — wrong types, missing required fields, paths that do not exist. The harness must handle this gracefully:</p>
+<ul>
+  <li><strong>Validation before execution:</strong> check the JSON against the tool's schema; if invalid, return an error observation string like <code>"Error: path argument missing"</code> rather than crashing.</li>
+  <li><strong>Execution errors:</strong> wrap tool implementations in try/except; return the error as the observation so the model can see it and try a different approach.</li>
+  <li><strong>Do not silently swallow errors:</strong> if the harness hides errors from the model, the model will proceed as if the action succeeded, leading to cascading failures.</li>
+</ul>
+<div class="callout warn">
+  <strong>Common trap:</strong> The model sometimes fills in tool arguments confidently but incorrectly — for example, hallucinating a file path that does not exist. If the harness returns an empty string instead of an explicit error, the model often "interprets" the empty result as confirming its assumption. Always return explicit error messages.
+</div>
+
+<h3>The Tool Call Sequence — PlantUML</h3>
+<details>
+<summary>Sequence diagram source (PlantUML)</summary>
+<pre><code>@startuml
+actor User
+participant Harness
+participant Model as "LLM (Model API)"
+participant Tool as "Tool (e.g. read_file)"
+
+User -&gt; Harness : query
+Harness -&gt; Model : messages + tools manifest
+Model --&gt; Harness : tool_use { name, id, input }
+Harness -&gt; Harness : validate input schema
+Harness -&gt; Tool : execute(input)
+Tool --&gt; Harness : result string
+Harness -&gt; Harness : append tool_result to messages
+Harness -&gt; Model : updated messages
+Model --&gt; Harness : final_answer text
+Harness --&gt; User : answer
+@enduml</code></pre>
+</details>
+
+<p>Mermaid sequence diagram (same flow):</p>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant U as "User"
+  participant H as "Harness"
+  participant M as "LLM (Model API)"
+  participant T as "Tool (read_file)"
+  U->>H: query
+  H->>M: messages + tools manifest
+  M-->>H: tool_use {name, id, input}
+  H->>H: validate input schema
+  H->>T: execute(input)
+  T-->>H: file contents string
+  H->>H: append tool_result to messages
+  H->>M: updated messages (with observation)
+  M-->>H: final_answer text
+  H-->>U: answer
+</div>
+<figcaption>A single agent turn with one tool call. The model is called twice: once to decide the action, once to produce the final answer from the observation.</figcaption>
+</figure>
+
+<h3>Why Tool Design Matters So Much</h3>
+<p>The model can only call tools it knows about, described in the way it can interpret. A tool description is a natural-language specification the model uses to decide (a) whether to call the tool at all, and (b) what arguments to pass. Poor descriptions are the #1 source of agent unreliability in practice.</p>
+<table>
+  <thead><tr><th>Poor tool description</th><th>Why it fails</th><th>Better description</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>read_file(path)</code> — "reads a file"</td>
+      <td>Model doesn't know what paths are valid, doesn't know it should call this first before modifying</td>
+      <td>"Read the full text content of a file at the given path relative to the project root. Call this BEFORE attempting to modify any file."</td>
+    </tr>
+    <tr>
+      <td><code>run_code(code)</code> — "executes code"</td>
+      <td>Model doesn't know the execution environment, safety constraints, or expected return format</td>
+      <td>"Execute a Python code snippet in a sandboxed environment. Returns stdout + stderr. Maximum 10 seconds. Do not use for file I/O — use read_file/write_file instead."</td>
+    </tr>
+    <tr>
+      <td><code>search(q)</code> — "searches the web"</td>
+      <td>Model over-calls for things it already knows; doesn't understand limitations</td>
+      <td>"Search the web for current information not in your training data. Use only when the query requires up-to-date facts, recent events, or specific URLs. Returns top 5 result summaries."</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Cross-link: <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals KB</a> covers evaluation of tool call quality.</p>
+</section>
+
+<section id="context-state-management">
+<h2>Context &amp; State Management</h2>
+<p class="lead">The context window is the agent's working memory. It is finite. Every tool call and result grows it. Eventually — sometimes after just a few turns for document-heavy tasks — the context fills up. Managing this is one of the most important and least glamorous aspects of production agent engineering.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — the overflowing desk:</strong> Imagine doing a research task with only your physical desk for notes. You start with a blank desk, add papers as you research. Eventually the desk is full — you can not add another paper. You have three choices: (1) sweep the oldest papers off the edge (truncation), (2) take a stack of papers, summarize them onto one sheet, and file the originals away (summarization/compaction), or (3) instead of keeping papers on your desk, write everything in a searchable index and only pull relevant sheets onto your desk when you need them (retrieval). Modern agents use all three strategies, often in combination.
+</div>
+
+<h3>Why Context Fills Up</h3>
+<p>Consider a coding agent asked to "refactor this codebase". Every file it reads, every diff it writes, every error message it sees gets appended to the context. A codebase with 50 files, each 200 lines, would require &gt;200,000 tokens just for raw file reads — far beyond most models' context windows (typically 8K–200K tokens today). Even at 200K tokens, a complex multi-hour task will overflow.</p>
+
+<h3>Strategy 1: Sliding Window Truncation</h3>
+<p>Keep only the most recent N tokens of conversation history. Simple to implement; preserves recency; loses early context including the original task framing.</p>
+<pre><code>def truncate_to_budget(messages: list, max_tokens: int, tokenizer) -&gt; list:
+    """Keep system message + newest messages that fit in budget."""
+    system = [m for m in messages if m["role"] == "system"]
+    history = [m for m in messages if m["role"] != "system"]
+    kept = []
+    budget = max_tokens - sum(len(tokenizer.encode(m["content"])) for m in system)
+    for msg in reversed(history):          # walk newest-first
+        cost = len(tokenizer.encode(str(msg["content"])))
+        if budget - cost &lt; 0:
+            break
+        kept.insert(0, msg)
+        budget -= cost
+    return system + kept</code></pre>
+<div class="callout warn">
+  <strong>Danger:</strong> Truncation silently drops context. The model does not know what was dropped. It may repeat actions it already tried, or lose track of the original user goal. Always include the user's original query in the non-truncatable section.
+</div>
+
+<h3>Strategy 2: Summarization / Compaction</h3>
+<p>When the context reaches a threshold, call the model (or a cheaper model) to summarize the conversation so far into a compact representation, then replace the full history with the summary. Claude Code calls this "compaction" — it is triggered automatically when the context gets near the limit.</p>
+<pre><code>def compact_context(messages: list, model_client) -&gt; list:
+    """Summarize conversation history to free context budget."""
+    history_text = "\n".join(
+        f"{m['role'].upper()}: {m['content']}" for m in messages
+        if m["role"] != "system"
+    )
+    summary_prompt = (
+        "Summarize the following agent conversation. "
+        "Preserve: the original user goal, all decisions made, "
+        "files read/written, errors encountered, current state. "
+        "Be concise but complete enough to continue the task.\n\n"
+        + history_text
+    )
+    summary = model_client.complete(
+        [{"role": "user", "content": summary_prompt}]
+    ).text
+    system = [m for m in messages if m["role"] == "system"]
+    return system + [
+        {"role": "assistant", "content": f"[Summary of prior work]\n{summary}"}
+    ]</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li>System messages are kept verbatim — they contain the tool manifest and standing instructions the model needs at all times.</li>
+  <li>Non-system messages are serialized to a text block and sent to a "summarizer" (can be a cheaper/smaller model).</li>
+  <li>The summary prompt explicitly asks to preserve goal, decisions, and current state — the information needed to resume the task correctly.</li>
+  <li>The summary replaces all history; the next model call starts fresh with just the system + summary, giving back the full context budget.</li>
+  <li>Tradeoff: some detail is lost. The model cannot re-read a file it saw 20 turns ago. That is acceptable if the summary correctly captures current state.</li>
+</ol>
+</details>
+
+<h3>Strategy 3: External Memory + Retrieval</h3>
+<p>Store information outside the context window (in a vector database, a key-value store, or an SQLite database) and retrieve only the relevant parts on each step. This is the approach behind RAG (<a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1 KB</a>) and the agent memory systems covered in the <a href="Agent-Memory-Knowledge-Base.html">Agent Memory KB</a>.</p>
+<p>In a coding agent, this might mean: instead of reading every file into context, maintain a "file index" (filename → summary) and retrieve full content only when the model explicitly requests a specific file via a tool call.</p>
+
+<h3>Context Window Filling — Diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  subgraph CTX["Context Window (finite token budget)"]
+    SYS["System Prompt<br/>(always present)"]
+    Q["User Query<br/>(always present)"]
+    T1["Tool Call 1"]
+    R1["Result 1<br/>(file contents 2K tokens)"]
+    T2["Tool Call 2"]
+    R2["Result 2<br/>(more file contents)"]
+    DOT["... more turns ..."]
+    FULL["BUDGET FULL"]
+  end
+  FULL --> STRAT["Strategy?"]
+  STRAT --> TR["Truncate:<br/>drop oldest"]
+  STRAT --> SUM["Compact:<br/>summarize old turns"]
+  STRAT --> RET["Retrieve:<br/>keep in external store"]
+  style FULL fill:#d98a8a,stroke:#c06060
+  style STRAT fill:#e7e8ea,stroke:#7e848c
+</div>
+<figcaption>The context window fills from the bottom as turns accumulate. When the budget is exhausted, the harness must apply one of the three strategies before the next model call.</figcaption>
+</figure>
+
+<h3>Practical Context Budget Calculation</h3>
+<table>
+  <thead><tr><th>Component</th><th>Typical token cost</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>System prompt (with tool manifest)</td><td>500–2000 tokens</td><td>Scales with number of tools defined</td></tr>
+    <tr><td>User query</td><td>10–500 tokens</td><td>Simple question vs large pasted document</td></tr>
+    <tr><td>Per tool call + result</td><td>200–5000+ tokens</td><td>File reads dominate; code files can be 2K+ tokens each</td></tr>
+    <tr><td>Model output (reasoning)</td><td>100–2000 tokens</td><td>Longer chain-of-thought models use more</td></tr>
+    <tr><td>Typical compaction threshold</td><td>~80% of max</td><td>Trigger compaction when 20% budget remains</td></tr>
+  </tbody>
+</table>
+
+<p>Cross-links: <a href="Agent-Memory-Knowledge-Base.html">Agent Memory KB</a> | <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1 KB</a></p>
+</section>
+
+<section id="planning-control-flow">
+<h2>Planning &amp; Control Flow</h2>
+<p class="lead">How does an agent decide what to do next? There are two broad strategies — the reactive single loop (ReAct) and the planner-then-executor pattern. The industry consensus is striking: start simple.</p>
+
+<h3>ReAct: The Reactive Single Loop</h3>
+<p><strong>ReAct</strong> (Reason + Act) is the pattern already described in the agent loop section. The model reasons about what to do next, picks one action, observes the result, and repeats. There is no separate planning phase. The model "plans" implicitly by thinking step by step in each turn.</p>
+<div class="callout analogy">
+  <strong>Analogy — improvising step by step:</strong> A jazz musician who improvises based on what the band just played — reacting in real time, adjusting with each note. There is no written score (explicit plan). The musician's skill produces coherent music anyway. Similarly, a ReAct agent produces coherent multi-step behavior through per-step reasoning, without explicit upfront planning.
+</div>
+<pre class="art">
+ReAct agent trace (coding agent example)
+─────────────────────────────────────────────────────────
+THOUGHT: The user wants to know what this project does.
+         I should read the README first.
+TOOL:    read_file({"path": "README.md"})
+OBS:     "# WebScraper\nA tool for scraping product prices..."
+
+THOUGHT: I have the README. I should also check the main entry point.
+TOOL:    read_file({"path": "src/main.py"})
+OBS:     "import requests\nfrom bs4 import BeautifulSoup..."
+
+THOUGHT: I have enough context. The project is a price-scraping tool
+         using requests and BeautifulSoup. I can answer now.
+ANSWER:  "This project is a web scraper for monitoring product prices..."
+─────────────────────────────────────────────────────────
+</pre>
+
+<h3>Plan-Then-Execute</h3>
+<p>A separate <strong>planner</strong> first produces an explicit step-by-step plan (a list of tasks), then one or more <strong>executor</strong> agents carry out the plan, checking back with the planner as needed. This is useful for complex tasks where:</p>
+<ul>
+  <li>The task is so long that a single context window cannot hold the full history.</li>
+  <li>Subtasks are parallelizable (multiple executor agents working simultaneously).</li>
+  <li>Different subtasks require different tools or personas.</li>
+</ul>
+<div class="callout analogy">
+  <strong>Analogy — the project manager:</strong> A project manager (planner) breaks a software release into tickets: "1. Write auth module. 2. Write tests. 3. Update docs." Three different developers (executors) work in parallel, each with their own context. The PM coordinates, reviews, and integrates. The key insight: no single person holds the full codebase in their head — they work from a plan.
+</div>
+
+<h3>The "Keep It Simple" Industry Consensus</h3>
+<div class="callout warn">
+  <strong>Strong industry recommendation:</strong> Start with a single ReAct loop. Add planning only when you have measured that the single loop is hitting limits. Multi-agent complexity multiplies failure modes.
+</div>
+<p>The instructor's framing from the workshop: "Start with a single loop. Write the system prompt. Give it two tools: read and write. Does it work? Great. Then add more." This matches what teams at Anthropic, Google DeepMind, and OpenAI report in published engineering blogs: the biggest wins come from better prompts and better tools, not from more complex orchestration.</p>
+<table>
+  <thead><tr><th>Pattern</th><th>When to use</th><th>When NOT to use</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Single ReAct loop</strong></td>
+      <td>Most tasks; well-defined goal; tools handle the complexity; task fits in context window</td>
+      <td>Very long multi-day tasks; subtasks must be parallelized; different expertise domains needed</td>
+    </tr>
+    <tr>
+      <td><strong>Planner + executor(s)</strong></td>
+      <td>Large-scale tasks; parallel workstreams; measurably failing with single loop</td>
+      <td>Simple tasks (adds latency, cost, and failure surface for no benefit)</td>
+    </tr>
+    <tr>
+      <td><strong>Multi-agent committee</strong></td>
+      <td>Peer review / adversarial validation; one agent checks another's output</td>
+      <td>Avoid as default architecture — coordination overhead is high</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Termination and Guardrails</h3>
+<p>Every agent loop needs explicit termination conditions beyond "the model said it's done". Without them, agents can run indefinitely if the model enters a loop or fails to reach a conclusion.</p>
+<ul>
+  <li><strong>Max steps guard:</strong> a hard cap on the number of loop iterations (e.g., 50 steps). If reached, stop and return what has been accomplished so far.</li>
+  <li><strong>Token/cost budget:</strong> track cumulative token spend; stop if a dollar limit is reached. Critical for production agents to prevent runaway cost.</li>
+  <li><strong>Stall detection:</strong> if the last N tool calls all returned errors, surface the errors to the user rather than continuing to spin.</li>
+  <li><strong>Idempotency checks:</strong> if the agent is about to call the same tool with the same arguments it called two turns ago, flag it as a loop.</li>
+</ul>
+<pre><code>class AgentGuards:
+    def __init__(self, max_steps=50, max_cost_usd=2.0):
+        self.max_steps = max_steps
+        self.max_cost  = max_cost_usd
+        self.steps     = 0
+        self.cost      = 0.0
+        self.last_calls: list[tuple] = []
+
+    def tick(self, tool_name: str, tool_args: dict, token_cost: float) -&gt; str | None:
+        """Returns an error string if a guard fires, else None."""
+        self.steps += 1
+        self.cost  += token_cost
+        if self.steps &gt;= self.max_steps:
+            return f"Guard: max steps ({self.max_steps}) reached"
+        if self.cost &gt;= self.max_cost:
+            return f"Guard: cost budget ${self.max_cost:.2f} exceeded"
+        sig = (tool_name, str(sorted(tool_args.items())))
+        if sig in self.last_calls[-3:]:        # simple loop detection
+            return f"Guard: detected tool call loop ({tool_name})"
+        self.last_calls.append(sig)
+        return None</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li>The guard object is created once per agent run with budget parameters.</li>
+  <li><code>tick</code> is called in the harness loop after every tool call dispatch — before appending the observation.</li>
+  <li>Step count and cumulative cost are tracked; if either limit is exceeded, the guard returns an error string the harness uses to terminate the run.</li>
+  <li>Loop detection works by checking if the last three calls included this exact (name, args) pair — a simple but effective heuristic for common loop patterns.</li>
+  <li>The harness should surface the guard error as the final answer to the user: "Stopped after 50 steps — here is what was accomplished."</li>
+</ol>
+</details>
+
+<h3>High-Effort vs Low-Effort Mode</h3>
+<p>The workshop introduced a practical design choice: a <code>--effort</code> flag on the CLI. If <code>--effort high</code>: switch to a reasoning model (e.g., Claude claude-opus-4 or GPT-o3), and enable a planning step before the execution loop. If <code>--effort low</code>: use a fast model (e.g., Gemini Flash or Claude claude-haiku-4), single loop, no planning. This is a user-facing abstraction over the architectural choice described above.</p>
+
+<p>Cross-link: <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals KB</a> for the orchestration deep-dive.</p>
+</section>
+
+<section id="what-works-what-fails">
+<h2>What Works &amp; What Fails</h2>
+<p class="lead">The gap between a demo agent and a production agent is mostly about reliability, observability, and cost. Here is a practical engineering breakdown — what the instructor called "the things no one tells you until you've been burned."</p>
+
+<h3>What Makes Modern Agents Work</h3>
+<article class="concept">
+  <h3>1. Good Tool Design</h3>
+  <p>As covered in the Tool Calling section: the quality of tool descriptions, schemas, and error messages is the single highest-leverage factor in agent reliability. Invest time here before optimizing anything else.</p>
+  <p>Practical checklist for each tool:</p>
+  <ul>
+    <li>Description says <em>when</em> to call it, not just <em>what</em> it does.</li>
+    <li>Required vs optional arguments are clearly separated in the JSON schema.</li>
+    <li>Error responses are explicit strings, not null or empty.</li>
+    <li>Side effects (writes, deletions) are clearly described so the model can reason about reversibility.</li>
+  </ul>
+</article>
+
+<article class="concept">
+  <h3>2. Clear, Focused System Prompts</h3>
+  <p>The system prompt is the model's standing instruction. Common mistakes: too long (dilutes the important parts), too vague ("be helpful"), missing tool usage hints ("always read a file before modifying it"), missing scope constraints ("only modify files in the /src directory").</p>
+  <p>A system prompt for a coding agent might be 200–400 words covering: role, goal, tools and when to use each, constraints, output format for the final answer. More than that and important instructions start to get "buried" and ignored.</p>
+</article>
+
+<article class="concept">
+  <h3>3. Reliable Parsing and Validation</h3>
+  <p>The harness must robustly parse tool calls. Even with structured JSON output, models can produce slightly malformed JSON under edge cases. Use the official SDK response objects (not raw JSON parsing) to handle this. Validate arguments against schemas before execution.</p>
+</article>
+
+<article class="concept">
+  <h3>4. Evals: Measuring What You Can't See</h3>
+  <p>An agent that works on 10 test cases in your demo can fail on 30% of real user queries. Evals are the only systematic way to know how your agent actually performs. See the <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals KB</a> for a full treatment. At minimum: build a set of gold-standard (input, expected_output) pairs for the most common agent tasks and run them automatically on every prompt change.</p>
+</article>
+
+<h3>Common Failure Modes — Engineering Analysis</h3>
+<div class="callout danger">
+  <strong>The four horsemen of agent failure:</strong> infinite loops, hallucinated tool arguments, context overflow, and over-engineered orchestration.
+</div>
+
+<table>
+  <thead><tr><th>#</th><th>Failure</th><th>Root cause</th><th>Symptoms</th><th>Mitigation</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td><strong>Runaway loops</strong></td>
+      <td>No loop termination; model keeps calling tools without progressing; often triggered by a tool that keeps returning errors the model misinterprets</td>
+      <td>Token costs spike; no final answer; same tool called repeatedly</td>
+      <td>Max-steps guard + loop detection (same call signature 3x → terminate); stall detection on consecutive errors</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><strong>Hallucinated tool arguments</strong></td>
+      <td>Model confidently provides arguments it invented — wrong file paths, made-up parameter values, incorrect API field names</td>
+      <td>Tool errors returned to model; model either retries with same wrong args or fabricates a success</td>
+      <td>Validate args against JSON schema before calling; return explicit error messages; constrain argument formats (enums instead of free text where possible)</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><strong>Context overflow</strong></td>
+      <td>No context management strategy; long tasks accumulate tokens until the API returns a 400 error or the model starts ignoring early context</td>
+      <td>API error after N turns; model forgets original goal; inconsistent behavior in later turns</td>
+      <td>Implement a context budget; trigger compaction at ~80% usage; keep user goal and system prompt in non-truncatable positions</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td><strong>Over-engineering multi-agent</strong></td>
+      <td>Adding planner + multiple executor agents before validating the single-loop solution; coordination overhead introduces new failure modes</td>
+      <td>Hard to debug; failures in one agent cascade; cost 3-5x a single loop; slower</td>
+      <td>Start with one loop; profile what it fails on; add complexity only for those specific failure cases</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td><strong>Vague tool descriptions</strong></td>
+      <td>Model uses the wrong tool, calls tools unnecessarily, or provides wrong argument types</td>
+      <td>Incorrect actions taken; hallucinated results accepted; user complaints about wrong behavior</td>
+      <td>Specify when to call, expected argument format, and return type in every description; run evals specifically on tool selection</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>A Worked End-to-End Agent Trace</h3>
+<p>The following is the complete message trace for a coding agent session where the user asks "Find any TODO comments in this project and create a summary file."</p>
+<pre class="art">
+USER: "Find all TODO comments in this project and write a summary to TODO-SUMMARY.md"
+
+─── TURN 1 ─────────────────────────────────────────────────────────────
+THOUGHT: I should first get the file structure to know what to search.
+TOOL:    list_files({"directory": "."})
+OBS:     ["src/main.py","src/utils.py","tests/test_main.py","README.md"]
+
+─── TURN 2 ─────────────────────────────────────────────────────────────
+THOUGHT: I need to read each source file and look for TODO comments.
+         I'll start with src/main.py.
+TOOL:    read_file({"path": "src/main.py"})
+OBS:     "import os\n# TODO: add error handling for missing files\ndef run(): ..."
+
+─── TURN 3 ─────────────────────────────────────────────────────────────
+TOOL:    read_file({"path": "src/utils.py"})
+OBS:     "def parse(data):\n    # TODO: validate input schema\n    return data"
+
+─── TURN 4 ─────────────────────────────────────────────────────────────
+TOOL:    read_file({"path": "tests/test_main.py"})
+OBS:     "import pytest\n# TODO: add edge case tests for empty input\n..."
+
+─── TURN 5 ─────────────────────────────────────────────────────────────
+THOUGHT: I found 3 TODOs. Now I'll write the summary file.
+TOOL:    write_file({
+           "path": "TODO-SUMMARY.md",
+           "content": "# TODO Summary\n\n- src/main.py: add error handling...\n..."
+         })
+OBS:     "File written successfully."
+
+─── TURN 6 ─────────────────────────────────────────────────────────────
+THOUGHT: Done. I can give the user the final answer.
+ANSWER:  "Found 3 TODO comments across the project. Written to TODO-SUMMARY.md."
+─────────────────────────────────────────────────────────────────────────
+Total turns: 6  |  Tool calls: 5  |  Final answer: turn 6
+</pre>
+
+<h3>Engineering Insights: Reliability, Observability, Cost</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Reliability</h4>
+    <ul>
+      <li>Make tools idempotent where possible — calling them twice should not cause double-writes or double-charges.</li>
+      <li>Return rich error messages from tools — the model uses these to self-correct.</li>
+      <li>Include a <code>dry_run</code> mode for destructive tools during development.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Observability / Tracing</h4>
+    <ul>
+      <li>Log every tool call, its arguments, and its result to a structured trace store.</li>
+      <li>Include timestamps and token costs per turn — you cannot optimize what you cannot measure.</li>
+      <li>Tools like LangSmith, Weights &amp; Biases Prompts, or custom structured logging serve this role.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Cost Control</h4>
+    <ul>
+      <li>Input tokens are usually cheaper than output tokens; keep tool results concise (summarize long file contents before appending).</li>
+      <li>Use a cheap model (Haiku, Flash) for simple routing decisions; reserve powerful models for complex reasoning steps.</li>
+      <li>Set hard cost limits per session and surface them to users.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Guardrails</h4>
+    <ul>
+      <li>Never allow agents to delete files, send emails, or make payments without explicit user confirmation tools that require a "yes" response.</li>
+      <li>Scope file-system tools to a sandboxed directory — do not expose the full filesystem.</li>
+      <li>Rate-limit tool calls — e.g., max 3 web searches per agent run — to prevent abuse and runaway cost.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="mental-models">
+<h2>Mental Models</h2>
+<p>Three named mental models that clarify the hardest conceptual parts of agent engineering.</p>
+
+<article class="concept">
+  <h3>Mental Model 1: "The Stateless Brain in a Stateful World"</h3>
+  <p>The LLM itself is <strong>completely stateless</strong> — it has no memory of prior conversations unless you explicitly include that history in the context you pass it. The <em>agent system</em> maintains state; the <em>model</em> does not. This is counterintuitive because the model appears to "remember" things within a session — but it is only remembering because the harness keeps feeding it the full history.</p>
+  <p>Implication: if you want the agent to remember something across sessions, it must be written to an external store (file, database). If the harness forgets to include something in the context, the model has no way to recall it.</p>
+  <div class="callout analogy">Analogy: Every time you call a friend for help, they have amnesia. You bring them a complete briefing document each time. They read it and help you brilliantly. But you must maintain the briefing document — they cannot do it for you.</div>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 2: "The Separation of Concerns — Model vs Harness"</h3>
+  <p>The model decides <em>what</em> to do. The harness decides <em>how</em> to do it and <em>whether to allow it</em>. This is a crucial engineering boundary:</p>
+  <ul>
+    <li>The model says "call read_file with path=README.md" — the harness decides whether that path is safe, whether the file exists, and what to do if it doesn't.</li>
+    <li>The model says "write 10,000 tokens to output" — the harness enforces the context budget.</li>
+    <li>The model says "call delete_all_files" — the harness can refuse if no such tool is registered.</li>
+  </ul>
+  <p>The harness is your safety and reliability layer. Never trust the model to enforce constraints on itself.</p>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 3: "The Cost of Complexity is Exponential"</h3>
+  <p>In a single-loop agent, the number of failure modes scales roughly linearly with the number of tools. In a multi-agent system, failure modes multiply: any agent can fail, any inter-agent communication can fail, coordination overhead grows, and debugging becomes dramatically harder because errors can originate in any agent.</p>
+  <p>The practical rule: every layer of orchestration you add doubles your debugging time. This is why experienced agent engineers aggressively start simple and only add complexity when they have measured evidence that the simple version cannot handle the target task.</p>
+  <div class="callout analogy">Analogy: "One reliable worker beats a confusing committee." A committee of five smart people who disagree about who should do what task next will often accomplish less than one competent person with a clear job description.</div>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+<p>The following are the most common agent engineering errors, presented in the wrong→why→fix format.</p>
+
+<ol>
+  <li>
+    <strong>Vague tool descriptions</strong><br/>
+    <em>Wrong:</em> <code>search(q: str) — "searches for information"</code><br/>
+    <em>Why it fails:</em> The model does not know when to call this vs relying on its own knowledge, what format <code>q</code> should be in, or what the results look like. It may over-call (for every factual question) or under-call (when the user explicitly needs current data).<br/>
+    <em>Fix:</em> Write a precise description: "Search the web for current information not in your training data (events after 2024, live prices, current documentation). Returns top 5 result summaries as a JSON array. Use ONLY when the query requires up-to-date facts."
+  </li>
+  <li>
+    <strong>No loop termination guard</strong><br/>
+    <em>Wrong:</em> Running the agent loop until the model says "done", with no step limit or cost cap.<br/>
+    <em>Why it fails:</em> If the model enters a reasoning loop — repeatedly calling a tool that fails, or alternating between two contradictory approaches — the agent runs indefinitely, accumulating tokens and cost until the API rate-limits you or you manually kill the process.<br/>
+    <em>Fix:</em> Always set <code>MAX_STEPS</code> (e.g., 50) and a dollar cost ceiling. On hitting either limit, stop gracefully and return what has been accomplished.
+  </li>
+  <li>
+    <strong>Letting the context overflow silently</strong><br/>
+    <em>Wrong:</em> Appending all tool results to the context without tracking token count, until the API returns a 400 "context too long" error.<br/>
+    <em>Why it fails:</em> The error crashes your agent mid-run, losing all work done. Alternatively, even before the hard limit, models start "losing" early context — forgetting the original user goal — when the context gets very long.<br/>
+    <em>Fix:</em> Track token count on every append. At 75-80% of max tokens, trigger compaction or truncation before the next model call.
+  </li>
+  <li>
+    <strong>Over-engineering multi-agent before validating single-loop</strong><br/>
+    <em>Wrong:</em> Building a planner + three executor agents + a reviewer agent for a task that might work with a single ReAct loop.<br/>
+    <em>Why it fails:</em> Multi-agent systems are much harder to debug (which agent failed?), more expensive (more model calls), and slower (coordination latency). If the underlying task is achievable with one loop, all the extra complexity is pure overhead.<br/>
+    <em>Fix:</em> Build the single-loop version first. Run evals. Identify the specific failure cases. Only add planning or multi-agent structure to address those specific failures.
+  </li>
+  <li>
+    <strong>Not validating tool arguments before executing</strong><br/>
+    <em>Wrong:</em> Calling <code>tool_map[name](**input)</code> directly from the model's response without checking the arguments.<br/>
+    <em>Why it fails:</em> The model sometimes produces wrong types, missing required fields, or syntactically valid but semantically wrong arguments (e.g., a file path to a directory when a file is expected). This can cause runtime errors in your tool implementations, unhandled exceptions, or silent wrong results.<br/>
+    <em>Fix:</em> Validate against the JSON schema before calling. Return a structured error observation string so the model can see and potentially correct its mistake.
+  </li>
+</ol>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+<p>These are the conceptual traps that most people fall into when they first encounter agent systems.</p>
+
+<div class="qa">
+  <p class="q">Confusion 1: "An agent is a smarter LLM — it has special capabilities the base model doesn't."</p>
+  <p class="a"><strong>Reality:</strong> An agent is an <em>LLM called in a loop</em>. The underlying model is the same. What changes is the software around it — the harness, the tools, the context management. A GPT-4 or Claude Sonnet used in an agent is the same model as when used for a single chat. The "intelligence" increase comes from the multi-step reasoning enabled by the loop, not from a different model.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Confusion 2: "The harness is just scaffolding — the model does the real work."</p>
+  <p class="a"><strong>Reality:</strong> The harness is a first-class engineering component. It enforces safety (which tools are available), reliability (loop guards, error handling), cost control (budget tracking, context management), and observability (logging, tracing). A bad harness can make an excellent model behave terribly. The harness is where most production agent bugs live.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Confusion 3: "Tool calling is just code execution — the model is running code."</p>
+  <p class="a"><strong>Reality:</strong> The model is <em>not</em> running code. It is producing structured text (a JSON object with a tool name and arguments). The harness reads that JSON and calls the actual Python/TypeScript function. The model does not have direct access to the filesystem, network, or any other resource. It can only influence the world through the tool dispatch mechanism in the harness.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Confusion 4: "A planner agent is always better than a single loop — it is more organized."</p>
+  <p class="a"><strong>Reality:</strong> Planning adds overhead and new failure modes. The planner can misestimate the task, produce a plan that is irrelevant by turn 10, or coordinate poorly with executors. The ReAct loop is self-correcting on every step because it sees the latest observations. Planning is a tool for specific scenarios (very long tasks, parallel workstreams), not a universal improvement.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Confusion 5: "The model's context window is like RAM — just make it bigger."</p>
+  <p class="a"><strong>Reality:</strong> A larger context window helps but does not solve the context management problem. First, most tokens in a long agent run are "stale" — old observations the model does not need for the current step — so a large window is wasteful. Second, models often lose precision on early context in very long windows (the "lost-in-the-middle" phenomenon). Active context management (compaction, retrieval) is still needed even with 200K-token windows.</p>
+</div>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span> Foundational</h3>
+<div class="qa">
+  <p class="q">Q: What is the difference between an LLM and an agent?</p>
+  <p class="a">A: An LLM is a model that takes text in and produces text out — a single stateless call. An agent is a system that uses an LLM as its reasoning engine, provides it with tools to interact with the real world, and runs the model in a loop — repeatedly calling it, executing tool calls, and feeding results back — until a final answer is produced. The agent adds state (via context management), action (via tools), and multi-step reasoning (via the loop) on top of the base model.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What are the five components of a modern agent?</p>
+  <p class="a">A: (1) The model (LLM, accessed via API); (2) the system prompt (standing instructions, tool manifest); (3) the tool set (functions the model can call, with JSON schemas); (4) the context window (the growing conversation history, the agent's working memory); (5) the harness/orchestrator (your code that runs the loop, dispatches tool calls, manages context). The model is the brain; the harness is the coordinator; the tools are the hands; the context is the notebook; the system prompt is the job description.</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span> Mechanics</h3>
+<div class="qa">
+  <p class="q">Q: How does a tool call actually work from the model's perspective?</p>
+  <p class="a">A: The model receives the context including the tool manifest (descriptions + JSON schemas). When it decides to call a tool, it outputs a structured <code>tool_use</code> block containing the tool's name and arguments as JSON. The harness detects this via the <code>stop_reason</code> field, validates the arguments against the schema, calls the actual function, and appends the result as a <code>tool_result</code> message. The model never directly executes anything — it only produces text describing what it wants done.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: How do agents manage long context? Give three strategies.</p>
+  <p class="a">A: (1) <strong>Sliding window truncation</strong>: keep only the most recent N tokens; simple but loses early context including the original goal. (2) <strong>Summarization/compaction</strong>: when context reaches a threshold (~80% of max), call a model to summarize the conversation history into a compact representation; replace the full history with the summary; loses detail but preserves continuity. (3) <strong>External memory + retrieval</strong>: store information outside the context in a vector DB or key-value store; retrieve only relevant parts on each turn via a retrieval tool; enables effectively unlimited memory at the cost of retrieval quality.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span> Engineering</h3>
+<div class="qa">
+  <p class="q">Q: When should you use a planner agent vs a single ReAct loop? What are the tradeoffs?</p>
+  <p class="a">A: A single ReAct loop is self-correcting on every step (sees the latest observations) and simpler to implement, debug, and maintain. Use it by default. A planner adds value when: (a) the task is too long for a single context window, (b) subtasks can be parallelized across multiple executor agents, (c) different subtasks require different tool sets or expertise. The cost of planning: more failure modes (planner misestimates, coordination failures), higher latency, higher cost, harder debugging. The industry consensus: start simple, add planning only when evals show the single loop cannot handle the target tasks.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What are the four most dangerous failure modes of production agents and how do you mitigate each?</p>
+  <p class="a">A: (1) <strong>Runaway loops</strong>: model keeps calling tools without progressing → add a max-steps guard and loop-detection (same tool+args 3x in a row → terminate). (2) <strong>Hallucinated tool arguments</strong>: model produces wrong argument values → validate JSON against schema before execution; return explicit error observations. (3) <strong>Context overflow</strong>: tokens accumulate until API error → track token budget per append; trigger compaction at 80% usage. (4) <strong>Over-engineered orchestration</strong>: adding multi-agent complexity before validating single-loop → always start simple; profile failure modes before adding structure.</p>
+</div>
+
+<h3><span class="tag adv">System Design</span> Design Challenges</h3>
+<div class="qa">
+  <p class="q">Q: Design a coding agent that can read, understand, and modify a GitHub repository to fix a bug described in plain English.</p>
+  <p class="a">A: <strong>System prompt:</strong> "You are a coding assistant. Given a bug report, locate the relevant code, understand the issue, and produce a minimal fix." <strong>Tools:</strong> <code>list_files(dir)</code>, <code>read_file(path)</code>, <code>write_file(path, content)</code>, <code>run_tests()</code> (to validate the fix). <strong>Loop:</strong> ReAct single loop, max 30 steps. <strong>Context management:</strong> track token budget; if files read push context over 80%, trigger compaction summarizing the diagnosis phase before entering the fix phase. <strong>Guardrails:</strong> only allow writes to paths under <code>/src</code>; never delete; require user confirmation before final commit. <strong>Evals:</strong> gold set of (bug description, expected diff) pairs; measure whether the produced diff matches the expected change.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: How would you add long-term memory to an agent so it remembers user preferences across sessions?</p>
+  <p class="a">A: At the end of each session, use the model to extract key preference signals from the conversation (e.g., "user prefers TypeScript, uses Jest, wants comments in English") and write them to a structured store (SQLite or a simple JSON file keyed by user ID). At the start of the next session, retrieve the preference record and include it in the system prompt as a "User preferences:" section. For richer memory (past work done, past errors), use a vector store with embedding-based retrieval — embed the key facts, store them, and retrieve top-K relevant memories based on the current query. See <a href="Agent-Memory-Knowledge-Base.html">Agent Memory KB</a> for the full taxonomy.</p>
+</div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p>Questions asked during the workshop, cleaned and organized by theme.</p>
+
+<h3>Theme: CLI vs TUI (from the workshop context)</h3>
+<div class="qa">
+  <p class="q">Q: What is the difference between a CLI and a TUI?</p>
+  <p class="a">A: A CLI (Command Line Interface) is text-based: you type a command, get output, the program exits. Interaction is stateless and one-shot per command invocation. A TUI (Terminal User Interface) is an interactive, persistent interface that fills the terminal with UI elements — like a simplified web app but in the terminal. Examples: Neovim (TUI), Claude Code in interactive mode (TUI), but <code>claude -v</code> or <code>open-code run --prompt "..."</code> (CLI). The key distinction: a CLI command runs once and exits; a TUI maintains an event loop, handles keystrokes, updates the display in real time.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Why are there both --effort high and --effort low modes in a coding agent CLI?</p>
+  <p class="a">A: These map to two different engineering strategies. Low effort: use a fast, cheap model (Gemini Flash, Haiku) in a single reactive loop — appropriate for simple queries that need a quick answer. High effort: switch to a powerful reasoning model and potentially enable a planning step before execution — appropriate for complex multi-file changes where the extra latency and cost are worth the higher reliability. The flag is a user-facing abstraction over the architectural choice of model and loop structure.</p>
+</div>
+
+<h3>Theme: Data Storage in CLI Agents</h3>
+<div class="qa">
+  <p class="q">Q: Should the list of supported models be bundled with the CLI or fetched from the network?</p>
+  <p class="a">A: The best practice (used by open-code and similar tools) is a hybrid: bundle a default list for offline use and fast startup, but on first run (or periodically) fetch the latest list from a CDN or API endpoint (e.g., <code>models.dev</code>). This balances offline availability, fresh data, and the ability for the user to add custom models locally. The local file system also serves as the canonical truth for user-added providers.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Where should API keys be stored?</p>
+  <p class="a">A: Locally, in a file in the user's home directory (e.g., <code>~/.local/open-code/auth.json</code>). Plain text is acceptable if the machine is properly secured, but encrypted storage (using the OS keychain) is better for production tools. Never store API keys in source code or push them to version control. For OAuth flows, store access tokens and refresh tokens in the same local file.</p>
+</div>
+
+<h3>Theme: Agent Loop in Practice</h3>
+<div class="qa">
+  <p class="q">Q: For the coding agent's "run" command, should we start with just a single LLM call or full agent loop?</p>
+  <p class="a">A: The instructor's advice: start with a single LLM call to validate your setup (API key works, model responds, you can parse the output). Then add one tool (read_file). Get that working. Then add write_file. Then wire up the loop. This incremental approach makes debugging dramatically easier — you always know which layer introduced a problem.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: How do sessions work — can we resume an interrupted agent?</p>
+  <p class="a">A: Full session resumability requires persisting the message array to disk after every turn. On resume, load the message array and continue the loop. This is what tools like Claude Code and Devin implement with their "sessions" feature. For a simple CLI, it is sufficient to append tool calls and results to a JSON log file during the run. Resumability crosses from CLI into TUI territory because the user needs a way to select and resume a prior session.</p>
+</div>
+</section>
+
+<section id="code-reference">
+<h2>Code Reference</h2>
+<p>A complete, illustrative agent harness with tools, context management, and loop guards. This is the Python equivalent of the TypeScript CLI <code>run</code> command from the workshop.</p>
+
+<details>
+<summary>Complete Agent Harness — Python (illustrative, not executed)</summary>
+<pre><code>"""
+complete_agent.py — illustrative agent harness
+Demonstrates: tool dispatch, loop guards, context management, error handling
+"""
+from __future__ import annotations
+import os, json
+from typing import Any
+import anthropic                                 # pip install anthropic
+
+# ─── Tool implementations ────────────────────────────────────────────────────
+
+def read_file(path: str) -&gt; str:
+    """Read a file from the project directory."""
+    try:
+        with open(path) as f:
+            return f.read()
+    except FileNotFoundError:
+        return f"Error: file not found: {path}"
+    except Exception as e:
+        return f"Error reading {path}: {e}"
+
+def write_file(path: str, content: str) -&gt; str:
+    """Write content to a file. Creates file if it doesn't exist."""
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w") as f:
+            f.write(content)
+        return f"File written successfully: {path}"
+    except Exception as e:
+        return f"Error writing {path}: {e}"
+
+def list_files(directory: str = ".") -&gt; str:
+    """List files in a directory (non-recursive, depth 1)."""
+    try:
+        entries = os.listdir(directory)
+        return json.dumps([e for e in sorted(entries)])
+    except Exception as e:
+        return f"Error listing {directory}: {e}"
+
+# ─── Tool manifest (sent to model as the 'tools' argument) ───────────────────
+
+TOOLS = [
+    {
+        "name": "read_file",
+        "description": (
+            "Read the full text content of a file at the given path. "
+            "ALWAYS call this before attempting to modify any file. "
+            "Returns the file text as a string, or an error message."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Path to the file, relative to the current directory."
+                }
+            },
+            "required": ["path"]
+        }
+    },
+    {
+        "name": "write_file",
+        "description": (
+            "Write text content to a file at the given path. "
+            "Creates the file if it does not exist; overwrites if it does. "
+            "Use only after reading the existing content if modifying. "
+            "Returns a success or error message."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Target file path."},
+                "content": {"type": "string", "description": "Full file content to write."}
+            },
+            "required": ["path", "content"]
+        }
+    },
+    {
+        "name": "list_files",
+        "description": (
+            "List the files and directories at the given path. "
+            "Use to understand project structure before reading specific files."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "directory": {
+                    "type": "string",
+                    "description": "Directory to list. Defaults to '.'.",
+                    "default": "."
+                }
+            }
+        }
+    }
+]
+
+TOOL_MAP = {
+    "read_file":  read_file,
+    "write_file": write_file,
+    "list_files": list_files,
+}
+
+# ─── Loop guards ─────────────────────────────────────────────────────────────
+
+class LoopGuard:
+    def __init__(self, max_steps: int = 50, max_input_tokens: int = 100_000):
+        self.max_steps       = max_steps
+        self.max_input_tokens = max_input_tokens
+        self.steps           = 0
+        self.total_input_tok = 0
+        self._recent_sigs: list[str] = []
+
+    def check(self, tool_name: str, tool_args: dict, input_tokens: int) -&gt; str | None:
+        """Returns a guard-triggered message if any limit is hit, else None."""
+        self.steps           += 1
+        self.total_input_tok += input_tokens
+        if self.steps &gt;= self.max_steps:
+            return f"[GUARD] Max steps ({self.max_steps}) reached."
+        if self.total_input_tok &gt;= self.max_input_tokens:
+            return f"[GUARD] Input token budget ({self.max_input_tokens}) exceeded."
+        sig = f"{tool_name}:{sorted(tool_args.items())}"
+        if self._recent_sigs.count(sig) &gt;= 3:
+            return f"[GUARD] Loop detected: '{tool_name}' called with same args 3+ times."
+        self._recent_sigs.append(sig)
+        if len(self._recent_sigs) &gt; 20:
+            self._recent_sigs.pop(0)
+        return None
+
+# ─── Context management ──────────────────────────────────────────────────────
+
+def should_compact(messages: list, max_tokens: int, client: anthropic.Anthropic) -&gt; bool:
+    """Estimate token count; return True if &gt;80% budget is used."""
+    text = json.dumps(messages)
+    # rough estimate: 1 token ≈ 4 characters
+    estimated_tokens = len(text) // 4
+    return estimated_tokens &gt; max_tokens * 0.8
+
+def compact_messages(messages: list, system: str, client: anthropic.Anthropic) -&gt; list:
+    """Summarize conversation history and replace with compact version."""
+    history = [m for m in messages if m["role"] != "system"]
+    flat    = "\n".join(
+        f"{m['role'].upper()}: {json.dumps(m['content'])}" for m in history
+    )
+    summary_resp = client.messages.create(
+        model   = "claude-haiku-4-5",    # cheap model for summarization
+        max_tokens = 1024,
+        system  = "You are a concise summarizer for an agent conversation.",
+        messages = [{
+            "role":    "user",
+            "content": (
+                "Summarize this agent conversation. Preserve: original goal, "
+                "decisions made, files read/written, errors, and current state.\n\n"
+                + flat
+            )
+        }]
+    )
+    summary = summary_resp.content[0].text
+    return [{"role": "assistant", "content": f"[Prior context summary]\n{summary}"}]
+
+# ─── Main agent loop ─────────────────────────────────────────────────────────
+
+def run_agent(user_query: str, model: str = "claude-sonnet-4-5") -&gt; str:
+    """
+    Run a ReAct agent loop with the given query.
+    Returns the final answer as a string.
+    """
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+    guard  = LoopGuard(max_steps=50, max_input_tokens=100_000)
+    system = (
+        "You are a coding assistant. You have access to read_file, write_file, "
+        "and list_files tools. When the user asks about a project, list files first, "
+        "then read the relevant ones. Always read a file before modifying it. "
+        "Be concise in tool arguments — use exact file paths, not guesses."
+    )
+    messages: list[dict[str, Any]] = [
+        {"role": "user", "content": user_query}
+    ]
+
+    while True:
+        # ── Context compaction check ───────────────────────────────────────
+        if should_compact(messages, max_tokens=80_000, client=client):
+            print("[harness] Context nearing limit — compacting...")
+            messages = compact_messages(messages, system, client)
+
+        # ── Call the model ─────────────────────────────────────────────────
+        response = client.messages.create(
+            model      = model,
+            max_tokens = 4096,
+            system     = system,
+            tools      = TOOLS,
+            messages   = messages,
+        )
+        input_tok = response.usage.input_tokens
+
+        # ── Detect final answer ────────────────────────────────────────────
+        if response.stop_reason == "end_turn":
+            final_text = next(
+                (b.text for b in response.content if b.type == "text"), ""
+            )
+            return final_text
+
+        # ── Dispatch tool calls ────────────────────────────────────────────
+        tool_results = []
+        for block in response.content:
+            if block.type != "tool_use":
+                continue
+            tool_name = block.name
+            tool_args = block.input      # dict from model
+
+            # guard check
+            guard_msg = guard.check(tool_name, tool_args, input_tok)
+            if guard_msg:
+                return f"Agent stopped: {guard_msg}\nPartial progress in conversation above."
+
+            # execute
+            fn     = TOOL_MAP.get(tool_name)
+            result = fn(**tool_args) if fn else f"Error: unknown tool '{tool_name}'"
+
+            tool_results.append({
+                "type":        "tool_result",
+                "tool_use_id": block.id,
+                "content":     result,
+            })
+
+        # ── Append turn to context ─────────────────────────────────────────
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user",      "content": tool_results})
+
+    # (unreachable — loop exits via return statements above)
+</code></pre>
+</details>
+<details>
+<summary>Walkthrough — key design choices</summary>
+<ol>
+  <li><strong>Tool descriptions as first-class design:</strong> each tool's <code>description</code> says when to call it, not just what it does. "ALWAYS call this before attempting to modify any file" is a direct instruction the model uses for decision-making.</li>
+  <li><strong>LoopGuard:</strong> three independent guards — step count, token budget, and call-signature loop detection. All three are needed because each catches a different failure mode.</li>
+  <li><strong>should_compact / compact_messages:</strong> compaction is checked before every model call, not after the overflow happens. It uses a cheap model (Haiku) for the summarization to keep cost down.</li>
+  <li><strong>stop_reason == "end_turn":</strong> this is the Anthropic API signal for "I am done, no more tool calls". The harness extracts the text from a <code>text</code> block in the response content array.</li>
+  <li><strong>Tool dispatch with error handling:</strong> unknown tool names return an error string (not an exception) so the model can see the error and potentially recover.</li>
+  <li><strong>messages array structure:</strong> the assistant's full response content (including tool_use blocks) is appended verbatim, then tool results as a user message. This matches the Anthropic API's expected conversation format for multi-turn tool use.</li>
+</ol>
+</details>
+</section>
+
+<section id="action-items">
+<h2>Action Items</h2>
+<p>Concrete exercises to go from understanding to implementation. Recommended order:</p>
+
+<ol class="flow">
+  <li>
+    <strong>Run the minimal agent</strong><br/>
+    Copy the Code Reference harness, add your Anthropic API key, and run it with a simple query: <code>run_agent("list the files in the current directory and tell me what this project is")</code>. Verify the loop runs, tools are called, and a final answer is returned. Estimated time: 30 minutes.
+  </li>
+  <li>
+    <strong>Add a fourth tool</strong><br/>
+    Add a <code>run_shell(command: str) -&gt; str</code> tool that runs a shell command and returns stdout. Write a precise description specifying: allowed commands (e.g., read-only: <code>ls</code>, <code>cat</code>, <code>grep</code>), timeout, and what to return on error. Update the <code>TOOLS</code> list and <code>TOOL_MAP</code>. Test with: <code>run_agent("find all Python files and count lines of code in this project")</code>.
+  </li>
+  <li>
+    <strong>Stress-test context management</strong><br/>
+    Ask the agent to read 10–15 files in a row (or on a large repository). Watch the <code>should_compact</code> trigger fire. Inspect the summary produced by <code>compact_messages</code>. Does the agent continue correctly after compaction? Does it remember the original user goal?
+  </li>
+  <li>
+    <strong>Trigger and observe each loop guard</strong><br/>
+    (a) Set <code>max_steps=3</code> and run a complex query — verify the guard fires cleanly. (b) Write a tool that always returns an error; verify the loop does not spin forever. (c) Write a tool whose name the model is likely to call repeatedly with the same args — verify the loop-detection guard fires.
+  </li>
+  <li>
+    <strong>Build the TypeScript CLI equivalent</strong><br/>
+    Using Commander (TypeScript), implement the six commands from the workshop: <code>providers list</code>, <code>providers login</code>, <code>providers logout</code>, <code>models list</code>, <code>models set</code>, and <code>run</code>. The first five are configuration; the last is the agent harness. Store API keys in <code>~/.local/open-code/auth.json</code>. The instructor provided a boilerplate on GitHub with intentional bugs to debug.
+  </li>
+  <li>
+    <strong>Write two evals</strong><br/>
+    Define two gold-standard test cases: (1) a query with a known expected final answer; (2) a query that requires a specific tool to be called with specific arguments. Run the agent and assert: (1) the answer contains key phrases; (2) the tool was called with the expected arguments. This is your first eval suite. See <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals KB</a> for how to scale this.
+  </li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>Revision Notes</h2>
+<p>A condensed revision pass for before an interview or design review. Read these in order — each sentence is load-bearing.</p>
+
+<ul>
+  <li>An <strong>agent = LLM + tools + a reason→act→observe loop</strong>. The model is stateless; the harness maintains state via the context window.</li>
+  <li>The <strong>five components</strong>: model, system prompt, tool set, context window, harness. The harness orchestrates all four others.</li>
+  <li>A <strong>tool call</strong> is a structured JSON block the model emits. The harness executes it and appends the result as a new message. The model never directly touches files, the network, or any resource.</li>
+  <li><strong>Tool description quality</strong> is the single highest-leverage factor in agent reliability. Descriptions must specify: when to call, argument format, return format, side effects.</li>
+  <li><strong>Context management</strong> is mandatory for long agent runs. Three strategies: truncation (simple, loses early context), compaction/summarization (preserves continuity, loses detail), retrieval (enables unlimited memory, requires retrieval infrastructure).</li>
+  <li><strong>ReAct (single loop)</strong> is the default pattern. Add a planner only when the single loop measurably fails at the target task.</li>
+  <li>Every agent loop needs: <strong>max-steps guard, token/cost budget, loop-detection</strong>. Without these, agents can run indefinitely.</li>
+  <li>The four main failure modes: <strong>runaway loops, hallucinated tool args, context overflow, over-engineered orchestration</strong>. Every production agent engineer has hit all four.</li>
+  <li>The CLI workshop analogy: <code>open-code run --prompt</code> IS the agent harness. The first five CLI commands are configuration plumbing. The sixth is where the actual agent lives.</li>
+</ul>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<h3>Part 1: Key Concepts</h3>
+<table>
+  <thead><tr><th>Concept</th><th>One-line definition</th></tr></thead>
+  <tbody>
+    <tr><td>Agent</td><td>LLM + tools + a reason→act→observe loop run by a harness</td></tr>
+    <tr><td>Harness</td><td>The code that runs the loop, dispatches tool calls, manages context — your safety layer</td></tr>
+    <tr><td>Tool</td><td>A named function with a JSON schema; the model names it + provides args; harness executes it</td></tr>
+    <tr><td>Context window</td><td>The finite token budget the model reads on every call; the agent's working memory</td></tr>
+    <tr><td>ReAct</td><td>Single-loop reactive pattern: reason → act → observe → repeat until done</td></tr>
+    <tr><td>Planner</td><td>Separate component that generates a step-by-step plan before execution begins</td></tr>
+    <tr><td>Compaction</td><td>Summarizing old conversation turns to free context budget while preserving task continuity</td></tr>
+    <tr><td>Loop guard</td><td>A hard limit (max steps, cost, loop detection) that terminates runaway agents</td></tr>
+  </tbody>
+</table>
+
+<h3>Part 2: Key Patterns</h3>
+<table>
+  <thead><tr><th>Pattern</th><th>When to use</th></tr></thead>
+  <tbody>
+    <tr><td>Single ReAct loop</td><td>Default — most tasks, simple goal, fits in context</td></tr>
+    <tr><td>Parallel tool calls</td><td>Multiple independent sub-queries in a single step (async dispatch)</td></tr>
+    <tr><td>Context compaction</td><td>When token budget exceeds ~80% during a long run</td></tr>
+    <tr><td>Retrieval memory</td><td>When the total information needed exceeds context window capacity</td></tr>
+    <tr><td>Plan-then-execute</td><td>Very long tasks, parallelizable subtasks, proven single-loop failure</td></tr>
+  </tbody>
+</table>
+
+<h3>Part 3: Key Code Patterns</h3>
+<pre><code># 1. Tool dispatch
+result = TOOL_MAP.get(name, lambda **_: "Error: unknown tool")(**args)
+
+# 2. Stop-reason check (Anthropic)
+if response.stop_reason == "end_turn": return final_text
+if response.stop_reason == "tool_use": dispatch_tool_calls(response.content)
+
+# 3. Context budget check
+estimated_tokens = len(json.dumps(messages)) // 4
+if estimated_tokens &gt; max_tokens * 0.8: messages = compact_messages(messages)
+
+# 4. Loop guard
+if steps &gt;= MAX_STEPS: return "Stopped: max steps reached"
+if (name, args) in recent_calls[-3:]: return "Stopped: loop detected"</code></pre>
+
+<h3>Part 4: Key Definitions</h3>
+<table>
+  <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+  <tbody>
+    <tr><td><code>stop_reason: "tool_use"</code></td><td>Model wants to call a tool — harness must dispatch before calling model again</td></tr>
+    <tr><td><code>stop_reason: "end_turn"</code></td><td>Model is done — extract final text and return to caller</td></tr>
+    <tr><td><code>tool_use_id</code></td><td>Unique ID linking a tool call to its result — must be included in tool_result message</td></tr>
+    <tr><td>System prompt</td><td>Always-on standing instruction including the tool manifest — model reads it on every call</td></tr>
+    <tr><td>Observation</td><td>The tool result appended as a message in the context — the model reads this on the next call</td></tr>
+    <tr><td>CLI</td><td>Command Line Interface: stateless one-shot command invocation</td></tr>
+    <tr><td>TUI</td><td>Terminal User Interface: persistent interactive terminal application with UI elements</td></tr>
+    <tr><td>SQLite</td><td>File-based SQL database — no separate server; good for storing agent state locally</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="8020">
+<h2>80/20 Guide</h2>
+<p>If you have limited time, these are the highest-leverage concepts — the 20% of material that explains 80% of what you will encounter building real agents.</p>
+
+<ol>
+  <li>
+    <span class="rank">1</span>
+    <strong>The five components and their boundaries</strong> — model, system prompt, tool set, context window, harness. This mental model tells you where to look when anything goes wrong. A bug in agent behavior is in exactly one of these five places.
+  </li>
+  <li>
+    <span class="rank">2</span>
+    <strong>The tool call round trip</strong> — model emits JSON → harness validates → harness executes → result appended as observation → model called again. If you understand this precisely, you can debug any agent misbehavior by tracing the message array.
+  </li>
+  <li>
+    <span class="rank">3</span>
+    <strong>Context management is not optional</strong> — every long-running agent will overflow the context window. You need a strategy before you go to production. Compaction is the most practical starting point.
+  </li>
+  <li>
+    <span class="rank">4</span>
+    <strong>Tool descriptions drive reliability</strong> — write them precisely. "When to call, argument format, return format, side effects." Most agent failures trace back to a vague tool description.
+  </li>
+  <li>
+    <span class="rank">5</span>
+    <strong>Loop guards are mandatory</strong> — max steps + cost cap + loop detection. Without them, a confused model costs you money indefinitely.
+  </li>
+  <li>
+    <span class="rank">6</span>
+    <strong>Start with a single ReAct loop</strong> — the industry consensus is overwhelming: simple first, measure, add complexity only where needed. Most production agents that work well are simpler than engineers expect.
+  </li>
+  <li>
+    <span class="rank">7</span>
+    <strong>The harness is your safety layer</strong> — the model cannot enforce constraints on itself. The harness controls which tools exist, validates arguments, enforces budgets, and handles errors. Never trust the model to self-limit.
+  </li>
+</ol>
+
+<h3>What to skip on first read</h3>
+<ul>
+  <li>Parallel tool calls — useful optimization, not needed to understand the core loop.</li>
+  <li>Multi-agent planner patterns — read only after you have a working single-loop agent.</li>
+  <li>External retrieval memory — read the <a href="Agent-Memory-Knowledge-Base.html">Agent Memory KB</a> separately when you need long-term memory.</li>
+</ul>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>How Modern AI Agents Work Under the Hood — Part 2 &mdash; Knowledge Base &middot; Part of the Agent Internals series &middot; 2026</p>
+  <p>Related: <a href="From-APIs-to-Agents-Knowledge-Base.html">Part 1: From APIs to Agents</a> &middot; <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals</a> &middot; <a href="Agent-Memory-Knowledge-Base.html">Agent Memory</a> &middot; <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a> &middot; <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a></p>
+</footer>
+</body>
+</html>

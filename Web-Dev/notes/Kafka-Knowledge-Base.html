@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apache Kafka — Knowledge Base</title>
+<meta name="description" content="Apache Kafka: distributed event-streaming platform. Topics, partitions, offsets, producers, consumers, consumer groups, partition strategy. Node.js (kafkajs) code, Docker setup, Mermaid diagrams, mental models, common mistakes, interview Q&A." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Dev Infrastructure &middot; Week 32 &middot; Message Streaming</div>
+  <h1>Apache Kafka &mdash; Knowledge Base</h1>
+  <p class="sub">Distributed event-streaming platform: topics, partitions, offsets, producers, consumers, consumer groups, and partition strategy &mdash; with Node.js (kafkajs) code, Docker setup, Mermaid architecture diagrams, mental models, common mistakes, and interview Q&amp;A.</p>
+  <div class="badges">
+    <span class="badge">Platform: Apache Kafka</span>
+    <span class="badge">Runtime: Node.js (kafkajs)</span>
+    <span class="badge">Setup: Docker</span>
+    <span class="badge">Type: Concept-Centric KB</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Topics</h2>
+  <a href="#what-is-kafka">What Is Kafka</a>
+  <a href="#why-kafka">Why Kafka / When</a>
+  <a href="#run-with-docker">Run With Docker</a>
+  <a href="#core-concepts">Core Concepts</a>
+  <a href="#producers-consumers">Producers &amp; Consumers</a>
+  <a href="#consumer-groups-partitions">Consumer Groups &amp; Partitions</a>
+  <a href="#partition-strategy">Partition Strategy</a>
+  <h2>Engineering Depth</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Exam Prep</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Checklist</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════ EXEC SUMMARY -->
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">Apache Kafka is a distributed, durable, high-throughput event-streaming platform. It sits in the middle of your architecture as a fault-tolerant log: producers write events to named <em>topics</em>, topics are subdivided into <em>partitions</em> for parallelism, and <em>consumer groups</em> coordinate multiple workers to process events without duplication. This knowledge base covers all seven concepts from the Week-32 lecture — What is Kafka, Why Kafka, running it with Docker, core concepts (topic/partition/offset/producer/consumer/broker/consumer group), Node.js code with kafkajs, consumer group behaviour, and partition strategy — with Mermaid diagrams, PlantUML, Node.js (kafkajs) complete code, CLI reference, mental models, and interview Q&amp;A.</p>
+
+<div class="callout warn">
+  <strong>Code disclaimer:</strong> All Node.js (kafkajs) and CLI snippets are illustrative. They are syntactically correct and faithful to the lecture, but were <em>NOT</em> executed in the build environment. Test against a live Kafka instance before using in production.
+</div>
+
+<div class="callout analogy">
+  <strong>One-line summary:</strong> Kafka is to event pipelines what a resilient, replayable, distributed newspaper printing plant is to news distribution — producers submit articles (events) to sections (topics), each section is printed in parallel on multiple presses (partitions), and subscriber teams (consumer groups) each receive their own complete copy, with a bookmark (offset) so they can resume from exactly where they left off.
+</div>
+
+<h3>Lecture Outline (9 topics)</h3>
+<ol class="flow">
+  <li>What is Kafka — distributed event-streaming platform</li>
+  <li>Kafka jargon — cluster, broker, topic, partition, offset, producer, consumer, consumer group</li>
+  <li>Start Kafka locally with Docker</li>
+  <li>Produce &amp; consume via the Kafka CLI shell scripts inside the Docker container</li>
+  <li>Produce &amp; consume in Node.js with kafkajs</li>
+  <li>Split into producer.ts / consumer.ts; observe consumer group behaviour</li>
+  <li>Partitions in action — 3 partitions, 2 then 3 then 4 consumers; rebalancing live</li>
+  <li>Three consumer-count scenarios: equal, fewer, more than partitions</li>
+  <li>Partition strategy — keyed routing for ordering per user and DDoS isolation</li>
+</ol>
+
+<h3>Related Knowledge Bases</h3>
+<ul>
+  <li><a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub &amp; Queues KB</a> — the predecessor pattern Kafka builds on; helpful for contrast with Kafka topics and consumer groups.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ OBJECTIVES -->
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>After working through this knowledge base you should be able to:</p>
+<ol>
+  <li>Explain what Kafka is and distinguish it from Redis queues and Redis Pub/Sub.</li>
+  <li>Define every piece of Kafka vocabulary: broker, cluster, topic, partition, offset, producer, consumer, consumer group, retention, partition key.</li>
+  <li>Start a Kafka broker locally using Docker and connect to it from three separate terminals.</li>
+  <li>Create a topic with N partitions from the Kafka CLI inside a Docker container.</li>
+  <li>Write a complete Node.js producer and consumer using <code>kafkajs</code>.</li>
+  <li>Predict which partition a message lands on given a partition key and explain why.</li>
+  <li>Describe what happens during a consumer group rebalance when a consumer joins or leaves.</li>
+  <li>Explain the three partition-to-consumer count scenarios and their implications.</li>
+  <li>Justify when to use a partition key and give two concrete use-cases (ordering + DDoS isolation).</li>
+  <li>Compare Kafka, Redis queues, and Redis Pub/Sub across durability, replay, ordering, and throughput dimensions.</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════ PREREQUISITES -->
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Hard Prerequisites</h4>
+    <ul>
+      <li>Node.js and npm — ability to create a project, install packages, run scripts</li>
+      <li>TypeScript basics — <code>import</code>, <code>async/await</code>, interfaces</li>
+      <li>Docker — <code>docker run</code>, <code>docker ps</code>, <code>docker exec -it</code></li>
+      <li>Redis Pub/Sub and Redis queues (conceptual) — see <a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis KB</a></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful Background</h4>
+    <ul>
+      <li>Understanding of message queues (producer/consumer pattern)</li>
+      <li>Basic understanding of horizontal scaling and distributed systems</li>
+      <li>Familiarity with hashing (used for partition key routing)</li>
+      <li>AWS/cloud concepts: EC2 instances as workers</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ BIG PICTURE -->
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>Kafka slots into your architecture as the durable, high-throughput nervous system between producers (services that generate events) and consumers (services that react to events). A producer never talks directly to a consumer — they communicate only through Kafka topics. Multiple independent consumer groups can each read <em>all</em> the events from a topic, while consumers inside the same group cooperate to split the work.</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  subgraph P ["Producers"]
+    P1["Payment<br/>Service"]
+    P2["User<br/>Service"]
+  end
+  subgraph K ["Kafka Cluster (3 Brokers)"]
+    direction TB
+    T1["Topic: payments-done<br/>(3 partitions)"]
+    T2["Topic: user-events<br/>(2 partitions)"]
+  end
+  subgraph CG1 ["Consumer Group: email-svc"]
+    C1["Email Worker 1"]
+    C2["Email Worker 2"]
+    C3["Email Worker 3"]
+  end
+  subgraph CG2 ["Consumer Group: sms-svc"]
+    C4["SMS Worker 1"]
+    C5["SMS Worker 2"]
+  end
+  P1 -- "produce" --> T1
+  P2 -- "produce" --> T2
+  T1 -- "partition 0,1" --> C1
+  T1 -- "partition 2" --> C2
+  T1 -. "idle" .-> C3
+  T1 -- "all events (replica)" --> C4
+  T1 -- "all events (replica)" --> C5
+</div>
+<figcaption>Big Picture: two producers write to separate topics inside a Kafka cluster. Two consumer groups independently consume from the payments-done topic — each group gets all events, but within a group partitions are divided across workers.</figcaption>
+</figure>
+
+<h3>Kafka vs Redis Pub/Sub vs Redis Queue</h3>
+<table>
+  <thead><tr><th>Feature</th><th>Kafka</th><th>Redis Pub/Sub</th><th>Redis Queue (BullMQ/RPUSH)</th></tr></thead>
+  <tbody>
+    <tr><td>Message persistence</td><td>Yes — configurable retention (days, weeks, forever)</td><td>No — fire-and-forget</td><td>Yes — until consumed</td></tr>
+    <tr><td>Replay</td><td>Yes — rewind to any offset</td><td>No</td><td>No</td></tr>
+    <tr><td>Multiple consumer groups</td><td>Yes — each group gets all messages independently</td><td>Yes — every subscriber gets every message</td><td>No — one job, one worker</td></tr>
+    <tr><td>Load balancing within group</td><td>Yes — via partitions</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Ordering guarantee</td><td>Per partition</td><td>None</td><td>FIFO per queue</td></tr>
+    <tr><td>Horizontal scale</td><td>Yes — add brokers + partitions</td><td>Limited</td><td>Limited</td></tr>
+    <tr><td>Throughput</td><td>Millions/sec</td><td>High (in-memory)</td><td>High (in-memory)</td></tr>
+    <tr><td>Complexity</td><td>Higher (new vocabulary)</td><td>Low</td><td>Low</td></tr>
+    <tr><td>Best for</td><td>Event pipelines, audit logs, replay, high scale</td><td>Real-time broadcast (price feeds, chat)</td><td>Job queues, task offloading</td></tr>
+  </tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>Analogy — The Post Office:</strong> Redis Pub/Sub is a loudspeaker announcement — everyone in the room hears it once; if you were absent, you missed it. A Redis queue is a collection of numbered tickets at a counter — each ticket is claimed by exactly one person. Kafka is a library archive: every article is filed in a named section (topic), subdivided into filing cabinets (partitions). Multiple reading groups (consumer groups) can each work through the archive independently, and your bookmark (offset) means you can always return to the exact page where you left off, even weeks later.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ DEP GRAPH -->
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The concepts in Kafka build on each other in a specific order. Understanding this dependency tree prevents the common mistake of jumping straight to consumer groups before grasping why partitions exist.</p>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Broker<br/>(a Kafka server process)"]
+  B["Cluster<br/>(set of brokers)"]
+  C["Topic<br/>(named log category)"]
+  D["Partition<br/>(ordered sub-log of a topic)"]
+  E["Offset<br/>(position within a partition)"]
+  F["Producer<br/>(writes to a topic/partition)"]
+  G["Consumer<br/>(reads from a partition)"]
+  H["Consumer Group<br/>(set of consumers sharing a topic)"]
+  I["Partition Key<br/>(routes message to specific partition)"]
+  A --> B
+  B --> C
+  C --> D
+  D --> E
+  F --> D
+  D --> G
+  G --> H
+  I --> D
+</div>
+<figcaption>Concept dependency graph: each node depends on the concepts above it. A partition key is an optional addition to the producer that influences which partition receives the message.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════ WHAT IS KAFKA -->
+<section id="what-is-kafka">
+<h2>What Is Kafka</h2>
+
+<article class="concept">
+<h3>Beginner Definition</h3>
+<p>Apache Kafka is an <strong>open-source distributed event-streaming platform</strong>. In plain language: it is a fault-tolerant, durable message bus that sits between your backend services. A <em>producer</em> service writes a structured message (an "event") into Kafka. One or more <em>consumer</em> services read those messages, each at their own pace, potentially replaying old ones.</p>
+
+<p>The two key adjectives in the official description are <strong>distributed</strong> and <strong>event streaming</strong>:</p>
+<ul>
+  <li><strong>Distributed</strong> — Kafka runs as a cluster of servers (brokers). You can add more brokers to increase throughput or redundancy. Data is replicated across brokers so that if some go down the cluster continues operating — that is called <em>fault tolerance</em>.</li>
+  <li><strong>Event streaming</strong> — Events are not just work items to process and discard. They are recorded in an ordered, append-only log. You can replay them: go back to any offset and re-process from there.</li>
+</ul>
+</article>
+
+<h3>What People Did Before Kafka</h3>
+<p>Before a durable event bus, backend services called each other synchronously (HTTP/gRPC) or used a simple in-memory pub/sub (Redis). Problems:</p>
+<ul>
+  <li>If a downstream service was down when a payment happened, the email/SMS was lost permanently.</li>
+  <li>No replay — once a Redis Pub/Sub message was missed, it was gone forever.</li>
+  <li>Tight coupling — the payment service had to know about the email service, the SMS service, the push-notification service, each one adding latency and a failure point.</li>
+  <li>No horizontal scaling of consumers — a Redis queue can load-balance, but it has no concept of ordered partitioned logs.</li>
+</ul>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — Newspaper printing plant:</strong> A newspaper has sections (topics): Business, Sports, Technology. Each section is printed on multiple presses simultaneously (partitions), so it scales. Subscribers (consumer groups) each get their own copy. If a subscriber was on vacation, they can go to the archive (offset) and catch up on every back issue. Kafka works the same way — the archive is the partition log, the subscriber's bookmark is the offset.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — Paytm payment scenario (from the lecture):</strong> A user pays ₹20 to a friend. Your Node.js payment server only does the bare minimum — it debits one account, credits another, and writes to the DB. It then publishes a <code>payment-done</code> event to Kafka. Three separate consumer groups pull that event independently: one sends an SMS via Twilio, one sends an email via SendGrid, one sends a push notification. If SendGrid is down for 24 hours, those events are still in Kafka. When SendGrid recovers, the email consumer replays all missed events from the last known good offset.
+</div>
+
+<div class="callout story">
+  <strong>Real-world sizing context:</strong> At Goldman Sachs (instructor's past employer), Kafka processed millions of financial events per second. A cluster of brokers handled throughput peaks without manual intervention. Adding more brokers scaled throughput linearly — that is the distributed promise.
+</div>
+
+<h3>How Kafka Relates to Redis Pub/Sub and Redis Queues</h3>
+<ul>
+  <li><strong>Redis queue</strong> — FIFO list; one consumer claims each job; messages persist until consumed; no replay; no multiple independent reader groups.</li>
+  <li><strong>Redis Pub/Sub</strong> — broadcast to all current subscribers; fire-and-forget; no persistence; no replay; no consumer groups.</li>
+  <li><strong>Kafka</strong> — combines the persistence of a queue with the broadcast capability of Pub/Sub, adds replay, partitioning, and consumer groups. It is closer to Redis queues in structure but adds independent consumer groups (Pub/Sub flavour) and replays.</li>
+</ul>
+
+<p>The instructor's phrasing: <em>"Kafka is similar to Redis queues. It gives you some extra things."</em> Specifically: durability (configurable retention), replay (seek to offset), independent consumer groups, and horizontal scale via partitions.</p>
+
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant PS as "Payment<br/>Service"
+  participant K as "Kafka<br/>(payments-done topic)"
+  participant ES as "Email<br/>Consumer Group"
+  participant SS as "SMS<br/>Consumer Group"
+  participant NS as "Push Notif<br/>Consumer Group"
+
+  PS->>K: produce(event: "₹20 from Ankit→Raman", offset=42)
+  K-->>ES: deliver offset 42
+  K-->>SS: deliver offset 42
+  K-->>NS: deliver offset 42
+  Note over ES,NS: Each group gets ALL events independently.<br/>Consumers within a group split partitions.
+</div>
+<figcaption>Sequence diagram: one payment event fans out to three independent consumer groups. Each group processes the event separately — sending email, SMS, and push notification — without any coupling to each other or to the payment service.</figcaption>
+</figure>
+
+<h3>Retention</h3>
+<p>Kafka lets you configure how long events are kept. Options:</p>
+<ul>
+  <li><strong>Time-based</strong> — delete events older than 7 days (the default is 7 days in most configurations).</li>
+  <li><strong>Size-based</strong> — delete oldest events when the partition exceeds a size limit.</li>
+  <li><strong>Compact</strong> — keep only the latest event per key (useful for state snapshots).</li>
+</ul>
+<p>For a payment-notification use case, the instructor argues that 1–2 days of retention is sufficient: if Twilio was down for a day, you replay; if it was down for a month, the transaction notification is stale and you discard it anyway.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════ WHY KAFKA -->
+<section id="why-kafka">
+<h2>Why Kafka / When to Use It</h2>
+
+<h3>The Problems Kafka Solves</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Before Kafka</h4>
+    <ul>
+      <li>Synchronous HTTP calls meant downstream failures caused data loss</li>
+      <li>No replay — missed events were gone permanently</li>
+      <li>Redis Pub/Sub had no persistence, no consumer groups</li>
+      <li>Tight coupling: every producer must know every consumer</li>
+      <li>Scaling consumers required re-architecting the whole flow</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>After Kafka</h4>
+    <ul>
+      <li>Events survive consumer downtime — replay from any offset</li>
+      <li>Producers and consumers are fully decoupled through topics</li>
+      <li>Multiple consumer groups get all events independently</li>
+      <li>Horizontal scale via adding partitions + broker nodes</li>
+      <li>Fault tolerance via replication across brokers</li>
+    </ul>
+  </div>
+</div>
+
+<h3>When to Use Kafka</h3>
+<ul>
+  <li><strong>Event pipelines at scale</strong> — millions of events/sec from many sources to many sinks.</li>
+  <li><strong>Audit logs</strong> — every financial transaction, every DB change recorded durably, replayed for compliance.</li>
+  <li><strong>Decoupling microservices</strong> — payment service does not call email/SMS/push directly; it just publishes.</li>
+  <li><strong>Ordered processing per entity</strong> — use a partition key (user ID) so one user's events are always sequential.</li>
+  <li><strong>Multi-consumer fan-out</strong> — the same event processed independently by N different teams/services.</li>
+  <li><strong>Stream processing</strong> — feeding into Flink, Spark, or Kafka Streams for real-time analytics.</li>
+</ul>
+
+<h3>When NOT to Use Kafka</h3>
+<ul>
+  <li>Simple job queue with low throughput — Redis/BullMQ is easier and sufficient.</li>
+  <li>Real-time broadcast with no history needed — Redis Pub/Sub is simpler.</li>
+  <li>Request/response — use gRPC or REST; Kafka is one-way event fire.</li>
+  <li>Very small team / simple app — Kafka has operational overhead (cluster management, partition sizing, schema evolution).</li>
+</ul>
+
+<div class="callout warn">
+  <strong>Tradeoff:</strong> Kafka gives you durability, replay, and massive throughput at the cost of added operational complexity — you must manage brokers, decide partition counts upfront, design consumer groups, and monitor lag. For a simple to-do API, Redis is the right choice. For a payments platform at Paytm scale, Kafka is non-negotiable.
+</div>
+
+<h3>Engineering Insights: Durability, Throughput, Replication</h3>
+<ul>
+  <li><strong>Durability via replication factor</strong> — each partition is replicated to N brokers (<code>replication.factor=3</code> is typical). Writes are acknowledged only after all in-sync replicas confirm. Even if two brokers crash, data survives on the third.</li>
+  <li><strong>Throughput</strong> — Kafka achieves high throughput via sequential disk I/O (append-only log), zero-copy file transfer, and batching. This is fundamentally different from random-access databases.</li>
+  <li><strong>Consumer lag monitoring</strong> — the gap between the latest produced offset and the latest committed consumer offset is called <em>consumer lag</em>. Monitoring lag is the primary operational health check for Kafka consumers.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ RUN WITH DOCKER -->
+<section id="run-with-docker">
+<h2>Run With Docker</h2>
+
+<p>Running Kafka locally used to require starting a separate <strong>ZooKeeper</strong> process (for metadata storage). Modern Kafka (2.8+) introduced <strong>KRaft mode</strong> — Kafka with its own built-in consensus protocol — so you can start a fully functional single-node broker with one Docker command.</p>
+
+<div class="callout analogy">
+  <strong>Why Docker?</strong> Kafka is a JVM application. Without Docker you would download a ~100MB binary archive, configure environment variables, and manage the process manually. Docker packages all that into a single image you pull and run. The port mapping <code>9092:9092</code> maps the container's default Kafka port to your laptop so Node.js processes (running outside the container) can connect to <code>localhost:9092</code>.
+</div>
+
+<h3>Step 1 — Start the Kafka Broker</h3>
+<pre><code><span class="muted"># Pull and start a single-node Kafka broker (KRaft mode, no ZooKeeper)</span>
+docker run --name kafka \
+  -p 9092:9092 \
+  apache/kafka:3.7.1</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>docker run</code> — create and start a new container.</li>
+  <li><code>--name kafka</code> — give the container a friendly name so you can reference it in later <code>docker exec</code> commands.</li>
+  <li><code>-p 9092:9092</code> — port-forward: traffic on your laptop's port 9092 goes into the container's port 9092. Kafka's default listener port is 9092.</li>
+  <li><code>apache/kafka:3.7.1</code> — the official Apache Kafka Docker image at version 3.7.1. KRaft mode is enabled by default in this image.</li>
+  <li>You will see a stream of logs ending in something like <code>Kafka Server started</code>. Leave this terminal running; it is your broker process.</li>
+</ol>
+</details>
+
+<h3>Step 2 — Shell Access Into the Container</h3>
+<p>Kafka ships with shell scripts for creating topics, producing, and consuming. These scripts are inside the container at <code>/opt/kafka/bin/</code>. To use them you need a bash shell inside the container:</p>
+<pre><code><span class="muted"># Find the container ID</span>
+docker ps
+
+<span class="muted"># Open an interactive bash session inside the running container</span>
+docker exec -it kafka /bin/bash
+
+<span class="muted"># Navigate to the Kafka scripts directory</span>
+cd /opt/kafka/bin
+
+<span class="muted"># List available scripts</span>
+ls</code></pre>
+
+<p>Key scripts you will see:</p>
+<table>
+  <thead><tr><th>Script</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>kafka-topics.sh</code></td><td>Create, delete, describe topics and their partitions</td></tr>
+    <tr><td><code>kafka-console-producer.sh</code></td><td>Interactively type messages that get published to a topic</td></tr>
+    <tr><td><code>kafka-console-consumer.sh</code></td><td>Print messages from a topic to stdout</td></tr>
+    <tr><td><code>kafka-consumer-groups.sh</code></td><td>Describe consumer groups — which partitions each consumer owns</td></tr>
+  </tbody>
+</table>
+
+<h3>Step 3 — Create a Topic</h3>
+<pre><code><span class="muted"># Create a topic named quick-start-events with 1 partition (default)</span>
+./kafka-topics.sh \
+  --create \
+  --topic quick-start-events \
+  --bootstrap-server localhost:9092
+
+<span class="muted"># Create a topic named payments-done with 3 partitions</span>
+./kafka-topics.sh \
+  --create \
+  --topic payments-done \
+  --partitions 3 \
+  --bootstrap-server localhost:9092
+
+<span class="muted"># Verify: describe the topic</span>
+./kafka-topics.sh \
+  --describe \
+  --topic payments-done \
+  --bootstrap-server localhost:9092</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>--create</code> — tell the script this is a create operation (vs. --list, --describe, --delete).</li>
+  <li><code>--topic quick-start-events</code> — the topic name. Names are case-sensitive; convention is lowercase with hyphens or underscores.</li>
+  <li><code>--partitions 3</code> — split this topic into 3 parallel ordered logs. Omitting this defaults to 1 partition, which means no parallelism in consumer groups.</li>
+  <li><code>--bootstrap-server localhost:9092</code> — the address of any one broker. The client uses this as a seed to discover the full cluster.</li>
+  <li>The <code>--describe</code> output shows: topic name, partition count, replication factor, which broker is the leader for each partition, and in-sync replica list.</li>
+</ol>
+</details>
+
+<h3>Step 4 — Produce and Consume from the CLI</h3>
+<pre><code><span class="muted"># Terminal 2 — start a consumer (reads from the beginning)</span>
+./kafka-console-consumer.sh \
+  --topic quick-start-events \
+  --from-beginning \
+  --bootstrap-server localhost:9092
+
+<span class="muted"># Terminal 3 — start a producer (type messages, press Enter to send)</span>
+./kafka-console-producer.sh \
+  --topic quick-start-events \
+  --bootstrap-server localhost:9092</code></pre>
+
+<p>After running these, anything you type in the producer terminal and press Enter appears in the consumer terminal in real time. Open a fourth terminal and run the consumer script again — it also gets all messages from the beginning (and new ones live). This is Kafka behaving like Pub/Sub because each console consumer here is in a different default group.</p>
+
+<pre><code><span class="muted"># Describe consumer groups (from inside the container)</span>
+./kafka-consumer-groups.sh \
+  --describe \
+  --group my-app3 \
+  --bootstrap-server localhost:9092</code></pre>
+
+<div class="callout analogy">
+  <strong>The three-terminal demo pattern:</strong> The lecture uses three side-by-side terminals throughout: left terminal runs Kafka itself, middle terminal is the producer, right terminal is a consumer. This maps directly to the architecture: broker process, producer process, consumer process. Add a fourth terminal for a second consumer to observe partition assignment.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ CORE CONCEPTS -->
+<section id="core-concepts">
+<h2>Core Concepts</h2>
+
+<p>Kafka has more vocabulary than most message systems. The instructor introduces them in this order: broker → cluster → topic → partition → offset → producer → consumer → consumer group. Each concept depends on the previous one.</p>
+
+<h3>1. Broker</h3>
+<article class="concept">
+<p>A <strong>broker</strong> is a single server process running Kafka. It stores partition data on disk, handles producer writes, serves consumer reads, and participates in leader election for partitions.</p>
+<div class="callout analogy">
+  <strong>Analogy — Post office branch:</strong> A broker is like a post office branch. It accepts incoming mail (events), files them in named sections (topics/partitions), and hands them to the correct recipient when they come to collect. Multiple branches form the postal network (cluster).
+</div>
+</article>
+
+<h3>2. Cluster</h3>
+<article class="concept">
+<p>A <strong>cluster</strong> is a group of brokers working together. Kafka distributes topic partitions across brokers for load distribution and replicates each partition to multiple brokers for fault tolerance. In the Docker demo the cluster contains exactly one broker (sufficient for development).</p>
+</article>
+
+<h3>3. Topic</h3>
+<article class="concept">
+<p>A <strong>topic</strong> is a named category to which producers publish events and from which consumers subscribe. Think of it as a mailbox labelled "payments-done" or "user-events". It is the fundamental unit of Kafka's pub/sub model.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Newspaper section:</strong> A newspaper has sections — Business, Sports, Technology. Each section is a topic. Producers (journalists) file articles into the correct section. Readers (consumers) subscribe to the sections they care about. A single journalist might write for Business (producer writing to two topics); a reader might subscribe to both Business and Technology.
+</div>
+
+<p>Topics are identified by name and are created before use (or auto-created if the broker allows it). A topic may have many partitions and may be replicated across brokers.</p>
+
+<pre class="art">
+Topic: payments-done
+┌─────────────────────────────────────┐
+│ Partition 0 │ Partition 1 │ Partition 2 │
+│  [0][1][2]  │  [0][1][2]  │  [0][1]    │
+└─────────────────────────────────────┘
+  Each partition is an independent ordered log.
+  Offsets reset to 0 inside each partition.
+</pre>
+</article>
+
+<h3>4. Partition</h3>
+<article class="concept">
+<p>A <strong>partition</strong> is a single ordered, immutable, append-only log. A topic is divided into one or more partitions. Partitions are the unit of parallelism: each can be written to and read from independently.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Multiple printing presses:</strong> If you have one printing press for the Business section, there is a bottleneck. If you have three presses (partitions), three teams of journalists (producers) can file stories in parallel, and three distribution vans (consumers) can deliver copies in parallel. The output of each press is ordered within itself, but two different presses may be at different stages.
+</div>
+
+<div class="callout warn">
+  <strong>Critical insight:</strong> Ordering is guaranteed only <em>within a partition</em>. If you have three partitions and messages from the same user land on different partitions, their relative order is not guaranteed. This is why partition keys matter (covered in the Partition Strategy section).
+</div>
+
+<pre class="art">
+Partition 0 (append-only log):
+Offset: 0         1         2         3
+        ┌─────┐  ┌─────┐  ┌─────┐  ┌─────┐
+        │pay₁ │→ │pay₂ │→ │pay₃ │→ │pay₄ │  ← newest
+        └─────┘  └─────┘  └─────┘  └─────┘
+         ↑ oldest                    ↑ newest write head
+
+Consumer reads left→right. On disconnect, resumes from saved offset.
+</pre>
+
+<p>Key properties of partitions:</p>
+<ul>
+  <li>Once written, an event is immutable — producers can only append, never modify.</li>
+  <li>Events in a partition are assigned a monotonically increasing offset (0, 1, 2, …).</li>
+  <li>Partitions are distributed across brokers and optionally replicated.</li>
+  <li>The number of partitions is set at topic creation and is the maximum degree of parallel consumption within a consumer group.</li>
+</ul>
+</article>
+
+<h3>5. Offset</h3>
+<article class="concept">
+<p>An <strong>offset</strong> is the sequential integer identifier of a message within a specific partition. The first message in a partition has offset 0, the next has offset 1, and so on. Each consumer group tracks its own offset per partition, stored inside Kafka in a special internal topic <code>__consumer_offsets</code>.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Bookmark in a log book:</strong> Imagine a physical log book where every row is numbered. Your bookmark is your offset. When you leave and come back, you open to the bookmarked row and continue. If your bookmark says row 47, you know you have read rows 0–46 and your next read starts at 47. In Kafka, each consumer group maintains this bookmark independently per partition.
+</div>
+
+<p>Offsets enable:</p>
+<ul>
+  <li><strong>Replay</strong> — reset offset to 0 (or any past value) and reprocess the entire history.</li>
+  <li><strong>Exactly-once (with care)</strong> — a consumer commits its offset only after successfully processing, so a crash before commit means the event is reprocessed once on restart.</li>
+  <li><strong>Consumer lag</strong> — <code>latest_offset - committed_offset</code> tells you how far behind a consumer is. A growing lag is a performance alarm.</li>
+</ul>
+
+<div class="callout warn">
+  <strong>Offset scope:</strong> Offsets are partition-local, not topic-global. Consumer A at partition 0 offset 5 and Consumer B at partition 1 offset 5 are completely independent positions.
+</div>
+</article>
+
+<h3>6. Producer</h3>
+<article class="concept">
+<p>A <strong>producer</strong> is any application that writes events to a Kafka topic. The producer decides which topic to write to; Kafka (via the partition assignment logic) decides which partition within that topic the message lands on, unless the producer specifies a partition key.</p>
+
+<p>In Node.js with kafkajs the producer API is:</p>
+<pre><code>producer.send({
+  topic: 'payments-done',
+  messages: [{ value: 'payment event JSON' }]  <span class="muted">// no key → round-robin partition</span>
+});
+
+producer.send({
+  topic: 'payments-done',
+  messages: [{ key: 'user1', value: '...' }]  <span class="muted">// key → consistent partition</span>
+});</code></pre>
+</article>
+
+<h3>7. Consumer</h3>
+<article class="concept">
+<p>A <strong>consumer</strong> is any application that reads events from a Kafka topic. Consumers <em>pull</em> from Kafka (Kafka does not push to consumers). Each consumer maintains its own offset per partition and commits it back to Kafka after processing.</p>
+
+<p>Important: a consumer subscribes to a topic, not to a specific partition. Kafka assigns partitions to consumers within a consumer group.</p>
+</article>
+
+<h3>8. Consumer Group</h3>
+<article class="concept">
+<p>A <strong>consumer group</strong> is a named set of consumers that coordinate to consume a topic. Kafka enforces: each partition is assigned to exactly one consumer in the group at any given time. This is the mechanism that gives you both load balancing (within a group) and independent fan-out (across groups).</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Team splitting the mail:</strong> Imagine three postal workers (consumers in one group) in a sorting room. There are three mailbags (partitions). Each worker is assigned one bag and processes every letter in it. A letter is never processed by two workers. If a fourth worker joins, one worker gets two bags. If a worker calls in sick, their bag is reassigned to the remaining two — that is rebalancing.
+</div>
+
+<div class="callout analogy">
+  <strong>Multiple groups — fan-out:</strong> Now imagine two separate sorting rooms — one for the email department, one for the SMS department. Both rooms receive an identical copy of all letters from every mailbag. Within each room the letters are still split among the workers, but between rooms there is no sharing. Each department independently processes every letter. This is how two consumer groups independently consume the same topic.
+</div>
+
+<p>Key consumer group rules:</p>
+<ul>
+  <li>A consumer group is identified by a string <code>groupId</code> set in consumer code.</li>
+  <li>Kafka assigns each partition to exactly one consumer in the group; if there are more consumers than partitions, excess consumers are idle.</li>
+  <li>When consumers join or leave, Kafka triggers a <strong>rebalance</strong> — it temporarily pauses consumption, reassigns partitions, then resumes.</li>
+  <li>Different groups consume the same topic independently — one group at offset 10, another at offset 100 on the same partition.</li>
+</ul>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  T["Topic: payments-done<br/>(3 partitions: P0, P1, P2)"]
+  subgraph GrpA ["Consumer Group: email-svc (groupId=email-svc)"]
+    CA1["Consumer A1<br/>owns P0, P1"]
+    CA2["Consumer A2<br/>owns P2"]
+  end
+  subgraph GrpB ["Consumer Group: sms-svc (groupId=sms-svc)"]
+    CB1["Consumer B1<br/>owns P0"]
+    CB2["Consumer B2<br/>owns P1, P2"]
+  end
+  T --> CA1
+  T --> CA2
+  T --> CB1
+  T --> CB2
+</div>
+<figcaption>Two consumer groups consuming the same topic. Within each group partitions are divided; between groups all events are duplicated independently. Group email-svc and sms-svc each get every event.</figcaption>
+</figure>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ PRODUCERS & CONSUMERS -->
+<section id="producers-consumers">
+<h2>Producers &amp; Consumers in Code</h2>
+
+<p>The lecture builds the Node.js code in three stages: (1) a combined index.ts that both produces and consumes, (2) split into producer.ts and consumer.ts, (3) producer-user.ts that adds a partition key. All code uses <a href="https://www.npmjs.com/package/kafkajs" target="_blank">kafkajs</a>.</p>
+
+<h3>Project Setup</h3>
+<pre><code><span class="muted"># Create project and initialize TypeScript</span>
+mkdir week32-kafka &amp;&amp; cd week32-kafka
+npm init -y
+npx tsc --init
+
+<span class="muted"># Install kafkajs</span>
+npm install kafkajs
+
+<span class="muted"># Install TypeScript (if not globally available)</span>
+npm install --save-dev typescript</code></pre>
+
+<p>In <code>tsconfig.json</code>, set:</p>
+<pre><code>{
+  "compilerOptions": {
+    "rootDir": "./src",    <span class="muted">// TypeScript source lives here</span>
+    "outDir": "./dist",    <span class="muted">// Compiled JS goes here</span>
+    "strict": true,
+    "esModuleInterop": true,
+    "module": "commonjs",
+    "target": "ES2020"
+  }
+}</code></pre>
+
+<p>In <code>package.json</code> scripts:</p>
+<pre><code>"scripts": {
+  "produce":      "tsc &amp;&amp; node dist/producer.js",
+  "consume":      "tsc &amp;&amp; node dist/consumer.js",
+  "produce:user": "tsc &amp;&amp; node dist/producer-user.js"
+}</code></pre>
+
+<h3>Complete Producer — src/producer.ts</h3>
+<pre><code>import { Kafka } from 'kafkajs';
+
+<span class="muted">// Step 1: create a Kafka client pointing at the local broker</span>
+const kafka = new Kafka({
+  clientId: 'my-producer',           <span class="muted">// arbitrary identifier for this client</span>
+  brokers: ['localhost:9092'],        <span class="muted">// broker address; comma-separate for a cluster</span>
+});
+
+<span class="muted">// Step 2: create a producer instance</span>
+const producer = kafka.producer();
+
+const run = async () =&gt; {
+  <span class="muted">// Step 3: connect to the broker</span>
+  await producer.connect();
+
+  <span class="muted">// Step 4: send one message to the topic</span>
+  await producer.send({
+    topic: 'payments-done',           <span class="muted">// must exist before sending</span>
+    messages: [
+      {
+        value: JSON.stringify({        <span class="muted">// always send strings/Buffers</span>
+          from: 'Ankit',
+          to:   'Raman',
+          amount: 20,
+          currency: 'INR',
+          timestamp: Date.now(),
+        }),
+      },
+    ],
+  });
+
+  console.log('Event published successfully');
+
+  <span class="muted">// Step 5: disconnect gracefully</span>
+  await producer.disconnect();
+};
+
+run().catch(console.error);</code></pre>
+
+<details>
+<summary>Walkthrough — producer.ts</summary>
+<ol>
+  <li><strong>Import Kafka</strong> from kafkajs. The default export is the main client class.</li>
+  <li><strong>new Kafka({…})</strong> — configure the client. <code>clientId</code> is a label used in broker logs. <code>brokers</code> is an array of <code>host:port</code> strings. In production this would be a comma-separated list of broker addresses like <code>['broker1:9092', 'broker2:9092']</code>.</li>
+  <li><strong>kafka.producer()</strong> — creates a producer object. No connection is made yet.</li>
+  <li><strong>producer.connect()</strong> — establishes the TCP connection to the broker.</li>
+  <li><strong>producer.send()</strong> — takes an object with a <code>topic</code> string and a <code>messages</code> array. Each message has a <code>value</code> (string or Buffer) and optionally a <code>key</code>.</li>
+  <li><strong>producer.disconnect()</strong> — cleanly closes the connection. Omitting this in a long-running server is fine; Kafka handles reconnection automatically.</li>
+</ol>
+</details>
+
+<h3>Complete Consumer — src/consumer.ts</h3>
+<pre><code>import { Kafka } from 'kafkajs';
+
+const kafka = new Kafka({
+  clientId: 'my-consumer',
+  brokers: ['localhost:9092'],
+});
+
+<span class="muted">// groupId is the consumer group name — all instances of this consumer</span>
+<span class="muted">// with the SAME groupId share the partitions (load balance).</span>
+<span class="muted">// Instances with DIFFERENT groupIds each get ALL messages independently.</span>
+const consumer = kafka.consumer({ groupId: 'my-app3' });
+
+const run = async () =&gt; {
+  await consumer.connect();
+
+  <span class="muted">// Subscribe to the topic; fromBeginning: true replays all stored events</span>
+  await consumer.subscribe({
+    topic: 'payments-done',
+    fromBeginning: true,
+  });
+
+  <span class="muted">// eachMessage is called for every event Kafka delivers to this consumer</span>
+  await consumer.run({
+    eachMessage: async ({ topic, partition, message }) =&gt; {
+      <span class="muted">// message.value is Buffer | null</span>
+      if (!message.value) return;         <span class="muted">// guard: skip null payloads</span>
+
+      const payload = message.value.toString();
+      console.log({
+        topic,
+        partition,                         <span class="muted">// which partition this came from</span>
+        offset: message.offset,            <span class="muted">// position in that partition</span>
+        value: payload,
+      });
+
+      <span class="muted">// === YOUR BUSINESS LOGIC HERE ===</span>
+      <span class="muted">// e.g. send email, trigger push notification, write to analytics DB</span>
+    },
+  });
+};
+
+run().catch(console.error);</code></pre>
+
+<details>
+<summary>Walkthrough — consumer.ts</summary>
+<ol>
+  <li><strong>groupId: 'my-app3'</strong> — the consumer group name. Start two instances with the same groupId and they will split the partitions. Start two instances with different groupIds and both get all events.</li>
+  <li><strong>consumer.subscribe({fromBeginning: true})</strong> — tells Kafka to deliver messages from offset 0 of each partition, not just from "now". In production you usually set <code>fromBeginning: false</code> so you only process new events after the consumer starts.</li>
+  <li><strong>consumer.run({eachMessage})</strong> — starts the polling loop. Kafka will push batches of messages to this callback. The callback is called once per message.</li>
+  <li><strong>message.value</strong> is typed as <code>Buffer | null</code>. The <code>if (!message.value) return</code> guard prevents a null-pointer error — TypeScript will warn you if you skip this check.</li>
+  <li><strong>message.offset</strong> is a string (not a number) in kafkajs. Parse it with <code>parseInt(message.offset)</code> if you need arithmetic.</li>
+  <li>Kafkajs commits offsets automatically after each <code>eachMessage</code> call completes without throwing. If your function throws, the offset is not committed and Kafka redelivers the message — that is "at-least-once" semantics.</li>
+</ol>
+</details>
+
+<h3>Running the Demo</h3>
+<pre><code><span class="muted"># Terminal 1 — start consumer (run first, so it is ready)</span>
+npm run consume
+
+<span class="muted"># Terminal 2 — start a second consumer (same groupId = my-app3)</span>
+npm run consume
+
+<span class="muted"># Terminal 3 — produce events</span>
+npm run produce</code></pre>
+
+<p>With a single-partition topic (<code>quick-start-events</code>), you will observe that only one of the two consumers receives the event. This is the partition constraint: one partition → one active consumer per group. To distribute across both consumers, you need at least 2 partitions (covered in the next section).</p>
+
+<div class="callout warn">
+  <strong>TypeScript error: <code>message.value is possibly null</code>:</strong> The kafkajs types correctly reflect that a producer can send a null payload. You must guard with <code>if (!message.value) return</code> before calling <code>.toString()</code>. Skipping this causes a runtime exception on null messages.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ CONSUMER GROUPS -->
+<section id="consumer-groups-partitions">
+<h2>Consumer Groups &amp; Partitions in Action</h2>
+
+<p>This is the lecture's centrepiece: the instructor demonstrates live what happens when you vary the number of consumers relative to the number of partitions. The key insight is that <strong>partitions are the unit of concurrency</strong> — you cannot have more active consumers per group than you have partitions.</p>
+
+<h3>Why Consumers in the Same Group Don't All Get Every Message</h3>
+<p>In the experiment the instructor starts two consumers with <code>groupId: 'my-app3'</code> and a topic with one partition. He produces events and observes: only one consumer receives everything; the other receives nothing.</p>
+
+<p>The reason: Kafka assigns each partition to exactly one consumer in the group. With one partition and two consumers, one consumer owns the partition; the other is idle. It is not a bug — it is the design. The idle consumer provides fault tolerance: if the active one crashes, Kafka rebalances and assigns the partition to the idle one.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Cashier lanes:</strong> A supermarket has three checkout lanes (partitions) and three cashiers (consumers). Each cashier is assigned one lane. A customer (event) enters one lane and is served by that lane's cashier. If you open a fourth lane but there is no fourth cashier to assign to it, that lane sits empty. If you hire a fourth cashier when there are only three lanes, the fourth cashier stands idle — unless one of the others calls in sick.
+</div>
+
+<h3>Experiment 1 — Same groupId, One Partition</h3>
+<pre><code><span class="muted"># Topic: quick-start-events (1 partition, created earlier)</span>
+<span class="muted"># Both consumers use groupId: 'my-app3'</span>
+
+<span class="muted"># Terminal 1</span>
+npm run consume  <span class="muted">→ Consumer A (owns partition 0)</span>
+
+<span class="muted"># Terminal 2</span>
+npm run consume  <span class="muted">→ Consumer B (IDLE — no partition assigned)</span>
+
+<span class="muted"># Terminal 3 — produce</span>
+npm run produce  <span class="muted">→ Event arrives at Consumer A only</span></code></pre>
+
+<h3>Experiment 2 — Different groupId (random suffix)</h3>
+<pre><code><span class="muted">// In consumer.ts, change:</span>
+const consumer = kafka.consumer({
+  groupId: 'my-app3-' + Math.random()  <span class="muted">// unique group per instance</span>
+});</code></pre>
+<p>Now each consumer instance is in its own group. Kafka treats them as independent groups. Both receive every event — Pub/Sub behaviour. This is equivalent to Redis Pub/Sub, but with Kafka's durability and replay.</p>
+
+<h3>Experiment 3 — Three Partitions, Two Consumers (the main demo)</h3>
+<pre><code><span class="muted"># Create a 3-partition topic inside the Docker container</span>
+./kafka-topics.sh \
+  --create --topic payments-done \
+  --partitions 3 \
+  --bootstrap-server localhost:9092
+
+<span class="muted"># Update producer.ts and consumer.ts to use topic: 'payments-done'</span>
+<span class="muted"># Both consumers still use groupId: 'my-app3'</span></code></pre>
+
+<p>With 2 consumers and 3 partitions, Kafka assigns: Consumer 1 gets partitions 0 and 1; Consumer 2 gets partition 2. Events on partition 0 or 1 go to Consumer 1; events on partition 2 go to Consumer 2.</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  P["Producer"]
+  subgraph T ["Topic: payments-done (3 partitions)"]
+    P0["Partition 0"]
+    P1["Partition 1"]
+    P2["Partition 2"]
+  end
+  subgraph G ["Consumer Group: my-app3"]
+    C1["Consumer 1<br/>(owns P0 + P1)"]
+    C2["Consumer 2<br/>(owns P2)"]
+  end
+  P --> P0
+  P --> P1
+  P --> P2
+  P0 --> C1
+  P1 --> C1
+  P2 --> C2
+</div>
+<figcaption>2 consumers, 3 partitions. Kafka assigns two partitions to Consumer 1 and one to Consumer 2. Any event landing on P0 or P1 is processed by Consumer 1 only; P2 events go to Consumer 2 only.</figcaption>
+</figure>
+
+<h3>Experiment 4 — Adding a Third Consumer (Rebalancing)</h3>
+<p>While the two consumers are running, start a third in a new terminal:</p>
+<pre><code><span class="muted"># Terminal 4</span>
+npm run consume</code></pre>
+<p>The Kafka broker detects a new group member and triggers a <strong>group rebalance</strong>. You will see the log line: <code>Group is rebalancing. A rejoin is needed.</code> After rebalancing, each consumer owns exactly one partition: 1-to-1 parity. This is the optimal distribution.</p>
+
+<h3>Experiment 5 — Four Consumers, Three Partitions</h3>
+<p>Add a fourth consumer. After rebalancing: partitions 0, 1, 2 are each owned by one consumer; the fourth consumer is idle. No events reach it. The instructor's observation: <em>"There is no point of having four consumers. The number of partitions itself is just three."</em></p>
+
+<div class="callout warn">
+  <strong>Design rule:</strong> Never create more consumers in a group than you have partitions. The excess consumers provide fault tolerance (they become active immediately when another consumer dies), but they consume resources without contributing to throughput.
+</div>
+
+<h3>Experiment 6 — Consumer Failure and Recovery</h3>
+<p>Kill one of the active consumers (Ctrl+C). After a brief delay (Kafka's session timeout, default 30 seconds), the broker detects the consumer is gone and rebalances. The orphaned partition is reassigned to one of the surviving consumers. The instructor observed: <em>"It takes some time for Kafka to realize this consumer has gone down. Let me assign a different consumer. And then all the next set of messages reached the other consumer."</em></p>
+
+<h3>Three Canonical Scenarios</h3>
+<table>
+  <thead>
+    <tr><th>Scenario</th><th>Partitions</th><th>Consumers</th><th>Outcome</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Ideal parity</td><td>3</td><td>3</td><td>Each consumer owns 1 partition. Maximum parallelism, zero idle workers.</td></tr>
+    <tr><td>More partitions than consumers</td><td>6</td><td>3</td><td>Each consumer owns 2 partitions. Still parallel; throughput limited by consumer count.</td></tr>
+    <tr><td>More consumers than partitions</td><td>3</td><td>5</td><td>3 consumers active, 2 idle. No added throughput; 2 idle consumers provide fault tolerance.</td></tr>
+  </tbody>
+</table>
+
+<h3>Describing Consumer Groups from the CLI</h3>
+<pre><code><span class="muted"># Inside the Docker container</span>
+./kafka-consumer-groups.sh \
+  --describe \
+  --group my-app3 \
+  --bootstrap-server localhost:9092</code></pre>
+<p>Output shows: consumer member ID, which host it is on, which topic-partition it owns, its current offset, the log-end offset, and the <strong>lag</strong> (how many events behind it is). This is the primary operational health check.</p>
+
+<details>
+<summary>PlantUML — Consumer Group Rebalancing State Machine</summary>
+<pre>
+@startuml
+[*] --> Stable : group created
+Stable --> PreparingRebalance : member joins or leaves
+PreparingRebalance --> CompletingRebalance : all members rejoin
+CompletingRebalance --> Stable : new assignment distributed
+Stable --> Dead : all members leave
+
+note right of PreparingRebalance
+  During rebalance consumption pauses.
+  Kafka waits for all current members
+  to rejoin before distributing new
+  partition assignments.
+end note
+@enduml
+</pre>
+<p><em>Caption: A Kafka consumer group transitions through these states. Rebalancing is triggered by member joins, member leaves, or session timeouts. The rebalance is a brief pause in message consumption — plan for it in latency-sensitive applications.</em></p>
+</details>
+</section>
+
+<!-- ═══════════════════════════════════════════ PARTITION STRATEGY -->
+<section id="partition-strategy">
+<h2>Partition Strategy</h2>
+
+<p>When a producer sends a message without a key, Kafka distributes messages across partitions in round-robin order. When a producer specifies a <strong>partition key</strong>, Kafka hashes the key to a consistent partition number. This seemingly small feature has two major use cases.</p>
+
+<h3>How Partition Key Routing Works</h3>
+<p>Kafka applies a hash function (by default <code>murmur2</code>) to the key string. It takes the result modulo the number of partitions. The same key always maps to the same partition:</p>
+
+<div class="formula">partition = hash(key) mod numPartitions</div>
+
+<p>Example with 3 partitions:</p>
+<table>
+  <thead><tr><th>Key</th><th>hash(key) mod 3</th><th>Partition</th></tr></thead>
+  <tbody>
+    <tr><td><code>"user1"</code></td><td>0</td><td>P0</td></tr>
+    <tr><td><code>"user2"</code></td><td>2</td><td>P2</td></tr>
+    <tr><td><code>"user3"</code></td><td>2</td><td>P2</td></tr>
+    <tr><td><code>"user4"</code></td><td>1</td><td>P1</td></tr>
+  </tbody>
+</table>
+<p>This is deterministic and sticky — every message from <code>"user1"</code> lands on P0, no matter which broker you are connected to or how many times you produce.</p>
+
+<h3>Use Case 1 — Sequential Ordering Per User</h3>
+<p>Without a partition key, a single user's events may scatter across partitions and be processed by different consumers in non-deterministic order. With a partition key of the user ID, all that user's events are in a single partition, consumed by a single consumer, in strict arrival order.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Single queue per customer:</strong> Imagine a bank where each customer always visits the same teller (consumer). Teller A handles all of Alice's transactions in the order they arrived. Teller B handles Bob's. Neither Alice nor Bob's transactions mix, so each person's account state is updated sequentially without race conditions.
+</div>
+
+<p>Real example from the lecture: a LeetCode-like platform. You need a user's submissions to be evaluated in the order submitted (submission 1 must finish before submission 2 is evaluated, so the user gets correct feedback). Routing all submissions for the same user to the same partition guarantees this.</p>
+
+<h3>Use Case 2 — DDoS / Noisy-Neighbour Isolation</h3>
+<p>Without a key, a single bad actor who floods submissions will scatter their events across all partitions, choking every consumer. With a key (user ID), all of that user's spam lands on a single partition and is handled by a single consumer. The other partitions and consumers handle normal users without disruption.</p>
+
+<div class="callout warn">
+  <strong>Hot partition risk:</strong> Partition keys create a risk of hot partitions if the key distribution is uneven. If 80% of traffic comes from user1, P0 is overloaded while P1 and P2 are idle. Choose partition keys that distribute evenly. User ID is usually good; a boolean flag (e.g. <code>isPremium</code>) is terrible because all non-premium users would land on the same partition.
+</div>
+
+<h3>Complete Producer With Partition Key — src/producer-user.ts</h3>
+<pre><code>import { Kafka } from 'kafkajs';
+
+const kafka = new Kafka({
+  clientId: 'keyed-producer',
+  brokers: ['localhost:9092'],
+});
+
+const producer = kafka.producer();
+
+<span class="muted">// In production, userId comes from the request context</span>
+const userId = 'user1';
+
+const run = async () =&gt; {
+  await producer.connect();
+
+  await producer.send({
+    topic: 'payments-done',
+    messages: [
+      {
+        key:   userId,                     <span class="muted">// partition key — routes to consistent partition</span>
+        value: JSON.stringify({
+          userId,
+          action: 'payment',
+          amount: 100,
+          timestamp: Date.now(),
+        }),
+      },
+    ],
+  });
+
+  console.log(`Produced event for ${userId}`);
+  await producer.disconnect();
+};
+
+run().catch(console.error);</code></pre>
+
+<details>
+<summary>Walkthrough — producer-user.ts</summary>
+<ol>
+  <li>The only change from producer.ts is adding a <code>key</code> field to the message object.</li>
+  <li>The key is a string (or Buffer). Kafkajs will hash it using the murmur2 algorithm.</li>
+  <li>With 3 partitions, <code>"user1"</code> always hashes to partition 0. You can verify this in the consumer output: <code>partition: 0</code> every time.</li>
+  <li>Changing the key to <code>"user2"</code> produces to partition 2; <code>"user4"</code> to partition 1. Different keys route to different partitions.</li>
+  <li>This guarantees that all events for a given user are consumed by a single consumer in the group, in order.</li>
+</ol>
+</details>
+
+<h3>Use Case 3 — Premium vs Free User Queues</h3>
+<p>The instructor describes a final, more advanced pattern: instead of a partition key, create two <em>separate topics</em> — <code>submissions-premium</code> and <code>submissions-free</code>. The Node.js server checks if the user is premium (DB lookup) and routes to the appropriate topic. Premium consumers have 100 workers backed by 100 partitions; free consumers have 2 workers backed by 2 partitions. This gives paying users much lower latency without any per-user key logic.</p>
+
+<pre><code><span class="muted">// In the Node.js request handler:</span>
+const user = await db.findUser(userId);
+
+if (user.isPremium) {
+  await producer.send({
+    topic: 'submissions-premium',   <span class="muted">// 100 partitions, 100 consumers</span>
+    messages: [{ value: JSON.stringify(submission) }],
+  });
+} else {
+  await producer.send({
+    topic: 'submissions-free',      <span class="muted">// 2 partitions, 2 consumers</span>
+    messages: [{ value: JSON.stringify(submission) }],
+  });
+}</code></pre>
+
+<div class="callout analogy">
+  <strong>Analogy — Airport queues:</strong> Business class passengers (premium) have a dedicated fast lane with 10 security agents. Economy passengers share a longer queue with 2 agents. Both queues eventually process everyone, but premium passengers wait far less. The routing decision (which queue to join) happens at check-in (in the Node.js producer) based on the traveller's ticket class.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ MENTAL MODELS -->
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<h3>Mental Model 1 — The Distributed Append-Only Log</h3>
+<p>Think of a Kafka topic as a chain of post-it notes stuck to a very long wall. Each note is a message. Notes are only ever added to the right end — never removed from the middle or reordered. A numbered cursor (offset) marks where each consumer group is currently reading. Multiple people can stand at different positions along the wall, each reading at their own pace. No one can erase notes; they can only fall off the left end after the retention period expires.</p>
+
+<p>This mental model explains why:</p>
+<ul>
+  <li>Kafka is fast — appending to a sequential log is much cheaper than random writes.</li>
+  <li>Replay is trivial — just move the cursor back to position 0 (or any offset).</li>
+  <li>Multiple consumer groups work independently — they each have their own cursor.</li>
+  <li>Kafka is not a general-purpose database — you cannot look up event #47 by content; you can only seek to offset 47 in a specific partition.</li>
+</ul>
+
+<h3>Mental Model 2 — The Sports Stadium Analogy (Consumer Groups)</h3>
+<p>Imagine a sports stadium divided into three sections (partitions). A ticket-checker (consumer) is assigned to check every seat in their section. A second ticket-checker joins — the stadium manager (Kafka broker) reassigns sections so each checker has one. When a third checker joins, it's 1-to-1. If a fourth joins, that person stands at the door watching — there is no uncovered section left to assign.</p>
+
+<p>Key insight this model encodes: the stadium manager (Kafka) is <em>always in control of assignments</em>. Individual consumers cannot choose their partition. The group coordinator inside Kafka decides the assignment, and consumers must accept it.</p>
+
+<h3>Mental Model 3 — The Highway with Dedicated Lanes (Partition Keys)</h3>
+<p>Without partition keys, messages are like cars entering a multi-lane highway at a random ramp — they spread across all lanes. With a partition key, each driver's home address (user ID) determines which lane they must use. Alice always enters lane 0; Bob always enters lane 2. Alice's cars never mix with Bob's in the same lane. If Alice is causing a traffic jam in lane 0, lanes 1 and 2 flow freely. Traffic police (consumers) stationed at each exit can process each lane's cars in strict arrival order.</p>
+
+<p>This model explains both use cases of partition keys: isolation of a noisy neighbour (their jam is contained to one lane) and sequential ordering per entity (all their cars are in the same lane, in order).</p>
+</section>
+
+<!-- ═══════════════════════════════════════════ MISTAKES -->
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<h3>Mistake 1 — Expecting Global Ordering Across Partitions</h3>
+<div class="callout danger">
+  <strong>Wrong:</strong> "I have a topic with 3 partitions. Messages will be delivered to consumers in the order I produced them globally."<br/>
+  <strong>Why it fails:</strong> Ordering is only guaranteed <em>within a single partition</em>. Message 1 may land on P0 and message 2 on P1; P1's consumer may process message 2 before P0's consumer processes message 1.<br/>
+  <strong>Fix:</strong> If you need global ordering, use a single partition (at the cost of no parallelism). If you only need per-entity ordering, use a partition key (user ID, order ID) so all events for that entity land on the same partition.
+</div>
+
+<h3>Mistake 2 — More Consumers Than Partitions Without Understanding the Consequences</h3>
+<div class="callout danger">
+  <strong>Wrong:</strong> "I want maximum throughput so I will start 10 consumers for my 3-partition topic."<br/>
+  <strong>Why it fails:</strong> Kafka assigns at most one consumer per partition per group. 7 of your 10 consumers are idle and consume resources without contributing throughput.<br/>
+  <strong>Fix:</strong> Set consumers = partitions for maximum throughput. You can add a few extra consumers for standby fault-tolerance, but there is no throughput benefit beyond the partition count.
+</div>
+
+<h3>Mistake 3 — Not Committing Offsets Leads to Reprocessing</h3>
+<div class="callout danger">
+  <strong>Wrong:</strong> Consumer processes an event successfully but crashes before kafkajs auto-commits the offset. On restart, the same event is delivered again.<br/>
+  <strong>Why it happens:</strong> Kafkajs's <code>autoCommit</code> is true by default, but the commit happens after <code>eachMessage</code> returns. If you kill the process mid-message, the offset is not committed.<br/>
+  <strong>Fix:</strong> Design your <code>eachMessage</code> handler to be <em>idempotent</em> — safe to run twice with the same input. For critical operations (debit an account) use exactly-once semantics with Kafka transactions or an idempotency check in the DB.
+</div>
+
+<h3>Mistake 4 — Creating a Topic With One Partition and Wondering Why Consumers Are Not Load Balanced</h3>
+<div class="callout danger">
+  <strong>Wrong:</strong> "I have 3 consumers but one of them is doing all the work while two are idle."<br/>
+  <strong>Why it happens:</strong> The topic was created with the default of 1 partition (by omitting <code>--partitions</code> from the create command). All messages go to that one partition, which is assigned to exactly one consumer.<br/>
+  <strong>Fix:</strong> Always specify the number of partitions at topic creation time. Estimate your peak consumer count and set partitions equal to or greater than that number. You cannot easily reduce partition count after creation.
+</div>
+
+<h3>Mistake 5 — Treating Kafka Like a Database</h3>
+<div class="callout danger">
+  <strong>Wrong:</strong> Using Kafka to look up the "current state" of a user (e.g., "what is user 42's balance?").<br/>
+  <strong>Why it fails:</strong> Kafka is an event log, not a queryable store. You can only iterate through events by offset; you cannot query by content efficiently.<br/>
+  <strong>Fix:</strong> Use Kafka for events and a database (PostgreSQL, Redis) for state. Consumers read Kafka events and update the database. Queries go to the database.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ CONFUSIONS -->
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<h3>Confusion 1 — "Is Kafka Like Redis Pub/Sub or Like a Redis Queue?"</h3>
+<p><strong>Answer:</strong> Both, depending on how you configure consumer groups. If all consumers share the same <code>groupId</code>, Kafka behaves like a <em>queue</em> — each message is processed by exactly one consumer in the group. If each consumer has a unique <code>groupId</code>, Kafka behaves like <em>Pub/Sub</em> — every consumer gets every message independently. Most real architectures have multiple groups (Pub/Sub between groups) where each group has multiple consumers (queue within a group).</p>
+
+<h3>Confusion 2 — "Offset 5 in Partition 0 and Offset 5 in Partition 1 — Are These the Same Event?"</h3>
+<p><strong>Answer:</strong> No. Offsets are partition-local. Partition 0 offset 5 and partition 1 offset 5 are two completely different messages. Offsets are not global topic identifiers. A message is uniquely identified by the triplet: <em>(topic, partition, offset)</em>.</p>
+
+<h3>Confusion 3 — "If I Restart a Consumer, Will It Reprocess All Events?"</h3>
+<p><strong>Answer:</strong> Only if you use <code>fromBeginning: true</code> or if the consumer group has no committed offset (first run). On subsequent runs, Kafka resumes from the last committed offset. The consumer group offset is stored inside Kafka in the <code>__consumer_offsets</code> internal topic, so it survives consumer restarts. To truly replay, you must reset the consumer group offsets manually with <code>kafka-consumer-groups.sh --reset-offsets</code>.</p>
+
+<h3>Confusion 4 — "Why Is the Consumer Group Rebalancing Pausing My Application?"</h3>
+<p><strong>Answer:</strong> During a rebalance, Kafka stops delivering messages to all consumers in the group while it reassigns partitions. This is a stop-the-world pause from the consumer's perspective. It is triggered whenever a consumer joins, leaves, or times out. In production, minimise rebalances by: setting appropriate session.timeout.ms and heartbeat.interval.ms, using static group membership (Kafka 2.3+), and avoiding frequent consumer restarts.</p>
+
+<h3>Confusion 5 — "Does Each Partition Have Its Own Offset Counter Starting from 0?"</h3>
+<p><strong>Answer:</strong> Yes. Each partition's offset counter starts at 0 and increments independently. Partition 0 may be at offset 1000 while partition 1 is at offset 50, even for the same topic. There is no relationship between offsets across partitions.</p>
+
+<h3>Confusion 6 — "What Happens to Events That No Consumer Has Read Yet?"</h3>
+<p><strong>Answer:</strong> They stay in Kafka until the retention policy expires (time-based or size-based). This is Kafka's core advantage over Redis Pub/Sub: events are durable. If all consumers are down for 2 hours, the events accumulate in the partition log. When consumers come back up, they pick up from their committed offset and process all the events they missed.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════ INTERVIEW -->
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+
+<div class="qa">
+  <p class="q">Q1. What is Apache Kafka and what problem does it solve?</p>
+  <p class="a">Kafka is an open-source distributed event-streaming platform. It solves the problem of reliable, scalable, decoupled communication between backend services. Without Kafka, services must call each other synchronously (risk of loss on failure) or use in-memory pub/sub (no persistence, no replay). Kafka stores events durably, replays them on demand, and allows multiple independent consumer groups to each receive all events.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q2. What is a Kafka topic? How is it different from a Redis channel?</p>
+  <p class="a">A topic is a named, durable, ordered log of events. Unlike a Redis Pub/Sub channel (fire-and-forget, no persistence), a Kafka topic retains messages for a configurable period. Consumers can replay from any past offset. Multiple consumer groups independently consume the same topic, each at their own pace.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q3. What is an offset?</p>
+  <p class="a">An offset is the sequential index (0, 1, 2, …) of a message within a specific partition. Each consumer group tracks its own offset per partition. After processing an event, the consumer commits the offset so it can resume from the right position after a restart. Offsets enable replay: reset to 0 to reprocess the entire history.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q4. What is a consumer group and why is it useful?</p>
+  <p class="a">A consumer group is a named set of consumers that coordinate to consume a Kafka topic. Within the group, each partition is assigned to exactly one consumer — load balancing. Separate consumer groups each receive all messages independently — fan-out. This lets you have, for example, an email group and an SMS group both receiving every payment event.</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+
+<div class="qa">
+  <p class="q">Q5. What happens when a Kafka consumer crashes?</p>
+  <p class="a">Kafka's group coordinator detects the crash via a missed heartbeat (after session.timeout.ms, default 30s). It triggers a group rebalance: all consumers in the group rejoin, partition assignments are recalculated, and the orphaned partition is reassigned to a surviving consumer. Message delivery resumes from the last committed offset of the crashed consumer — events produced while it was down are still in the partition log and are now processed by the new owner.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q6. Why does adding more consumers to a group not always increase throughput?</p>
+  <p class="a">Throughput is bounded by the number of partitions, not the number of consumers. Kafka assigns at most one consumer per partition per group. If consumers exceed partitions, the extra consumers are idle. To increase throughput you must increase the partition count (which must be set at topic creation). Design your partition count upfront based on peak consumer count.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q7. What is a partition key and when should you use one?</p>
+  <p class="a">A partition key is a string attached to a Kafka message. Kafka hashes the key to determine which partition receives the message. The same key always routes to the same partition. Use a partition key when you need: (1) sequential ordering for a specific entity (e.g. all events for user ID 42 processed in order), or (2) noisy-neighbour isolation (a single spammer's events stay on one partition, leaving others unaffected).</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q8. What is the difference between <code>fromBeginning: true</code> and <code>fromBeginning: false</code>?</p>
+  <p class="a"><code>fromBeginning: true</code> sets the initial offset to 0 (the very first message in the partition) for a new consumer group. It replays the entire history. <code>fromBeginning: false</code> (default) sets the initial offset to the latest — new consumers only see events produced after they first joined. On subsequent restarts, either setting is irrelevant: Kafka uses the committed offset from <code>__consumer_offsets</code>.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+
+<div class="qa">
+  <p class="q">Q9. How does Kafka achieve fault tolerance?</p>
+  <p class="a">Kafka replicates each partition across N brokers (configured by <code>replication.factor</code>). One broker is the "leader" for each partition; it handles all reads and writes. Others are "followers" that mirror the leader. When a leader broker fails, one of the in-sync replicas (ISR) is elected as the new leader. Producers configured with <code>acks=all</code> wait for all ISRs to confirm before considering a write successful, preventing data loss even if the leader crashes immediately after acknowledging.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q10. Explain consumer group rebalancing and its impact on latency.</p>
+  <p class="a">A rebalance is triggered whenever a consumer joins or leaves the group (or times out). During rebalance all consumption pauses — the group coordinator waits for all living members to rejoin, redistributes partitions using an assignment strategy (range, round-robin, or sticky), and then resumes. In high-throughput systems this pause can cause a spike in consumer lag. Mitigation: use the cooperative/incremental rebalance protocol (Kafka 2.4+) which only revokes a subset of partitions instead of all, and use static group membership to prevent unnecessary rebalances on restarts.</p>
+</div>
+
+<h3><span class="tag adv">System Design</span></h3>
+
+<div class="qa">
+  <p class="q">Q11. Design a payment notification system at Paytm scale using Kafka.</p>
+  <p class="a">
+  <strong>Topic:</strong> <code>payments-done</code> with 50 partitions (supports up to 50 parallel consumers per group).<br/>
+  <strong>Producer:</strong> The payment service publishes an event with <code>key=userId</code> on every successful transaction, ensuring all events for a user land on the same partition.<br/>
+  <strong>Consumer Group — email-svc (5 workers):</strong> Subscribes to <code>payments-done</code>, sends email via SendGrid. Worker count is lower because email latency requirements are relaxed.<br/>
+  <strong>Consumer Group — sms-svc (20 workers):</strong> Sends SMS via Twilio. Higher worker count for lower latency.<br/>
+  <strong>Consumer Group — push-svc (20 workers):</strong> Sends push notifications.<br/>
+  <strong>Retention:</strong> 72 hours — long enough to replay if Twilio goes down for a day.<br/>
+  <strong>Fault tolerance:</strong> Replication factor 3. Producer <code>acks=all</code>.<br/>
+  <strong>Monitoring:</strong> Alert on consumer lag &gt; 10,000 per partition per group.
+  </p>
+</div>
+
+<div class="qa">
+  <p class="q">Q12. A user complains that their LeetCode submission is being judged out of order — an older submission sometimes returns a result before a newer one. How would you fix this with Kafka?</p>
+  <p class="a">The problem is that submissions are landing on different partitions (round-robin or random) and being processed by different consumers in non-deterministic order. Fix: add a <code>key=userId</code> to every submission event. Now all submissions from the same user land on the same partition, which is consumed by a single judge worker, strictly in offset order. This guarantees FIFO processing per user. Optionally add a sequence number in the event payload to detect and discard out-of-order events as a defensive check.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ QNA -->
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p>The following questions and explanations are drawn from concepts the instructor explicitly addressed during the recorded lecture.</p>
+
+<h3>Theme: Kafka vs Redis</h3>
+<div class="qa">
+  <p class="q">Q: Is Kafka similar to Redis Pub/Sub or to Redis queues?</p>
+  <p class="a">A: Closer to Redis queues. Both persist messages and allow consumers to lag behind producers. The difference: Kafka has an append-only log with offsets, configurable retention, and consumer groups. Redis queues are FIFO with no native replay. Kafka additionally adds the fan-out of Pub/Sub via multiple independent consumer groups. So Kafka is a superset of both patterns.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q: In a Redis queue, one consumer claims each message. In Kafka, who gets the message?</p>
+  <p class="a">A: It depends on consumer groups. Within a single consumer group, each message is delivered to exactly one consumer — like a Redis queue, load balanced. Across different consumer groups, every group gets every message — like Pub/Sub. Real systems typically have multiple groups (one per downstream service) each with multiple consumers (for throughput).</p>
+</div>
+
+<h3>Theme: Partitions and Parallelism</h3>
+<div class="qa">
+  <p class="q">Q: Why was only one consumer receiving events when we had two consumers in the same group?</p>
+  <p class="a">A: The topic was created with the default 1 partition. With 1 partition, only 1 consumer per group can be active at a time. The second consumer was idle — a standby for fault tolerance. Creating the topic with 3 partitions allowed 3 consumers to be active simultaneously, each owning one partition.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q: What should I do if I want all three of my consumers to receive every event?</p>
+  <p class="a">A: Give each consumer a unique <code>groupId</code> (e.g. append <code>Math.random()</code>). Each consumer is then in its own group. Kafka delivers all events to every group independently. Note: in production you normally want stable, named group IDs — randomising is only for experimentation.</p>
+</div>
+
+<h3>Theme: Fault Tolerance</h3>
+<div class="qa">
+  <p class="q">Q: What happens if a consumer dies while processing a message?</p>
+  <p class="a">A: If the message was not committed yet, Kafka will redeliver it to the next consumer that is assigned the partition after rebalancing. This is "at-least-once" semantics. The event is not lost. To avoid duplicate processing, make your handler idempotent (checking a DB for duplicate event IDs, for example).</p>
+</div>
+
+<h3>Theme: Design Decisions</h3>
+<div class="qa">
+  <p class="q">Q: How many partitions should I create?</p>
+  <p class="a">A: Estimate the maximum number of parallel consumers you will ever need for that topic. Set partitions at least equal to that number. The instructor's advice: if you expect to scale to 50 consumers at peak, create 50 partitions. You can add partitions later (Kafka allows increasing partition count), but you cannot reduce it, and increasing partitions changes key-to-partition routing for existing keys.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q: What is the purpose of <code>--from-beginning</code> in the CLI consumer command?</p>
+  <p class="a">A: It tells the Kafka consumer to start reading from offset 0 of each partition — replaying the full history — rather than from the newest offset. Useful for testing and debugging. In production, you typically do not use from-beginning after initial setup because you do not want to reprocess all historic events on every restart.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ COMMANDS -->
+<section id="commands-tools">
+<h2>Commands &amp; Tools</h2>
+
+<h3>Docker</h3>
+<table>
+  <thead><tr><th>Name</th><th>Purpose</th><th>Syntax / Example</th><th>Common Errors</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>docker run</code></td>
+      <td>Start a Kafka broker container</td>
+      <td><code>docker run --name kafka -p 9092:9092 apache/kafka:3.7.1</code></td>
+      <td>Port 9092 already in use: kill the process using that port or change the host-side port (<code>-p 9093:9092</code>)</td>
+    </tr>
+    <tr>
+      <td><code>docker ps</code></td>
+      <td>List running containers and get the container ID</td>
+      <td><code>docker ps</code></td>
+      <td>Empty output: container exited (run <code>docker ps -a</code> to see stopped containers)</td>
+    </tr>
+    <tr>
+      <td><code>docker exec -it</code></td>
+      <td>Open an interactive bash shell inside the container</td>
+      <td><code>docker exec -it kafka /bin/bash</code></td>
+      <td><code>No such container</code>: container name does not match; use the ID from <code>docker ps</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>kafka-topics.sh (inside /opt/kafka/bin/)</h3>
+<table>
+  <thead><tr><th>Name</th><th>Purpose</th><th>Syntax</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>--create</code></td>
+      <td>Create a new topic</td>
+      <td><code>./kafka-topics.sh --create --topic &lt;name&gt; [--partitions N] --bootstrap-server localhost:9092</code></td>
+      <td><code>./kafka-topics.sh --create --topic payments-done --partitions 3 --bootstrap-server localhost:9092</code></td>
+    </tr>
+    <tr>
+      <td><code>--describe</code></td>
+      <td>Show topic details (partitions, leader, replicas)</td>
+      <td><code>./kafka-topics.sh --describe --topic &lt;name&gt; --bootstrap-server localhost:9092</code></td>
+      <td>Output includes partition count, leader broker, in-sync replicas for each partition</td>
+    </tr>
+    <tr>
+      <td><code>--list</code></td>
+      <td>List all topics on the broker</td>
+      <td><code>./kafka-topics.sh --list --bootstrap-server localhost:9092</code></td>
+      <td>Shows both user-created topics and internal <code>__consumer_offsets</code></td>
+    </tr>
+    <tr>
+      <td><code>--delete</code></td>
+      <td>Delete a topic</td>
+      <td><code>./kafka-topics.sh --delete --topic &lt;name&gt; --bootstrap-server localhost:9092</code></td>
+      <td>May require <code>delete.topic.enable=true</code> on older brokers</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>kafka-console-producer.sh and kafka-console-consumer.sh</h3>
+<table>
+  <thead><tr><th>Script</th><th>Purpose</th><th>Example</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>kafka-console-producer.sh</code></td>
+      <td>Interactively type and publish messages to a topic</td>
+      <td><code>./kafka-console-producer.sh --topic quick-start-events --bootstrap-server localhost:9092</code></td>
+      <td>Type a line and press Enter. Each line is one message. Ctrl+C to exit.</td>
+    </tr>
+    <tr>
+      <td><code>kafka-console-consumer.sh</code></td>
+      <td>Print messages from a topic to stdout</td>
+      <td><code>./kafka-console-consumer.sh --topic quick-start-events --from-beginning --bootstrap-server localhost:9092</code></td>
+      <td>Add <code>--group my-group</code> to assign a consumer group; omitting it creates a temporary anonymous group.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>kafka-consumer-groups.sh</h3>
+<pre><code><span class="muted"># Describe all consumer group assignments, offsets, and lag</span>
+./kafka-consumer-groups.sh \
+  --describe \
+  --group my-app3 \
+  --bootstrap-server localhost:9092
+
+<span class="muted"># List all consumer groups</span>
+./kafka-consumer-groups.sh \
+  --list \
+  --bootstrap-server localhost:9092
+
+<span class="muted"># Reset offsets to beginning for a group/topic (for replaying events)</span>
+./kafka-consumer-groups.sh \
+  --reset-offsets \
+  --to-earliest \
+  --group my-app3 \
+  --topic payments-done \
+  --execute \
+  --bootstrap-server localhost:9092</code></pre>
+
+<h3>kafkajs (Node.js Library)</h3>
+<table>
+  <thead><tr><th>API</th><th>Purpose</th><th>Key Options</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>new Kafka({clientId, brokers})</code></td>
+      <td>Create a Kafka client</td>
+      <td><code>brokers</code>: array of <code>host:port</code> strings</td>
+    </tr>
+    <tr>
+      <td><code>kafka.producer()</code></td>
+      <td>Create a producer instance</td>
+      <td><code>acks</code>: 0 (fire-and-forget), 1 (leader only), -1/all (all ISRs)</td>
+    </tr>
+    <tr>
+      <td><code>kafka.consumer({groupId})</code></td>
+      <td>Create a consumer instance</td>
+      <td><code>groupId</code>: string name of the consumer group</td>
+    </tr>
+    <tr>
+      <td><code>producer.send({topic, messages})</code></td>
+      <td>Publish messages to a topic</td>
+      <td>Each message: <code>{key?, value, headers?}</code></td>
+    </tr>
+    <tr>
+      <td><code>consumer.subscribe({topic, fromBeginning})</code></td>
+      <td>Subscribe to a topic</td>
+      <td><code>fromBeginning: true</code> to replay history</td>
+    </tr>
+    <tr>
+      <td><code>consumer.run({eachMessage})</code></td>
+      <td>Start polling loop</td>
+      <td><code>eachMessage</code>: async callback receiving <code>{topic, partition, message}</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h4>Common kafkajs Errors</h4>
+<ul>
+  <li><code>Connection timeout</code> — broker not running or wrong port. Verify <code>docker ps</code> and port mapping.</li>
+  <li><code>message.value is possibly null</code> (TypeScript) — guard with <code>if (!message.value) return</code>.</li>
+  <li><code>KafkaJSProtocolError: UNKNOWN_TOPIC_OR_PARTITION</code> — topic does not exist. Run the <code>kafka-topics.sh --create</code> command first.</li>
+  <li><code>Group is rebalancing</code> in logs — normal; a consumer joined or left. Brief pause in delivery expected.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ ACTION ITEMS -->
+<section id="action-items">
+<h2>Action Items</h2>
+<p>These are the concrete hands-on steps to go from zero to a working Kafka system. Complete them in order.</p>
+<ol class="flow">
+  <li>
+    <strong>Start Kafka with Docker.</strong>
+    Run <code>docker run --name kafka -p 9092:9092 apache/kafka:3.7.1</code>. Confirm it is running with <code>docker ps</code>. Shell into it: <code>docker exec -it kafka /bin/bash</code>. Navigate to <code>/opt/kafka/bin</code>.
+  </li>
+  <li>
+    <strong>Create a single-partition topic and test the CLI.</strong>
+    Run <code>./kafka-topics.sh --create --topic quick-start-events --bootstrap-server localhost:9092</code>. Open a consumer in one terminal with <code>--from-beginning</code>. Open a producer in another. Type messages; confirm they appear in the consumer. Open a second consumer terminal; confirm it also receives all messages (separate anonymous groups = Pub/Sub behaviour).
+  </li>
+  <li>
+    <strong>Create a 3-partition topic.</strong>
+    Run the same command with <code>--topic payments-done --partitions 3</code>. Describe it to confirm 3 partitions.
+  </li>
+  <li>
+    <strong>Build the Node.js kafkajs project.</strong>
+    Create a new project directory. <code>npm init -y &amp;&amp; npx tsc --init &amp;&amp; npm install kafkajs</code>. Write <code>src/producer.ts</code> and <code>src/consumer.ts</code> as shown in this KB. Add npm scripts for <code>produce</code> and <code>consume</code>.
+  </li>
+  <li>
+    <strong>Observe the single-partition consumer starvation.</strong>
+    Run two consumers with the same <code>groupId</code> pointing at <code>quick-start-events</code> (1 partition). Produce events. Confirm one consumer gets everything and the other is idle.
+  </li>
+  <li>
+    <strong>Observe load balancing with 3 partitions.</strong>
+    Switch both consumers to <code>payments-done</code> (3 partitions). Start 2 consumers; produce many events. Observe partition assignment. Start a 3rd consumer; wait for rebalance; confirm 1-to-1 assignment. Start a 4th; confirm it is idle.
+  </li>
+  <li>
+    <strong>Implement a keyed producer.</strong>
+    Create <code>src/producer-user.ts</code> that sends with <code>key: 'user1'</code>. Run it 5 times; confirm all events land on the same partition number. Change the key to <code>'user2'</code>; confirm it consistently routes to a different partition.
+  </li>
+  <li>
+    <strong>Simulate a consumer crash and recovery.</strong>
+    Run 2 consumers and 1 producer on <code>payments-done</code>. Kill one consumer. Wait ~30 seconds. Produce events. Confirm the surviving consumer now handles events from all 3 partitions.
+  </li>
+  <li>
+    <strong>Inspect consumer group state.</strong>
+    Inside the container, run <code>./kafka-consumer-groups.sh --describe --group my-app3 --bootstrap-server localhost:9092</code>. Read the output: identify which consumer owns which partition, the current offset, the log-end offset, and the lag.
+  </li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════ REVISION -->
+<section id="revision">
+<h2>Revision Checklist</h2>
+<p>Use this checklist before an interview or system-design session:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Concepts</h4>
+    <ul>
+      <li>Can you define broker, cluster, topic, partition, offset, producer, consumer, consumer group without notes?</li>
+      <li>Can you explain what a partition key does and give two use-cases?</li>
+      <li>Can you explain what happens during a consumer group rebalance?</li>
+      <li>Can you articulate the three partition-to-consumer count scenarios?</li>
+      <li>Can you compare Kafka vs Redis queue vs Redis Pub/Sub on 4 dimensions?</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Code &amp; CLI</h4>
+    <ul>
+      <li>Can you write a complete kafkajs producer from memory?</li>
+      <li>Can you write a complete kafkajs consumer with a null-guard?</li>
+      <li>Can you give the Docker run command for Kafka?</li>
+      <li>Can you create a topic with N partitions from the CLI?</li>
+      <li>Can you describe a consumer group and interpret the lag output?</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Key Numbers to Know</h3>
+<table>
+  <thead><tr><th>Parameter</th><th>Default / Typical Value</th><th>Significance</th></tr></thead>
+  <tbody>
+    <tr><td>Default Kafka port</td><td>9092</td><td>Used in all <code>--bootstrap-server</code> flags</td></tr>
+    <tr><td>Default partition count</td><td>1</td><td>Single partition = no parallelism in consumer groups</td></tr>
+    <tr><td>Session timeout</td><td>30 seconds</td><td>How long before Kafka considers a consumer dead</td></tr>
+    <tr><td>Default retention</td><td>7 days</td><td>How long events are stored before deletion</td></tr>
+    <tr><td>Max consumers per partition</td><td>1 per group</td><td>The fundamental parallelism constraint</td></tr>
+    <tr><td>Typical replication factor</td><td>3</td><td>Survives loss of 2 out of 3 brokers</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ═══════════════════════════════════════════ CHEATSHEET -->
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<h3>Part 1 — Key Concepts</h3>
+<table>
+  <thead><tr><th>Concept</th><th>One-liner</th></tr></thead>
+  <tbody>
+    <tr><td>Broker</td><td>A single Kafka server process that stores partitions</td></tr>
+    <tr><td>Cluster</td><td>Multiple brokers working together for scale + fault tolerance</td></tr>
+    <tr><td>Topic</td><td>Named category for events (like a DB table, but an append-only log)</td></tr>
+    <tr><td>Partition</td><td>Ordered sub-log of a topic; unit of parallelism</td></tr>
+    <tr><td>Offset</td><td>Position (index) of a message within a partition; per-partition, per-group</td></tr>
+    <tr><td>Producer</td><td>Writes events to a topic/partition</td></tr>
+    <tr><td>Consumer</td><td>Reads events from assigned partitions</td></tr>
+    <tr><td>Consumer Group</td><td>Named set of consumers that split partitions (load balance); different groups get all events independently</td></tr>
+    <tr><td>Partition Key</td><td>Hash-routes a message to a consistent partition; enables per-entity ordering</td></tr>
+    <tr><td>Rebalance</td><td>Partition reassignment when consumer group membership changes</td></tr>
+    <tr><td>Retention</td><td>How long events are stored before deletion; default 7 days</td></tr>
+    <tr><td>Consumer Lag</td><td>Latest offset - committed offset; the backlog of unprocessed events</td></tr>
+  </tbody>
+</table>
+
+<h3>Part 2 — Key CLI Commands</h3>
+<pre><code><span class="muted"># Start Kafka</span>
+docker run --name kafka -p 9092:9092 apache/kafka:3.7.1
+
+<span class="muted"># Shell into container</span>
+docker exec -it kafka /bin/bash &amp;&amp; cd /opt/kafka/bin
+
+<span class="muted"># Create topic with 3 partitions</span>
+./kafka-topics.sh --create --topic payments-done --partitions 3 --bootstrap-server localhost:9092
+
+<span class="muted"># Describe topic</span>
+./kafka-topics.sh --describe --topic payments-done --bootstrap-server localhost:9092
+
+<span class="muted"># Produce interactively</span>
+./kafka-console-producer.sh --topic payments-done --bootstrap-server localhost:9092
+
+<span class="muted"># Consume from beginning</span>
+./kafka-console-consumer.sh --topic payments-done --from-beginning --bootstrap-server localhost:9092
+
+<span class="muted"># Describe consumer group (check lag)</span>
+./kafka-consumer-groups.sh --describe --group my-app3 --bootstrap-server localhost:9092</code></pre>
+
+<h3>Part 3 — Key Diagrams (Mental Snapshots)</h3>
+<pre class="art">
+Topic (3 partitions) with 3 consumers in 1 group:
+
+  Producer → Topic: payments-done
+              ┌──────────────┬──────────────┬──────────────┐
+              │  Partition 0 │  Partition 1 │  Partition 2 │
+              │ [0][1][2][3] │ [0][1][2]    │ [0][1]       │
+              └──────────────┴──────────────┴──────────────┘
+                     ↓              ↓              ↓
+              Consumer 1     Consumer 2     Consumer 3
+              (Group: my-app3)
+
+Offset = bookmark per consumer per partition.
+Add Consumer 4 → stays idle (3 partitions max active).
+Kill Consumer 2 → Kafka rebalances: Consumer 1 now owns P0+P1.
+
+Partition key routing:
+  key="user1" → hash → partition 0 (always)
+  key="user2" → hash → partition 2 (always)
+  no key      → round-robin across P0, P1, P2
+</pre>
+
+<h3>Part 4 — Key Definitions (One-Liners)</h3>
+<ul>
+  <li><strong>Durable</strong> — events survive consumer downtime; stored on disk with configurable retention.</li>
+  <li><strong>Distributed</strong> — multiple broker nodes; scales horizontally; fault tolerant via replication.</li>
+  <li><strong>Event streaming</strong> — producers publish; consumers react; the log is replayable.</li>
+  <li><strong>At-least-once</strong> — default Kafka delivery guarantee; a message may be redelivered if offset is not committed before crash. Design handlers to be idempotent.</li>
+  <li><strong>KRaft</strong> — Kafka's built-in consensus protocol that replaced the need for ZooKeeper (available since Kafka 2.8, default in 3.x).</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ 80/20 -->
+<section id="8020">
+<h2>80/20 Ranked</h2>
+<p>These are the ideas that unlock 80% of Kafka understanding. Master them first.</p>
+<ol class="flow">
+  <li><span class="rank">#1</span> <strong>Partition = unit of parallelism.</strong> The number of partitions in a topic is the maximum number of consumers that can work in parallel within a single consumer group. This one insight explains why consumer starvation happens and how to fix it.</li>
+  <li><span class="rank">#2</span> <strong>Consumer group = your load-balancing boundary.</strong> Within a group: partitions are divided (load balance). Across groups: all events are duplicated (fan-out). Setting <code>groupId</code> correctly is the most common configuration decision in Kafka.</li>
+  <li><span class="rank">#3</span> <strong>Offset = durable bookmark.</strong> Kafka persists every consumer group's position. This is why Kafka supports replay and why crashed consumers resume correctly. Understanding offset commit timing prevents duplicate-processing bugs.</li>
+  <li><span class="rank">#4</span> <strong>Partition key = consistent routing for ordering and isolation.</strong> Same key → same partition → same consumer. Essential for per-entity sequential processing and for limiting blast radius of noisy neighbours.</li>
+  <li><span class="rank">#5</span> <strong>Create the topic with enough partitions upfront.</strong> You cannot easily reduce partitions. Estimate your peak consumer count and set partitions &gt;= that number at topic creation time.</li>
+  <li><span class="rank">#6</span> <strong>Docker one-liner to start Kafka locally.</strong> <code>docker run --name kafka -p 9092:9092 apache/kafka:3.7.1</code> — know this by heart for demos and interviews.</li>
+  <li><span class="rank">#7</span> <strong>kafkajs producer/consumer pattern.</strong> new Kafka → .producer() / .consumer({groupId}) → connect → send/subscribe → run/disconnect. Writing a complete producer+consumer from memory is a common interview expectation.</li>
+  <li><span class="rank">#8</span> <strong>Rebalancing pauses consumption.</strong> Any membership change triggers a group rebalance. In production, monitor for rebalance events; excessive rebalancing is a latency problem. Mitigate with static membership and cooperative rebalance protocol.</li>
+  <li><span class="rank">#9</span> <strong>Retention is configurable — events do not disappear immediately.</strong> Default 7 days. This enables replay of past events, which is Kafka's key advantage over Redis Pub/Sub.</li>
+  <li><span class="rank">#10</span> <strong>Consumer lag is the primary health metric.</strong> <code>latest - committed</code> per partition per group. Lag growing → consumer is too slow. Alert on lag &gt; threshold and scale consumers (up to partition count).</li>
+</ol>
+
+<h3>Engineering Insights</h3>
+<h4>Throughput Architecture</h4>
+<p>Kafka achieves high throughput through three mechanisms: <strong>sequential disk writes</strong> (append-only logs are far faster than random-access writes), <strong>zero-copy file transfer</strong> (the OS transfers data from disk to network without copying through user space), and <strong>batching</strong> (producers and brokers aggregate many small messages into large batches before writing and transmitting). This is why Kafka can sustain millions of events/second on commodity hardware.</p>
+
+<h4>Kafka vs RabbitMQ vs Redis Comparison</h4>
+<table>
+  <thead><tr><th>Dimension</th><th>Kafka</th><th>RabbitMQ</th><th>Redis (Queue)</th></tr></thead>
+  <tbody>
+    <tr><td>Message model</td><td>Append-only log, pull-based</td><td>Work queues, push-based</td><td>FIFO list, pull-based</td></tr>
+    <tr><td>Retention</td><td>Configurable (days/weeks)</td><td>Until consumed (or TTL)</td><td>Until consumed</td></tr>
+    <tr><td>Replay</td><td>Yes — seek to any offset</td><td>No</td><td>No</td></tr>
+    <tr><td>Consumer groups</td><td>Native, Kafka-managed</td><td>Via competing consumers</td><td>Manual</td></tr>
+    <tr><td>Throughput</td><td>Millions/sec</td><td>Tens of thousands/sec</td><td>Hundreds of thousands/sec</td></tr>
+    <tr><td>Best for</td><td>Event pipelines, audit logs, stream processing</td><td>Task queues, complex routing, priority queues</td><td>Simple job queues, low latency</td></tr>
+  </tbody>
+</table>
+</section>
+
+</main>
+</div><!-- /.layout -->
+
+<footer>
+  <p>Apache Kafka Knowledge Base &mdash; Week 32 &middot; Dev Infrastructure Series &middot; Built 2026-06-24</p>
+  <p class="muted">Concept-centric KB: code blocks are illustrative and NOT runtime-verified. Diagrams rendered by Mermaid v11.</p>
+</footer>
+</body>
+</html>

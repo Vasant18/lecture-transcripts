@@ -1,0 +1,9072 @@
+1
+00:00:00,000 --> 00:00:03,760
+ one's concept called histograms and then we will move on to just creating a bunch of dashboards
+
+2
+00:00:03,760 --> 00:00:08,400
+ in the Prometheus UI and Grafana. Before we get there, let's understand histograms. Histograms
+
+3
+00:00:08,400 --> 00:00:12,680
+ let you store data in various buckets in a cumulative fashion. Very jargony statement here.
+
+4
+00:00:13,100 --> 00:00:17,960
+ What have we learned until now? We have learned about counters. We have heard about gauges. What
+
+5
+00:00:17,960 --> 00:00:21,520
+ is a counter? It's a value that keeps on going up as time goes by. As time goes by, there'll be a
+
+6
+00:00:21,520 --> 00:00:25,080
+ value that will never go down, but only go up. For example, number of requests that have been
+
+7
+00:00:25,080 --> 00:00:29,420
+ sent to your backend server. And what is a gauge? A gauge is something that can go up as well as
+
+8
+00:00:29,420 --> 00:00:32,960
+ it down as time goes by. It doesn't necessarily need to keep going up. What is a good example of
+
+9
+00:00:32,960 --> 00:00:37,580
+ this? The number of active users that you have. The key property of both of these is that they're
+
+10
+00:00:37,580 --> 00:00:42,600
+ both integral. The counter will only go up by one. The gauge will go up by one and then down by one.
+
+11
+00:00:42,820 --> 00:00:46,260
+ The number of active users will always be integral. You will have 5,000 users. You will have 3,000 users.
+
+12
+00:00:46,320 --> 00:00:50,780
+ You will never have 3,000.1 users. And similarly, you will always have 50 requests or 80 requests.
+
+13
+00:00:50,900 --> 00:00:56,040
+ You will never have 50.1 total number of requests. But what if you are tracking something like the
+
+14
+00:00:56,040 --> 00:00:59,580
+ average time it took for a request to be handled? If this is your backend server
+
+15
+00:00:59,580 --> 00:01:03,420
+ and there is a HTTP request that comes here, what have we tracked until now? We have tracked the
+
+16
+00:01:03,420 --> 00:01:06,660
+ number of requests that came. We have tracked how many people are currently in the pending state,
+
+17
+00:01:06,760 --> 00:01:11,300
+ the number of active users. We haven't tracked how much time it took for this request to get
+
+18
+00:01:11,300 --> 00:01:15,740
+ resolved. What if you want to store this? If what if amongst all these metrics that exist,
+
+19
+00:01:15,800 --> 00:01:20,060
+ so many of them that you see here, I also want to store the total time it took for a request to be
+
+20
+00:01:20,060 --> 00:01:22,340
+ handled. Can you see a problem here? Can this be a counter?
+
+21
+00:01:23,600 --> 00:01:27,100
+ It can be a counter. It can be a counter that looks like this. Okay, the number of requests
+
+22
+00:01:27,100 --> 00:01:31,760
+ that took 0.1 second is, let's say, you know, 20. The number of requests that took 0.2 milliseconds
+
+23
+00:01:31,760 --> 00:01:35,080
+ is 100. The number of requests that took 0.3 milliseconds is 200, so on and so forth.
+
+24
+00:01:35,500 --> 00:01:39,380
+ You can use a counter here, but the problem with the counter is you will have too many rows.
+
+25
+00:01:39,700 --> 00:01:44,240
+ The number of requests that took 0.11 milliseconds is 10. The number of requests that took 0.1132 milliseconds
+
+26
+00:01:44,240 --> 00:01:47,540
+ is 100, so on and so forth. You will have almost infinite number of rows
+
+27
+00:01:47,540 --> 00:01:52,060
+ because the thing on the left can be infinite. You can have a request that took 0.1 second,
+
+28
+00:01:52,320 --> 00:01:55,780
+ you can have a request that took 0.11 second, and this will keep on going. So you can't really
+
+29
+00:01:55,780 --> 00:02:00,160
+ create infinite number of counters. That is one approach to take, but unfortunately, you know,
+
+30
+00:02:00,320 --> 00:02:02,920
+ you will have too many rows, this will become very big, and you don't want this file to be
+
+31
+00:02:02,920 --> 00:02:06,460
+ infinitely long because a bunch of people will send requests. Each user will probably have some sort
+
+32
+00:02:06,460 --> 00:02:09,620
+ of a unique time it took because, you know, time can go really long, 0.1131 milliseconds.
+
+33
+00:02:10,080 --> 00:02:14,240
+ So you can't really store all of them as separate counters. Counter 1 is going to be the number of
+
+34
+00:02:14,240 --> 00:02:17,540
+ requests that took exactly 0.1 milliseconds. Counter 2 is going to be the number of
+
+35
+00:02:17,540 --> 00:02:21,640
+ requests that took exactly 0.11 seconds, so on and so forth. So what can you do? How can you
+
+36
+00:02:21,640 --> 00:02:25,800
+ limit the number of rows and have the thing on the right be really large? What will happen right
+
+37
+00:02:25,800 --> 00:02:29,560
+ now is you will have infinite rows, but usually there will be one request that took 0.1 second,
+
+38
+00:02:29,920 --> 00:02:33,820
+ one request that took 0.11 seconds, one request that took 0.11 seconds. There will be a very low
+
+39
+00:02:33,820 --> 00:02:37,920
+ probability of two requests taking the exact same time. So you will have a lot of rows with one
+
+40
+00:02:37,920 --> 00:02:44,300
+ on the right side. Can you somehow convert this so that you have less number of rows, but more value
+
+41
+00:02:44,300 --> 00:02:47,840
+ on the right? What can you convert this into so that you only are restricted to let's say five
+
+42
+00:02:47,840 --> 00:02:52,540
+ counters. You don't have infinite number of counters. Can you do something like this? Here the number of
+
+43
+00:02:52,540 --> 00:02:57,920
+ requests that took between 0 and 0.1 seconds is 100. The number of requests that took between 0.1
+
+44
+00:02:57,920 --> 00:03:04,860
+ to 0.5 seconds is 200. And then the number of requests that took between 0.5 to two seconds is 400. Two
+
+45
+00:03:04,860 --> 00:03:10,820
+ seconds to let's say infinity, or you know, maybe 100 seconds is 500. And then lastly, 100 seconds to
+
+46
+00:03:10,820 --> 00:03:16,580
+ infinity is let's say 300. You will know every request that came to your server will lie in one
+
+47
+00:03:16,580 --> 00:03:21,680
+ of these five buckets. It will either take 0 to 0.1 milliseconds or it will take 0.1 to 0.5 milliseconds or 0.5
+
+48
+00:03:21,680 --> 00:03:25,800
+ to 2 milliseconds, so on and so forth. That way you have restricted the number of metrics that you are
+
+49
+00:03:25,800 --> 00:03:30,460
+ tracking. You are not tracking every time 0.11 how many times came? 0.1132 how many times came?
+
+50
+00:03:30,780 --> 00:03:33,600
+ You say, yeah, I'm going to worry about only five things. There are only five metrics that I worry
+
+51
+00:03:33,600 --> 00:03:37,100
+ about. Okay, how many of my users had really good response time? How many of my users had
+
+52
+00:03:37,100 --> 00:03:40,960
+ decent-ish response time? How many of my users had very bad response time, extremely bad response
+
+53
+00:03:40,960 --> 00:03:45,140
+ time, and you know, unbearable response time? That is why this is how you can convert an
+
+54
+00:03:45,140 --> 00:03:48,820
+ infinitely wrong row into something manageable. You in the real world don't need to worry about
+
+55
+00:03:48,820 --> 00:03:53,220
+ how many users got 0.1132? How many users got 0.2222? You need to worry about how many users got
+
+56
+00:03:53,220 --> 00:03:56,200
+ between, you know, this range, this range, this range, so on and so forth. You can decide
+
+57
+00:03:56,200 --> 00:04:00,720
+ what that range is for you, but you want to break down your infinite problem into some
+
+58
+00:04:00,720 --> 00:04:05,200
+ smaller buckets. You want, KR, my final metrics shouldn't be storing infinite number of rows.
+
+59
+00:04:05,280 --> 00:04:10,060
+ K0.128, one person took this much, then another person took 0.11, then a third person took 0.1132,
+
+60
+00:04:10,160 --> 00:04:14,300
+ so on and so forth. You don't want infinite rows. You respect KR for every request. I'm only
+
+61
+00:04:14,300 --> 00:04:20,880
+ worried about 5 rows, and these are the 5 counters that I will create. I will not worry about the exact
+
+62
+00:04:20,880 --> 00:04:28,560
+ time for the request to happen. I will only worry about these 5 counters for my, what is the metric
+
+63
+00:04:28,560 --> 00:04:34,320
+ that we're tracking? STTP response time. I only worry about here how much time did it take for the
+
+64
+00:04:34,320 --> 00:04:39,260
+ request to be handled in less than 0.1 second? How many requests got handled between 0.1 millisecond to 0.5
+
+65
+00:04:39,260 --> 00:04:44,280
+ milliseconds? How many requests got handled between 0.5 milliseconds to 2 milliseconds? So on and so forth. Why do I do this?
+
+66
+00:04:44,300 --> 00:04:49,020
+ Because HTTP response time can be anything. It isn't necessarily an integer that goes up.
+
+67
+00:04:49,460 --> 00:04:55,880
+ Every user might have a different response time. Could be 0.1, could be 0.0111, could be 0.2133,
+
+68
+00:04:56,000 --> 00:04:59,260
+ so on and so forth. Every user can have a different response time. You don't want to store an infinite
+
+69
+00:04:59,260 --> 00:05:04,120
+ O in your final metrics. You want to restrict. You have whatever much time, it doesn't matter.
+
+70
+00:05:04,380 --> 00:05:08,040
+ Which bucket did you line? Were you less than 0.1 milliseconds? Great. If you were, that means you have
+
+71
+00:05:08,040 --> 00:05:11,900
+ good response time. Were you between 0.1 and 0.5 milliseconds? Great. If you were, then you know you still have
+
+72
+00:05:11,900 --> 00:05:14,900
+ decent response time. If you were between 0.5 milliseconds to 2 milliseconds, let's say that's,
+
+73
+00:05:14,900 --> 00:05:18,920
+ you know, not great. That way, you can break down your users into various buckets and you worry about
+
+74
+00:05:18,920 --> 00:05:22,980
+ the number of people in those buckets rather than worrying about their exact time. There will be
+
+75
+00:05:22,980 --> 00:05:27,720
+ information loss here. What does information loss mean? Here, unfortunately, I'm not storing,
+
+76
+00:05:27,840 --> 00:05:31,180
+ if there are 100 requests that came, I'm not storing the 100 rows over here. I don't know
+
+77
+00:05:31,180 --> 00:05:36,180
+ the exact time every of these 100 requests took, but I do know, okay, here, 20 of those 100 requests
+
+78
+00:05:36,180 --> 00:05:39,540
+ lied in the first bucket, 30 lied in the second bucket, so on and so forth. There is information loss,
+
+79
+00:05:39,540 --> 00:05:42,540
+ but we don't care about the information loss. We don't care about the exact times.
+
+80
+00:05:42,540 --> 00:05:48,160
+ We only care about which bucket is the specific HTTP response time lied in. So if you go back to the
+
+81
+00:05:48,160 --> 00:05:52,340
+ slides, you will see if you have to track something like this, something like total response time it
+
+82
+00:05:52,340 --> 00:05:57,320
+ took for a request to get handled, you store it in buckets like these. Care how many of these took
+
+83
+00:05:57,320 --> 00:06:00,840
+ less than 0.1 milliseconds? How many of took less than 5 milliseconds? How many of those requests
+
+84
+00:06:00,840 --> 00:06:03,800
+ took less than 1 second? And how many of them, you know, took less than infinite time,
+
+85
+00:06:03,840 --> 00:06:09,780
+ which means every request that came. One important thing here is, in Prometheus, histograms are
+
+86
+00:06:09,780 --> 00:06:13,360
+ cumulative. I repeat, when you create histograms, when you create something like this that we're
+
+87
+00:06:13,360 --> 00:06:17,420
+ creating, when you create these buckets, they are cumulative. What does cumulative means? It
+
+88
+00:06:17,420 --> 00:06:22,460
+ means if you received total of 120 requests, then less than infinity, all requests took less
+
+89
+00:06:22,460 --> 00:06:27,800
+ than infinite time, but 100 requests took less than one second time, which means the number
+
+90
+00:06:27,800 --> 00:06:33,340
+ of requests between one second and infinite time is 120 minus 100 equal to 20. I repeat,
+
+91
+00:06:33,340 --> 00:06:37,640
+ when you use Prometheus histograms, they are cumulative in nature. You are not storing how
+
+92
+00:06:37,640 --> 00:06:41,420
+ many requests went from 0 to 0.1. You are storing, how many went from 0 to 0.1? How many
+
+93
+00:06:41,420 --> 00:06:44,740
+ went from 0 to 0.5? How many went from 0 to 2? How many went from 0 to 100? How many went
+
+94
+00:06:44,740 --> 00:06:49,220
+ from 0 to infinite? That is the buckets that you create. You don't create range buckets. You
+
+95
+00:06:49,220 --> 00:06:52,380
+ don't say, here, Kithi requests went from, how many requests went from 0 to 0.1? And how
+
+96
+00:06:52,380 --> 00:06:57,020
+ many went from 0.1 to 0.5? You don't do that. You say, how many went from 0 to 0.1? How many
+
+97
+00:06:57,020 --> 00:07:01,460
+ went from 0 to 0.5? How many went from 0 to 2? So on and so forth, which basically means
+
+98
+00:07:01,460 --> 00:07:06,400
+ this number will always go up. Can you understand this math? This number will always go up. If
+
+99
+00:07:06,400 --> 00:07:10,900
+ there are a total of 600 requests that your backend server received, then all of those 600
+
+100
+00:07:10,900 --> 00:07:15,440
+ will lie between 0 to infinity. All of those 600 took some time between 0 and infinity, but
+
+101
+00:07:15,440 --> 00:07:21,460
+ some of them took time between 0 to 100. Which means if 500 took between 0 to 100 milliseconds,
+
+102
+00:07:21,460 --> 00:07:26,180
+ then how many took between 100 to infinite milliseconds? 600 minus 500. You need to understand this cumulative
+
+103
+00:07:26,180 --> 00:07:30,600
+ nature of histograms. Let me show a better example here. If you go to v25.100xf.com/metrics,
+
+104
+00:07:30,600 --> 00:07:35,780
+ you already have some histograms here. For example, if you look at this specific nine
+
+105
+00:07:35,780 --> 00:07:40,620
+ rows that we have here, they say HTTP request duration for less than 0.1 milliseconds on the
+
+106
+00:07:40,620 --> 00:07:44,920
+ get endpoint on this specific route slash dot AWS slash credentials that returned a status
+
+107
+00:07:44,920 --> 00:07:49,620
+ code of 400 happened once. There is one request that took less than 0.1 milliseconds. And there
+
+108
+00:07:49,620 --> 00:07:55,640
+ are, let me zoom this in a bit, and there are four requests that took less than 5 milliseconds. Can you,
+
+109
+00:07:55,640 --> 00:08:03,720
+ let me copy this and bring this over to Excel later. What does it say? It says the number of HTTP
+
+110
+00:08:03,720 --> 00:08:08,900
+ requests that took less than 0.1 seconds is 1. Let me get rid of all the rest of the labels here.
+
+111
+00:08:10,640 --> 00:08:21,660
+ It says the number of HTTP requests that took less than 0.1 seconds is 1. The number of HTTP requests
+
+112
+00:08:21,660 --> 00:08:25,940
+ that took less than, LE stands for less than, less than 5 milliseconds is 4. So can you tell me how many
+
+113
+00:08:25,940 --> 00:08:31,460
+ requests took between 0 to 1 milliseconds? How many requests took between 1 to 5 milliseconds? And then the
+
+114
+00:08:31,460 --> 00:08:35,980
+ third row is for less than 15 milliseconds. How many requests took between 5 to 15 milliseconds? The
+
+115
+00:08:35,980 --> 00:08:40,160
+ number of requests that took between 0 to 1 milliseconds, sorry 0.1. The number of requests that took between,
+
+116
+00:08:40,160 --> 00:08:45,800
+ that were less than 0.1 milliseconds is 1. But how many requests were less than 5 milliseconds?
+
+117
+00:08:46,700 --> 00:08:51,640
+ Is the answer 4? Or is the answer 4 minus 1? It is 4 minus 1 equal to 3. The number of requests that
+
+118
+00:08:51,640 --> 00:08:57,480
+ took between 0.1 milliseconds and 5 milliseconds is 3. The number of requests that took between 0 and 5
+
+119
+00:08:57,480 --> 00:09:03,360
+ is 4. But the number of requests that took between 0.1 milliseconds to 5 milliseconds is 4 minus 1.
+
+120
+00:09:03,980 --> 00:09:09,360
+ 4 requests took less than 5 milliseconds. One of those four took less than 0.1 milliseconds, which means the rest
+
+121
+00:09:09,680 --> 00:09:15,320
+ took between 0.1 and 5 milliseconds. By the same logic, can you tell me how many requests took 5 to
+
+122
+00:09:15,320 --> 00:09:26,800
+ 15 milliseconds? The answer is 0. That sounds right, right? Most requests will be, would get handled very quickly or there was something happening on the server. So they took more than 0.1 but less than 5 milliseconds.
+
+123
+00:09:26,800 --> 00:09:44,960
+ Almost 0 requests would take 15 milliseconds or 15 milliseconds if your server is doing something very simple, which in our case it is. When you try to hit this dummy endpoint, you get a 404 almost immediately, which is why 1 request took less than 0.1 milliseconds. 3 requests took between 0.1 to 5 milliseconds. How did I arrive at 3? 4 minus 1. How many requests took less than 15 milliseconds? 0 or between 5 to 15?
+
+124
+00:09:44,960 --> 00:10:14,600
+ 15. The number of requests, I repeat, there are two things here. Number of requests that took less than 15 milliseconds is 4. But the number of requests that took less than 15 milliseconds is 4. And all 15 or 4 of them were also less than 5 milliseconds, which means they were either, the 4 of them were something like this, 1, 2, 3, 3. So the number of requests that took between 5 to 15 is 0.
+
+125
+00:10:14,600 --> 00:10:32,000
+ Why? Because 1, 2, 3, 3, 3. None of these lie between 5 and 15. Let's go back to the histogram example. If this is what your buckets look like, finally, our buckets look fairly simple. First row has 1, then 4, 4, 4. But if it looked like this, if first row had 10, then 50, then 100, then 120, this means there are 10 requests that took less than 0.1 milliseconds.
+
+126
+00:10:32,000 --> 00:10:44,000
+ There are 10 seconds. There are 40 requests, 50 minus 10, 40 requests that took between 0.1 to 50, 5 milliseconds. There are 50 requests, 100 minus 50, that took 5 to 1 second. Then there are 20 requests that took more than 1 second, but less than infinity.
+
+127
+00:10:44,000 --> 00:10:53,000
+ Do we understand buckets? Do we understand? If we have a dynamic thing to crack, something that can be anything, it can be a floating point number that can look, you know, something like 0.1131.
+
+128
+00:10:53,000 --> 00:10:59,000
+ So you store these in buckets. You store these in buckets of how many of them took less than X, Y, Z, so on and so forth.
+
+129
+00:10:59,000 --> 00:11:06,000
+ Because your final question that you have to answer when we create dashboards out of this, the final question that we have to answer looking at the dashboard is how many of our users had a very good time?
+
+130
+00:11:06,000 --> 00:11:11,000
+ How many of our users had a decent time? How many of our users are having a bad time? How many of our users are having a really bad time?
+
+131
+00:11:11,000 --> 00:11:16,000
+ And you can create alerts on top of this. If there are a lot of people that begin to lie in this bucket, then you know there needs to be an alert.
+
+132
+00:11:16,000 --> 00:11:22,000
+ It's a very long time. Requests are taking a really long time. But if most requests lie in this bucket, most of the requests are less than 0.1 milliseconds, then you're good to go.
+
+133
+00:11:22,000 --> 00:11:27,000
+ You don't worry about the exact time. Is there a request that took 0.011 seconds? We don't care. We care about buckets.
+
+134
+00:11:27,000 --> 00:11:33,000
+ How many number of requests took this much time, between 0 to this much, how many took between 0.1 to this much, how many took between this much and this much, so on and so forth.
+
+135
+00:11:33,000 --> 00:11:38,000
+ Let's understand how can you create histograms next. We have understood them a little bit. We have seen them a little bit here.
+
+136
+00:11:38,000 --> 00:11:45,000
+ You have created a histogram with 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 buckets. But how can you create it programmatically?
+
+137
+00:11:45,000 --> 00:11:53,000
+ And the answer is, again, the prompt line library exposes something called as the histogram that you can use. Give it a name, give it a helper text.
+
+138
+00:11:53,000 --> 00:11:58,000
+ If you want to give it label names, if you want to, you know, create multiple dimensions from it. But the most important thing here is you give it buckets.
+
+139
+00:11:58,000 --> 00:12:05,000
+ Here, what buckets of time do you worry about? In our case, we worry about how many requests took less than 0.1 milliseconds, how many requests took between 0.1 and 5 milliseconds, so on and so forth.
+
+140
+00:12:05,000 --> 00:12:10,000
+ Let's try to write this code. Let me quickly write this very simple version of this, let's say without any labels.
+
+141
+00:12:10,000 --> 00:12:17,000
+ So I'm going to have a single endpoint here. Let me remove this dummy call that we had. A single endpoint / users and a metrics endpoint.
+
+142
+00:12:17,000 --> 00:12:28,000
+ Rather than creating a gauge, I'm going to create a histogram. I'm going to call it request_time. Time it took for a request to be handled.
+
+143
+00:12:28,000 --> 00:12:35,000
+ And buckets, which is going to be, let's say 0.1, 1, 5, 10, 100, 1000, 3000.
+
+144
+00:12:35,000 --> 00:12:42,000
+ In the middleware, I'm first going to create a variable called start_time. Here, this is when the request came in.
+
+145
+00:12:42,000 --> 00:12:49,000
+ This is when we started to handle the request. Then we call next. Whatever happens, happens. This returns back to the user some variable.
+
+146
+00:12:49,000 --> 00:12:56,000
+ And then inside here, we create a variable called end_time, which is the current time in milliseconds over here.
+
+147
+00:12:56,000 --> 00:13:08,000
+ And what do we store in histogram? What do we do? We say, yeah, the time that it took between the request coming and the request ending is, let's say, end_time minus start_time.
+
+148
+00:13:08,000 --> 00:13:14,000
+ That is how you fill a histogram. I have created various buckets of histograms, but this is how you put values in various buckets.
+
+149
+00:13:14,000 --> 00:13:26,000
+ If this value is 0.009, let's say, then this value will increase the final value of this bucket, as well as this bucket, as well as this bucket, because 0.009 is less than 0.1, is less than 1, is less than 5.
+
+150
+00:13:26,000 --> 00:13:32,000
+ But if this value over here is, let's say, you know, 1500 milliseconds, which is equal to 1.5 seconds, let's say, then it will only increase the value for the last bucket.
+
+151
+00:13:32,000 --> 00:13:44,000
+ Let's see this in action. I've created a histogram over here, I've created buckets over here, and I've written the code to tack end_time minus start_time, where the start_time is when the request came, and the end_time is defined after we define the start_time.
+
+152
+00:13:44,000 --> 00:13:51,000
+ You can also, if this feels confusing, you can call next_right_after. You shouldn't. You should call it here only, because this is the synchronous function.
+
+153
+00:13:51,000 --> 00:13:56,000
+ But just because we have this line of code written here, doesn't mean after this line, this line runs. No, no.
+
+154
+00:13:56,000 --> 00:14:05,000
+ This line runs, and when the handler registers, it will be called later on, whenever this next function, which means, you know, control reaches here, this succeeds, and then this will get called.
+
+155
+00:14:05,000 --> 00:14:10,000
+ Just because we have line number 1, and then line number 2, doesn't mean that this line of code runs, and then, you know, this line of code starts to run. No.
+
+156
+00:14:10,000 --> 00:14:17,000
+ This line of code runs, we register a handler. We say, res.on_finish, any time the response finishes, we are able to return the final response to the user.
+
+157
+00:14:17,000 --> 00:14:25,000
+ Then the controls should reach here, and we call next. The next function gets called, we return something to the user, and then control reaches here, and you observe this on the histogram.
+
+158
+00:14:25,000 --> 00:14:30,000
+ What does observing it means? Basically means filling here, which bucket got increased. Let's see this in action.
+
+159
+00:14:30,000 --> 00:14:36,000
+ Let's run this code, and try to go to localhost.com/user. Let's go here. Oh, excuse me. Crashed.
+
+160
+00:14:36,000 --> 00:14:40,000
+ Value is not included in the initial label set. Let's see what that error is.
+
+161
+00:14:44,000 --> 00:14:54,000
+ Observe. Ah, my bad. The first argument here is the dimensions, which we have none. The second argument here is,
+
+162
+00:14:54,000 --> 00:15:01,000
+ the actual value, but it looks something like this. When you call the histogram.observe function, the first argument is the dimensions. We will get to this when we get to it.
+
+163
+00:15:01,000 --> 00:15:05,000
+ Right now, we don't have any dimensions over here, so we're good to go. We don't have to give anything as the first argument.
+
+164
+00:15:05,000 --> 00:15:13,000
+ Second argument is the actual time. Now let's run it again. Let's go to the user endpoint a few times, and then let's try to go to the metrics endpoint, and you will see so many things have come.
+
+165
+00:15:13,000 --> 00:15:20,000
+ What has happened here? I did not write the code for a counter. I did not write the code for a gauge. I wrote the code for a histogram with various buckets.
+
+166
+00:15:20,000 --> 00:15:27,000
+ And what do the metrics say? Metrics say that the number of requests that took less than 0.1 milliseconds is 0, which means no request was extremely fast.
+
+167
+00:15:27,000 --> 00:15:35,000
+ But there was one request that took less than 1 milliseconds. So can you say that the number of requests between 0.1 millisecond and 1 millisecond is 1? That is correct.
+
+168
+00:15:35,000 --> 00:15:42,000
+ How many requests took between 1 to 5 milliseconds? 8 minus 1, which means 7 requests. How many requests took between 5 to 10 milliseconds?
+
+169
+00:15:42,000 --> 00:15:47,000
+ The answer is 9 minus 8. Let's confirm that. Let's log the thing that we are observing here.
+
+170
+00:15:47,000 --> 00:15:54,000
+ We are observing end time versus start time. So let's log that here. Let's try this one more time. Let's go to user a few times.
+
+171
+00:15:54,000 --> 00:15:59,000
+ And you will see that happened a little too many times. Let's try that one more time. 1, 2, 3, 4, 5. Okay.
+
+172
+00:15:59,000 --> 00:16:09,000
+ 5 requests went out. How many of these requests took less than 0.1 milliseconds? None of them. That is exactly what we would have seen.
+
+173
+00:16:09,000 --> 00:16:12,000
+ No, one of them. One of them took less than 0.1 milliseconds. That is exactly what we see.
+
+174
+00:16:12,000 --> 00:16:19,000
+ How many took between 0.1 to 1 milliseconds? That is one request. So 2 minus 1. How many requests took between 1 to 5 milliseconds?
+
+175
+00:16:20,000 --> 00:16:27,000
+ 3 lies between 1 and 5. 4 lies between 1 and 5. And 2 lies between 1 and 5. Hence, 5 minus 3 equal to 3 of these.
+
+176
+00:16:27,000 --> 00:16:33,000
+ 1, 2, and 3 lie between 1 and 5. How many of these requests took between 5 to 10 milliseconds? None of them. None of them.
+
+177
+00:16:33,000 --> 00:16:39,000
+ As you can see, is there any number between 5 and 10 over here? No. That is why 5 minus 5 is equal to 0. 5 minus 5 is equal to 0.
+
+178
+00:16:39,000 --> 00:16:45,000
+ The only thing to learn here is this is cumulative. This doesn't, first row stores the number of requests that took less than 0.1 milliseconds.
+
+179
+00:16:45,000 --> 00:16:50,000
+ Second row stores the number of requests that took less than, what does LE stand for? Less than 1 milliseconds.
+
+180
+00:16:50,000 --> 00:16:56,000
+ This does not store the number of requests between 0.1 and 1. This stores the total number of requests less than 1.
+
+181
+00:16:56,000 --> 00:17:02,000
+ If you go back to the histogram, what did it look like? It was cumulative. There are 10 requests that took less than 0.1.
+
+182
+00:17:02,000 --> 00:17:08,000
+ There are 50 requests that took less than 5. 10 of those 50 lied less than here. So how many of them lie between here and here?
+
+183
+00:17:08,000 --> 00:17:14,000
+ 50 minus 10 equal to 40. So 10 over here and 40 over here. The cumulative value stored here equal to 50.
+
+184
+00:17:14,000 --> 00:17:21,000
+ 50 is not between this and this. 50 is between 0 and this. 10 is between 0 and this. And hence, from here to here, we have 40 values.
+
+185
+00:17:21,000 --> 00:17:27,000
+ Hope that is clear and hope you understand how can you start to store request times in various buckets.
+
+186
+00:17:27,000 --> 00:17:37,000
+ Two extra things it gives you is the total number of requests that you have sent. For example, we have sent 5 total requests, request time count, and the total time it took for all 5 of these requests, which is equal to 10 milliseconds.
+
+187
+00:17:37,000 --> 00:17:45,000
+ So it also gives you this, a total time, a sum of all the values and the total number of requests that you have sent. You can find the average by dividing this by this. The average is basically 2.
+
+188
+00:17:45,000 --> 00:17:53,000
+ It took 2 milliseconds on average for every request to be handled. These are 2 extra things that you get. But the primary thing that you get is these buckets and how many of the requests lied in various buckets.
+
+189
+00:17:53,000 --> 00:18:03,000
+ Why does this become useful? When does this become useful? Because eventually you query, how many of my users are having a great time? How many of my users are having a decent-ish time? How many of my users are having a slightly bad time? So on and so forth.
+
+190
+00:18:03,000 --> 00:18:17,000
+ Each of these buckets represents a final customer satisfaction number. And you know, for that, you don't need to worry about the exact times. You need to worry about the bucket time. How many requests lie in this bucket of less than 0.1? How many requests lie in this bucket of between 0.1 and 1? So on and so forth.
+
+191
+00:18:17,000 --> 00:18:25,000
+ We will eventually see how you create graphs out of these. So, you know, put out alerts on if a lot of people are taking more than 3 milliseconds or 3 seconds, then it's a bad thing. It's a problem.
+
+192
+00:18:25,000 --> 00:18:32,000
+ But if most of the people are taking less than 1 milliseconds, then that's a great thing. That is not a problem. Let's get to that next. Before that, you know, let's look at the final code really quickly.
+
+193
+00:18:32,000 --> 00:18:43,000
+ My internet is disconnected. Let me try to reconnect it and come back. All right, let's look at the final code now. The final code that's currently deployed on week25.hennetextebs.com is the code that's present here on this GitHub repository.
+
+194
+00:18:43,000 --> 00:18:56,000
+ And if you go to metrics/middleware/index.ts, you'll see our final middleware, number one, increases the active request count. Number two, when the request finishes, it increases the request counter, which is this is a counter, this is a gauge.
+
+195
+00:18:56,000 --> 00:19:03,000
+ We increase the counter, we decrease the gauge, and we observe the duration, which is n time minus start time with a bunch of dimensions.
+
+196
+00:19:03,000 --> 00:19:16,000
+ The only difference with what we had implemented over here, where we have name, help, and buckets. In the production repository, if you look at the request times, we have some labels along with it.
+
+197
+00:19:16,000 --> 00:19:28,000
+ We have dimensions that we observe on, which is why the final website that you see here, the HTTP request duration exists separately for the /version route with a GET request with this status code on less than 0.1, 5, 15, so on and so forth.
+
+198
+00:19:28,000 --> 00:19:47,000
+ The code that we just wrote did not have any dimensions. The code that is deployed here has three dimensions, method, route, and code. This is the status code, this is the route that is being hit, and this is the method that the request was hit with, and we have various buckets for all of these endpoints.
+
+199
+00:19:47,000 --> 00:19:56,000
+ That is the thing that is deployed in production. This is the final code for it. If you run this locally, you will see something very similar to this locally on your machine, but we have only written this metrics endpoint until now.
+
+200
+00:19:56,000 --> 00:20:06,000
+ We haven't created any graphs. We haven't even turned on Prometheus. The thing that we have done until this point is just this metrics endpoint that is exposed on the Node.js app.
+
+201
+00:20:06,000 --> 00:20:15,000
+ In the process, we have learned about counters, gauges, and histograms, but we haven't even yet started Prometheus. We haven't started a process that will pull the Node.js process and, you know, start to store the time series data.
+
+202
+00:20:15,000 --> 00:20:24,000
+ We need to do this next, then we're going to Prometheus UI. So next up, let's look at how do you actually start Prometheus. This thing is done. This thing is what we're doing in this slide.
+
+203
+00:20:24,000 --> 00:20:32,000
+ Until now, we've exposed the /metrics endpoint, but no one is scraping it. No one is pulling it currently. Prometheus actually scrapes the endpoint so that you can visualize that over time.
+
+204
+00:20:32,000 --> 00:20:41,000
+ So that you can see graphs eventually, how did metrics go up and down as time went by. To be able to do this, number one, you have to create a Prometheus.yaml file.
+
+205
+00:20:41,000 --> 00:20:51,000
+ We've done YAML a few times now when we were in CICD. A YAML file is just a key value pair. For example, global is a key here, and the value is an object where scrape interval is a key, which is set to 15 seconds.
+
+206
+00:20:51,000 --> 00:20:58,000
+ This basically means every 15 seconds, we want Prometheus to pull our metrics endpoint, and scrape configuration is an array.
+
+207
+00:20:58,000 --> 00:21:06,000
+ This dash over here means, you know, scrape configs is an array, the first value of which is a job name called Node.js app, and the configuration for which is, this is the target that you need to hit.
+
+208
+00:21:06,000 --> 00:21:14,000
+ The application is running on localhost:3000, and Prometheus knows that localhost:3000 is very stunning, so I need to hit localhost:3000/metrics.
+
+209
+00:21:14,000 --> 00:21:20,000
+ This configuration file is where you can put a bunch of code so that Prometheus knows what all jobs to scrape.
+
+210
+00:21:20,000 --> 00:21:23,000
+ If you remember the architecture, Prometheus can hit various endpoints, not just one.
+
+211
+00:21:23,000 --> 00:21:25,000
+ So this configuration is where you can have, you know, multiple jobs.
+
+212
+00:21:25,000 --> 00:21:28,000
+ Each job, one for, you know, your Node.js process, one for your Golang process.
+
+213
+00:21:28,000 --> 00:21:29,000
+ You define all of that here.
+
+214
+00:21:29,000 --> 00:21:34,000
+ For us, since we only have a single Node.js application right now, the scrape configuration has a single job called Node.js app.
+
+215
+00:21:34,000 --> 00:21:35,000
+ Let's copy this.
+
+216
+00:21:35,000 --> 00:21:40,000
+ Let's go to Visual Studio Code, and let's create a top-level Prometheus.yaml file.
+
+217
+00:21:40,000 --> 00:21:43,000
+ I'm always confused if the spellings are right.
+
+218
+00:21:43,000 --> 00:21:45,000
+ So let's just copy this and make sure they are.
+
+219
+00:21:45,000 --> 00:21:46,000
+ Looks right.
+
+220
+00:21:46,000 --> 00:21:49,000
+ And then let's start Prometheus locally.
+
+221
+00:21:49,000 --> 00:21:50,000
+ Let's start this thing locally.
+
+222
+00:21:50,000 --> 00:21:53,000
+ How can you start a software locally on your machine?
+
+223
+00:21:53,000 --> 00:21:59,000
+ You can either download it from GitHub, from Brew, you can do a Brew install Prometheus, or you can use Docker to start it.
+
+224
+00:21:59,000 --> 00:22:00,000
+ We have done this many times.
+
+225
+00:22:00,000 --> 00:22:05,000
+ If you ever want to start a process locally, use Docker to start it rather than, you know, downloading the whole thing on your machine.
+
+226
+00:22:05,000 --> 00:22:07,000
+ So let's keep this running in one terminal.
+
+227
+00:22:07,000 --> 00:22:09,000
+ Let's have localhost:3000 active.
+
+228
+00:22:09,000 --> 00:22:11,000
+ If I go to localhost:3000, I see something here.
+
+229
+00:22:11,000 --> 00:22:13,000
+ If I go to /metrics, I see all of my metrics.
+
+230
+00:22:13,000 --> 00:22:14,000
+ We just have the histogram right now.
+
+231
+00:22:14,000 --> 00:22:16,000
+ Eventually, we'll see how we can add everything together.
+
+232
+00:22:16,000 --> 00:22:19,000
+ And in another terminal, start Prometheus by running.
+
+233
+00:22:19,000 --> 00:22:26,000
+ Docker run port mapping 1990:90, which means your machine's 1990 port should map to the container's 1990 port.
+
+234
+00:22:26,000 --> 00:22:33,000
+ So a volume so that ./prometheus.yaml points to or mounts to /etc/prometheus/prometheus.yaml.
+
+235
+00:22:33,000 --> 00:22:37,000
+ This is inside the container where we want this YAML file to go.
+
+236
+00:22:37,000 --> 00:22:42,000
+ That is what this -v./prometheus.yaml:/etc/prometheus/prometheus.yaml does.
+
+237
+00:22:42,000 --> 00:22:45,000
+ There is a video we have on bind amounts where we discuss exactly this.
+
+238
+00:22:45,000 --> 00:22:48,000
+ And lastly, the image that we're starting with is prom/prometheus.
+
+239
+00:22:48,000 --> 00:22:55,000
+ If I run this and try to go to localhost:9090, you will see a Prometheus UI running.
+
+240
+00:22:55,000 --> 00:22:59,000
+ This UI is very similar to what we're running on prom.hundredexsteps.com.
+
+241
+00:22:59,000 --> 00:23:02,000
+ This UI lets you query your Prometheus database.
+
+242
+00:23:02,000 --> 00:23:07,000
+ When you run this, you are running Prometheus locally and you also start the Prometheus UI.
+
+243
+00:23:07,000 --> 00:23:09,000
+ This is storing your data in a time series format.
+
+244
+00:23:09,000 --> 00:23:12,000
+ This is scraping your metrics and, you know, storing them every 15 seconds.
+
+245
+00:23:12,000 --> 00:23:16,000
+ This UI is where you can, you know, query the time series database and show graphs to the end user.
+
+246
+00:23:16,000 --> 00:23:20,000
+ The question is, is this currently working or is there a bug?
+
+247
+00:23:20,000 --> 00:23:25,000
+ If I go to localhost:1990, is it correctly able to scrape localhost:3000/metrics?
+
+248
+00:23:25,000 --> 00:23:31,000
+ Let's check. If you go to status/targets, you will see it says localhost:3000/metrics is down.
+
+249
+00:23:31,000 --> 00:23:34,000
+ Even though it does work. If I open this locally, it works.
+
+250
+00:23:34,000 --> 00:23:38,000
+ But Prometheus says it is down. Can you guess why? We have discussed this a few times now.
+
+251
+00:23:38,000 --> 00:23:42,000
+ The reason is, Prometheus is running inside a container. It is running inside a Docker container.
+
+252
+00:23:42,000 --> 00:23:50,000
+ And hence, localhost:3000 over there means the 3000 port on the container, not the 3000 port on the Mac machine.
+
+253
+00:23:50,000 --> 00:23:54,000
+ Hence, Prometheus cannot discover, cannot hit the 3000 endpoint on the Mac machine.
+
+254
+00:23:54,000 --> 00:23:57,000
+ It is trying to find something running on 3000 on the same container, which nothing is running over there.
+
+255
+00:23:57,000 --> 00:24:02,000
+ The Node.js process is actually running outside on my Mac machine.
+
+256
+00:24:02,000 --> 00:24:07,000
+ If I go to Visual Studio Code, where is my Node.js process running? It is running on my Mac machine.
+
+257
+00:24:07,000 --> 00:24:11,000
+ If I open the Docker container, this Docker container is running in its own container.
+
+258
+00:24:11,000 --> 00:24:13,000
+ When you do localhost:3000, it tries to find something here.
+
+259
+00:24:13,000 --> 00:24:20,000
+ How can you fix this? You can containerize your Node.js application so that both of these run in a containerized fashion.
+
+260
+00:24:20,000 --> 00:24:26,000
+ You have, this is your Mac machine, and you start two containers. Container number one that runs Prometheus.
+
+261
+00:24:26,000 --> 00:24:31,000
+ Container number two that runs your Node.js application. And you connect them via Docker networks.
+
+262
+00:24:31,000 --> 00:24:36,000
+ If you remember, we used networks for containers to talk to each other. Go back to the Docker class if you don't remember this.
+
+263
+00:24:36,000 --> 00:24:45,000
+ We can somehow start both of these in containers and then, you know, Prometheus can discover the Node.js process that's running on port 3000 inside Docker.
+
+264
+00:24:45,000 --> 00:24:48,000
+ So both of these will run, will be containers that are inside the Docker runtime.
+
+265
+00:24:48,000 --> 00:24:51,000
+ And they can talk to each other because we will connect them via a network.
+
+266
+00:24:51,000 --> 00:24:52,000
+ How can you do this?
+
+267
+00:24:52,000 --> 00:24:54,000
+ Number one, you need to containerize your Node.js application.
+
+268
+00:24:54,000 --> 00:24:55,000
+ You can't run Node.js application.
+
+269
+00:24:55,000 --> 00:24:57,000
+ You can't run Node.js now.
+
+270
+00:24:57,000 --> 00:25:00,000
+ You want to containerize your Node.js application.
+
+271
+00:25:00,000 --> 00:25:01,000
+ How can you do that?
+
+272
+00:25:01,000 --> 00:25:03,000
+ You will have to create a Docker file for it.
+
+273
+00:25:03,000 --> 00:25:04,000
+ How can you create it?
+
+274
+00:25:04,000 --> 00:25:05,000
+ What does the Docker file look like?
+
+275
+00:25:05,000 --> 00:25:06,000
+ It looks something like this, right?
+
+276
+00:25:06,000 --> 00:25:07,000
+ Look at it.
+
+277
+00:25:07,000 --> 00:25:09,000
+ It's a very simple Docker file from Node 20.
+
+278
+00:25:09,000 --> 00:25:10,000
+ This is the base image.
+
+279
+00:25:10,000 --> 00:25:11,000
+ This is the working directory.
+
+280
+00:25:11,000 --> 00:25:12,000
+ Copy over package.json.
+
+281
+00:25:12,000 --> 00:25:13,000
+ Run npm install.
+
+282
+00:25:13,000 --> 00:25:14,000
+ Copy over the rest of the files.
+
+283
+00:25:14,000 --> 00:25:15,000
+ Export port 3000.
+
+284
+00:25:15,000 --> 00:25:18,000
+ And then run node dist/index.js.
+
+285
+00:25:18,000 --> 00:25:21,000
+ This is a basic Docker file.
+
+286
+00:25:21,000 --> 00:25:24,000
+ That is enough to containerize our Node.js application.
+
+287
+00:25:24,000 --> 00:25:27,000
+ And now we can either build the container using this Docker file.
+
+288
+00:25:27,000 --> 00:25:28,000
+ Run the container.
+
+289
+00:25:28,000 --> 00:25:31,000
+ Or use docker-compose.
+
+290
+00:25:31,000 --> 00:25:34,000
+ If you remember, if you want to start multiple services together.
+
+291
+00:25:34,000 --> 00:25:35,000
+ Which we do.
+
+292
+00:25:35,000 --> 00:25:36,000
+ We want to start Prometheus.
+
+293
+00:25:36,000 --> 00:25:38,000
+ We also want to start the Node.js process.
+
+294
+00:25:38,000 --> 00:25:41,000
+ You can use docker-compose that starts multiple things together.
+
+295
+00:25:41,000 --> 00:25:44,000
+ If I go to the slides, you will see I have a docker-compose file.
+
+296
+00:25:44,000 --> 00:25:45,000
+ Let me bring that in.
+
+297
+00:25:45,000 --> 00:25:46,000
+ What does it say?
+
+298
+00:25:46,000 --> 00:25:47,000
+ It is a YAML file again.
+
+299
+00:25:47,000 --> 00:25:48,000
+ It says we have two services.
+
+300
+00:25:48,000 --> 00:25:51,000
+ A Node app service and a Prometheus service.
+
+301
+00:25:51,000 --> 00:25:53,000
+ This one builds using the Docker file we have here.
+
+302
+00:25:53,000 --> 00:25:54,000
+ What does ./ mean?
+
+303
+00:25:54,000 --> 00:25:56,000
+ It means find the Docker file here.
+
+304
+00:25:56,000 --> 00:25:57,000
+ Has this port mapping.
+
+305
+00:25:57,000 --> 00:26:00,000
+ 3000 of the Mac machine should point to 3000 of the container.
+
+306
+00:26:00,000 --> 00:26:02,000
+ And it is bound to the monitoring network.
+
+307
+00:26:02,000 --> 00:26:03,000
+ This network we have defined at the end.
+
+308
+00:26:03,000 --> 00:26:05,000
+ You don't need to define networks in docker-compose files.
+
+309
+00:26:05,000 --> 00:26:09,000
+ If you remember, whatever containers you have, they are by default connected through a network.
+
+310
+00:26:09,000 --> 00:26:11,000
+ But we have explicitly written it over here as well.
+
+311
+00:26:11,000 --> 00:26:13,000
+ Prometheus is another container you need to start.
+
+312
+00:26:13,000 --> 00:26:14,000
+ This is the image it needs to pick.
+
+313
+00:26:14,000 --> 00:26:16,000
+ This is the volume mount that needs to happen.
+
+314
+00:26:16,000 --> 00:26:18,000
+ The same thing we wrote a while back here.
+
+315
+00:26:18,000 --> 00:26:20,000
+ What did we write?
+
+316
+00:26:20,000 --> 00:26:22,000
+ We wrote volume./prometheus.yaml points to etc prometheus.yaml.
+
+317
+00:26:22,000 --> 00:26:23,000
+ That's probably a better thing to put here.
+
+318
+00:26:23,000 --> 00:26:24,000
+ Prometheus.yaml points to /etc/prometheus/prometheus.yaml.
+
+319
+00:26:24,000 --> 00:26:25,000
+ Or the other thing is fine as well.
+
+320
+00:26:25,000 --> 00:26:26,000
+ Only that will bring in everything.
+
+321
+00:26:26,000 --> 00:26:27,000
+ This is slightly better.
+
+322
+00:26:27,000 --> 00:26:28,000
+ This is the volume mount that we have.
+
+323
+00:26:28,000 --> 00:26:29,000
+ This is the port mapping that we have.
+
+324
+00:26:29,000 --> 00:26:30,000
+ And this is also attached to the monitoring network.
+
+325
+00:26:30,000 --> 00:26:30,000
+ This single Docker compose file will now start the Node.js application as well as Prometheus.
+
+326
+00:26:30,000 --> 00:26:31,000
+ How do you do this?
+
+327
+00:26:31,000 --> 00:26:32,000
+ How do you run a Docker compose file?
+
+328
+00:26:32,000 --> 00:26:33,000
+ Do you remember?
+
+329
+00:26:33,000 --> 00:26:34,000
+ Docker-compose up.
+
+330
+00:26:34,000 --> 00:26:35,000
+ This will start both the Node.js process.
+
+331
+00:26:35,000 --> 00:26:36,000
+ As you can see, it's building the Node.js process.
+
+332
+00:26:36,000 --> 00:26:37,000
+ It is going into the Docker file, getting Node.js, copying the packages.
+
+333
+00:26:37,000 --> 00:26:38,000
+ Then it will run NPM install.
+
+334
+00:26:38,000 --> 00:26:39,000
+ As you can see, what is it doing right now?
+
+335
+00:26:39,000 --> 00:26:40,000
+ It's just fetching Node.js.
+
+336
+00:26:40,000 --> 00:26:41,000
+ Now it's running NPM install.
+
+337
+00:26:41,000 --> 00:26:42,000
+ Now it's running NPM install.
+
+338
+00:26:42,000 --> 00:26:43,000
+ It's just fetching Node.js.
+
+339
+00:26:43,000 --> 00:26:44,000
+ Now it's running NPM install.
+
+340
+00:26:44,000 --> 00:26:45,000
+ It's running NPM install.
+
+341
+00:26:45,000 --> 00:26:46,000
+ It's running NPM install.
+
+342
+00:26:46,000 --> 00:26:47,000
+ It's running NPM install.
+
+343
+00:26:47,000 --> 00:26:48,000
+ It's running NPM install.
+
+344
+00:26:48,000 --> 00:26:49,000
+ Now it's running NPM install.
+
+345
+00:26:49,000 --> 00:26:50,000
+ Now it's running NPM install.
+
+346
+00:26:50,000 --> 00:26:51,000
+ You can see what is it doing right now?
+
+347
+00:26:51,000 --> 00:26:52,000
+ It's just fetching Node.
+
+348
+00:26:52,000 --> 00:26:53,000
+ Now it's running NPM install.
+
+349
+00:26:53,000 --> 00:26:54,000
+ Now it's running NPM install.
+
+350
+00:27:04,000 --> 00:27:05,000
+ Now it's running NPM install.
+
+351
+00:27:05,000 --> 00:27:06,000
+ Now it's running NPM install.
+
+352
+00:27:06,000 --> 00:27:07,000
+ Now it's running NPM install.
+
+353
+00:27:07,000 --> 00:27:08,000
+ Now it's running NPM install.
+
+354
+00:27:08,000 --> 00:27:09,000
+ Now it's running NPM install.
+
+355
+00:27:09,000 --> 00:27:10,000
+ Now it's running NPM install.
+
+356
+00:27:10,000 --> 00:27:11,000
+ Now it's running NPM install.
+
+357
+00:27:11,000 --> 00:27:12,000
+ Now it's running NPM install.
+
+358
+00:27:12,000 --> 00:27:13,000
+ Now it's running NPM install.
+
+359
+00:27:13,000 --> 00:27:14,000
+ Now it's running NPM install.
+
+360
+00:27:14,000 --> 00:27:15,000
+ Now it's running NPM install.
+
+361
+00:27:15,000 --> 00:27:16,000
+ Now it's running NPM install.
+
+362
+00:27:16,000 --> 00:27:17,000
+ Now it's running NPM install.
+
+363
+00:27:17,000 --> 00:27:18,000
+ Now it's running NPM install.
+
+364
+00:27:18,000 --> 00:27:19,000
+ Now it's running NPM install.
+
+365
+00:27:19,000 --> 00:27:20,000
+ Now it's running NPM install.
+
+366
+00:27:20,000 --> 00:27:21,000
+ Now it's running NPM install.
+
+367
+00:27:21,000 --> 00:27:22,000
+ Now it's running NPM install.
+
+368
+00:27:22,000 --> 00:27:23,000
+ Now it's running NPM install.
+
+369
+00:27:23,000 --> 00:27:24,000
+ Now it's running NPM install.
+
+370
+00:27:24,000 --> 00:27:25,000
+ Now it's running NPM install.
+
+371
+00:27:25,000 --> 00:27:26,000
+ Now it's running NPM install.
+
+372
+00:27:34,000 --> 00:27:35,000
+ Now it's running NPM install.
+
+373
+00:27:35,000 --> 00:27:36,000
+ Now it's running NPM install.
+
+374
+00:27:36,000 --> 00:27:37,000
+ Now it's running NPM install.
+
+375
+00:27:37,000 --> 00:27:38,000
+ Now it's running NPM install.
+
+376
+00:27:38,000 --> 00:27:39,000
+ Now it's running NPM install.
+
+377
+00:27:39,000 --> 00:27:40,000
+ Now it's running NPM install.
+
+378
+00:27:40,000 --> 00:27:41,000
+ Now it's running NPM install.
+
+379
+00:27:41,000 --> 00:27:42,000
+ Now it's running NPM install.
+
+380
+00:27:42,000 --> 00:27:43,000
+ Now it's running NPM install.
+
+381
+00:27:43,000 --> 00:27:44,000
+ Now it's running NPM install.
+
+382
+00:27:44,000 --> 00:27:45,000
+ Now it's running NPM install.
+
+383
+00:27:45,000 --> 00:27:46,000
+ Now it's running NPM install.
+
+384
+00:27:46,000 --> 00:27:47,000
+ Now it's running NPM install.
+
+385
+00:27:47,000 --> 00:27:48,000
+ Now it's running NPM install.
+
+386
+00:27:48,000 --> 00:27:49,000
+ Now it's running NPM install.
+
+387
+00:27:49,000 --> 00:27:50,000
+ Now it's running NPM install.
+
+388
+00:27:50,000 --> 00:27:51,000
+ Now it's running NPM install.
+
+389
+00:27:51,000 --> 00:27:52,000
+ Now it's running NPM install.
+
+390
+00:27:52,000 --> 00:27:53,000
+ Now it's running NPM install.
+
+391
+00:27:53,000 --> 00:27:54,000
+ Now it's running NPM install.
+
+392
+00:27:54,000 --> 00:27:55,000
+ Now it's running NPM install.
+
+393
+00:27:55,000 --> 00:27:56,000
+ Now it's running NPM install.
+
+394
+00:28:04,000 --> 00:28:05,000
+ Now it's running NPM install.
+
+395
+00:28:05,000 --> 00:28:06,000
+ Now it's running NPM install.
+
+396
+00:28:06,000 --> 00:28:07,000
+ Now it's running NPM install.
+
+397
+00:28:07,000 --> 00:28:08,000
+ Now it's running NPM install.
+
+398
+00:28:08,000 --> 00:28:09,000
+ Now it's running NPM install.
+
+399
+00:28:09,000 --> 00:28:10,000
+ Now it's running NPM install.
+
+400
+00:28:10,000 --> 00:28:11,000
+ Now it's running NPM install.
+
+401
+00:28:11,000 --> 00:28:12,000
+ Now it's running NPM install.
+
+402
+00:28:12,000 --> 00:28:13,000
+ Now it's running NPM install.
+
+403
+00:28:13,000 --> 00:28:14,000
+ Now it's running NPM install.
+
+404
+00:28:14,000 --> 00:28:15,000
+ Now it's running NPM install.
+
+405
+00:28:15,000 --> 00:28:16,000
+ Now it's running NPM install.
+
+406
+00:28:16,000 --> 00:28:17,000
+ Now it's running NPM install.
+
+407
+00:28:17,000 --> 00:28:18,000
+ Now it's running NPM install.
+
+408
+00:28:18,000 --> 00:28:19,000
+ Now it's running NPM install.
+
+409
+00:28:19,000 --> 00:28:20,000
+ Now it's running NPM install.
+
+410
+00:28:20,000 --> 00:28:21,000
+ Now it's running NPM install.
+
+411
+00:28:21,000 --> 00:28:22,000
+ Now it's running NPM install.
+
+412
+00:28:22,000 --> 00:28:23,000
+ Now it's running NPM install.
+
+413
+00:28:23,000 --> 00:28:24,000
+ Now it's running NPM install.
+
+414
+00:28:24,000 --> 00:28:25,000
+ Now it's running NPM install.
+
+415
+00:28:25,000 --> 00:28:26,000
+ Now it's running NPM install.
+
+416
+00:28:34,000 --> 00:28:35,000
+ Now it's running NPM install.
+
+417
+00:28:35,000 --> 00:28:36,000
+ Now it's running NPM install.
+
+418
+00:28:36,000 --> 00:28:37,000
+ Now it's running NPM install.
+
+419
+00:28:37,000 --> 00:28:38,000
+ Now it's running NPM install.
+
+420
+00:28:38,000 --> 00:28:39,000
+ Now it's running NPM install.
+
+421
+00:28:39,000 --> 00:28:40,000
+ Now it's running NPM install.
+
+422
+00:28:40,000 --> 00:28:41,000
+ Now it's running NPM install.
+
+423
+00:28:41,000 --> 00:28:42,000
+ Now it's running NPM install.
+
+424
+00:28:42,000 --> 00:28:43,000
+ Now it's running NPM install.
+
+425
+00:28:43,000 --> 00:28:44,000
+ Now it's running NPM install.
+
+426
+00:28:44,000 --> 00:28:45,000
+ Now it's running NPM install.
+
+427
+00:28:45,000 --> 00:28:46,000
+ Now it's running NPM install.
+
+428
+00:28:46,000 --> 00:28:47,000
+ Now it's running NPM install.
+
+429
+00:28:47,000 --> 00:28:48,000
+ Now it's running NPM install.
+
+430
+00:28:48,000 --> 00:28:49,000
+ Now it's running NPM install.
+
+431
+00:28:49,000 --> 00:28:50,000
+ Now it's running NPM install.
+
+432
+00:28:50,000 --> 00:28:51,000
+ Now it's running NPM install.
+
+433
+00:28:51,000 --> 00:28:52,000
+ Now it's running NPM install.
+
+434
+00:28:52,000 --> 00:28:53,000
+ Now it's running NPM install.
+
+435
+00:28:53,000 --> 00:28:54,000
+ Now it's running NPM install.
+
+436
+00:28:54,000 --> 00:28:55,000
+ Now it's running NPM install.
+
+437
+00:28:55,000 --> 00:28:56,000
+ Now it's running NPM install.
+
+438
+00:29:04,000 --> 00:29:05,000
+ Now it's running NPM install.
+
+439
+00:29:05,000 --> 00:29:06,000
+ Now it's running NPM install.
+
+440
+00:29:06,000 --> 00:29:07,000
+ Now it's running NPM install.
+
+441
+00:29:07,000 --> 00:29:08,000
+ Now it's running NPM install.
+
+442
+00:29:08,000 --> 00:29:09,000
+ Now it's running NPM install.
+
+443
+00:29:09,000 --> 00:29:10,000
+ Now it's running NPM install.
+
+444
+00:29:10,000 --> 00:29:11,000
+ Now it's running NPM install.
+
+445
+00:29:11,000 --> 00:29:12,000
+ Now it's running NPM install.
+
+446
+00:29:12,000 --> 00:29:13,000
+ Now it's running NPM install.
+
+447
+00:29:13,000 --> 00:29:14,000
+ Now it's running NPM install.
+
+448
+00:29:14,000 --> 00:29:15,000
+ Now it's running NPM install.
+
+449
+00:29:15,000 --> 00:29:16,000
+ Now it's running NPM install.
+
+450
+00:29:16,000 --> 00:29:17,000
+ Now it's running NPM install.
+
+451
+00:29:17,000 --> 00:29:18,000
+ Now it's running NPM install.
+
+452
+00:29:18,000 --> 00:29:19,000
+ Now it's running NPM install.
+
+453
+00:29:19,000 --> 00:29:20,000
+ Now it's running NPM install.
+
+454
+00:29:20,000 --> 00:29:21,000
+ Now it's running NPM install.
+
+455
+00:29:21,000 --> 00:29:22,000
+ Now it's running NPM install.
+
+456
+00:29:22,000 --> 00:29:23,000
+ Now it's running NPM install.
+
+457
+00:29:23,000 --> 00:29:24,000
+ Now it's running NPM install.
+
+458
+00:29:24,000 --> 00:29:25,000
+ Now it's running NPM install.
+
+459
+00:29:25,000 --> 00:29:26,000
+ Now it's running NPM install.
+
+460
+00:29:34,000 --> 00:29:35,000
+ Now it's running NPM install.
+
+461
+00:29:35,000 --> 00:29:36,000
+ Now it's running NPM install.
+
+462
+00:29:36,000 --> 00:29:37,000
+ Now it's running NPM install.
+
+463
+00:29:37,000 --> 00:29:38,000
+ Now it's running NPM install.
+
+464
+00:29:38,000 --> 00:29:39,000
+ Now it's running NPM install.
+
+465
+00:29:39,000 --> 00:29:40,000
+ Now it's running NPM install.
+
+466
+00:29:40,000 --> 00:29:41,000
+ Now it's running NPM install.
+
+467
+00:29:41,000 --> 00:29:42,000
+ Now it's running NPM install.
+
+468
+00:29:42,000 --> 00:29:43,000
+ Now it's running NPM install.
+
+469
+00:29:43,000 --> 00:29:44,000
+ Now it's running NPM install.
+
+470
+00:29:44,000 --> 00:29:45,000
+ Now it's running NPM install.
+
+471
+00:29:45,000 --> 00:29:46,000
+ Now it's running NPM install.
+
+472
+00:29:46,000 --> 00:29:47,000
+ Now it's running NPM install.
+
+473
+00:29:47,000 --> 00:29:48,000
+ Now it's running NPM install.
+
+474
+00:29:48,000 --> 00:29:49,000
+ Now it's running NPM install.
+
+475
+00:29:49,000 --> 00:29:50,000
+ Now it's running NPM install.
+
+476
+00:29:50,000 --> 00:29:51,000
+ Now it's running NPM install.
+
+477
+00:29:51,000 --> 00:29:52,000
+ Now it's running NPM install.
+
+478
+00:29:52,000 --> 00:29:53,000
+ Now it's running NPM install.
+
+479
+00:29:53,000 --> 00:29:54,000
+ Now it's running NPM install.
+
+480
+00:29:54,000 --> 00:29:55,000
+ Now it's running NPM install.
+
+481
+00:29:55,000 --> 00:29:56,000
+ Now it's running NPM install.
+
+482
+00:30:04,000 --> 00:30:05,000
+ Now it's running NPM install.
+
+483
+00:30:05,000 --> 00:30:06,000
+ Now it's running NPM install.
+
+484
+00:30:06,000 --> 00:30:07,000
+ Now it's running NPM install.
+
+485
+00:30:07,000 --> 00:30:08,000
+ Now it's running NPM install.
+
+486
+00:30:08,000 --> 00:30:09,000
+ Now it's running NPM install.
+
+487
+00:30:09,000 --> 00:30:10,000
+ Now it's running NPM install.
+
+488
+00:30:10,000 --> 00:30:11,000
+ Now it's running NPM install.
+
+489
+00:30:11,000 --> 00:30:12,000
+ Now it's running NPM install.
+
+490
+00:30:12,000 --> 00:30:13,000
+ Now it's running NPM install.
+
+491
+00:30:13,000 --> 00:30:14,000
+ Now it's running NPM install.
+
+492
+00:30:14,000 --> 00:30:15,000
+ Now it's running NPM install.
+
+493
+00:30:15,000 --> 00:30:16,000
+ Now it's running NPM install.
+
+494
+00:30:16,000 --> 00:30:17,000
+ Now it's running NPM install.
+
+495
+00:30:17,000 --> 00:30:18,000
+ Now it's running NPM install.
+
+496
+00:30:18,000 --> 00:30:19,000
+ Now it's running NPM install.
+
+497
+00:30:19,000 --> 00:30:20,000
+ Now it's running NPM install.
+
+498
+00:30:20,000 --> 00:30:21,000
+ Now it's running NPM install.
+
+499
+00:30:21,000 --> 00:30:22,000
+ Now it's running NPM install.
+
+500
+00:30:22,000 --> 00:30:23,000
+ Now it's running NPM install.
+
+501
+00:30:23,000 --> 00:30:24,000
+ Now it's running NPM install.
+
+502
+00:30:24,000 --> 00:30:25,000
+ Now it's running NPM install.
+
+503
+00:30:25,000 --> 00:30:26,000
+ Now it's running NPM install.
+
+504
+00:30:26,000 --> 00:30:27,000
+ Now it's running NPM install.
+
+505
+00:30:27,000 --> 00:30:28,000
+ Now it's running NPM install.
+
+506
+00:30:28,000 --> 00:30:29,000
+ Now it's running NPM install.
+
+507
+00:30:29,000 --> 00:30:30,000
+ Now it's running NPM install.
+
+508
+00:30:30,000 --> 00:30:31,000
+ Now it's running NPM install.
+
+509
+00:30:31,000 --> 00:30:32,000
+ Now it's running NPM install.
+
+510
+00:30:32,000 --> 00:30:33,000
+ Now it's running NPM install.
+
+511
+00:30:33,000 --> 00:30:34,000
+ Now it's running NPM install.
+
+512
+00:30:34,000 --> 00:30:35,000
+ Now it's running NPM install.
+
+513
+00:30:35,000 --> 00:30:36,000
+ Now it's running NPM install.
+
+514
+00:30:36,000 --> 00:30:37,000
+ Now it's running NPM install.
+
+515
+00:30:37,000 --> 00:30:38,000
+ Now it's running NPM install.
+
+516
+00:30:38,000 --> 00:30:39,000
+ Now it's running NPM install.
+
+517
+00:30:47,000 --> 00:30:48,000
+ Now it's running NPM install.
+
+518
+00:30:48,000 --> 00:30:49,000
+ Now it's running NPM install.
+
+519
+00:30:49,000 --> 00:30:50,000
+ Now it's running NPM install.
+
+520
+00:30:50,000 --> 00:30:51,000
+ Now it's running NPM install.
+
+521
+00:30:51,000 --> 00:30:52,000
+ Now it's running NPM install.
+
+522
+00:30:52,000 --> 00:30:53,000
+ Now it's running NPM install.
+
+523
+00:30:53,000 --> 00:30:54,000
+ Now it's running NPM install.
+
+524
+00:30:54,000 --> 00:30:55,000
+ Now it's running NPM install.
+
+525
+00:30:55,000 --> 00:30:56,000
+ Now it's running NPM install.
+
+526
+00:30:56,000 --> 00:30:57,000
+ Now it's running NPM install.
+
+527
+00:30:57,000 --> 00:30:58,000
+ Now it's running NPM install.
+
+528
+00:30:58,000 --> 00:30:59,000
+ Now it's running NPM install.
+
+529
+00:30:59,000 --> 00:31:00,000
+ Now it's running NPM install.
+
+530
+00:31:00,000 --> 00:31:01,000
+ Now it's running NPM install.
+
+531
+00:31:01,000 --> 00:31:02,000
+ Now it's running NPM install.
+
+532
+00:31:02,000 --> 00:31:03,000
+ Now it's running NPM install.
+
+533
+00:31:03,000 --> 00:31:04,000
+ Now it's running NPM install.
+
+534
+00:31:04,000 --> 00:31:05,000
+ Now it's running NPM install.
+
+535
+00:31:05,000 --> 00:31:06,000
+ Now it's running NPM install.
+
+536
+00:31:06,000 --> 00:31:07,000
+ Now it's running NPM install.
+
+537
+00:31:07,000 --> 00:31:08,000
+ Now it's running NPM install.
+
+538
+00:31:08,000 --> 00:31:09,000
+ Now it's running NPM install.
+
+539
+00:31:17,000 --> 00:31:18,000
+ Now it's running NPM install.
+
+540
+00:31:18,000 --> 00:31:19,000
+ Now it's running NPM install.
+
+541
+00:31:19,000 --> 00:31:20,000
+ Now it's running NPM install.
+
+542
+00:31:20,000 --> 00:31:21,000
+ Now it's running NPM install.
+
+543
+00:31:21,000 --> 00:31:22,000
+ Now it's running NPM install.
+
+544
+00:31:22,000 --> 00:31:23,000
+ Now it's running NPM install.
+
+545
+00:31:23,000 --> 00:31:24,000
+ Now it's running NPM install.
+
+546
+00:31:24,000 --> 00:31:25,000
+ Now it's running NPM install.
+
+547
+00:31:25,000 --> 00:31:26,000
+ Now it's running NPM install.
+
+548
+00:31:26,000 --> 00:31:27,000
+ Now it's running NPM install.
+
+549
+00:31:27,000 --> 00:31:28,000
+ Now it's running NPM install.
+
+550
+00:31:28,000 --> 00:31:29,000
+ Now it's running NPM install.
+
+551
+00:31:29,000 --> 00:31:30,000
+ Now it's running NPM install.
+
+552
+00:31:30,000 --> 00:31:31,000
+ Now it's running NPM install.
+
+553
+00:31:31,000 --> 00:31:32,000
+ Now it's running NPM install.
+
+554
+00:31:32,000 --> 00:31:33,000
+ Now it's running NPM install.
+
+555
+00:31:33,000 --> 00:31:34,000
+ Now it's running NPM install.
+
+556
+00:31:34,000 --> 00:31:35,000
+ Now it's running NPM install.
+
+557
+00:31:35,000 --> 00:31:36,000
+ Now it's running NPM install.
+
+558
+00:31:36,000 --> 00:31:37,000
+ Now it's running NPM install.
+
+559
+00:31:37,000 --> 00:31:38,000
+ Now it's running NPM install.
+
+560
+00:31:38,000 --> 00:31:39,000
+ Now it's running NPM install.
+
+561
+00:31:47,000 --> 00:31:48,000
+ Now it's running NPM install.
+
+562
+00:31:48,000 --> 00:31:49,000
+ Now it's running NPM install.
+
+563
+00:31:49,000 --> 00:31:50,000
+ Now it's running NPM install.
+
+564
+00:31:50,000 --> 00:31:51,000
+ Now it's running NPM install.
+
+565
+00:31:51,000 --> 00:31:52,000
+ Now it's running NPM install.
+
+566
+00:31:52,000 --> 00:31:53,000
+ Now it's running NPM install.
+
+567
+00:31:53,000 --> 00:31:54,000
+ Now it's running NPM install.
+
+568
+00:31:54,000 --> 00:31:55,000
+ Now it's running NPM install.
+
+569
+00:31:55,000 --> 00:31:56,000
+ Now it's running NPM install.
+
+570
+00:31:56,000 --> 00:31:57,000
+ Now it's running NPM install.
+
+571
+00:31:57,000 --> 00:31:58,000
+ Now it's running NPM install.
+
+572
+00:31:58,000 --> 00:31:59,000
+ Now it's running NPM install.
+
+573
+00:31:59,000 --> 00:32:00,000
+ Now it's running NPM install.
+
+574
+00:32:00,000 --> 00:32:01,000
+ Now it's running NPM install.
+
+575
+00:32:01,000 --> 00:32:02,000
+ Now it's running NPM install.
+
+576
+00:32:02,000 --> 00:32:03,000
+ Now it's running NPM install.
+
+577
+00:32:03,000 --> 00:32:04,000
+ Now it's running NPM install.
+
+578
+00:32:04,000 --> 00:32:05,000
+ Now it's running NPM install.
+
+579
+00:32:05,000 --> 00:32:06,000
+ Now it's running NPM install.
+
+580
+00:32:06,000 --> 00:32:07,000
+ Now it's running NPM install.
+
+581
+00:32:07,000 --> 00:32:08,000
+ Now it's running NPM install.
+
+582
+00:32:08,000 --> 00:32:09,000
+ Now it's running NPM install.
+
+583
+00:32:17,000 --> 00:32:18,000
+ Now it's running NPM install.
+
+584
+00:32:18,000 --> 00:32:19,000
+ Now it's running NPM install.
+
+585
+00:32:19,000 --> 00:32:20,000
+ Now it's running NPM install.
+
+586
+00:32:20,000 --> 00:32:21,000
+ Now it's running NPM install.
+
+587
+00:32:21,000 --> 00:32:22,000
+ Now it's running NPM install.
+
+588
+00:32:22,000 --> 00:32:23,000
+ Now it's running NPM install.
+
+589
+00:32:23,000 --> 00:32:24,000
+ Now it's running NPM install.
+
+590
+00:32:24,000 --> 00:32:25,000
+ Now it's running NPM install.
+
+591
+00:32:25,000 --> 00:32:26,000
+ Now it's running NPM install.
+
+592
+00:32:26,000 --> 00:32:27,000
+ Now it's running NPM install.
+
+593
+00:32:27,000 --> 00:32:28,000
+ Now it's running NPM install.
+
+594
+00:32:28,000 --> 00:32:29,000
+ Now it's running NPM install.
+
+595
+00:32:29,000 --> 00:32:30,000
+ Now it's running NPM install.
+
+596
+00:32:30,000 --> 00:32:31,000
+ Now it's running NPM install.
+
+597
+00:32:31,000 --> 00:32:32,000
+ Now it's running NPM install.
+
+598
+00:32:32,000 --> 00:32:33,000
+ Now it's running NPM install.
+
+599
+00:32:33,000 --> 00:32:34,000
+ Now it's running NPM install.
+
+600
+00:32:34,000 --> 00:32:35,000
+ Now it's running NPM install.
+
+601
+00:32:35,000 --> 00:32:36,000
+ Now it's running NPM install.
+
+602
+00:32:36,000 --> 00:32:37,000
+ Now it's running NPM install.
+
+603
+00:32:37,000 --> 00:32:38,000
+ Now it's running NPM install.
+
+604
+00:32:38,000 --> 00:32:39,000
+ Now it's running NPM install.
+
+605
+00:32:47,000 --> 00:32:48,000
+ Now it's running NPM install.
+
+606
+00:32:48,000 --> 00:32:49,000
+ Now it's running NPM install.
+
+607
+00:32:49,000 --> 00:32:50,000
+ Now it's running NPM install.
+
+608
+00:32:50,000 --> 00:32:51,000
+ Now it's running NPM install.
+
+609
+00:32:51,000 --> 00:32:52,000
+ Now it's running NPM install.
+
+610
+00:32:52,000 --> 00:32:53,000
+ Now it's running NPM install.
+
+611
+00:32:53,000 --> 00:32:54,000
+ Now it's running NPM install.
+
+612
+00:32:54,000 --> 00:32:55,000
+ Now it's running NPM install.
+
+613
+00:32:55,000 --> 00:32:56,000
+ Now it's running NPM install.
+
+614
+00:32:56,000 --> 00:32:57,000
+ Now it's running NPM install.
+
+615
+00:32:57,000 --> 00:32:58,000
+ Now it's running NPM install.
+
+616
+00:32:58,000 --> 00:32:59,000
+ Now it's running NPM install.
+
+617
+00:32:59,000 --> 00:33:00,000
+ Now it's running NPM install.
+
+618
+00:33:00,000 --> 00:33:01,000
+ Now it's running NPM install.
+
+619
+00:33:01,000 --> 00:33:02,000
+ Now it's running NPM install.
+
+620
+00:33:02,000 --> 00:33:03,000
+ Now it's running NPM install.
+
+621
+00:33:03,000 --> 00:33:04,000
+ Now it's running NPM install.
+
+622
+00:33:04,000 --> 00:33:05,000
+ Now it's running NPM install.
+
+623
+00:33:05,000 --> 00:33:06,000
+ Now it's running NPM install.
+
+624
+00:33:06,000 --> 00:33:07,000
+ Now it's running NPM install.
+
+625
+00:33:07,000 --> 00:33:08,000
+ Now it's running NPM install.
+
+626
+00:33:08,000 --> 00:33:09,000
+ Now it's running NPM install.
+
+627
+00:33:17,000 --> 00:33:18,000
+ Now it's running NPM install.
+
+628
+00:33:18,000 --> 00:33:19,000
+ Now it's running NPM install.
+
+629
+00:33:19,000 --> 00:33:20,000
+ Now it's running NPM install.
+
+630
+00:33:20,000 --> 00:33:21,000
+ Now it's running NPM install.
+
+631
+00:33:21,000 --> 00:33:22,000
+ Now it's running NPM install.
+
+632
+00:33:22,000 --> 00:33:23,000
+ Now it's running NPM install.
+
+633
+00:33:23,000 --> 00:33:24,000
+ Now it's running NPM install.
+
+634
+00:33:24,000 --> 00:33:25,000
+ Now it's running NPM install.
+
+635
+00:33:25,000 --> 00:33:26,000
+ Now it's running NPM install.
+
+636
+00:33:26,000 --> 00:33:27,000
+ Now it's running NPM install.
+
+637
+00:33:27,000 --> 00:33:28,000
+ Now it's running NPM install.
+
+638
+00:33:28,000 --> 00:33:29,000
+ Now it's running NPM install.
+
+639
+00:33:29,000 --> 00:33:30,000
+ Now it's running NPM install.
+
+640
+00:33:30,000 --> 00:33:31,000
+ Now it's running NPM install.
+
+641
+00:33:31,000 --> 00:33:32,000
+ Now it's running NPM install.
+
+642
+00:33:32,000 --> 00:33:33,000
+ Now it's running NPM install.
+
+643
+00:33:33,000 --> 00:33:34,000
+ Now it's running NPM install.
+
+644
+00:33:34,000 --> 00:33:35,000
+ Now it's running NPM install.
+
+645
+00:33:35,000 --> 00:33:36,000
+ Now it's running NPM install.
+
+646
+00:33:36,000 --> 00:33:37,000
+ Now it's running NPM install.
+
+647
+00:33:37,000 --> 00:33:38,000
+ Now it's running NPM install.
+
+648
+00:33:38,000 --> 00:33:39,000
+ Now it's running NPM install.
+
+649
+00:33:47,000 --> 00:33:48,000
+ Now it's running NPM install.
+
+650
+00:33:48,000 --> 00:33:49,000
+ Now it's running NPM install.
+
+651
+00:33:49,000 --> 00:33:50,000
+ Now it's running NPM install.
+
+652
+00:33:50,000 --> 00:33:51,000
+ Now it's running NPM install.
+
+653
+00:33:51,000 --> 00:33:52,000
+ Now it's running NPM install.
+
+654
+00:33:52,000 --> 00:33:53,000
+ Now it's running NPM install.
+
+655
+00:33:53,000 --> 00:33:54,000
+ Now it's running NPM install.
+
+656
+00:33:54,000 --> 00:33:55,000
+ Now it's running NPM install.
+
+657
+00:33:55,000 --> 00:33:56,000
+ Now it's running NPM install.
+
+658
+00:33:56,000 --> 00:33:57,000
+ Now it's running NPM install.
+
+659
+00:33:57,000 --> 00:33:58,000
+ Now it's running NPM install.
+
+660
+00:33:58,000 --> 00:33:59,000
+ Now it's running NPM install.
+
+661
+00:33:59,000 --> 00:34:00,000
+ Now it's running NPM install.
+
+662
+00:34:00,000 --> 00:34:01,000
+ Now it's running NPM install.
+
+663
+00:34:01,000 --> 00:34:02,000
+ Now it's running NPM install.
+
+664
+00:34:02,000 --> 00:34:03,000
+ Now it's running NPM install.
+
+665
+00:34:03,000 --> 00:34:04,000
+ Now it's running NPM install.
+
+666
+00:34:04,000 --> 00:34:05,000
+ Now it's running NPM install.
+
+667
+00:34:05,000 --> 00:34:06,000
+ Now it's running NPM install.
+
+668
+00:34:06,000 --> 00:34:07,000
+ Now it's running NPM install.
+
+669
+00:34:07,000 --> 00:34:08,000
+ Now it's running NPM install.
+
+670
+00:34:08,000 --> 00:34:09,000
+ Now it's running NPM install.
+
+671
+00:34:17,000 --> 00:34:18,000
+ Now it's running NPM install.
+
+672
+00:34:18,000 --> 00:34:19,000
+ Now it's running NPM install.
+
+673
+00:34:19,000 --> 00:34:20,000
+ Now it's running NPM install.
+
+674
+00:34:20,000 --> 00:34:21,000
+ Now it's running NPM install.
+
+675
+00:34:21,000 --> 00:34:22,000
+ Now it's running NPM install.
+
+676
+00:34:22,000 --> 00:34:23,000
+ Now it's running NPM install.
+
+677
+00:34:23,000 --> 00:34:24,000
+ Now it's running NPM install.
+
+678
+00:34:24,000 --> 00:34:25,000
+ Now it's running NPM install.
+
+679
+00:34:25,000 --> 00:34:26,000
+ Now it's running NPM install.
+
+680
+00:34:26,000 --> 00:34:27,000
+ Now it's running NPM install.
+
+681
+00:34:27,000 --> 00:34:28,000
+ Now it's running NPM install.
+
+682
+00:34:28,000 --> 00:34:29,000
+ Now it's running NPM install.
+
+683
+00:34:29,000 --> 00:34:30,000
+ Now it's running NPM install.
+
+684
+00:34:30,000 --> 00:34:31,000
+ Now it's running NPM install.
+
+685
+00:34:31,000 --> 00:34:32,000
+ Now it's running NPM install.
+
+686
+00:34:32,000 --> 00:34:33,000
+ Now it's running NPM install.
+
+687
+00:34:33,000 --> 00:34:34,000
+ Now it's running NPM install.
+
+688
+00:34:34,000 --> 00:34:35,000
+ Now it's running NPM install.
+
+689
+00:34:35,000 --> 00:34:36,000
+ Now it's running NPM install.
+
+690
+00:34:36,000 --> 00:34:37,000
+ Now it's running NPM install.
+
+691
+00:34:37,000 --> 00:34:38,000
+ Now it's running NPM install.
+
+692
+00:34:38,000 --> 00:34:39,000
+ Now it's running NPM install.
+
+693
+00:34:39,000 --> 00:34:40,000
+ Now it's running NPM install.
+
+694
+00:34:40,000 --> 00:34:41,000
+ Now it's running NPM install.
+
+695
+00:34:41,000 --> 00:34:42,000
+ Now it's running NPM install.
+
+696
+00:34:42,000 --> 00:34:43,000
+ Now it's running NPM install.
+
+697
+00:34:43,000 --> 00:34:44,000
+ Now it's running NPM install.
+
+698
+00:34:44,000 --> 00:34:45,000
+ Now it's running NPM install.
+
+699
+00:34:45,000 --> 00:34:46,000
+ Now it's running NPM install.
+
+700
+00:34:46,000 --> 00:34:47,000
+ Now it's running NPM install.
+
+701
+00:34:47,000 --> 00:34:48,000
+ Now it's running NPM install.
+
+702
+00:34:48,000 --> 00:34:49,000
+ Now it's running NPM install.
+
+703
+00:34:49,000 --> 00:34:50,000
+ Now it's running NPM install.
+
+704
+00:34:50,000 --> 00:34:51,000
+ Now it's running NPM install.
+
+705
+00:34:51,000 --> 00:34:52,000
+ Now it's running NPM install.
+
+706
+00:35:00,000 --> 00:35:01,000
+ Now it's running NPM install.
+
+707
+00:35:01,000 --> 00:35:02,000
+ Now it's running NPM install.
+
+708
+00:35:02,000 --> 00:35:03,000
+ Now it's running NPM install.
+
+709
+00:35:03,000 --> 00:35:04,000
+ Now it's running NPM install.
+
+710
+00:35:04,000 --> 00:35:05,000
+ Now it's running NPM install.
+
+711
+00:35:05,000 --> 00:35:06,000
+ Now it's running NPM install.
+
+712
+00:35:06,000 --> 00:35:07,000
+ Now it's running NPM install.
+
+713
+00:35:07,000 --> 00:35:08,000
+ Now it's running NPM install.
+
+714
+00:35:08,000 --> 00:35:09,000
+ Now it's running NPM install.
+
+715
+00:35:09,000 --> 00:35:10,000
+ Now it's running NPM install.
+
+716
+00:35:10,000 --> 00:35:11,000
+ Now it's running NPM install.
+
+717
+00:35:11,000 --> 00:35:12,000
+ Now it's running NPM install.
+
+718
+00:35:12,000 --> 00:35:13,000
+ Now it's running NPM install.
+
+719
+00:35:13,000 --> 00:35:14,000
+ Now it's running NPM install.
+
+720
+00:35:14,000 --> 00:35:15,000
+ Now it's running NPM install.
+
+721
+00:35:15,000 --> 00:35:16,000
+ Now it's running NPM install.
+
+722
+00:35:16,000 --> 00:35:17,000
+ Now it's running NPM install.
+
+723
+00:35:17,000 --> 00:35:18,000
+ Now it's running NPM install.
+
+724
+00:35:18,000 --> 00:35:19,000
+ Now it's running NPM install.
+
+725
+00:35:19,000 --> 00:35:20,000
+ Now it's running NPM install.
+
+726
+00:35:20,000 --> 00:35:21,000
+ Now it's running NPM install.
+
+727
+00:35:21,000 --> 00:35:22,000
+ Now it's running NPM install.
+
+728
+00:35:30,000 --> 00:35:31,000
+ Now it's running NPM install.
+
+729
+00:35:31,000 --> 00:35:32,000
+ Now it's running NPM install.
+
+730
+00:35:32,000 --> 00:35:33,000
+ Now it's running NPM install.
+
+731
+00:35:33,000 --> 00:35:34,000
+ Now it's running NPM install.
+
+732
+00:35:34,000 --> 00:35:35,000
+ Now it's running NPM install.
+
+733
+00:35:35,000 --> 00:35:36,000
+ Now it's running NPM install.
+
+734
+00:35:36,000 --> 00:35:37,000
+ Now it's running NPM install.
+
+735
+00:35:37,000 --> 00:35:38,000
+ Now it's running NPM install.
+
+736
+00:35:38,000 --> 00:35:39,000
+ Now it's running NPM install.
+
+737
+00:35:39,000 --> 00:35:40,000
+ Now it's running NPM install.
+
+738
+00:35:40,000 --> 00:35:41,000
+ Now it's running NPM install.
+
+739
+00:35:41,000 --> 00:35:42,000
+ Now it's running NPM install.
+
+740
+00:35:42,000 --> 00:35:43,000
+ Now it's running NPM install.
+
+741
+00:35:43,000 --> 00:35:44,000
+ Now it's running NPM install.
+
+742
+00:35:44,000 --> 00:35:45,000
+ Now it's running NPM install.
+
+743
+00:35:45,000 --> 00:35:46,000
+ Now it's running NPM install.
+
+744
+00:35:46,000 --> 00:35:47,000
+ Now it's running NPM install.
+
+745
+00:35:47,000 --> 00:35:48,000
+ Now it's running NPM install.
+
+746
+00:35:48,000 --> 00:35:49,000
+ Now it's running NPM install.
+
+747
+00:35:49,000 --> 00:35:50,000
+ Now it's running NPM install.
+
+748
+00:35:50,000 --> 00:35:51,000
+ Now it's running NPM install.
+
+749
+00:35:51,000 --> 00:35:52,000
+ Now it's running NPM install.
+
+750
+00:36:00,000 --> 00:36:01,000
+ Now it's running NPM install.
+
+751
+00:36:01,000 --> 00:36:02,000
+ Now it's running NPM install.
+
+752
+00:36:02,000 --> 00:36:03,000
+ Now it's running NPM install.
+
+753
+00:36:03,000 --> 00:36:04,000
+ Now it's running NPM install.
+
+754
+00:36:04,000 --> 00:36:05,000
+ Now it's running NPM install.
+
+755
+00:36:05,000 --> 00:36:06,000
+ Now it's running NPM install.
+
+756
+00:36:06,000 --> 00:36:07,000
+ Now it's running NPM install.
+
+757
+00:36:07,000 --> 00:36:08,000
+ Now it's running NPM install.
+
+758
+00:36:08,000 --> 00:36:09,000
+ Now it's running NPM install.
+
+759
+00:36:09,000 --> 00:36:10,000
+ Now it's running NPM install.
+
+760
+00:36:10,000 --> 00:36:11,000
+ Now it's running NPM install.
+
+761
+00:36:11,000 --> 00:36:12,000
+ Now it's running NPM install.
+
+762
+00:36:12,000 --> 00:36:13,000
+ Now it's running NPM install.
+
+763
+00:36:13,000 --> 00:36:14,000
+ Now it's running NPM install.
+
+764
+00:36:14,000 --> 00:36:15,000
+ Now it's running NPM install.
+
+765
+00:36:15,000 --> 00:36:16,000
+ Now it's running NPM install.
+
+766
+00:36:16,000 --> 00:36:17,000
+ Now it's running NPM install.
+
+767
+00:36:17,000 --> 00:36:18,000
+ Now it's running NPM install.
+
+768
+00:36:18,000 --> 00:36:19,000
+ Now it's running NPM install.
+
+769
+00:36:19,000 --> 00:36:20,000
+ Now it's running NPM install.
+
+770
+00:36:20,000 --> 00:36:21,000
+ Now it's running NPM install.
+
+771
+00:36:21,000 --> 00:36:22,000
+ Now it's running NPM install.
+
+772
+00:36:22,000 --> 00:36:23,000
+ Now it's running NPM install.
+
+773
+00:36:23,000 --> 00:36:24,000
+ Now it's running NPM install.
+
+774
+00:36:24,000 --> 00:36:25,000
+ Now it's running NPM install.
+
+775
+00:36:25,000 --> 00:36:26,000
+ Now it's running NPM install.
+
+776
+00:36:26,000 --> 00:36:27,000
+ Now it's running NPM install.
+
+777
+00:36:27,000 --> 00:36:28,000
+ Now it's running NPM install.
+
+778
+00:36:28,000 --> 00:36:29,000
+ Now it's running NPM install.
+
+779
+00:36:29,000 --> 00:36:30,000
+ Now it's running NPM install.
+
+780
+00:36:30,000 --> 00:36:31,000
+ Now it's running NPM install.
+
+781
+00:36:31,000 --> 00:36:32,000
+ Now it's running NPM install.
+
+782
+00:36:32,000 --> 00:36:33,000
+ Now it's running NPM install.
+
+783
+00:36:33,000 --> 00:36:34,000
+ Now it's running NPM install.
+
+784
+00:36:34,000 --> 00:36:35,000
+ Now it's running NPM install.
+
+785
+00:36:35,000 --> 00:36:36,000
+ Now it's running NPM install.
+
+786
+00:36:36,000 --> 00:36:37,000
+ Now it's running NPM install.
+
+787
+00:36:37,000 --> 00:36:38,000
+ Now it's running NPM install.
+
+788
+00:36:38,000 --> 00:36:39,000
+ Now it's running NPM install.
+
+789
+00:36:39,000 --> 00:36:40,000
+ Now it's running NPM install.
+
+790
+00:36:40,000 --> 00:36:41,000
+ Now it's running NPM install.
+
+791
+00:36:41,000 --> 00:36:42,000
+ Now it's running NPM install.
+
+792
+00:36:42,000 --> 00:36:43,000
+ Now it's running NPM install.
+
+793
+00:36:43,000 --> 00:36:44,000
+ Now it's running NPM install.
+
+794
+00:36:44,000 --> 00:36:45,000
+ Now it's running NPM install.
+
+795
+00:36:45,000 --> 00:36:46,000
+ Now it's running NPM install.
+
+796
+00:36:46,000 --> 00:36:47,000
+ Now it's running NPM install.
+
+797
+00:36:47,000 --> 00:36:48,000
+ Now it's running NPM install.
+
+798
+00:36:56,000 --> 00:36:58,000
+ Now it's been going up straight for the past few days.
+
+799
+00:36:58,000 --> 00:37:00,000
+ And you know, I would have been able to do the same thing here.
+
+800
+00:37:00,000 --> 00:37:02,000
+ But since I just started Prometheus locally,
+
+801
+00:37:02,000 --> 00:37:05,000
+ it has just started to scrape this endpoint.
+
+802
+00:37:05,000 --> 00:37:07,000
+ It only has data for the last, you know, one hour,
+
+803
+00:37:07,000 --> 00:37:08,000
+ which is why I think this is why too much.
+
+804
+00:37:08,000 --> 00:37:09,000
+ It says no default.
+
+805
+00:37:09,000 --> 00:37:10,000
+ You know, this WIC is really small,
+
+806
+00:37:10,000 --> 00:37:12,000
+ but if I go to prom.hundex.com,
+
+807
+00:37:12,000 --> 00:37:13,000
+ which is the same thing,
+
+808
+00:37:13,000 --> 00:37:15,000
+ but deployed on a server of mine.
+
+809
+00:37:15,000 --> 00:37:17,000
+ And that has been running for the past few days.
+
+810
+00:37:17,000 --> 00:37:18,000
+ You can see, you know,
+
+811
+00:37:18,000 --> 00:37:21,000
+ the sum of HTTP request total has been going up for the past few days,
+
+812
+00:37:21,000 --> 00:37:22,000
+ because, you know,
+
+813
+00:37:22,000 --> 00:37:23,000
+ lot of people are let's say visiting that website.
+
+814
+00:37:23,000 --> 00:37:24,000
+ That's not the real reason.
+
+815
+00:37:24,000 --> 00:37:26,000
+ The real reason is the metric endpoint is being pulled by this request only.
+
+816
+00:37:26,000 --> 00:37:27,000
+ But here you get the idea.
+
+817
+00:37:27,000 --> 00:37:28,000
+ You can create graphs like this.
+
+818
+00:37:28,000 --> 00:37:30,000
+ What is another good graph you might want to see?
+
+819
+00:37:30,000 --> 00:37:32,000
+ Let's go back to the slides and see, you know,
+
+820
+00:37:32,000 --> 00:37:33,000
+ what comes afterwards.
+
+821
+00:37:33,000 --> 00:37:34,000
+ We've been able to create the Prometheus UI.
+
+822
+00:37:34,000 --> 00:37:37,000
+ We see that it is running.
+
+823
+00:37:37,000 --> 00:37:39,000
+ We can run queries in it.
+
+824
+00:37:39,000 --> 00:37:41,000
+ But what are some interesting queries you can run?
+
+825
+00:37:41,000 --> 00:37:43,000
+ What are some interesting graphs you might want to see?
+
+826
+00:37:43,000 --> 00:37:44,000
+ Let's understand that next.
+
+827
+00:37:44,000 --> 00:37:45,000
+ All right.
+
+828
+00:37:45,000 --> 00:37:47,000
+ I'll be running all my queries on the production endpoint.
+
+829
+00:37:47,000 --> 00:37:49,000
+ If you're trying this out in the next week or two,
+
+830
+00:37:49,000 --> 00:37:50,000
+ this endpoint is mostly going to be up.
+
+831
+00:37:50,000 --> 00:37:51,000
+ So you can try the same things here.
+
+832
+00:37:51,000 --> 00:37:53,000
+ This production endpoint holds what?
+
+833
+00:37:53,000 --> 00:37:57,000
+ It holds the week25.100xf.com/metrics endpoint.
+
+834
+00:37:57,000 --> 00:37:58,000
+ Which means, you know, it has a lot of data.
+
+835
+00:37:58,000 --> 00:38:00,000
+ We have a lot of endpoints that are being hit.
+
+836
+00:38:00,000 --> 00:38:02,000
+ We have a bunch of buckets with, you know,
+
+837
+00:38:02,000 --> 00:38:04,000
+ the duration of how much time it took for that request to happen.
+
+838
+00:38:04,000 --> 00:38:06,000
+ So you can do, you know, some fancy queries here.
+
+839
+00:38:06,000 --> 00:38:08,000
+ Let's look at some common queries you can do.
+
+840
+00:38:08,000 --> 00:38:09,000
+ HTTP request count.
+
+841
+00:38:09,000 --> 00:38:10,000
+ Request total.
+
+842
+00:38:10,000 --> 00:38:12,000
+ This will give you basically the same thing over here.
+
+843
+00:38:12,000 --> 00:38:13,000
+ HTTP request total for the label.
+
+844
+00:38:13,000 --> 00:38:15,000
+ First set of labels, second set of labels, so on and so forth.
+
+845
+00:38:15,000 --> 00:38:21,000
+ I can add method equal to get over here and it'll give me just the requests that were get requests.
+
+846
+00:38:21,000 --> 00:38:28,000
+ I can find the sum of all of these to find the total sum, the total number of requests that have happened that were on a get endpoint.
+
+847
+00:38:28,000 --> 00:38:32,000
+ If I remove the filter, then it will be the total number of requests that have happened till date.
+
+848
+00:38:32,000 --> 00:38:35,000
+ Almost very similar to the total number of requests that were get requests.
+
+849
+00:38:35,000 --> 00:38:38,000
+ The total number of requests that have happened on the slash metrics endpoint, let's say.
+
+850
+00:38:38,000 --> 00:38:41,000
+ That number is this 32598.
+
+851
+00:38:41,000 --> 00:38:42,000
+ I can also graph this out.
+
+852
+00:38:42,000 --> 00:38:45,000
+ The total number of requests to the metrics endpoint over time have been like this.
+
+853
+00:38:45,000 --> 00:38:48,000
+ In the last few days, 26th May is when we had the live class.
+
+854
+00:38:48,000 --> 00:38:52,000
+ Until today, you know, it's been steadily going up because Prometheus itself is scraping the slash metrics endpoint.
+
+855
+00:38:52,000 --> 00:38:54,000
+ If I look at the slash user endpoint.
+
+856
+00:38:59,000 --> 00:39:02,000
+ Then you know this endpoint I had hit on that day when we had the class.
+
+857
+00:39:02,000 --> 00:39:03,000
+ And then no one hit this for a really long time.
+
+858
+00:39:03,000 --> 00:39:07,000
+ And then today also, I hit the specific endpoint, which is why there is an update over here.
+
+859
+00:39:07,000 --> 00:39:13,000
+ So sum, call it construct, lets you sum over all the individual values that are present over here.
+
+860
+00:39:13,000 --> 00:39:14,000
+ If I just do this, you will see various graphs.
+
+861
+00:39:14,000 --> 00:39:18,000
+ Here, get endpoint, pay the ones that return the status code of 200 is this graph.
+
+862
+00:39:18,000 --> 00:39:21,000
+ Get endpoint, pay the number of requests that return the status code of 304 is this graph.
+
+863
+00:39:21,000 --> 00:39:26,000
+ If you do a sum, it pretty much just adds both of them and you see an aggregated graph over here.
+
+864
+00:39:26,000 --> 00:39:29,000
+ That is the first type of query you can run and you know, create graphs.
+
+865
+00:39:29,000 --> 00:39:30,000
+ These are things you would be interested in, right?
+
+866
+00:39:30,000 --> 00:39:33,000
+ You would want to see, yeah, what are the total number of requests that my system is handling?
+
+867
+00:39:33,000 --> 00:39:35,000
+ This is how you can chart them out.
+
+868
+00:39:35,000 --> 00:39:37,000
+ Another important one might be HTTP request duration.
+
+869
+00:39:37,000 --> 00:39:39,000
+ We had created these buckets, if you remember.
+
+870
+00:39:39,000 --> 00:39:40,000
+ We had created these buckets.
+
+871
+00:39:40,000 --> 00:39:43,000
+ HTTP request duration MS sum.
+
+872
+00:39:45,000 --> 00:39:46,000
+ Yeah, this is not a great one.
+
+873
+00:39:46,000 --> 00:39:50,000
+ But if you go to the metrics, you will see for every bucket that we had created.
+
+874
+00:39:50,000 --> 00:39:54,000
+ There was another thing, if you remember I told, which is the sum of the total time that it took.
+
+875
+00:39:54,000 --> 00:39:57,000
+ There are 2400 requests that took somewhere around 0.1 milliseconds.
+
+876
+00:39:57,000 --> 00:40:00,000
+ Then 35000 minus 24 that took somewhere around 5 milliseconds.
+
+877
+00:40:00,000 --> 00:40:08,000
+ If you add all of these up, the total time that our server has spent serving this request or get request to slash metrics is 67918 milliseconds.
+
+878
+00:40:08,000 --> 00:40:11,000
+ That's 67 seconds approximately because there have been so many requests.
+
+879
+00:40:11,000 --> 00:40:19,000
+ If I do it for the route equal to slash metrics, you will see it shows me 67 seconds is what our server has spent serving the slash metrics request.
+
+880
+00:40:19,000 --> 00:40:22,000
+ If I graph this out, you will see it's a number going up over time.
+
+881
+00:40:22,000 --> 00:40:29,000
+ If I want to see the average time it took for a request on slash metrics to be handled, can you tell me what that might be?
+
+882
+00:40:29,000 --> 00:40:31,000
+ We have the total duration.
+
+883
+00:40:31,000 --> 00:40:33,000
+ We also have the total count over time.
+
+884
+00:40:33,000 --> 00:40:35,000
+ How many number of requests we have gotten over time.
+
+885
+00:40:35,000 --> 00:40:41,000
+ So what if I divide this by the total number of requests that have happened over time.
+
+886
+00:40:41,000 --> 00:40:46,000
+ And this gives me the average time it took for a slash metrics request to be handled.
+
+887
+00:40:46,000 --> 00:40:48,000
+ The average time is 1.1 milliseconds.
+
+888
+00:40:48,000 --> 00:40:50,000
+ And then it drops down really low to some 0.67 milliseconds.
+
+889
+00:40:50,000 --> 00:40:52,000
+ And it has been consistently going up.
+
+890
+00:40:52,000 --> 00:40:54,000
+ Can you guess why?
+
+891
+00:40:54,000 --> 00:40:56,000
+ Can you guess why?
+
+892
+00:40:56,000 --> 00:41:00,000
+ Whenever anyone is sending requests to week25.100xlx.com/metrics,
+
+893
+00:41:00,000 --> 00:41:04,000
+ the amount of time it takes for this request to be handled on average has been going up.
+
+894
+00:41:04,000 --> 00:41:05,000
+ Can you guess why?
+
+895
+00:41:05,000 --> 00:41:08,000
+ The answer is this file is increasing in size over time, right?
+
+896
+00:41:08,000 --> 00:41:09,000
+ More and more people are adding things here.
+
+897
+00:41:09,000 --> 00:41:10,000
+ So it is expected.
+
+898
+00:41:10,000 --> 00:41:11,000
+ More and more routes are being hit.
+
+899
+00:41:11,000 --> 00:41:14,000
+ So it is expected for this time, this average time to go up.
+
+900
+00:41:14,000 --> 00:41:15,000
+ At some point it will normalize.
+
+901
+00:41:15,000 --> 00:41:17,000
+ When you know this file has the same size and only these numbers are increasing.
+
+902
+00:41:17,000 --> 00:41:21,000
+ But right now, as some watts hit more and more of our endpoints like this,
+
+903
+00:41:21,000 --> 00:41:23,000
+ the size of this specific file will increase.
+
+904
+00:41:23,000 --> 00:41:27,000
+ And hence, you know, the total, the average time it takes for this request to be handled is also increasing.
+
+905
+00:41:27,000 --> 00:41:28,000
+ At some point it will normalize.
+
+906
+00:41:28,000 --> 00:41:32,000
+ It will plateau because the size of this file will stop to increase beyond a point.
+
+907
+00:41:32,000 --> 00:41:34,000
+ That's another good metric to look at.
+
+908
+00:41:34,000 --> 00:41:36,000
+ What else do we have here?
+
+909
+00:41:36,000 --> 00:41:41,000
+ Let's look at HTTP, duration, milliseconds, bucket.
+
+910
+00:41:41,000 --> 00:41:49,000
+ This is how much time it, over time, how many requests, how many get requests are less than, let's say,
+
+911
+00:41:49,000 --> 00:41:55,000
+ Duration, yeah, this is not a good rate metric to look at.
+
+912
+00:41:55,000 --> 00:41:58,000
+ This is just, no, this is less than right.
+
+913
+00:41:58,000 --> 00:42:02,000
+ So how many requests took less than 0.1 milliseconds on the slash metrics endpoint over the last few days?
+
+914
+00:42:02,000 --> 00:42:03,000
+ Not too many.
+
+915
+00:42:03,000 --> 00:42:05,000
+ Initially some did, and then it normalized too.
+
+916
+00:42:05,000 --> 00:42:07,000
+ Duration of the second bucket.
+
+917
+00:42:07,000 --> 00:42:08,000
+ What is this number?
+
+918
+00:42:08,000 --> 00:42:09,000
+ Is this 2.5k?
+
+919
+00:42:09,000 --> 00:42:10,000
+ Around 2500 requests.
+
+920
+00:42:10,000 --> 00:42:12,000
+ That is the same thing we see here.
+
+921
+00:42:12,000 --> 00:42:13,000
+ Around 2500 requests.
+
+922
+00:42:13,000 --> 00:42:15,000
+ Got 100 in less than 0.1 milliseconds.
+
+923
+00:42:15,000 --> 00:42:22,000
+ Most of these 2500 requests happened initially, but as the size of the file increased, most of the requests are now taking between 0.1 and 5 milliseconds.
+
+924
+00:42:22,000 --> 00:42:27,000
+ So if I look at the second one over here, 5 milliseconds, this is where most of our requests are lying.
+
+925
+00:42:27,000 --> 00:42:30,000
+ Alright, we have also gone through some graphs over here.
+
+926
+00:42:30,000 --> 00:42:34,000
+ One important thing we should discuss before we proceed at all is something called the rate.
+
+927
+00:42:34,000 --> 00:42:36,000
+ We have discussed the sum until now.
+
+928
+00:42:36,000 --> 00:42:41,000
+ If you want to find the sum of all the HTTP requests, let's say, this is how you find it.
+
+929
+00:42:41,000 --> 00:42:43,000
+ Let me do it on the production endpoints.
+
+930
+00:42:43,000 --> 00:42:44,000
+ So we have some data in there.
+
+931
+00:42:44,000 --> 00:42:49,000
+ This is how you can find the total number of requests.
+
+932
+00:42:49,000 --> 00:42:50,000
+ The total number of requests.
+
+933
+00:42:50,000 --> 00:42:53,000
+ The sum of all of these individual requests.
+
+934
+00:42:53,000 --> 00:42:58,000
+ Be it one to, you know, slash endpoint, be it one to slash dot ds store, be it one to slash dot AWS slash AWS credentials.
+
+935
+00:42:58,000 --> 00:43:01,000
+ If you add all of them up, this is the total number of requests that have happened.
+
+936
+00:43:01,000 --> 00:43:04,000
+ Let's say one last one hour, two hours, six hours, twelve hours, so on and so forth.
+
+937
+00:43:04,000 --> 00:43:08,000
+ But what if I want to find the number of requests per second?
+
+938
+00:43:08,000 --> 00:43:12,000
+ I need to find the rate of requests rather than the sum of requests.
+
+939
+00:43:12,000 --> 00:43:14,000
+ And the answer is you can just put rate over here.
+
+940
+00:43:14,000 --> 00:43:17,000
+ But whenever you put a rate, you also have to specify here.
+
+941
+00:43:17,000 --> 00:43:19,000
+ How many duration of time do you want the rate on?
+
+942
+00:43:19,000 --> 00:43:20,000
+ I repeat.
+
+943
+00:43:20,000 --> 00:43:25,000
+ Do you want to sum up everything in this five minutes and then divide that by five into 60 seconds?
+
+944
+00:43:25,000 --> 00:43:30,000
+ Do you want to sum up everything in this one hour and then divide that by 3600 seconds?
+
+945
+00:43:30,000 --> 00:43:32,000
+ That is what this extra argument here means.
+
+946
+00:43:32,000 --> 00:43:35,000
+ If I write five minutes here, it means it will take the first five minutes.
+
+947
+00:43:35,000 --> 00:43:37,000
+ Find the number of requests that happened in these five minutes.
+
+948
+00:43:37,000 --> 00:43:38,000
+ Divide that by 300.
+
+949
+00:43:38,000 --> 00:43:39,000
+ What is 300?
+
+950
+00:43:39,000 --> 00:43:40,000
+ 60 into 5.
+
+951
+00:43:40,000 --> 00:43:42,000
+ 300 seconds is what exists in five minutes.
+
+952
+00:43:42,000 --> 00:43:44,000
+ So it will find data in five minute chunks.
+
+953
+00:43:44,000 --> 00:43:48,000
+ It will find the difference that has come in these five minutes and then divide that by 300
+
+954
+00:43:48,000 --> 00:43:51,000
+ and give you the total number of requests per second over time.
+
+955
+00:43:51,000 --> 00:43:52,000
+ If I run this, it says.
+
+956
+00:43:52,000 --> 00:43:56,000
+ Do you need to be five minutes?
+
+957
+00:43:56,000 --> 00:43:58,000
+ Oh, in the wrong place.
+
+958
+00:43:58,000 --> 00:44:00,000
+ The rate of sum of this thing, five minutes.
+
+959
+00:44:00,000 --> 00:44:01,000
+ That looks right.
+
+960
+00:44:01,000 --> 00:44:02,000
+ See.
+
+961
+00:44:06,000 --> 00:44:11,000
+ I'll probably have to do rate of sum of rate.
+
+962
+00:44:11,000 --> 00:44:12,000
+ Something like this.
+
+963
+00:44:12,000 --> 00:44:13,000
+ There you go.
+
+964
+00:44:13,000 --> 00:44:19,000
+ If I do the rate of HTTP request total five minutes, it tells me the number of requests
+
+965
+00:44:19,000 --> 00:44:22,000
+ that have been happening per second by taking five minute intervals.
+
+966
+00:44:22,000 --> 00:44:23,000
+ five minute intervals.
+
+967
+00:44:23,000 --> 00:44:24,000
+ What does this interval mean?
+
+968
+00:44:24,000 --> 00:44:25,000
+ It basically means.
+
+969
+00:44:25,000 --> 00:44:27,000
+ Here HTTP requests total.
+
+970
+00:44:27,000 --> 00:44:29,000
+ So I have been, let's say these many.
+
+971
+00:44:29,000 --> 00:44:31,000
+ If I take the interval as five minutes, it will take a five minute bucket.
+
+972
+00:44:31,000 --> 00:44:33,000
+ Let's say five minutes is from here to here.
+
+973
+00:44:33,000 --> 00:44:34,000
+ And it will find.
+
+974
+00:44:34,000 --> 00:44:35,000
+ How much increase happened?
+
+975
+00:44:35,000 --> 00:44:37,000
+ How much did the number of requests increase?
+
+976
+00:44:37,000 --> 00:44:38,000
+ Let's say that number is Y.
+
+977
+00:44:38,000 --> 00:44:43,000
+ And then it will divide it by five into 60, which is, you know, 300 seconds.
+
+978
+00:44:43,000 --> 00:44:47,000
+ So that by the end of it, I get the total number of requests that have happened per second
+
+979
+00:44:47,000 --> 00:44:48,000
+ in five minute intervals.
+
+980
+00:44:48,000 --> 00:44:51,000
+ If I look at that value, it's closer to 0.66.
+
+981
+00:44:51,000 --> 00:44:52,000
+ Can you see the value over here?
+
+982
+00:44:52,000 --> 00:44:53,000
+ It says 0.66.
+
+983
+00:44:53,000 --> 00:44:54,000
+ Most of the times.
+
+984
+00:44:54,000 --> 00:44:55,000
+ Can you guess why that is?
+
+985
+00:44:55,000 --> 00:44:58,000
+ Why are the number of requests per second?
+
+986
+00:44:58,000 --> 00:44:59,000
+ 0.66.
+
+987
+00:44:59,000 --> 00:45:04,000
+ If in one second, 0.66 requests are happening, how many requests are happening in 15 seconds?
+
+988
+00:45:04,000 --> 00:45:09,000
+ 0.66 into 15, which is 0.066 into 16, which is almost one request.
+
+989
+00:45:09,000 --> 00:45:10,000
+ What is this number?
+
+990
+00:45:10,000 --> 00:45:11,000
+ 0.066.
+
+991
+00:45:11,000 --> 00:45:14,000
+ If you look at the number, the value over here, if you see it, it's 0.066.
+
+992
+00:45:14,000 --> 00:45:15,000
+ This number over here is 0.066.
+
+993
+00:45:15,000 --> 00:45:16,000
+ And why is that?
+
+994
+00:45:16,000 --> 00:45:24,000
+ Why are there 0.066 requests happening per second?
+
+995
+00:45:24,000 --> 00:45:27,000
+ Because there are 15 requests happening.
+
+996
+00:45:27,000 --> 00:45:30,000
+ So there is one request happening every 15 seconds.
+
+997
+00:45:30,000 --> 00:45:31,000
+ What was our scrape interval?
+
+998
+00:45:31,000 --> 00:45:32,000
+ It was 15 seconds.
+
+999
+00:45:32,000 --> 00:45:37,000
+ Every 15 seconds, we are hitting v25.100xf.com/metrics.
+
+1000
+00:45:37,000 --> 00:45:41,000
+ The Prometheus server is hitting this, which means every 15 seconds, we are sending one request.
+
+1001
+00:45:41,000 --> 00:45:43,000
+ And what does that translate to in requests per second?
+
+1002
+00:45:43,000 --> 00:45:47,000
+ That translates to 1 divided by 15, the request per second, which is 0.066.
+
+1003
+00:45:47,000 --> 00:45:48,000
+ That is exactly what we see here.
+
+1004
+00:45:48,000 --> 00:45:50,000
+ Of course, when I hit the server a little too much, this request count goes up.
+
+1005
+00:45:50,000 --> 00:45:52,000
+ But most of the time, the request count is this much.
+
+1006
+00:45:52,000 --> 00:45:54,000
+ So what does the rate of sum metric give you?
+
+1007
+00:45:54,000 --> 00:45:58,000
+ I can also sum this up to get, you know, the rate across all the requests.
+
+1008
+00:45:58,000 --> 00:46:01,000
+ Rather than if I don't sum this up, then, you know, I can individually see them for every request.
+
+1009
+00:46:01,000 --> 00:46:03,000
+ But if I want all the requests, I can sum this up.
+
+1010
+00:46:03,000 --> 00:46:06,000
+ And the number is still closer to, you know, 0.066 for most cases.
+
+1011
+00:46:06,000 --> 00:46:09,000
+ Of course, when I'm hitting the server myself, this number would go up.
+
+1012
+00:46:09,000 --> 00:46:12,000
+ But usually, it is 0.066 and you can also see it's going up and going down.
+
+1013
+00:46:12,000 --> 00:46:15,000
+ Because we are now finding the rate of HTTP requests.
+
+1014
+00:46:15,000 --> 00:46:18,000
+ We are not finding, yeah, number of HTTP requests, of course, will go up over time.
+
+1015
+00:46:18,000 --> 00:46:19,000
+ This number will always increase.
+
+1016
+00:46:19,000 --> 00:46:24,000
+ If I go back here and just do total number of HTTP requests, that will go up only.
+
+1017
+00:46:24,000 --> 00:46:28,000
+ But if I do a rate of HTTP requests, that can go up or down.
+
+1018
+00:46:28,000 --> 00:46:30,000
+ That is the slope of this server.
+
+1019
+00:46:30,000 --> 00:46:31,000
+ That could be up.
+
+1020
+00:46:31,000 --> 00:46:33,000
+ That could be down based on, you know, what the slope is.
+
+1021
+00:46:33,000 --> 00:46:34,000
+ The slope is less over here.
+
+1022
+00:46:34,000 --> 00:46:35,000
+ The slope is very high over here.
+
+1023
+00:46:35,000 --> 00:46:37,000
+ Then, you know, the slope might normalize eventually.
+
+1024
+00:46:37,000 --> 00:46:38,000
+ It might plateau.
+
+1025
+00:46:38,000 --> 00:46:39,000
+ It will not go down ever.
+
+1026
+00:46:39,000 --> 00:46:41,000
+ But it might plateau if the number of requests becomes 0.
+
+1027
+00:46:41,000 --> 00:46:45,000
+ In that case, you know, this slope would also go down to 0.
+
+1028
+00:46:45,000 --> 00:46:47,000
+ If you have done, you know, basic physics back in school.
+
+1029
+00:46:47,000 --> 00:46:51,000
+ If you find the slope of this, when this flattens out, the slope of this will become 0.
+
+1030
+00:46:51,000 --> 00:46:54,000
+ When it is really high, then the slope of this is also really high somewhere here.
+
+1031
+00:46:54,000 --> 00:47:01,000
+ So, the thing that we have learnt is, okay, you can now query Prometheus using this Prometheus UI on various stats.
+
+1032
+00:47:01,000 --> 00:47:05,000
+ Now, that stat could be the total number of requests or the sum of the total number of requests
+
+1033
+00:47:05,000 --> 00:47:09,000
+ or the sum of the rate of the total number of requests at a 5-minute interval.
+
+1034
+00:47:09,000 --> 00:47:11,000
+ So, this is how you can query Prometheus.
+
+1035
+00:47:11,000 --> 00:47:12,000
+ Get graphs like these.
+
+1036
+00:47:12,000 --> 00:47:14,000
+ If you want tablet data, you can also get that.
+
+1037
+00:47:14,000 --> 00:47:17,000
+ You know, the number of requests per second is 0.136 or whatever.
+
+1038
+00:47:17,000 --> 00:47:18,000
+ But what do we really want?
+
+1039
+00:47:18,000 --> 00:47:19,000
+ We want alerts.
+
+1040
+00:47:19,000 --> 00:47:22,000
+ We want a graphical dashboard.
+
+1041
+00:47:22,000 --> 00:47:24,000
+ We want something that looks like this.
+
+1042
+00:47:24,000 --> 00:47:28,000
+ Even though Prometheus UI is powerful enough, it does give you these graphs.
+
+1043
+00:47:28,000 --> 00:47:34,000
+ A more powerful tool that connects not just to Prometheus, but to various other sources is something called Grafana.
+
+1044
+00:47:34,000 --> 00:47:35,000
+ That is what we'll be learning next.
+
+1045
+00:47:35,000 --> 00:47:38,000
+ We'll understand, if I go to the Grafana slide over here.
+
+1046
+00:47:38,000 --> 00:47:43,000
+ We'll understand, sure, Prometheus UI is great and you can use it to do queries on top of your Prometheus data.
+
+1047
+00:47:43,000 --> 00:47:49,000
+ But Grafana is another popular open-source framework that lets you query and create dashboards on top of Prometheus.
+
+1048
+00:47:49,000 --> 00:47:53,000
+ Let's understand how does Grafana work, what is Grafana and how can you use it for both creating charts
+
+1049
+00:47:53,000 --> 00:47:58,000
+ as well as throwing alerts whenever, you know, a certain threshold is breached, whenever your CPU percentage,
+
+1050
+00:47:58,000 --> 00:48:03,000
+ whenever your number of requests go above a certain endpoint, whenever your number of requests per second go above a certain threshold,
+
+1051
+00:48:03,000 --> 00:48:07,000
+ how can you alert a developer, how can you send out emails, so on and so forth.
+
+1052
+00:48:07,000 --> 00:48:09,000
+ Let's get into Grafana next.
+
+1053
+00:48:09,000 --> 00:48:15,000
+ If you go to Grafana.com, it will say observability plus at your service, metrics, log, traces, profiles and 100 plus pre-built solutions.
+
+1054
+00:48:15,000 --> 00:48:16,000
+ What is Grafana?
+
+1055
+00:48:16,000 --> 00:48:20,000
+ Even though you can use the Prometheus UI interface, Grafana makes your life much easier.
+
+1056
+00:48:20,000 --> 00:48:26,000
+ You can connect your Prometheus data to Grafana to be able to visualize it better, create charts, alerts, all that jazz.
+
+1057
+00:48:26,000 --> 00:48:33,000
+ So Grafana is going to be a fresh service that we introduce that will pull data from our Prometheus that can query our Prometheus time series data
+
+1058
+00:48:33,000 --> 00:48:36,000
+ and you know, you can create charts on top of this.
+
+1059
+00:48:36,000 --> 00:48:37,000
+ Is it similar to the Prometheus UI?
+
+1060
+00:48:37,000 --> 00:48:40,000
+ Yes, it is very similar, but Grafana is a generic solution.
+
+1061
+00:48:40,000 --> 00:48:44,000
+ It can connect to Prometheus, but it can connect to other data sources as well.
+
+1062
+00:48:44,000 --> 00:48:48,000
+ So Prometheus is just one place that it can pull the metrics from and create dashboards.
+
+1063
+00:48:48,000 --> 00:48:51,000
+ You can have other data sources for Grafana, which is why it becomes a more ideal choice.
+
+1064
+00:48:51,000 --> 00:48:54,000
+ Not every time will you have Prometheus as your only time series data.
+
+1065
+00:48:54,000 --> 00:48:58,000
+ You might have other places Amazon has its own metrics solution.
+
+1066
+00:48:58,000 --> 00:48:59,000
+ I forgot the name.
+
+1067
+00:48:59,000 --> 00:49:01,000
+ There's this company called Logstash that lets you do logging.
+
+1068
+00:49:01,000 --> 00:49:06,000
+ Any one of these services you can use as a source and then use Grafana to create dashboards on top of it.
+
+1069
+00:49:06,000 --> 00:49:09,000
+ We are of course only focusing on Prometheus as our source for now.
+
+1070
+00:49:09,000 --> 00:49:13,000
+ Let's understand how can you install Grafana/start Grafana locally.
+
+1071
+00:49:13,000 --> 00:49:16,000
+ Again, what would you want to use if you want to start an external open source project?
+
+1072
+00:49:16,000 --> 00:49:18,000
+ What did we use when we wanted to start Prometheus?
+
+1073
+00:49:18,000 --> 00:49:21,000
+ We used Docker compose or used Docker more specifically.
+
+1074
+00:49:21,000 --> 00:49:25,000
+ And similarly, now that we have to start Grafana, we can start Grafana in the same Docker compose.
+
+1075
+00:49:25,000 --> 00:49:30,000
+ We can introduce the Grafana as the third container we would want to start in our Docker compose.
+
+1076
+00:49:30,000 --> 00:49:32,000
+ That way, we will have a Node.js application that starts.
+
+1077
+00:49:32,000 --> 00:49:33,000
+ We will have Prometheus that starts.
+
+1078
+00:49:33,000 --> 00:49:38,000
+ We will also have Grafana that starts on port 3001 on our machine.
+
+1079
+00:49:38,000 --> 00:49:39,000
+ Let's copy this.
+
+1080
+00:49:39,000 --> 00:49:40,000
+ Let's go to Visual Studio Code.
+
+1081
+00:49:40,000 --> 00:49:45,000
+ Let's go to Docker compose and introduce a third container over here, Grafana.
+
+1082
+00:49:45,000 --> 00:49:47,000
+ We have the Node.js application.
+
+1083
+00:49:47,000 --> 00:49:48,000
+ We have Prometheus.
+
+1084
+00:49:48,000 --> 00:49:51,000
+ And we are saying, Grafana, please pull this image from Docker Hub.
+
+1085
+00:49:51,000 --> 00:49:54,000
+ Grafana by default runs on port 3000 inside the container.
+
+1086
+00:49:54,000 --> 00:49:58,000
+ Then we map it to 3001 because we are already running the Node.js application on port 3000.
+
+1087
+00:49:58,000 --> 00:49:59,000
+ We connect it to the network.
+
+1088
+00:49:59,000 --> 00:50:00,000
+ And we add an environment variable.
+
+1089
+00:50:00,000 --> 00:50:02,000
+ I think by default also, the password is admin only.
+
+1090
+00:50:02,000 --> 00:50:03,000
+ So this doesn't really matter.
+
+1091
+00:50:03,000 --> 00:50:04,000
+ I think we can get rid of this.
+
+1092
+00:50:04,000 --> 00:50:09,000
+ If I now do a Docker compose up, it starts three containers.
+
+1093
+00:50:09,000 --> 00:50:11,000
+ So I go back to the top, do my logs.
+
+1094
+00:50:11,000 --> 00:50:13,000
+ So it got lost, but it starts Grafana as well.
+
+1095
+00:50:13,000 --> 00:50:15,000
+ As you can see in the logs, we see Grafana as well over here.
+
+1096
+00:50:15,000 --> 00:50:20,000
+ If I go to localhost:3001, which is where you know, Grafana is running right now.
+
+1097
+00:50:20,000 --> 00:50:22,000
+ It will show an interface like this.
+
+1098
+00:50:22,000 --> 00:50:24,000
+ By default, the password is admin.
+
+1099
+00:50:24,000 --> 00:50:26,000
+ It's the same thing that we passed over here.
+
+1100
+00:50:26,000 --> 00:50:28,000
+ Even if you don't pass it, I think the default password in Grafana is admin.
+
+1101
+00:50:28,000 --> 00:50:30,000
+ If you log in, it asks you to change the password.
+
+1102
+00:50:30,000 --> 00:50:32,000
+ I'm going to stick to admin for now.
+
+1103
+00:50:32,000 --> 00:50:35,000
+ So the new password also, I'm going to keep as admin or you can just skip this step.
+
+1104
+00:50:35,000 --> 00:50:37,000
+ And then, you see a dashboard.
+
+1105
+00:50:37,000 --> 00:50:38,000
+ Very similar to New Relic.
+
+1106
+00:50:38,000 --> 00:50:40,000
+ If you remember, New Relic also sort of looked like this.
+
+1107
+00:50:40,000 --> 00:50:43,000
+ It had, you know, concept of dashboards, charts that you can create.
+
+1108
+00:50:43,000 --> 00:50:45,000
+ Sidebar and then, you know, bunch of stats over here.
+
+1109
+00:50:45,000 --> 00:50:49,000
+ Similarly, Grafana also has this concept of dashboards that you can create.
+
+1110
+00:50:49,000 --> 00:50:52,000
+ But before you create a dashboard, you need to add a source.
+
+1111
+00:50:52,000 --> 00:50:55,000
+ You need to tell Grafana, here you are polling data from Prometheus.
+
+1112
+00:50:55,000 --> 00:50:58,000
+ So, you'll use these terms very often, you'll hear them very often.
+
+1113
+00:50:58,000 --> 00:51:00,000
+ The Prometheus plus Grafana stack.
+
+1114
+00:51:00,000 --> 00:51:01,000
+ What is our monitoring stack?
+
+1115
+00:51:01,000 --> 00:51:02,000
+ Prometheus plus Grafana.
+
+1116
+00:51:02,000 --> 00:51:03,000
+ What is Prometheus?
+
+1117
+00:51:03,000 --> 00:51:05,000
+ The place that stores all of our time series data.
+
+1118
+00:51:05,000 --> 00:51:06,000
+ What is Grafana?
+
+1119
+00:51:06,000 --> 00:51:08,000
+ A UI on top of all of this data.
+
+1120
+00:51:08,000 --> 00:51:10,000
+ Is Prometheus UI also a UI on top of this data?
+
+1121
+00:51:10,000 --> 00:51:11,000
+ Yes.
+
+1122
+00:51:11,000 --> 00:51:13,000
+ But Grafana gives you 10 different things, is more maintained.
+
+1123
+00:51:13,000 --> 00:51:17,000
+ And, you know, is something you want to use for your final graphs, dashboards, charts, alerts.
+
+1124
+00:51:17,000 --> 00:51:22,000
+ Prometheus UI is good, but not something you might want to use for your charting needs.
+
+1125
+00:51:22,000 --> 00:51:25,000
+ Prometheus is great, has your data source, but you might want to use Grafana over Prometheus UI.
+
+1126
+00:51:25,000 --> 00:51:30,000
+ The first thing we have to do is tell Grafana, yeah, this is our Prometheus URL, pull the data from here.
+
+1127
+00:51:30,000 --> 00:51:31,000
+ How can you do that?
+
+1128
+00:51:31,000 --> 00:51:32,000
+ You can add a new connection.
+
+1129
+00:51:32,000 --> 00:51:34,000
+ And as you can see, it can pull data from Google Analytics.
+
+1130
+00:51:34,000 --> 00:51:35,000
+ It can pull data from Amazon Athena.
+
+1131
+00:51:35,000 --> 00:51:39,000
+ There are many analytics, dashboards, Google sheets it can pull data from.
+
+1132
+00:51:39,000 --> 00:51:41,000
+ So you can create charts on top of any data that you want.
+
+1133
+00:51:41,000 --> 00:51:44,000
+ For us, our data is going to come from Prometheus.
+
+1134
+00:51:44,000 --> 00:51:45,000
+ So I'm going to select Prometheus over here.
+
+1135
+00:51:45,000 --> 00:51:47,000
+ And then click on add a new data source.
+
+1136
+00:51:47,000 --> 00:51:50,000
+ Now it will ask me, where is Prometheus running for you?
+
+1137
+00:51:50,000 --> 00:51:51,000
+ And where is Prometheus running for us?
+
+1138
+00:51:51,000 --> 00:51:54,000
+ It is running on http colon slash slash.
+
+1139
+00:51:54,000 --> 00:51:56,000
+ Should I write localhost colon 1990?
+
+1140
+00:51:56,000 --> 00:51:58,000
+ Or should I write something else?
+
+1141
+00:51:58,000 --> 00:51:59,000
+ Where is Prometheus running?
+
+1142
+00:51:59,000 --> 00:52:03,000
+ It is running on localhost colon 1990.
+
+1143
+00:52:03,000 --> 00:52:05,000
+ But can Grafana find it at localhost?
+
+1144
+00:52:05,000 --> 00:52:07,000
+ Grafana itself is a container.
+
+1145
+00:52:07,000 --> 00:52:09,000
+ So how will Grafana find Prometheus?
+
+1146
+00:52:09,000 --> 00:52:11,000
+ Will it find it at localhost colon 1990?
+
+1147
+00:52:11,000 --> 00:52:14,000
+ Or will it find it at the name of the container colon 1990?
+
+1148
+00:52:14,000 --> 00:52:16,000
+ It will find it at the name of the container.
+
+1149
+00:52:16,000 --> 00:52:18,000
+ So this is where you will find.
+
+1150
+00:52:18,000 --> 00:52:23,000
+ This is where Grafana will be able to find Prometheus.
+
+1151
+00:52:23,000 --> 00:52:24,000
+ It will not be able to find it at localhost.
+
+1152
+00:52:24,000 --> 00:52:25,000
+ Why?
+
+1153
+00:52:25,000 --> 00:52:27,000
+ Because we currently have a Docker.
+
+1154
+00:52:27,000 --> 00:52:28,000
+ We have a Mac machine.
+
+1155
+00:52:28,000 --> 00:52:30,000
+ And we have three Docker containers.
+
+1156
+00:52:30,000 --> 00:52:31,000
+ A Node.js application.
+
+1157
+00:52:31,000 --> 00:52:32,000
+ Prometheus.
+
+1158
+00:52:32,000 --> 00:52:33,000
+ And Grafana.
+
+1159
+00:52:33,000 --> 00:52:34,000
+ Grafana.
+
+1160
+00:52:34,000 --> 00:52:35,000
+ All three of these are independent containers.
+
+1161
+00:52:35,000 --> 00:52:36,000
+ If I do a localhost colon 1990.
+
+1162
+00:52:36,000 --> 00:52:37,000
+ It will try to find something running on 1990 on the same container.
+
+1163
+00:52:37,000 --> 00:52:38,000
+ All three of these are connected by our networks.
+
+1164
+00:52:38,000 --> 00:52:39,000
+ So Grafana can actually identify Prometheus.
+
+1165
+00:52:39,000 --> 00:52:40,000
+ At the name of the service colon 1990.
+
+1166
+00:52:40,000 --> 00:52:41,000
+ Rather than you know.
+
+1167
+00:52:41,000 --> 00:52:42,000
+ Finding it at localhost colon 1990.
+
+1168
+00:52:42,000 --> 00:52:43,000
+ So Prometheus colon 1990.
+
+1169
+00:52:43,000 --> 00:52:44,000
+ Is the right URL.
+
+1170
+00:52:44,000 --> 00:52:45,000
+ Rather than localhost colon 1990.
+
+1171
+00:52:45,000 --> 00:52:46,000
+ Of course.
+
+1172
+00:52:46,000 --> 00:52:46,000
+ If I want this to connect to my production Prometheus.
+
+1173
+00:52:46,000 --> 00:52:47,000
+ If I want this to connect to my production Prometheus.
+
+1174
+00:52:47,000 --> 00:52:48,000
+ If I want this to connect to prom.hundexefs.com.
+
+1175
+00:52:48,000 --> 00:52:49,000
+ Which is you know.
+
+1176
+00:52:49,000 --> 00:52:50,000
+ This.
+
+1177
+00:52:50,000 --> 00:52:51,000
+ Production Prometheus instance that I am running.
+
+1178
+00:52:51,000 --> 00:52:52,000
+ Then I can simply put prom.hundexefs.com here.
+
+1179
+00:52:52,000 --> 00:52:53,000
+ This will now connect to my production Prometheus.
+
+1180
+00:52:53,000 --> 00:52:54,000
+ That's probably a good thing for us to do.
+
+1181
+00:52:54,000 --> 00:52:55,000
+ Because there is a lot of data over here.
+
+1182
+00:52:55,000 --> 00:52:56,000
+ Compared to my localhost.hundexefs.com.
+
+1183
+00:52:56,000 --> 00:52:57,000
+ But you know.
+
+1184
+00:52:57,000 --> 00:52:58,000
+ Either is fine.
+
+1185
+00:52:58,000 --> 00:52:59,000
+ I am probably going to stick to prom.hundexefs.com.
+
+1186
+00:52:59,000 --> 00:53:00,000
+ Let me just quickly show though.
+
+1187
+00:53:00,000 --> 00:53:01,000
+ This connection does work.
+
+1188
+00:53:01,000 --> 00:53:02,000
+ If I do click on save and test.
+
+1189
+00:53:02,000 --> 00:53:03,000
+ It says.
+
+1190
+00:53:03,000 --> 00:53:04,000
+ Successfully.
+
+1191
+00:53:04,000 --> 00:53:05,000
+ Successfully.
+
+1192
+00:53:05,000 --> 00:53:06,000
+ Query Prometheus.
+
+1193
+00:53:06,000 --> 00:53:07,000
+ And it worked.
+
+1194
+00:53:07,000 --> 00:53:08,000
+ But let me also connect.
+
+1195
+00:53:08,000 --> 00:53:09,000
+ Production Prometheus.
+
+1196
+00:53:09,000 --> 00:53:10,000
+ As you can see.
+
+1197
+00:53:10,000 --> 00:53:11,000
+ Even the production Prometheus.
+
+1198
+00:53:11,000 --> 00:53:12,000
+ It was able to connect to.
+
+1199
+00:53:12,000 --> 00:53:13,000
+ Why am I connected to my production Prometheus.
+
+1200
+00:53:13,000 --> 00:53:14,000
+ Because it has to connect to my production.hundexefs.com.
+
+1201
+00:53:14,000 --> 00:53:16,000
+ And it has to connect to my production.hundexefs.com.
+
+1202
+00:53:16,000 --> 00:53:17,000
+ If I do click on save and test.
+
+1203
+00:53:17,000 --> 00:53:18,000
+ It says.
+
+1204
+00:53:18,000 --> 00:53:19,000
+ Successfully.
+
+1205
+00:53:19,000 --> 00:53:20,000
+ Query Prometheus.
+
+1206
+00:53:20,000 --> 00:53:21,000
+ And it worked.
+
+1207
+00:53:21,000 --> 00:53:22,000
+ But let me.
+
+1208
+00:53:22,000 --> 00:53:23,000
+ Also connect.
+
+1209
+00:53:23,000 --> 00:53:24,000
+ Production Prometheus.
+
+1210
+00:53:24,000 --> 00:53:25,000
+ As a source.
+
+1211
+00:53:25,000 --> 00:53:26,000
+ Save and test.
+
+1212
+00:53:26,000 --> 00:53:27,000
+ As you can see.
+
+1213
+00:53:27,000 --> 00:53:28,000
+ Even the production Prometheus.
+
+1214
+00:53:28,000 --> 00:53:29,000
+ It was able to connect to.
+
+1215
+00:53:29,000 --> 00:53:30,000
+ Why am I connected to my production Prometheus.
+
+1216
+00:53:30,000 --> 00:53:31,000
+ Because it has a lot of data.
+
+1217
+00:53:31,000 --> 00:53:32,000
+ From the past seven days.
+
+1218
+00:53:32,000 --> 00:53:33,000
+ Versus the local Prometheus.
+
+1219
+00:53:33,000 --> 00:53:34,000
+ That I am running.
+
+1220
+00:53:34,000 --> 00:53:35,000
+ Just started like a few seconds ago.
+
+1221
+00:53:35,000 --> 00:53:36,000
+ So it doesn't have a lot of time series data.
+
+1222
+00:53:36,000 --> 00:53:37,000
+ For the past few days.
+
+1223
+00:53:37,000 --> 00:53:38,000
+ So I started Grafana.
+
+1224
+00:53:38,000 --> 00:53:39,000
+ And I connected it to my production Prometheus.
+
+1225
+00:53:39,000 --> 00:53:40,000
+ This seems to work.
+
+1226
+00:53:40,000 --> 00:53:41,000
+ Now.
+
+1227
+00:53:41,000 --> 00:53:42,000
+ If I go to dashboard.
+
+1228
+00:53:42,000 --> 00:53:43,000
+ I can create a fresh dashboard.
+
+1229
+00:53:43,000 --> 00:53:44,000
+ And you know.
+
+1230
+00:53:44,000 --> 00:53:45,000
+ Add some visualizations here.
+
+1231
+00:53:45,000 --> 00:53:46,000
+ Let's see how to do that.
+
+1232
+00:53:46,000 --> 00:53:47,000
+ What is going to be our source for the dashboard.
+
+1233
+00:53:47,000 --> 00:53:48,000
+ It is going to be Prometheus.
+
+1234
+00:53:48,000 --> 00:53:49,000
+ When you go to a new dashboard.
+
+1235
+00:53:49,000 --> 00:53:50,000
+ You start to create various charts.
+
+1236
+00:53:50,000 --> 00:53:51,000
+ You see an interface like this.
+
+1237
+00:53:51,000 --> 00:53:53,000
+ This can be a little daunting of an interface.
+
+1238
+00:53:53,000 --> 00:53:54,000
+ But if you go to a new dashboard.
+
+1239
+00:53:54,000 --> 00:53:55,000
+ And how can you create your very first chart.
+
+1240
+00:53:55,000 --> 00:53:56,000
+ I actually have.
+
+1241
+00:53:56,000 --> 00:53:57,000
+ A few assignments over here.
+
+1242
+00:53:57,000 --> 00:53:58,000
+ That you can try to create.
+
+1243
+00:53:58,000 --> 00:53:59,000
+ For example.
+
+1244
+00:53:59,000 --> 00:54:00,000
+ This is what we want our final.
+
+1245
+00:54:00,000 --> 00:54:01,000
+ Grafana dashboard to look like.
+
+1246
+00:54:01,000 --> 00:54:02,000
+ We want to see.
+
+1247
+00:54:02,000 --> 00:54:03,000
+ The total number of requests.
+
+1248
+00:54:03,000 --> 00:54:04,000
+ To the slash metrics endpoint.
+
+1249
+00:54:04,000 --> 00:54:05,000
+ That is the very first visualization.
+
+1250
+00:54:05,000 --> 00:54:06,000
+ We need to create.
+
+1251
+00:54:06,000 --> 00:54:07,000
+ Let's see how can we create that over here.
+
+1252
+00:54:07,000 --> 00:54:08,000
+ If you look at it.
+
+1253
+00:54:08,000 --> 00:54:09,000
+ We look at the UI.
+
+1254
+00:54:09,000 --> 00:54:10,000
+ It has a few things over here.
+
+1255
+00:54:10,000 --> 00:54:11,000
+ It has the final chart.
+
+1256
+00:54:11,000 --> 00:54:12,000
+ That will appear here.
+
+1257
+00:54:12,000 --> 00:54:13,000
+ It has our data source.
+
+1258
+00:54:13,000 --> 00:54:14,000
+ Which is the very first visualization.
+
+1259
+00:54:14,000 --> 00:54:15,000
+ We need to create.
+
+1260
+00:54:15,000 --> 00:54:17,000
+ Let's see how can we create that over here.
+
+1261
+00:54:17,000 --> 00:54:18,000
+ If you look at it.
+
+1262
+00:54:18,000 --> 00:54:19,000
+ We look at the UI.
+
+1263
+00:54:19,000 --> 00:54:20,000
+ It has a few things over here.
+
+1264
+00:54:20,000 --> 00:54:21,000
+ It has the final chart.
+
+1265
+00:54:21,000 --> 00:54:22,000
+ That will appear here.
+
+1266
+00:54:22,000 --> 00:54:23,000
+ It has our data source.
+
+1267
+00:54:23,000 --> 00:54:24,000
+ Which is going to be Prometheus for us.
+
+1268
+00:54:24,000 --> 00:54:26,000
+ It is what type of data do you need.
+
+1269
+00:54:26,000 --> 00:54:27,000
+ We just need simple time series data.
+
+1270
+00:54:27,000 --> 00:54:28,000
+ But you know.
+
+1271
+00:54:28,000 --> 00:54:29,000
+ You can create.
+
+1272
+00:54:29,000 --> 00:54:30,000
+ Bar charts.
+
+1273
+00:54:30,000 --> 00:54:31,000
+ You can create a bunch of things.
+
+1274
+00:54:31,000 --> 00:54:32,000
+ We need simple time series data.
+
+1275
+00:54:32,000 --> 00:54:33,000
+ And it has.
+
+1276
+00:54:33,000 --> 00:54:34,000
+ A variable called.
+
+1277
+00:54:34,000 --> 00:54:35,000
+ A over here.
+
+1278
+00:54:35,000 --> 00:54:36,000
+ Here.
+
+1279
+00:54:36,000 --> 00:54:37,000
+ This A.
+
+1280
+00:54:37,000 --> 00:54:38,000
+ Is what will get charted over here.
+
+1281
+00:54:38,000 --> 00:54:39,000
+ And here you have to write the query.
+
+1282
+00:54:39,000 --> 00:54:40,000
+ Here.
+
+1283
+00:54:40,000 --> 00:54:41,000
+ What metric do I want.
+
+1284
+00:54:41,000 --> 00:54:42,000
+ I want.
+
+1285
+00:54:42,000 --> 00:54:43,000
+ The total HTTP requests.
+
+1286
+00:54:43,000 --> 00:54:44,000
+ HTTP requests.
+
+1287
+00:54:44,000 --> 00:54:45,000
+ Total.
+
+1288
+00:54:45,000 --> 00:54:46,000
+ On.
+
+1289
+00:54:46,000 --> 00:54:47,000
+ Which route.
+
+1290
+00:54:47,000 --> 00:54:48,000
+ On the.
+
+1291
+00:54:48,000 --> 00:54:49,000
+ Metrics route.
+
+1292
+00:54:49,000 --> 00:54:50,000
+ This is what it looks like finally.
+
+1293
+00:54:50,000 --> 00:54:51,000
+ Remember.
+
+1294
+00:54:51,000 --> 00:54:52,000
+ This query.
+
+1295
+00:54:52,000 --> 00:54:53,000
+ Is very similar to.
+
+1296
+00:54:53,000 --> 00:54:54,000
+ What we had put in the.
+
+1297
+00:54:54,000 --> 00:54:55,000
+ Prometheus UI.
+
+1298
+00:54:55,000 --> 00:54:56,000
+ If I go to.
+
+1299
+00:54:56,000 --> 00:54:57,000
+ Prom.100xFs.com.
+
+1300
+00:54:57,000 --> 00:54:58,000
+ What was the query that I was writing.
+
+1301
+00:54:58,000 --> 00:54:59,000
+ To see a graph.
+
+1302
+00:54:59,000 --> 00:55:00,000
+ That shows me the total number of requests.
+
+1303
+00:55:00,000 --> 00:55:01,000
+ It was this right.
+
+1304
+00:55:01,000 --> 00:55:02,000
+ Total number of requests.
+
+1305
+00:55:02,000 --> 00:55:03,000
+ On the slash metrics route.
+
+1306
+00:55:03,000 --> 00:55:04,000
+ The same thing got created.
+
+1307
+00:55:04,000 --> 00:55:05,000
+ Over here.
+
+1308
+00:55:05,000 --> 00:55:06,000
+ I created it.
+
+1309
+00:55:06,000 --> 00:55:07,000
+ Using a GUI.
+
+1310
+00:55:07,000 --> 00:55:08,000
+ I created a variable.
+
+1311
+00:55:08,000 --> 00:55:09,000
+ Which points to this metric.
+
+1312
+00:55:09,000 --> 00:55:10,000
+ With this filter.
+
+1313
+00:55:10,000 --> 00:55:11,000
+ But you know.
+
+1314
+00:55:11,000 --> 00:55:12,000
+ I could.
+
+1315
+00:55:12,000 --> 00:55:13,000
+ This eventually translates to.
+
+1316
+00:55:13,000 --> 00:55:14,000
+ This query itself.
+
+1317
+00:55:14,000 --> 00:55:15,000
+ If I run this.
+
+1318
+00:55:15,000 --> 00:55:16,000
+ It shows me a graph.
+
+1319
+00:55:16,000 --> 00:55:17,000
+ That runs like this.
+
+1320
+00:55:17,000 --> 00:55:18,000
+ How you create.
+
+1321
+00:55:18,000 --> 00:55:19,000
+ Your very first.
+
+1322
+00:55:19,000 --> 00:55:20,000
+ Visualization.
+
+1323
+00:55:20,000 --> 00:55:21,000
+ In Prometheus.
+
+1324
+00:55:21,000 --> 00:55:22,000
+ By creating.
+
+1325
+00:55:22,000 --> 00:55:23,000
+ A single variable here.
+
+1326
+00:55:23,000 --> 00:55:24,000
+ A.
+
+1327
+00:55:24,000 --> 00:55:25,000
+ You can get very complex.
+
+1328
+00:55:25,000 --> 00:55:26,000
+ You can create another variable B.
+
+1329
+00:55:26,000 --> 00:55:27,000
+ Then you can do A divided by B.
+
+1330
+00:55:27,000 --> 00:55:28,000
+ Things like these.
+
+1331
+00:55:28,000 --> 00:55:29,000
+ But we have a simple chart for now.
+
+1332
+00:55:29,000 --> 00:55:30,000
+ Where.
+
+1333
+00:55:30,000 --> 00:55:31,000
+ This is the metric we are querying.
+
+1334
+00:55:31,000 --> 00:55:32,000
+ On these filters.
+
+1335
+00:55:32,000 --> 00:55:33,000
+ This is what this hint is eventually.
+
+1336
+00:55:33,000 --> 00:55:34,000
+ But if you do just a metric.
+
+1337
+00:55:34,000 --> 00:55:35,000
+ With these filters.
+
+1338
+00:55:35,000 --> 00:55:36,000
+ It will show you all the.
+
+1339
+00:55:36,000 --> 00:55:37,000
+ Requests that have come to the.
+
+1340
+00:55:37,000 --> 00:55:38,000
+ Slash metrics end point.
+
+1341
+00:55:38,000 --> 00:55:39,000
+ If you want.
+
+1342
+00:55:39,000 --> 00:55:40,000
+ You can create more filters.
+
+1343
+00:55:40,000 --> 00:55:41,000
+ Here I only want.
+
+1344
+00:55:41,000 --> 00:55:42,000
+ For the method.
+
+1345
+00:55:42,000 --> 00:55:43,000
+ Get let's say.
+
+1346
+00:55:43,000 --> 00:55:44,000
+ That is actually the only method.
+
+1347
+00:55:44,000 --> 00:55:45,000
+ That is anytime hit.
+
+1348
+00:55:45,000 --> 00:55:46,000
+ On the metrics end point.
+
+1349
+00:55:46,000 --> 00:55:47,000
+ So this filter doesn't really matter.
+
+1350
+00:55:47,000 --> 00:55:48,000
+ Metrics is never hit.
+
+1351
+00:55:48,000 --> 00:55:49,000
+ With a post request.
+
+1352
+00:55:49,000 --> 00:55:50,000
+ Until now.
+
+1353
+00:55:50,000 --> 00:55:51,000
+ That is why the only option.
+
+1354
+00:55:51,000 --> 00:55:52,000
+ That you see here is get.
+
+1355
+00:55:52,000 --> 00:55:53,000
+ So this filter won't change anything.
+
+1356
+00:55:53,000 --> 00:55:54,000
+ The very first dashboard.
+
+1357
+00:55:54,000 --> 00:55:55,000
+ The very first visualization.
+
+1358
+00:55:55,000 --> 00:55:56,000
+ In your.
+
+1359
+00:55:56,000 --> 00:55:57,000
+ New dashboard over here.
+
+1360
+00:55:57,000 --> 00:55:58,000
+ If you press command S.
+
+1361
+00:55:58,000 --> 00:55:59,000
+ You can save it.
+
+1362
+00:55:59,000 --> 00:56:00,000
+ You can add a description to this change.
+
+1363
+00:56:00,000 --> 00:56:01,000
+ Call it.
+
+1364
+00:56:01,000 --> 00:56:02,000
+ Added the.
+
+1365
+00:56:02,000 --> 00:56:03,000
+ Total requests.
+
+1366
+00:56:03,000 --> 00:56:04,000
+ Chart.
+
+1367
+00:56:04,000 --> 00:56:05,000
+ Save.
+
+1368
+00:56:05,000 --> 00:56:06,000
+ That is how you create your.
+
+1369
+00:56:06,000 --> 00:56:07,000
+ Very first visualization.
+
+1370
+00:56:07,000 --> 00:56:08,000
+ Which is.
+
+1371
+00:56:08,000 --> 00:56:09,000
+ Total number of requests that came.
+
+1372
+00:56:09,000 --> 00:56:10,000
+ A number that only goes up over time.
+
+1373
+00:56:10,000 --> 00:56:11,000
+ I can change this date range.
+
+1374
+00:56:11,000 --> 00:56:12,000
+ To the last two days.
+
+1375
+00:56:12,000 --> 00:56:13,000
+ And then I see the same data.
+
+1376
+00:56:13,000 --> 00:56:14,000
+ Over the last two days.
+
+1377
+00:56:14,000 --> 00:56:15,000
+ Let's add another visualization.
+
+1378
+00:56:15,000 --> 00:56:16,000
+ Now let's do.
+
+1379
+00:56:16,000 --> 00:56:17,000
+ The rate.
+
+1380
+00:56:17,000 --> 00:56:18,000
+ Of total number of requests.
+
+1381
+00:56:18,000 --> 00:56:19,000
+ How many requests are happening.
+
+1382
+00:56:19,000 --> 00:56:20,000
+ Per second.
+
+1383
+00:56:20,000 --> 00:56:21,000
+ So what is the metric I want to do.
+
+1384
+00:56:21,000 --> 00:56:22,000
+ Again total number of requests.
+
+1385
+00:56:22,000 --> 00:56:23,000
+ What filter do I need it on.
+
+1386
+00:56:23,000 --> 00:56:24,000
+ I want it on.
+
+1387
+00:56:24,000 --> 00:56:25,000
+ When the route is.
+
+1388
+00:56:25,000 --> 00:56:26,000
+ Slash metrics.
+
+1389
+00:56:26,000 --> 00:56:27,000
+ But.
+
+1390
+00:56:27,000 --> 00:56:28,000
+ As you can see.
+
+1391
+00:56:28,000 --> 00:56:29,000
+ There is a hint over here.
+
+1392
+00:56:29,000 --> 00:56:30,000
+ It says.
+
+1393
+00:56:30,000 --> 00:56:31,000
+ Selected metric is a counter.
+
+1394
+00:56:31,000 --> 00:56:32,000
+ Consider calculating the rate.
+
+1395
+00:56:32,000 --> 00:56:33,000
+ By adding.
+
+1396
+00:56:33,000 --> 00:56:34,000
+ Rate.
+
+1397
+00:56:34,000 --> 00:56:35,000
+ It gives you a hint.
+
+1398
+00:56:35,000 --> 00:56:36,000
+ Yeah.
+
+1399
+00:56:36,000 --> 00:56:37,000
+ This is not very useful data.
+
+1400
+00:56:37,000 --> 00:56:38,000
+ How much requests have come over time.
+
+1401
+00:56:38,000 --> 00:56:39,000
+ What is more useful.
+
+1402
+00:56:39,000 --> 00:56:40,000
+ Is the rate.
+
+1403
+00:56:40,000 --> 00:56:41,000
+ Of this.
+
+1404
+00:56:41,000 --> 00:56:42,000
+ So I click on the rate hint.
+
+1405
+00:56:42,000 --> 00:56:43,000
+ My query becomes.
+
+1406
+00:56:43,000 --> 00:56:44,000
+ Rate.
+
+1407
+00:56:44,000 --> 00:56:45,000
+ Of HTTP total requests.
+
+1408
+00:56:45,000 --> 00:56:46,000
+ On this metric.
+
+1409
+00:56:46,000 --> 00:56:47,000
+ And then what is the time interval.
+
+1410
+00:56:47,000 --> 00:56:48,000
+ It is a variable over here.
+
+1411
+00:56:48,000 --> 00:56:49,000
+ Written as.
+
+1412
+00:56:49,000 --> 00:56:50,000
+ Underscore.
+
+1413
+00:56:50,000 --> 00:56:51,000
+ Underscore.
+
+1414
+00:56:51,000 --> 00:56:51,000
+ Rate interval.
+
+1415
+00:56:51,000 --> 00:56:52,000
+ Here.
+
+1416
+00:56:52,000 --> 00:56:53,000
+ But you know.
+
+1417
+00:56:53,000 --> 00:56:54,000
+ As you change your graph.
+
+1418
+00:56:54,000 --> 00:56:55,000
+ This variable becomes dynamic.
+
+1419
+00:56:55,000 --> 00:56:56,000
+ Which is why.
+
+1420
+00:56:56,000 --> 00:56:57,000
+ It is a good idea.
+
+1421
+00:56:57,000 --> 00:56:58,000
+ To not hard code it.
+
+1422
+00:56:58,000 --> 00:56:59,000
+ If you want.
+
+1423
+00:56:59,000 --> 00:57:00,000
+ You can actually hard code this.
+
+1424
+00:57:00,000 --> 00:57:01,000
+ Inter to be like.
+
+1425
+00:57:01,000 --> 00:57:02,000
+ One minute.
+
+1426
+00:57:02,000 --> 00:57:03,000
+ Five minute.
+
+1427
+00:57:03,000 --> 00:57:04,000
+ Whatever you want.
+
+1428
+00:57:04,000 --> 00:57:05,000
+ Longer.
+
+1429
+00:57:05,000 --> 00:57:06,000
+ Longer for data.
+
+1430
+00:57:06,000 --> 00:57:07,000
+ Using.
+
+1431
+00:57:07,000 --> 00:57:08,000
+ If you see a three day data.
+
+1432
+00:57:08,000 --> 00:57:09,000
+ Then of course.
+
+1433
+00:57:09,000 --> 00:57:10,000
+ This interval will become.
+
+1434
+00:57:10,000 --> 00:57:11,000
+ Slightly bigger.
+
+1435
+00:57:11,000 --> 00:57:12,000
+ If you see.
+
+1436
+00:57:12,000 --> 00:57:13,000
+ Just the data over the last one hour.
+
+1437
+00:57:13,000 --> 00:57:14,000
+ Then this interval will become.
+
+1438
+00:57:14,000 --> 00:57:15,000
+ Something like you know.
+
+1439
+00:57:15,000 --> 00:57:16,000
+ 30 seconds.
+
+1440
+00:57:16,000 --> 00:57:17,000
+ So.
+
+1441
+00:57:17,000 --> 00:57:18,000
+ Leave this as the.
+
+1442
+00:57:18,000 --> 00:57:19,000
+ Dynamic variable.
+
+1443
+00:57:19,000 --> 00:57:20,000
+ That will eventually be set.
+
+1444
+00:57:20,000 --> 00:57:21,000
+ Based on.
+
+1445
+00:57:21,000 --> 00:57:22,000
+ The date range that you have.
+
+1446
+00:57:22,000 --> 00:57:23,000
+ The number.
+
+1447
+00:57:23,000 --> 00:57:23,000
+ Statically.
+
+1448
+00:57:23,000 --> 00:57:24,000
+ It's very hard to see.
+
+1449
+00:57:24,000 --> 00:57:25,000
+ Let's do this.
+
+1450
+00:57:25,000 --> 00:57:26,000
+ To the last 15 minutes.
+
+1451
+00:57:26,000 --> 00:57:27,000
+ This number is.
+
+1452
+00:57:27,000 --> 00:57:28,000
+ 0.133.
+
+1453
+00:57:28,000 --> 00:57:29,000
+ Number of requests.
+
+1454
+00:57:29,000 --> 00:57:30,000
+ Per second.
+
+1455
+00:57:30,000 --> 00:57:31,000
+ On the metrics.
+
+1456
+00:57:31,000 --> 00:57:32,000
+ End point.
+
+1457
+00:57:32,000 --> 00:57:33,000
+ At this interval.
+
+1458
+00:57:37,000 --> 00:57:38,000
+ Yes.
+
+1459
+00:57:38,000 --> 00:57:39,000
+ I know why it is 0.133.
+
+1460
+00:57:39,000 --> 00:57:40,000
+ But do you know.
+
+1461
+00:57:40,000 --> 00:57:41,000
+ Why it is 0.133.
+
+1462
+00:57:41,000 --> 00:57:42,000
+ We will see very soon.
+
+1463
+00:57:42,000 --> 00:57:43,000
+ Let's apply this.
+
+1464
+00:57:43,000 --> 00:57:44,000
+ Apply and save.
+
+1465
+00:57:44,000 --> 00:57:45,000
+ We have two charts.
+
+1466
+00:57:45,000 --> 00:57:46,000
+ Let me put them side by side.
+
+1467
+00:57:46,000 --> 00:57:47,000
+ Let me change the.
+
+1468
+00:57:47,000 --> 00:57:48,000
+ Title on these as well.
+
+1469
+00:57:48,000 --> 00:57:49,000
+ Edit.
+
+1470
+00:57:49,000 --> 00:57:50,000
+ Let's call this.
+
+1471
+00:57:50,000 --> 00:57:51,000
+ Total number of requests.
+
+1472
+00:57:51,000 --> 00:57:52,000
+ To slash.
+
+1473
+00:57:52,000 --> 00:57:53,000
+ Metrics.
+
+1474
+00:57:53,000 --> 00:57:54,000
+ And let's call this.
+
+1475
+00:57:54,000 --> 00:57:56,000
+ Rate of total requests.
+
+1476
+00:57:56,000 --> 00:57:58,000
+ To slash metrics.
+
+1477
+00:57:58,000 --> 00:57:59,000
+ So now.
+
+1478
+00:57:59,000 --> 00:58:00,000
+ I have these.
+
+1479
+00:58:00,000 --> 00:58:01,000
+ Two.
+
+1480
+00:58:01,000 --> 00:58:02,000
+ Um.
+
+1481
+00:58:02,000 --> 00:58:03,000
+ Graphs.
+
+1482
+00:58:03,000 --> 00:58:04,000
+ The first one is.
+
+1483
+00:58:04,000 --> 00:58:05,000
+ The total number of requests.
+
+1484
+00:58:05,000 --> 00:58:06,000
+ That are coming.
+
+1485
+00:58:06,000 --> 00:58:07,000
+ The second.
+
+1486
+00:58:07,000 --> 00:58:08,000
+ That are coming.
+
+1487
+00:58:08,000 --> 00:58:09,000
+ This number is 0.133.
+
+1488
+00:58:09,000 --> 00:58:10,000
+ If you remember.
+
+1489
+00:58:10,000 --> 00:58:11,000
+ Earlier.
+
+1490
+00:58:11,000 --> 00:58:12,000
+ This number was 0.066.
+
+1491
+00:58:12,000 --> 00:58:13,000
+ We did this calculation right.
+
+1492
+00:58:13,000 --> 00:58:14,000
+ 0.066 into 15.
+
+1493
+00:58:14,000 --> 00:58:15,000
+ Equal to.
+
+1494
+00:58:15,000 --> 00:58:16,000
+ 1.
+
+1495
+00:58:16,000 --> 00:58:17,000
+ Now it has.
+
+1496
+00:58:17,000 --> 00:58:18,000
+ Suddenly doubled.
+
+1497
+00:58:18,000 --> 00:58:19,000
+ It has become 0.13.
+
+1498
+00:58:19,000 --> 00:58:20,000
+ Something like that.
+
+1499
+00:58:20,000 --> 00:58:21,000
+ Why has that happened?
+
+1500
+00:58:21,000 --> 00:58:22,000
+ Because now there are.
+
+1501
+00:58:22,000 --> 00:58:23,000
+ Two people that are scraping.
+
+1502
+00:58:23,000 --> 00:58:24,000
+ The slash metrics end point.
+
+1503
+00:58:24,000 --> 00:58:25,000
+ That is why you know.
+
+1504
+00:58:25,000 --> 00:58:26,000
+ This number has sort of doubled.
+
+1505
+00:58:26,000 --> 00:58:27,000
+ Even locally.
+
+1506
+00:58:27,000 --> 00:58:28,000
+ I am hitting the production.
+
+1507
+00:58:28,000 --> 00:58:29,000
+ Prometheus end point.
+
+1508
+00:58:29,000 --> 00:58:30,000
+ So now two things are scraping.
+
+1509
+00:58:30,000 --> 00:58:31,000
+ Metrics.
+
+1510
+00:58:31,000 --> 00:58:32,000
+ At every 15 seconds.
+
+1511
+00:58:32,000 --> 00:58:33,000
+ And hence this rate.
+
+1512
+00:58:33,000 --> 00:58:34,000
+ Rows up to 0.133.
+
+1513
+00:58:34,000 --> 00:58:35,000
+ When I was testing this before.
+
+1514
+00:58:35,000 --> 00:58:36,000
+ 0.667.
+
+1515
+00:58:36,000 --> 00:58:37,000
+ This is the.
+
+1516
+00:58:37,000 --> 00:58:38,000
+ What the number should ideally be.
+
+1517
+00:58:38,000 --> 00:58:39,000
+ Of course.
+
+1518
+00:58:39,000 --> 00:58:40,000
+ If you have no external traffic.
+
+1519
+00:58:40,000 --> 00:58:41,000
+ This number should be this much.
+
+1520
+00:58:41,000 --> 00:58:42,000
+ Even if you have external traffic.
+
+1521
+00:58:42,000 --> 00:58:43,000
+ Because we are only doing it.
+
+1522
+00:58:43,000 --> 00:58:44,000
+ From the metrics end point.
+
+1523
+00:58:44,000 --> 00:58:45,000
+ The metrics end point.
+
+1524
+00:58:45,000 --> 00:58:46,000
+ Should be pulled.
+
+1525
+00:58:46,000 --> 00:58:47,000
+ Once every 15 seconds.
+
+1526
+00:58:47,000 --> 00:58:48,000
+ Or the rate.
+
+1527
+00:58:48,000 --> 00:58:49,000
+ Should be 0.0667.
+
+1528
+00:58:49,000 --> 00:58:50,000
+ But since.
+
+1529
+00:58:50,000 --> 00:58:51,000
+ We have.
+
+1530
+00:58:51,000 --> 00:58:52,000
+ Two people that are currently.
+
+1531
+00:58:52,000 --> 00:58:53,000
+ Scraping the metrics end point.
+
+1532
+00:58:53,000 --> 00:58:54,000
+ We have.
+
+1533
+00:58:54,000 --> 00:58:55,000
+ Two processes that are doing it.
+
+1534
+00:58:55,000 --> 00:58:56,000
+ The number has doubled to.
+
+1535
+00:58:56,000 --> 00:58:57,000
+ 0.13.
+
+1536
+00:58:57,000 --> 00:58:58,000
+ These are the two.
+
+1537
+00:58:58,000 --> 00:58:59,000
+ Graphs that we had created.
+
+1538
+00:58:59,000 --> 00:59:00,000
+ Similarly.
+
+1539
+00:59:00,000 --> 00:59:01,000
+ Can you create.
+
+1540
+00:59:01,000 --> 00:59:02,000
+ Very similar graphs.
+
+1541
+00:59:02,000 --> 00:59:03,000
+ The number.
+
+1542
+00:59:03,000 --> 00:59:03,000
+ And I.
+
+1543
+00:59:03,000 --> 00:59:04,000
+ Replace this with.
+
+1544
+00:59:04,000 --> 00:59:05,000
+ Total.
+
+1545
+00:59:05,000 --> 00:59:06,000
+ Oh sorry.
+
+1546
+00:59:06,000 --> 00:59:07,000
+ I don't.
+
+1547
+00:59:07,000 --> 00:59:08,000
+ Clone this one.
+
+1548
+00:59:08,000 --> 00:59:09,000
+ Let me clone this one as well.
+
+1549
+00:59:09,000 --> 00:59:10,000
+ I will replace this with.
+
+1550
+00:59:10,000 --> 00:59:11,000
+ Total number of requests.
+
+1551
+00:59:11,000 --> 00:59:12,000
+ That are coming to.
+
+1552
+00:59:12,000 --> 00:59:13,000
+ Let's say the slash user end point.
+
+1553
+00:59:13,000 --> 00:59:14,000
+ I can.
+
+1554
+00:59:14,000 --> 00:59:15,000
+ Change this filter to be.
+
+1555
+00:59:15,000 --> 00:59:16,000
+ Slash user.
+
+1556
+00:59:16,000 --> 00:59:17,000
+ Run query.
+
+1557
+00:59:17,000 --> 00:59:18,000
+ And then.
+
+1558
+00:59:18,000 --> 00:59:19,000
+ Save.
+
+1559
+00:59:19,000 --> 00:59:20,000
+ This is the total number of requests.
+
+1560
+00:59:20,000 --> 00:59:21,000
+ That are going to the slash user end point.
+
+1561
+00:59:21,000 --> 00:59:22,000
+ This number is 0.
+
+1562
+00:59:22,000 --> 00:59:23,000
+ Because we are not hitting it at all.
+
+1563
+00:59:23,000 --> 00:59:24,000
+ Let me.
+
+1564
+00:59:24,000 --> 00:59:25,000
+ Quickly hit the user end point.
+
+1565
+00:59:25,000 --> 00:59:26,000
+ A few times.
+
+1566
+00:59:26,000 --> 00:59:27,000
+ Just to make sure that.
+
+1567
+00:59:27,000 --> 00:59:28,000
+ You know.
+
+1568
+00:59:28,000 --> 00:59:29,000
+ This is actually working.
+
+1569
+00:59:33,000 --> 00:59:34,000
+ There we go.
+
+1570
+00:59:34,000 --> 00:59:35,000
+ Hit this a few times.
+
+1571
+00:59:35,000 --> 00:59:36,000
+ Now we will see this number go up.
+
+1572
+00:59:36,000 --> 00:59:37,000
+ Hopefully.
+
+1573
+00:59:37,000 --> 00:59:38,000
+ Let me also change.
+
+1574
+00:59:38,000 --> 00:59:39,000
+ Rate of total request to slash users.
+
+1575
+00:59:39,000 --> 00:59:40,000
+ And let me make this.
+
+1576
+00:59:40,000 --> 00:59:42,000
+ Total request to slash users.
+
+1577
+00:59:42,000 --> 00:59:43,000
+ And replace this with.
+
+1578
+00:59:43,000 --> 00:59:44,000
+ Slash users.
+
+1579
+00:59:44,000 --> 00:59:45,000
+ Apply.
+
+1580
+00:59:45,000 --> 00:59:46,000
+ Slash users.
+
+1581
+00:59:46,000 --> 00:59:47,000
+ Edit.
+
+1582
+00:59:47,000 --> 00:59:48,000
+ Slash user run queries.
+
+1583
+00:59:48,000 --> 00:59:49,000
+ There you go.
+
+1584
+00:59:49,000 --> 00:59:50,000
+ Method equal to get.
+
+1585
+00:59:50,000 --> 00:59:51,000
+ As you can see.
+
+1586
+00:59:51,000 --> 00:59:52,000
+ There are two types of queries.
+
+1587
+00:59:52,000 --> 00:59:53,000
+ One that return a status code of.
+
+1588
+00:59:53,000 --> 00:59:54,000
+ 200.
+
+1589
+00:59:54,000 --> 00:59:55,000
+ One that return a status code of.
+
+1590
+00:59:55,000 --> 00:59:56,000
+ 304.
+
+1591
+00:59:56,000 --> 00:59:57,000
+ So if you want.
+
+1592
+00:59:57,000 --> 00:59:58,000
+ You can you know.
+
+1593
+00:59:58,000 --> 00:59:59,000
+ Change this to be.
+
+1594
+00:59:59,000 --> 01:00:00,000
+ Wherever the status code is.
+
+1595
+01:00:00,000 --> 01:00:01,000
+ 200.
+
+1596
+01:00:01,000 --> 01:00:02,000
+ And apply.
+
+1597
+01:00:02,000 --> 01:00:03,000
+ And now you will see.
+
+1598
+01:00:03,000 --> 01:00:04,000
+ Change this interval to be 30 seconds.
+
+1599
+01:00:04,000 --> 01:00:05,000
+ The number of requests to slash users.
+
+1600
+01:00:05,000 --> 01:00:06,000
+ Was usually 0.
+
+1601
+01:00:06,000 --> 01:00:07,000
+ Just spiked over here.
+
+1602
+01:00:07,000 --> 01:00:08,000
+ And again.
+
+1603
+01:00:08,000 --> 01:00:09,000
+ The rate of total requests.
+
+1604
+01:00:09,000 --> 01:00:10,000
+ Went up by a bit.
+
+1605
+01:00:10,000 --> 01:00:11,000
+ To you know.
+
+1606
+01:00:11,000 --> 01:00:12,000
+ 0.08 requests.
+
+1607
+01:00:12,000 --> 01:00:13,000
+ Per second.
+
+1608
+01:00:13,000 --> 01:00:14,000
+ It will of course.
+
+1609
+01:00:14,000 --> 01:00:15,000
+ Come down again.
+
+1610
+01:00:15,000 --> 01:00:16,000
+ Because I'm no longer.
+
+1611
+01:00:16,000 --> 01:00:17,000
+ Sending any request to.
+
+1612
+01:00:17,000 --> 01:00:18,000
+ Slash users.
+
+1613
+01:00:18,000 --> 01:00:19,000
+ That is how.
+
+1614
+01:00:19,000 --> 01:00:20,000
+ You can create.
+
+1615
+01:00:20,000 --> 01:00:21,000
+ Graphs in Prometheus.
+
+1616
+01:00:21,000 --> 01:00:22,000
+ The two graphs.
+
+1617
+01:00:22,000 --> 01:00:23,000
+ That we have focused on.
+
+1618
+01:00:23,000 --> 01:00:23,000
+ Is.
+
+1619
+01:00:23,000 --> 01:00:24,000
+ The total number of requests.
+
+1620
+01:00:24,000 --> 01:00:25,000
+ To an endpoint.
+
+1621
+01:00:25,000 --> 01:00:26,000
+ The rate.
+
+1622
+01:00:26,000 --> 01:00:27,000
+ Of requests.
+
+1623
+01:00:27,000 --> 01:00:28,000
+ To an endpoint.
+
+1624
+01:00:28,000 --> 01:00:29,000
+ And when this rate.
+
+1625
+01:00:29,000 --> 01:00:30,000
+ Becomes really high.
+
+1626
+01:00:30,000 --> 01:00:31,000
+ Is you know.
+
+1627
+01:00:31,000 --> 01:00:32,000
+ One use case.
+
+1628
+01:00:32,000 --> 01:00:33,000
+ Where you might want to.
+
+1629
+01:00:33,000 --> 01:00:34,000
+ Throw an alert.
+
+1630
+01:00:34,000 --> 01:00:35,000
+ Yeah.
+
+1631
+01:00:35,000 --> 01:00:36,000
+ The number of requests.
+
+1632
+01:00:36,000 --> 01:00:37,000
+ That are coming.
+
+1633
+01:00:37,000 --> 01:00:38,000
+ For example.
+
+1634
+01:00:38,000 --> 01:00:39,000
+ You know.
+
+1635
+01:00:39,000 --> 01:00:40,000
+ Number of exceptions.
+
+1636
+01:00:40,000 --> 01:00:41,000
+ On your server.
+
+1637
+01:00:41,000 --> 01:00:42,000
+ The number of.
+
+1638
+01:00:42,000 --> 01:00:43,000
+ 511 status codes.
+
+1639
+01:00:43,000 --> 01:00:44,000
+ The number of 500 status codes.
+
+1640
+01:00:44,000 --> 01:00:45,000
+ That is coming on.
+
+1641
+01:00:45,000 --> 01:00:46,000
+ Any endpoint.
+
+1642
+01:00:46,000 --> 01:00:47,000
+ These are better things.
+
+1643
+01:00:47,000 --> 01:00:48,000
+ To query on top of.
+
+1644
+01:00:48,000 --> 01:00:49,000
+ But you know.
+
+1645
+01:00:49,000 --> 01:00:50,000
+ This is a good start of.
+
+1646
+01:00:50,000 --> 01:00:51,000
+ How you can create dashboards.
+
+1647
+01:00:51,000 --> 01:00:52,000
+ Another type of dashboard.
+
+1648
+01:00:52,000 --> 01:00:53,000
+ That you can create.
+
+1649
+01:00:53,000 --> 01:00:54,000
+ Is you know.
+
+1650
+01:00:54,000 --> 01:00:55,000
+ Basically.
+
+1651
+01:00:55,000 --> 01:00:56,000
+ Trying a different.
+
+1652
+01:00:56,000 --> 01:00:57,000
+ Type over here.
+
+1653
+01:00:57,000 --> 01:00:58,000
+ You can create a gauge.
+
+1654
+01:00:58,000 --> 01:00:59,000
+ If you remember.
+
+1655
+01:00:59,000 --> 01:01:00,000
+ We created this thing.
+
+1656
+01:01:00,000 --> 01:01:01,000
+ Called the number of active requests.
+
+1657
+01:01:01,000 --> 01:01:02,000
+ The number of requests.
+
+1658
+01:01:02,000 --> 01:01:03,000
+ That are currently hung.
+
+1659
+01:01:03,000 --> 01:01:04,000
+ You can create.
+
+1660
+01:01:04,000 --> 01:01:05,000
+ A gauge like this.
+
+1661
+01:01:05,000 --> 01:01:06,000
+ That you know.
+
+1662
+01:01:06,000 --> 01:01:07,000
+ Look at a total number.
+
+1663
+01:01:07,000 --> 01:01:08,000
+ Of active requests.
+
+1664
+01:01:08,000 --> 01:01:09,000
+ Currently on your server.
+
+1665
+01:01:09,000 --> 01:01:10,000
+ This makes much more sense.
+
+1666
+01:01:10,000 --> 01:01:11,000
+ If you have a.
+
+1667
+01:01:11,000 --> 01:01:12,000
+ Web socket server.
+
+1668
+01:01:12,000 --> 01:01:13,000
+ And you're tracking.
+
+1669
+01:01:13,000 --> 01:01:14,000
+ The total number.
+
+1670
+01:01:14,000 --> 01:01:15,000
+ Of active users.
+
+1671
+01:01:15,000 --> 01:01:16,000
+ Currently on your website.
+
+1672
+01:01:16,000 --> 01:01:17,000
+ Why is this number 7.
+
+1673
+01:01:17,000 --> 01:01:18,000
+ Is a whole different story.
+
+1674
+01:01:18,000 --> 01:01:19,000
+ Our active request.
+
+1675
+01:01:19,000 --> 01:01:20,000
+ Is currently sort of broken.
+
+1676
+01:01:20,000 --> 01:01:21,000
+ If you go to.
+
+1677
+01:01:21,000 --> 01:01:22,000
+ Week 25.100xf.com/metrics.
+
+1678
+01:01:22,000 --> 01:01:23,000
+ If you look at.
+
+1679
+01:01:23,000 --> 01:01:24,000
+ Active_requests.
+
+1680
+01:01:24,000 --> 01:01:25,000
+ This number is stuck at 7.
+
+1681
+01:01:25,000 --> 01:01:26,000
+ Because of the way.
+
+1682
+01:01:26,000 --> 01:01:27,000
+ We have written the code.
+
+1683
+01:01:27,000 --> 01:01:28,000
+ Refreshed a few times.
+
+1684
+01:01:28,000 --> 01:01:29,000
+ It sort of.
+
+1685
+01:01:29,000 --> 01:01:30,000
+ The active request.
+
+1686
+01:01:30,000 --> 01:01:31,000
+ Increases by one.
+
+1687
+01:01:31,000 --> 01:01:32,000
+ And it does not decrease.
+
+1688
+01:01:32,000 --> 01:01:33,000
+ As you can see.
+
+1689
+01:01:33,000 --> 01:01:34,000
+ I was able to increase it to 8.
+
+1690
+01:01:34,000 --> 01:01:35,000
+ So.
+
+1691
+01:01:35,000 --> 01:01:36,000
+ That's purely because of a bug.
+
+1692
+01:01:36,000 --> 01:01:37,000
+ In our.
+
+1693
+01:01:37,000 --> 01:01:38,000
+ Implementation.
+
+1694
+01:01:38,000 --> 01:01:39,000
+ That we can fix.
+
+1695
+01:01:39,000 --> 01:01:40,000
+ But.
+
+1696
+01:01:40,000 --> 01:01:41,000
+ I hope you get the idea.
+
+1697
+01:01:41,000 --> 01:01:42,000
+ Of how can you.
+
+1698
+01:01:42,000 --> 01:01:43,000
+ Create a gauge like this.
+
+1699
+01:01:43,000 --> 01:01:44,000
+ And this value will of course.
+
+1700
+01:01:44,000 --> 01:01:45,000
+ Go up to 8 now.
+
+1701
+01:01:45,000 --> 01:01:46,000
+ Because.
+
+1702
+01:01:46,000 --> 01:01:47,000
+ We just.
+
+1703
+01:01:47,000 --> 01:01:48,000
+ Increased it.
+
+1704
+01:01:48,000 --> 01:01:49,000
+ In like 15, 20 seconds.
+
+1705
+01:01:49,000 --> 01:01:50,000
+ You'll see this value.
+
+1706
+01:01:50,000 --> 01:01:51,000
+ Go up to 8 as well.
+
+1707
+01:01:51,000 --> 01:01:52,000
+ That is how you can create.
+
+1708
+01:01:52,000 --> 01:01:53,000
+ Dashboards.
+
+1709
+01:01:53,000 --> 01:01:54,000
+ Save the dashboard.
+
+1710
+01:01:54,000 --> 01:01:55,000
+ Add it.
+
+1711
+01:01:55,000 --> 01:01:56,000
+ More visualizations.
+
+1712
+01:01:56,000 --> 01:01:57,000
+ If you want.
+
+1713
+01:01:57,000 --> 01:01:58,000
+ You can share this with your friends.
+
+1714
+01:01:58,000 --> 01:01:59,000
+ And you know.
+
+1715
+01:01:59,000 --> 01:02:00,000
+ Show them.
+
+1716
+01:02:00,000 --> 01:02:01,000
+ Hey this is our dashboard.
+
+1717
+01:02:01,000 --> 01:02:02,000
+ Whatever.
+
+1718
+01:02:02,000 --> 01:02:03,000
+ Have this up on LCD screen.
+
+1719
+01:02:03,000 --> 01:02:04,000
+ In your company.
+
+1720
+01:02:04,000 --> 01:02:05,000
+ Where everyone can see these stats.
+
+1721
+01:02:05,000 --> 01:02:06,000
+ The other thing is.
+
+1722
+01:02:06,000 --> 01:02:07,000
+ No one is going to see these stats.
+
+1723
+01:02:07,000 --> 01:02:08,000
+ Throughout the day.
+
+1724
+01:02:08,000 --> 01:02:09,000
+ What you want is alerts.
+
+1725
+01:02:09,000 --> 01:02:10,000
+ Even when engineers are sleeping.
+
+1726
+01:02:10,000 --> 01:02:11,000
+ And the rate goes up by a lot.
+
+1727
+01:02:11,000 --> 01:02:12,000
+ You want to alert an engineer.
+
+1728
+01:02:12,000 --> 01:02:13,000
+ So how can you.
+
+1729
+01:02:13,000 --> 01:02:14,000
+ Given these stats.
+
+1730
+01:02:14,000 --> 01:02:15,000
+ Add alerting on top of it.
+
+1731
+01:02:15,000 --> 01:02:16,000
+ And.
+
+1732
+01:02:16,000 --> 01:02:17,000
+ It's fairly straightforward.
+
+1733
+01:02:17,000 --> 01:02:18,000
+ Thankfully they have.
+
+1734
+01:02:18,000 --> 01:02:19,000
+ An alerting section over here.
+
+1735
+01:02:19,000 --> 01:02:20,000
+ Where you can.
+
+1736
+01:02:20,000 --> 01:02:21,000
+ Create a bunch of alert rules.
+
+1737
+01:02:21,000 --> 01:02:22,000
+ There are a few complex things here.
+
+1738
+01:02:22,000 --> 01:02:23,000
+ You create alert rules.
+
+1739
+01:02:23,000 --> 01:02:24,000
+ You know.
+
+1740
+01:02:24,000 --> 01:02:25,000
+ When should someone be notified.
+
+1741
+01:02:25,000 --> 01:02:26,000
+ Then you create contact points.
+
+1742
+01:02:26,000 --> 01:02:26,000
+ Okay.
+
+1743
+01:02:26,000 --> 01:02:27,000
+ Who should receive these notifications.
+
+1744
+01:02:27,000 --> 01:02:28,000
+ Should it be by email.
+
+1745
+01:02:28,000 --> 01:02:29,000
+ Or something else.
+
+1746
+01:02:29,000 --> 01:02:30,000
+ And then you create notification policies.
+
+1747
+01:02:30,000 --> 01:02:31,000
+ Here.
+
+1748
+01:02:31,000 --> 01:02:32,000
+ When an alert is triggered.
+
+1749
+01:02:32,000 --> 01:02:33,000
+ Who should get notified.
+
+1750
+01:02:33,000 --> 01:02:34,000
+ Notified.
+
+1751
+01:02:34,000 --> 01:02:35,000
+ Which contact point should get notified.
+
+1752
+01:02:35,000 --> 01:02:36,000
+ Let's understand alerting next.
+
+1753
+01:02:36,000 --> 01:02:37,000
+ Alright.
+
+1754
+01:02:37,000 --> 01:02:38,000
+ Let's understand the.
+
+1755
+01:02:38,000 --> 01:02:39,000
+ Alerting section of Grafana.
+
+1756
+01:02:39,000 --> 01:02:41,000
+ Basically it's divided into three parts.
+
+1757
+01:02:41,000 --> 01:02:42,000
+ Alert rules.
+
+1758
+01:02:42,000 --> 01:02:43,000
+ This is where you set.
+
+1759
+01:02:43,000 --> 01:02:44,000
+ If the number of requests.
+
+1760
+01:02:44,000 --> 01:02:45,000
+ Per second.
+
+1761
+01:02:45,000 --> 01:02:46,000
+ Goes above.
+
+1762
+01:02:46,000 --> 01:02:47,000
+ Let's say 200.
+
+1763
+01:02:47,000 --> 01:02:48,000
+ Then that means you need to.
+
+1764
+01:02:48,000 --> 01:02:49,000
+ Fire off an alert.
+
+1765
+01:02:49,000 --> 01:02:50,000
+ Contact points.
+
+1766
+01:02:50,000 --> 01:02:51,000
+ Which means.
+
+1767
+01:02:51,000 --> 01:02:52,000
+ Every employee of your company.
+
+1768
+01:02:52,000 --> 01:02:53,000
+ You probably put here.
+
+1769
+01:02:53,000 --> 01:02:54,000
+ This is the back end team.
+
+1770
+01:02:54,000 --> 01:02:55,000
+ This is the front end team.
+
+1771
+01:02:55,000 --> 01:02:56,000
+ This is one user.
+
+1772
+01:02:56,000 --> 01:02:57,000
+ Who gets notified via Slack.
+
+1773
+01:02:57,000 --> 01:02:58,000
+ This is another user.
+
+1774
+01:02:58,000 --> 01:02:59,000
+ Who gets notified via email.
+
+1775
+01:02:59,000 --> 01:03:00,000
+ And lastly.
+
+1776
+01:03:00,000 --> 01:03:01,000
+ Notification policies.
+
+1777
+01:03:01,000 --> 01:03:02,000
+ Configure.
+
+1778
+01:03:02,000 --> 01:03:03,000
+ How firing alert instances.
+
+1779
+01:03:03,000 --> 01:03:04,000
+ Are routed to contact points.
+
+1780
+01:03:04,000 --> 01:03:05,000
+ Down in the back end.
+
+1781
+01:03:05,000 --> 01:03:06,000
+ Then the back end contact points.
+
+1782
+01:03:06,000 --> 01:03:07,000
+ Should be notified.
+
+1783
+01:03:07,000 --> 01:03:08,000
+ If something went down in the front end.
+
+1784
+01:03:08,000 --> 01:03:09,000
+ Then the.
+
+1785
+01:03:09,000 --> 01:03:10,000
+ Front end contact points.
+
+1786
+01:03:10,000 --> 01:03:11,000
+ Should be notified.
+
+1787
+01:03:11,000 --> 01:03:12,000
+ Let's begin by adding.
+
+1788
+01:03:12,000 --> 01:03:13,000
+ A basic alert rule.
+
+1789
+01:03:13,000 --> 01:03:14,000
+ Whenever you do.
+
+1790
+01:03:14,000 --> 01:03:15,000
+ You first have to select a data source.
+
+1791
+01:03:15,000 --> 01:03:16,000
+ We have.
+
+1792
+01:03:16,000 --> 01:03:17,000
+ Prometheus is our only data source right now.
+
+1793
+01:03:17,000 --> 01:03:18,000
+ So on top of this data source.
+
+1794
+01:03:18,000 --> 01:03:19,000
+ Let's create.
+
+1795
+01:03:19,000 --> 01:03:20,000
+ An alert rule.
+
+1796
+01:03:20,000 --> 01:03:21,000
+ What metric are we.
+
+1797
+01:03:21,000 --> 01:03:22,000
+ Creating an alert rule.
+
+1798
+01:03:22,000 --> 01:03:23,000
+ Let's say you.
+
+1799
+01:03:23,000 --> 01:03:24,000
+ Want to again.
+
+1800
+01:03:24,000 --> 01:03:25,000
+ Check the total number.
+
+1801
+01:03:25,000 --> 01:03:26,000
+ Of HTTP requests.
+
+1802
+01:03:26,000 --> 01:03:27,000
+ The rate of that.
+
+1803
+01:03:27,000 --> 01:03:28,000
+ If it goes above a certain number.
+
+1804
+01:03:28,000 --> 01:03:29,000
+ You want to.
+
+1805
+01:03:29,000 --> 01:03:30,000
+ Throw out a query.
+
+1806
+01:03:30,000 --> 01:03:31,000
+ And probably say.
+
+1807
+01:03:31,000 --> 01:03:32,000
+ The sum of rate of that.
+
+1808
+01:03:32,000 --> 01:03:33,000
+ Server.
+
+1809
+01:03:33,000 --> 01:03:34,000
+ Called sum.
+
+1810
+01:03:34,000 --> 01:03:35,000
+ Run query.
+
+1811
+01:03:35,000 --> 01:03:36,000
+ This gives us.
+
+1812
+01:03:36,000 --> 01:03:37,000
+ 0.133.
+
+1813
+01:03:37,000 --> 01:03:38,000
+ This is close to the number.
+
+1814
+01:03:38,000 --> 01:03:39,000
+ If you remember.
+
+1815
+01:03:39,000 --> 01:03:40,000
+ How did we arrive at 0.133.
+
+1816
+01:03:40,000 --> 01:03:41,000
+ Two Prometheus servers.
+
+1817
+01:03:41,000 --> 01:03:42,000
+ Are scraping our endpoint.
+
+1818
+01:03:42,000 --> 01:03:43,000
+ At 15 requests.
+
+1819
+01:03:43,000 --> 01:03:44,000
+ Per second.
+
+1820
+01:03:44,000 --> 01:03:45,000
+ That means.
+
+1821
+01:03:45,000 --> 01:03:46,000
+ One request.
+
+1822
+01:03:46,000 --> 01:03:47,000
+ Every 15 seconds.
+
+1823
+01:03:47,000 --> 01:03:48,000
+ Is happening.
+
+1824
+01:03:48,000 --> 01:03:49,000
+ From two Prometheus servers.
+
+1825
+01:03:49,000 --> 01:03:50,000
+ Which means.
+
+1826
+01:03:50,000 --> 01:03:51,000
+ Two requests are happening.
+
+1827
+01:03:51,000 --> 01:03:52,000
+ Every 15 seconds.
+
+1828
+01:03:52,000 --> 01:03:53,000
+ Which means.
+
+1829
+01:03:53,000 --> 01:03:54,000
+ Two divided by 15.
+
+1830
+01:03:54,000 --> 01:03:55,000
+ Which is 0.133.
+
+1831
+01:03:55,000 --> 01:03:56,000
+ 0.133.
+
+1832
+01:03:56,000 --> 01:03:57,000
+ Is the.
+
+1833
+01:03:57,000 --> 01:03:58,000
+ Current rate of requests.
+
+1834
+01:03:58,000 --> 01:03:59,000
+ Per second.
+
+1835
+01:03:59,000 --> 01:04:00,000
+ And that's exactly.
+
+1836
+01:04:00,000 --> 01:04:01,000
+ What this guy gives us as well.
+
+1837
+01:04:01,000 --> 01:04:02,000
+ We want to set.
+
+1838
+01:04:02,000 --> 01:04:03,000
+ An alert condition.
+
+1839
+01:04:03,000 --> 01:04:04,000
+ Here.
+
+1840
+01:04:04,000 --> 01:04:05,000
+ If.
+
+1841
+01:04:05,000 --> 01:04:06,000
+ Firstly.
+
+1842
+01:04:06,000 --> 01:04:07,000
+ This is what we store in.
+
+1843
+01:04:07,000 --> 01:04:08,000
+ Variable number a.
+
+1844
+01:04:08,000 --> 01:04:09,000
+ Then.
+
+1845
+01:04:09,000 --> 01:04:10,000
+ They give you a way.
+
+1846
+01:04:10,000 --> 01:04:11,000
+ To convert a.
+
+1847
+01:04:11,000 --> 01:04:12,000
+ Into you know.
+
+1848
+01:04:12,000 --> 01:04:13,000
+ Something else.
+
+1849
+01:04:13,000 --> 01:04:14,000
+ If you want to magnify it.
+
+1850
+01:04:14,000 --> 01:04:15,000
+ If you want to convert it.
+
+1851
+01:04:15,000 --> 01:04:16,000
+ From requests per second.
+
+1852
+01:04:16,000 --> 01:04:17,000
+ Into requests per hour.
+
+1853
+01:04:17,000 --> 01:04:18,000
+ Or requests per minute.
+
+1854
+01:04:18,000 --> 01:04:19,000
+ You can do that here.
+
+1855
+01:04:19,000 --> 01:04:20,000
+ With simply taking.
+
+1856
+01:04:20,000 --> 01:04:21,000
+ A as the input.
+
+1857
+01:04:21,000 --> 01:04:22,000
+ Which is you know.
+
+1858
+01:04:22,000 --> 01:04:23,000
+ This variable.
+
+1859
+01:04:23,000 --> 01:04:24,000
+ We have defined here.
+
+1860
+01:04:24,000 --> 01:04:25,000
+ And if this variable.
+
+1861
+01:04:25,000 --> 01:04:26,000
+ Goes above.
+
+1862
+01:04:26,000 --> 01:04:27,000
+ Let's say you know.
+
+1863
+01:04:27,000 --> 01:04:28,000
+ One request per second.
+
+1864
+01:04:28,000 --> 01:04:29,000
+ Then let's say.
+
+1865
+01:04:29,000 --> 01:04:30,000
+ We will.
+
+1866
+01:04:30,000 --> 01:04:31,000
+ Fire off an alert.
+
+1867
+01:04:31,000 --> 01:04:32,000
+ If you can preview.
+
+1868
+01:04:32,000 --> 01:04:33,000
+ It will tell you.
+
+1869
+01:04:33,000 --> 01:04:34,000
+ Here right now.
+
+1870
+01:04:34,000 --> 01:04:35,000
+ Things are normal.
+
+1871
+01:04:35,000 --> 01:04:36,000
+ Right now.
+
+1872
+01:04:36,000 --> 01:04:37,000
+ The rate is 0.1334.
+
+1873
+01:04:37,000 --> 01:04:38,000
+ So if you.
+
+1874
+01:04:38,000 --> 01:04:39,000
+ Put the threshold.
+
+1875
+01:04:39,000 --> 01:04:40,000
+ As one request per second.
+
+1876
+01:04:40,000 --> 01:04:41,000
+ No alert is being fired.
+
+1877
+01:04:41,000 --> 01:04:42,000
+ But if I take this down to zero.
+
+1878
+01:04:42,000 --> 01:04:43,000
+ Then you will see.
+
+1879
+01:04:43,000 --> 01:04:44,000
+ It says.
+
+1880
+01:04:44,000 --> 01:04:45,000
+ The alert would be fine.
+
+1881
+01:04:45,000 --> 01:04:46,000
+ Let's keep it at.
+
+1882
+01:04:46,000 --> 01:04:47,000
+ 0.122.
+
+1883
+01:04:47,000 --> 01:04:48,000
+ So it's easier to test later on.
+
+1884
+01:04:48,000 --> 01:04:48,000
+ Let's preview this.
+
+1885
+01:04:48,000 --> 01:04:49,000
+ It is currently normal.
+
+1886
+01:04:49,000 --> 01:04:50,000
+ The return rate.
+
+1887
+01:04:50,000 --> 01:04:52,000
+ Is 0.133 requests per second.
+
+1888
+01:04:52,000 --> 01:04:53,000
+ And we have set an alert.
+
+1889
+01:04:53,000 --> 01:04:54,000
+ At 0.22 requests per second.
+
+1890
+01:04:54,000 --> 01:04:55,000
+ Of course.
+
+1891
+01:04:55,000 --> 01:04:56,000
+ In the real world.
+
+1892
+01:04:56,000 --> 01:04:57,000
+ This should be a very big number.
+
+1893
+01:04:57,000 --> 01:04:58,000
+ In the real world.
+
+1894
+01:04:58,000 --> 01:04:59,000
+ You probably wouldn't even.
+
+1895
+01:04:59,000 --> 01:05:00,000
+ Query or alert on top of this.
+
+1896
+01:05:00,000 --> 01:05:01,000
+ Number of requests.
+
+1897
+01:05:01,000 --> 01:05:02,000
+ Can go really high.
+
+1898
+01:05:02,000 --> 01:05:03,000
+ When you want to alert is.
+
+1899
+01:05:03,000 --> 01:05:04,000
+ The number of requests.
+
+1900
+01:05:04,000 --> 01:05:05,000
+ That are returning.
+
+1901
+01:05:05,000 --> 01:05:06,000
+ A 500 status code.
+
+1902
+01:05:06,000 --> 01:05:07,000
+ Is really high.
+
+1903
+01:05:07,000 --> 01:05:08,000
+ That is when you want to.
+
+1904
+01:05:08,000 --> 01:05:09,000
+ Actually alert in the real world.
+
+1905
+01:05:09,000 --> 01:05:10,000
+ But since right now.
+
+1906
+01:05:10,000 --> 01:05:11,000
+ We don't have a lot of.
+
+1907
+01:05:11,000 --> 01:05:12,000
+ 511 status code.
+
+1908
+01:05:12,000 --> 01:05:13,000
+ That our server is sending.
+
+1909
+01:05:13,000 --> 01:05:14,000
+ We are simply doing.
+
+1910
+01:05:14,000 --> 01:05:15,000
+ If the number of requests.
+
+1911
+01:05:15,000 --> 01:05:16,000
+ Per second.
+
+1912
+01:05:16,000 --> 01:05:17,000
+ Goes above 0.22.
+
+1913
+01:05:17,000 --> 01:05:18,000
+ Throw an alert.
+
+1914
+01:05:18,000 --> 01:05:19,000
+ This is something you have to do.
+
+1915
+01:05:19,000 --> 01:05:20,000
+ Whenever you create an alert.
+
+1916
+01:05:20,000 --> 01:05:21,000
+ You have to put it in.
+
+1917
+01:05:21,000 --> 01:05:22,000
+ Some sort of a folder.
+
+1918
+01:05:22,000 --> 01:05:23,000
+ For example.
+
+1919
+01:05:23,000 --> 01:05:24,000
+ I can create.
+
+1920
+01:05:24,000 --> 01:05:25,000
+ Alerts.
+
+1921
+01:05:25,000 --> 01:05:26,000
+ On.
+
+1922
+01:05:26,000 --> 01:05:27,000
+ Backend folder.
+
+1923
+01:05:27,000 --> 01:05:28,000
+ And you can.
+
+1924
+01:05:28,000 --> 01:05:29,000
+ Store your.
+
+1925
+01:05:29,000 --> 01:05:30,000
+ Specific alert over here.
+
+1926
+01:05:30,000 --> 01:05:31,000
+ And lastly.
+
+1927
+01:05:31,000 --> 01:05:32,000
+ You should.
+
+1928
+01:05:32,000 --> 01:05:33,000
+ Give it some labels.
+
+1929
+01:05:33,000 --> 01:05:34,000
+ These become important later on.
+
+1930
+01:05:34,000 --> 01:05:35,000
+ Let me create a label called.
+
+1931
+01:05:35,000 --> 01:05:36,000
+ Team.
+
+1932
+01:05:36,000 --> 01:05:37,000
+ And set it to be.
+
+1933
+01:05:37,000 --> 01:05:38,000
+ Backend.
+
+1934
+01:05:38,000 --> 01:05:39,000
+ You can almost.
+
+1935
+01:05:39,000 --> 01:05:40,000
+ Already guess.
+
+1936
+01:05:40,000 --> 01:05:41,000
+ Where these labels.
+
+1937
+01:05:41,000 --> 01:05:42,000
+ Will come into picture.
+
+1938
+01:05:42,000 --> 01:05:43,000
+ They will come into picture.
+
+1939
+01:05:43,000 --> 01:05:44,000
+ When we are finally sending alerts.
+
+1940
+01:05:44,000 --> 01:05:45,000
+ Here.
+
+1941
+01:05:45,000 --> 01:05:46,000
+ More things here.
+
+1942
+01:05:46,000 --> 01:05:47,000
+ For example.
+
+1943
+01:05:47,000 --> 01:05:48,000
+ You know.
+
+1944
+01:05:48,000 --> 01:05:49,000
+ Requests.
+
+1945
+01:05:49,000 --> 01:05:50,000
+ What kind of.
+
+1946
+01:05:50,000 --> 01:05:51,000
+ Alert is this.
+
+1947
+01:05:51,000 --> 01:05:52,000
+ This is.
+
+1948
+01:05:52,000 --> 01:05:53,000
+ High threshold alert.
+
+1949
+01:05:53,000 --> 01:05:54,000
+ So on and so forth.
+
+1950
+01:05:54,000 --> 01:05:55,000
+ You can add.
+
+1951
+01:05:55,000 --> 01:05:56,000
+ Various.
+
+1952
+01:05:56,000 --> 01:05:57,000
+ Key value pairs here.
+
+1953
+01:05:57,000 --> 01:05:58,000
+ Type.
+
+1954
+01:05:58,000 --> 01:05:59,000
+ Let's say.
+
+1955
+01:05:59,000 --> 01:06:00,000
+ Error.
+
+1956
+01:06:00,000 --> 01:06:01,000
+ You know.
+
+1957
+01:06:01,000 --> 01:06:02,000
+ You can.
+
+1958
+01:06:02,000 --> 01:06:03,000
+ Give it various labels.
+
+1959
+01:06:03,000 --> 01:06:04,000
+ And these labels.
+
+1960
+01:06:04,000 --> 01:06:05,000
+ Become useful later on.
+
+1961
+01:06:05,000 --> 01:06:06,000
+ When you want to decide.
+
+1962
+01:06:06,000 --> 01:06:07,000
+ To be notified.
+
+1963
+01:06:07,000 --> 01:06:08,000
+ If the type is warning.
+
+1964
+01:06:08,000 --> 01:06:09,000
+ And team is back end.
+
+1965
+01:06:09,000 --> 01:06:10,000
+ Then maybe only the.
+
+1966
+01:06:10,000 --> 01:06:11,000
+ Lower level employees.
+
+1967
+01:06:11,000 --> 01:06:12,000
+ Should be notified.
+
+1968
+01:06:12,000 --> 01:06:13,000
+ If the type is severe.
+
+1969
+01:06:13,000 --> 01:06:14,000
+ And team is back end.
+
+1970
+01:06:14,000 --> 01:06:15,000
+ Then the CTO.
+
+1971
+01:06:15,000 --> 01:06:16,000
+ Should be notified as well.
+
+1972
+01:06:16,000 --> 01:06:17,000
+ So you know.
+
+1973
+01:06:17,000 --> 01:06:18,000
+ These labels help you.
+
+1974
+01:06:18,000 --> 01:06:19,000
+ Design.
+
+1975
+01:06:19,000 --> 01:06:20,000
+ Device policies later on.
+
+1976
+01:06:20,000 --> 01:06:21,000
+ And hence.
+
+1977
+01:06:21,000 --> 01:06:22,000
+ You should you know.
+
+1978
+01:06:22,000 --> 01:06:23,000
+ Be very descriptive over here.
+
+1979
+01:06:23,000 --> 01:06:24,000
+ Add a bunch of links.
+
+1980
+01:06:24,000 --> 01:06:25,000
+ Annotations.
+
+1981
+01:06:25,000 --> 01:06:26,000
+ Feel free to ignore for now.
+
+1982
+01:06:26,000 --> 01:06:27,000
+ And click on.
+
+1983
+01:06:27,000 --> 01:06:28,000
+ Save rule.
+
+1984
+01:06:28,000 --> 01:06:29,000
+ And exit.
+
+1985
+01:06:29,000 --> 01:06:30,000
+ You have to give it a name.
+
+1986
+01:06:30,000 --> 01:06:31,000
+ Let's call it.
+
+1987
+01:06:31,000 --> 01:06:32,000
+ Alert one.
+
+1988
+01:06:32,000 --> 01:06:33,000
+ There's another error somewhere.
+
+1989
+01:06:33,000 --> 01:06:34,000
+ Select an evaluation group.
+
+1990
+01:06:34,000 --> 01:06:35,000
+ Yet.
+
+1991
+01:06:35,000 --> 01:06:36,000
+ So let's create one called.
+
+1992
+01:06:36,000 --> 01:06:38,000
+ What is an evaluation group?
+
+1993
+01:06:38,000 --> 01:06:39,000
+ It basically means.
+
+1994
+01:06:39,000 --> 01:06:40,000
+ How often.
+
+1995
+01:06:40,000 --> 01:06:41,000
+ Should you evaluate this?
+
+1996
+01:06:41,000 --> 01:06:42,000
+ Let's call this.
+
+1997
+01:06:42,000 --> 01:06:44,000
+ Slow evaluations.
+
+1998
+01:06:44,000 --> 01:06:45,000
+ And let's.
+
+1999
+01:06:45,000 --> 01:06:46,000
+ Let's say the interval.
+
+2000
+01:06:46,000 --> 01:06:47,000
+ At which it should be.
+
+2001
+01:06:47,000 --> 01:06:48,000
+ Checked.
+
+2002
+01:06:48,000 --> 01:06:49,000
+ How often.
+
+2003
+01:06:49,000 --> 01:06:50,000
+ Is the rule evaluated?
+
+2004
+01:06:50,000 --> 01:06:51,000
+ Let's say we want it to be.
+
+2005
+01:06:51,000 --> 01:06:52,000
+ One minute.
+
+2006
+01:06:52,000 --> 01:06:53,000
+ Five minutes is a little too less.
+
+2007
+01:06:53,000 --> 01:06:54,000
+ A little too much.
+
+2008
+01:06:54,000 --> 01:06:55,000
+ We want.
+
+2009
+01:06:55,000 --> 01:06:56,000
+ Every one minute.
+
+2010
+01:06:56,000 --> 01:06:57,000
+ We check.
+
+2011
+01:06:57,000 --> 01:06:58,000
+ The evaluation.
+
+2012
+01:06:58,000 --> 01:06:59,000
+ So we have created a new evaluation group.
+
+2013
+01:06:59,000 --> 01:07:00,000
+ What is the goal of an evaluation group?
+
+2014
+01:07:00,000 --> 01:07:01,000
+ How often.
+
+2015
+01:07:01,000 --> 01:07:02,000
+ Would you want to check this alert?
+
+2016
+01:07:02,000 --> 01:07:03,000
+ If you select very low number.
+
+2017
+01:07:03,000 --> 01:07:04,000
+ Then you know this is working really hard.
+
+2018
+01:07:04,000 --> 01:07:05,000
+ Every second checking it.
+
+2019
+01:07:05,000 --> 01:07:06,000
+ If you select one hour.
+
+2020
+01:07:06,000 --> 01:07:07,000
+ Then your systems can be down for one hour.
+
+2021
+01:07:07,000 --> 01:07:08,000
+ And you won't get alerted.
+
+2022
+01:07:08,000 --> 01:07:09,000
+ So you know.
+
+2023
+01:07:09,000 --> 01:07:10,000
+ Somewhere in the one to five minute range.
+
+2024
+01:07:10,000 --> 01:07:11,000
+ Is good enough.
+
+2025
+01:07:11,000 --> 01:07:12,000
+ All rules in the selected group.
+
+2026
+01:07:12,000 --> 01:07:13,000
+ Slow evaluations.
+
+2027
+01:07:13,000 --> 01:07:14,000
+ Are evaluated every one minute.
+
+2028
+01:07:14,000 --> 01:07:15,000
+ Because that's what I.
+
+2029
+01:07:15,000 --> 01:07:16,000
+ Set the evaluation period for this time.
+
+2030
+01:07:16,000 --> 01:07:17,000
+ Pending period.
+
+2031
+01:07:17,000 --> 01:07:18,000
+ Period in which an alert rule can.
+
+2032
+01:07:18,000 --> 01:07:19,000
+ Be in breach of the condition.
+
+2033
+01:07:19,000 --> 01:07:20,000
+ Until the alert fires.
+
+2034
+01:07:20,000 --> 01:07:21,000
+ The thing about these alerts is.
+
+2035
+01:07:21,000 --> 01:07:23,000
+ Here you might have a spike randomly sometimes.
+
+2036
+01:07:23,000 --> 01:07:24,000
+ Something happened.
+
+2037
+01:07:24,000 --> 01:07:25,000
+ Your system went down.
+
+2038
+01:07:25,000 --> 01:07:26,000
+ For some reason you had a spike.
+
+2039
+01:07:26,000 --> 01:07:27,000
+ You don't want to wake up an engineer.
+
+2040
+01:07:27,000 --> 01:07:28,000
+ If there was a random spike.
+
+2041
+01:07:28,000 --> 01:07:29,000
+ And then you know it went down again.
+
+2042
+01:07:29,000 --> 01:07:30,000
+ And hence.
+
+2043
+01:07:30,000 --> 01:07:31,000
+ If this alert.
+
+2044
+01:07:31,000 --> 01:07:33,000
+ Is triggered for more than five minutes.
+
+2045
+01:07:33,000 --> 01:07:34,000
+ Is when you should actually call an engineer.
+
+2046
+01:07:34,000 --> 01:07:35,000
+ So what is this period over here?
+
+2047
+01:07:35,000 --> 01:07:36,000
+ The pending period.
+
+2048
+01:07:36,000 --> 01:07:38,000
+ The period in which an alert rule can be in breach.
+
+2049
+01:07:38,000 --> 01:07:39,000
+ The alert has been breached.
+
+2050
+01:07:39,000 --> 01:07:40,000
+ The number of requests.
+
+2051
+01:07:40,000 --> 01:07:42,000
+ Have gone above 0.22.
+
+2052
+01:07:42,000 --> 01:07:43,000
+ But.
+
+2053
+01:07:43,000 --> 01:07:44,000
+ You don't want the alert condition to raise.
+
+2054
+01:07:44,000 --> 01:07:45,000
+ Just yet.
+
+2055
+01:07:45,000 --> 01:07:46,000
+ Wait for five minutes.
+
+2056
+01:07:46,000 --> 01:07:47,000
+ If after five minutes also the alert is up.
+
+2057
+01:07:47,000 --> 01:07:48,000
+ Then you know.
+
+2058
+01:07:48,000 --> 01:07:49,000
+ This is the time to.
+
+2059
+01:07:49,000 --> 01:07:50,000
+ Wake up an engineer and call them.
+
+2060
+01:07:50,000 --> 01:07:51,000
+ Now let's save it.
+
+2061
+01:07:51,000 --> 01:07:52,000
+ And it says alert one.
+
+2062
+01:07:52,000 --> 01:07:53,000
+ Rule has been saved.
+
+2063
+01:07:53,000 --> 01:07:54,000
+ Step two.
+
+2064
+01:07:54,000 --> 01:07:55,000
+ Add a contact point.
+
+2065
+01:07:55,000 --> 01:07:56,000
+ Let's say you have only one engineer in the team.
+
+2066
+01:07:56,000 --> 01:07:57,000
+ Named Kirat.
+
+2067
+01:07:57,000 --> 01:07:58,000
+ Or you know.
+
+2068
+01:07:58,000 --> 01:07:58,000
+ Maybe.
+
+2069
+01:07:58,000 --> 01:07:59,000
+ Let's call it backend.
+
+2070
+01:07:59,000 --> 01:08:00,000
+ Which basically means you have.
+
+2071
+01:08:00,000 --> 01:08:01,000
+ The emails of.
+
+2072
+01:08:01,000 --> 01:08:02,000
+ All your.
+
+2073
+01:08:02,000 --> 01:08:03,000
+ Backend team employees.
+
+2074
+01:08:03,000 --> 01:08:04,000
+ And you can save this contact point.
+
+2075
+01:08:04,000 --> 01:08:05,000
+ What is the contact point?
+
+2076
+01:08:05,000 --> 01:08:06,000
+ You can pretty much you know.
+
+2077
+01:08:06,000 --> 01:08:08,000
+ Put all your notification rules for a team over here.
+
+2078
+01:08:09,000 --> 01:08:10,000
+ There's this user.
+
+2079
+01:08:10,000 --> 01:08:11,000
+ And then there's you know.
+
+2080
+01:08:11,000 --> 01:08:12,000
+ This user.
+
+2081
+01:08:12,000 --> 01:08:13,000
+ You can.
+
+2082
+01:08:13,000 --> 01:08:14,000
+ Store all of these emails over here.
+
+2083
+01:08:14,000 --> 01:08:15,000
+ You can also decide a different way to.
+
+2084
+01:08:15,000 --> 01:08:16,000
+ You know.
+
+2085
+01:08:16,000 --> 01:08:17,000
+ Ping them for example.
+
+2086
+01:08:17,000 --> 01:08:18,000
+ Discord.
+
+2087
+01:08:18,000 --> 01:08:19,000
+ And you can save the contact point.
+
+2088
+01:08:19,000 --> 01:08:20,000
+ This won't work.
+
+2089
+01:08:20,000 --> 01:08:21,000
+ And email won't be sent out right now.
+
+2090
+01:08:21,000 --> 01:08:22,000
+ Because we haven't really added.
+
+2091
+01:08:22,000 --> 01:08:23,000
+ Email credentials anywhere.
+
+2092
+01:08:23,000 --> 01:08:24,000
+ You can't just send out emails from Grafana.
+
+2093
+01:08:24,000 --> 01:08:25,000
+ Unless you have.
+
+2094
+01:08:25,000 --> 01:08:26,000
+ SMTP.
+
+2095
+01:08:26,000 --> 01:08:27,000
+ An SMTP server somewhere.
+
+2096
+01:08:27,000 --> 01:08:29,000
+ So if you want to actually send out an email.
+
+2097
+01:08:29,000 --> 01:08:30,000
+ You will have to.
+
+2098
+01:08:30,000 --> 01:08:31,000
+ Create an SMTP server.
+
+2099
+01:08:31,000 --> 01:08:32,000
+ Put the credentials in your.
+
+2100
+01:08:32,000 --> 01:08:33,000
+ Prometheus.yaml file.
+
+2101
+01:08:33,000 --> 01:08:34,000
+ Somewhere here.
+
+2102
+01:08:34,000 --> 01:08:35,000
+ You'll have to put SMTP credentials.
+
+2103
+01:08:35,000 --> 01:08:36,000
+ And you know.
+
+2104
+01:08:36,000 --> 01:08:37,000
+ Put your host username.
+
+2105
+01:08:37,000 --> 01:08:38,000
+ If you're connected to Discord.
+
+2106
+01:08:38,000 --> 01:08:39,000
+ Similarly.
+
+2107
+01:08:39,000 --> 01:08:40,000
+ You might need a Discord bot.
+
+2108
+01:08:40,000 --> 01:08:41,000
+ That can actually send those messages.
+
+2109
+01:08:41,000 --> 01:08:42,000
+ So.
+
+2110
+01:08:42,000 --> 01:08:43,000
+ Whenever you create.
+
+2111
+01:08:43,000 --> 01:08:44,000
+ An alert tool.
+
+2112
+01:08:44,000 --> 01:08:45,000
+ Wherever you create it.
+
+2113
+01:08:45,000 --> 01:08:46,000
+ For example.
+
+2114
+01:08:46,000 --> 01:08:47,000
+ PagerDuty.
+
+2115
+01:08:47,000 --> 01:08:48,000
+ You need to connect PagerDuty.
+
+2116
+01:08:48,000 --> 01:08:49,000
+ To your Grafana.
+
+2117
+01:08:49,000 --> 01:08:50,000
+ Lastly.
+
+2118
+01:08:50,000 --> 01:08:51,000
+ Notification policies.
+
+2119
+01:08:51,000 --> 01:08:52,000
+ We want to create.
+
+2120
+01:08:52,000 --> 01:08:53,000
+ A new notification policy.
+
+2121
+01:08:53,000 --> 01:08:54,000
+ That says.
+
+2122
+01:08:54,000 --> 01:08:55,000
+ Here anytime.
+
+2123
+01:08:55,000 --> 01:08:56,000
+ The team is equal to backend.
+
+2124
+01:08:56,000 --> 01:08:57,000
+ Oopsy daisy.
+
+2125
+01:08:57,000 --> 01:08:58,000
+ Edit.
+
+2126
+01:08:58,000 --> 01:08:59,000
+ Anytime.
+
+2127
+01:08:59,000 --> 01:09:00,000
+ An alert happens.
+
+2128
+01:09:00,000 --> 01:09:01,000
+ For the.
+
+2129
+01:09:01,000 --> 01:09:02,000
+ Alert which has a label team.
+
+2130
+01:09:02,000 --> 01:09:03,000
+ Which is set to backend.
+
+2131
+01:09:03,000 --> 01:09:04,000
+ Then you send out an email.
+
+2132
+01:09:04,000 --> 01:09:05,000
+ To the backend team.
+
+2133
+01:09:05,000 --> 01:09:06,000
+ Being used by.
+
+2134
+01:09:06,000 --> 01:09:07,000
+ One notification policy.
+
+2135
+01:09:07,000 --> 01:09:08,000
+ The backend team.
+
+2136
+01:09:08,000 --> 01:09:09,000
+ Contact points.
+
+2137
+01:09:09,000 --> 01:09:10,000
+ Will be notified.
+
+2138
+01:09:10,000 --> 01:09:11,000
+ Whenever.
+
+2139
+01:09:11,000 --> 01:09:12,000
+ An alert happens.
+
+2140
+01:09:12,000 --> 01:09:13,000
+ That.
+
+2141
+01:09:13,000 --> 01:09:14,000
+ Has the label team.
+
+2142
+01:09:14,000 --> 01:09:15,000
+ Set to backend.
+
+2143
+01:09:15,000 --> 01:09:16,000
+ And maybe you know.
+
+2144
+01:09:16,000 --> 01:09:17,000
+ The type.
+
+2145
+01:09:17,000 --> 01:09:18,000
+ Set to error.
+
+2146
+01:09:18,000 --> 01:09:18,000
+ Similarly.
+
+2147
+01:09:18,000 --> 01:09:19,000
+ You can add another policy.
+
+2148
+01:09:19,000 --> 01:09:20,000
+ If the team is backend.
+
+2149
+01:09:20,000 --> 01:09:21,000
+ The type is severe.
+
+2150
+01:09:21,000 --> 01:09:22,000
+ Then the CTO.
+
+2151
+01:09:22,000 --> 01:09:23,000
+ Also gets notified.
+
+2152
+01:09:23,000 --> 01:09:24,000
+ You add another contact point.
+
+2153
+01:09:24,000 --> 01:09:25,000
+ Here for.
+
+2154
+01:09:25,000 --> 01:09:26,000
+ The CTO.
+
+2155
+01:09:26,000 --> 01:09:27,000
+ That's wrong.
+
+2156
+01:09:27,000 --> 01:09:28,000
+ And then you can say.
+
+2157
+01:09:28,000 --> 01:09:29,000
+ Here.
+
+2158
+01:09:29,000 --> 01:09:30,000
+ If.
+
+2159
+01:09:30,000 --> 01:09:31,000
+ An alert happens.
+
+2160
+01:09:31,000 --> 01:09:32,000
+ With.
+
+2161
+01:09:32,000 --> 01:09:33,000
+ Any team.
+
+2162
+01:09:33,000 --> 01:09:34,000
+ Doesn't matter.
+
+2163
+01:09:34,000 --> 01:09:35,000
+ But the type is severe.
+
+2164
+01:09:35,000 --> 01:09:36,000
+ Then we have.
+
+2165
+01:09:36,000 --> 01:09:37,000
+ The CTO needs to be notified.
+
+2166
+01:09:37,000 --> 01:09:38,000
+ And you know.
+
+2167
+01:09:38,000 --> 01:09:39,000
+ CTO needs to know.
+
+2168
+01:09:39,000 --> 01:09:40,000
+ Something like this has happened.
+
+2169
+01:09:40,000 --> 01:09:41,000
+ Let's trigger this alert rule.
+
+2170
+01:09:41,000 --> 01:09:42,000
+ We have an alert rule.
+
+2171
+01:09:42,000 --> 01:09:43,000
+ And as you can see.
+
+2172
+01:09:43,000 --> 01:09:44,000
+ It says.
+
+2173
+01:09:44,000 --> 01:09:45,000
+ Normal.
+
+2174
+01:09:45,000 --> 01:09:46,000
+ Nothing is wrong over here.
+
+2175
+01:09:46,000 --> 01:09:47,000
+ The rule is working as expected.
+
+2176
+01:09:47,000 --> 01:09:48,000
+ So.
+
+2177
+01:09:48,000 --> 01:09:49,000
+ That's right.
+
+2178
+01:09:49,000 --> 01:09:50,000
+ So.
+
+2179
+01:09:50,000 --> 01:09:51,000
+ The number of requests.
+
+2180
+01:09:51,000 --> 01:09:52,000
+ Per second.
+
+2181
+01:09:52,000 --> 01:09:53,000
+ Go up.
+
+2182
+01:09:53,000 --> 01:09:54,000
+ At least.
+
+2183
+01:09:54,000 --> 01:09:55,000
+ Over you know.
+
+2184
+01:09:55,000 --> 01:09:56,000
+ 0.22.
+
+2185
+01:09:56,000 --> 01:09:57,000
+ Which is the threshold.
+
+2186
+01:09:57,000 --> 01:09:58,000
+ That we have set.
+
+2187
+01:09:58,000 --> 01:09:59,000
+ Let's open the dashboard.
+
+2188
+01:09:59,000 --> 01:10:00,000
+ In another tab.
+
+2189
+01:10:00,000 --> 01:10:01,000
+ And see.
+
+2190
+01:10:01,000 --> 01:10:02,000
+ The total number of requests.
+
+2191
+01:10:02,000 --> 01:10:03,000
+ Per second.
+
+2192
+01:10:03,000 --> 01:10:04,000
+ To slash user.
+
+2193
+01:10:04,000 --> 01:10:05,000
+ That should spike up.
+
+2194
+01:10:05,000 --> 01:10:06,000
+ Really soon.
+
+2195
+01:10:08,000 --> 01:10:09,000
+ Send some more requests.
+
+2196
+01:10:09,000 --> 01:10:10,000
+ Send it to the metrics.
+
+2197
+01:10:10,000 --> 01:10:11,000
+ End point.
+
+2198
+01:10:11,000 --> 01:10:12,000
+ Doesn't matter.
+
+2199
+01:10:12,000 --> 01:10:13,000
+ Our.
+
+2200
+01:10:13,000 --> 01:10:14,000
+ Alert is on.
+
+2201
+01:10:14,000 --> 01:10:15,000
+ The total number of requests.
+
+2202
+01:10:15,000 --> 01:10:16,000
+ Doesn't matter.
+
+2203
+01:10:16,000 --> 01:10:16,000
+ If it's on the metrics.
+
+2204
+01:10:16,000 --> 01:10:17,000
+ End point.
+
+2205
+01:10:17,000 --> 01:10:18,000
+ So let's just pull all of these.
+
+2206
+01:10:18,000 --> 01:10:19,000
+ End points.
+
+2207
+01:10:19,000 --> 01:10:20,000
+ Very aggressively.
+
+2208
+01:10:20,000 --> 01:10:21,000
+ And then as you can see.
+
+2209
+01:10:21,000 --> 01:10:22,000
+ The status became.
+
+2210
+01:10:22,000 --> 01:10:23,000
+ Pending.
+
+2211
+01:10:23,000 --> 01:10:24,000
+ The alert is.
+
+2212
+01:10:24,000 --> 01:10:25,000
+ About to be fired.
+
+2213
+01:10:25,000 --> 01:10:26,000
+ We set a five minute interval.
+
+2214
+01:10:26,000 --> 01:10:27,000
+ Which is why.
+
+2215
+01:10:27,000 --> 01:10:28,000
+ It hasn't yet fired.
+
+2216
+01:10:28,000 --> 01:10:29,000
+ It will wait for five minutes.
+
+2217
+01:10:29,000 --> 01:10:30,000
+ And even after five minutes.
+
+2218
+01:10:30,000 --> 01:10:31,000
+ If this specific.
+
+2219
+01:10:31,000 --> 01:10:32,000
+ Alert is up.
+
+2220
+01:10:32,000 --> 01:10:33,000
+ Which means people are still sending.
+
+2221
+01:10:33,000 --> 01:10:34,000
+ A lot of requests.
+
+2222
+01:10:34,000 --> 01:10:35,000
+ Will this become fired.
+
+2223
+01:10:35,000 --> 01:10:36,000
+ And you know.
+
+2224
+01:10:36,000 --> 01:10:37,000
+ The contact points.
+
+2225
+01:10:37,000 --> 01:10:38,000
+ Which in this case.
+
+2226
+01:10:38,000 --> 01:10:39,000
+ Is going to be.
+
+2227
+01:10:39,000 --> 01:10:40,000
+ You know.
+
+2228
+01:10:40,000 --> 01:10:41,000
+ Me only.
+
+2229
+01:10:41,000 --> 01:10:42,000
+ Will both get notified.
+
+2230
+01:10:42,000 --> 01:10:43,000
+ Again.
+
+2231
+01:10:43,000 --> 01:10:44,000
+ No email would actually.
+
+2232
+01:10:44,000 --> 01:10:45,000
+ Get sent out.
+
+2233
+01:10:45,000 --> 01:10:46,000
+ Because I don't have.
+
+2234
+01:10:46,000 --> 01:10:47,000
+ A website like.
+
+2235
+01:10:47,000 --> 01:10:48,000
+ Mailgun.
+
+2236
+01:10:48,000 --> 01:10:49,000
+ Or Bravo.
+
+2237
+01:10:49,000 --> 01:10:50,000
+ These are all.
+
+2238
+01:10:50,000 --> 01:10:51,000
+ Email provider companies.
+
+2239
+01:10:51,000 --> 01:10:52,000
+ So you can go here.
+
+2240
+01:10:52,000 --> 01:10:53,000
+ Sign up.
+
+2241
+01:10:53,000 --> 01:10:54,000
+ Create SMTP credentials.
+
+2242
+01:10:54,000 --> 01:10:55,000
+ Put them here.
+
+2243
+01:10:55,000 --> 01:10:56,000
+ If you actually.
+
+2244
+01:10:56,000 --> 01:10:57,000
+ Want to send out.
+
+2245
+01:10:57,000 --> 01:10:58,000
+ Emails to users.
+
+2246
+01:10:58,000 --> 01:10:59,000
+ Go on.
+
+2247
+01:10:59,000 --> 01:11:00,000
+ Go on.
+
+2248
+01:11:00,000 --> 01:11:01,000
+ Go on.
+
+2249
+01:11:01,000 --> 01:11:02,000
+ Go on.
+
+2250
+01:11:02,000 --> 01:11:03,000
+ Go on.
+
+2251
+01:11:03,000 --> 01:11:04,000
+ Go on.
+
+2252
+01:11:04,000 --> 01:11:05,000
+ Go on.
+
+2253
+01:11:05,000 --> 01:11:09,000
+ that are happening to /users, it shows you the total number of requests that are happening to /metrics, so on and so forth.
+
+2254
+01:11:09,000 --> 01:11:13,000
+ We've also created some alerts on top of these conditions.
+
+2255
+01:11:13,000 --> 01:11:16,000
+ For example, one alert rule that we have created, which currently is in the pending state,
+
+2256
+01:11:16,000 --> 01:11:29,000
+ is if the total number of requests, the rate of total number of requests, the sum goes above 0.22,
+
+2257
+01:11:29,000 --> 01:11:34,000
+ is when this alert should be thrown. And if I run this query, it shows you the current values back down to 0.133,
+
+2258
+01:11:34,000 --> 01:11:36,000
+ because I'm not hitting these endpoints aggressively anymore.
+
+2259
+01:11:36,000 --> 01:11:43,000
+ But if I do hit them, then you know, this number would again go up by, you know, above the 0.22 threshold.
+
+2260
+01:11:43,000 --> 01:11:45,000
+ That would mean the alert would fire again.
+
+2261
+01:11:45,000 --> 01:11:49,000
+ That's how you can do alerting. If I go to the alert tools, now you will see it is back to normal
+
+2262
+01:11:49,000 --> 01:11:51,000
+ because, you know, the number of requests per second decreased.
+
+2263
+01:11:51,000 --> 01:11:53,000
+ If I hit this endpoint again, it will again go to pending.
+
+2264
+01:11:53,000 --> 01:11:57,000
+ If it remains in that state for more than 5 minutes, is when the user would actually get alerted.
+
+2265
+01:11:57,000 --> 01:12:00,000
+ That is how you do alerts on Grafana, and that's all I had for this video.
+
+2266
+01:12:00,000 --> 01:12:03,000
+ Let me go back to the slides and make sure there's nothing I'm missing.
+
+2267
+01:12:03,000 --> 01:12:07,000
+ The last light wasn't alerting, so I think we should be good to go.
+
+2268
+01:12:07,000 --> 01:12:10,000
+ Yep. With that, let's end it. I'll see you guys the next one. Bye-bye.
+

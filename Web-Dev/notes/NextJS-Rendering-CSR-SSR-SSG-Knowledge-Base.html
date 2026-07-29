@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Next.js Rendering — CSR vs SSR vs SSG — Knowledge Base</title>
+<meta name="description" content="Deep-dive knowledge base on Next.js rendering strategies: Client-Side Rendering (CSR), Server-Side Rendering (SSR), Static Site Generation (SSG), hydration, and how to choose among them. App Router, TypeScript, Server Components." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Next.js Knowledge Base &middot; Rendering Strategies &middot; CSR &middot; SSR &middot; SSG</div>
+  <h1>Next.js Rendering &mdash; CSR vs SSR vs SSG</h1>
+  <p class="sub">Why the same React component can render in three completely different places &mdash; browser, server per-request, or build-time &mdash; and how to choose the right strategy for every page you build.</p>
+  <div class="badges">
+    <span class="badge">Framework: Next.js (App Router)</span>
+    <span class="badge">Language: TypeScript / React</span>
+    <span class="badge">Topics: CSR &middot; SSR &middot; SSG &middot; Hydration &middot; ISR</span>
+    <span class="badge">Prereq: <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 &rarr;</a></span>
+    <span class="badge">Date: 24 June 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#react-spa-problem">The React SPA Problem</a>
+  <a href="#csr">Client-Side Rendering (CSR)</a>
+  <a href="#ssr">Server-Side Rendering (SSR)</a>
+  <a href="#ssg">Static Site Generation (SSG)</a>
+  <a href="#hydration">Hydration</a>
+  <a href="#choosing">Choosing CSR / SSR / SSG</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Guide</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base answers one of the most commonly asked Next.js interview questions: <strong>what are CSR, SSR, and SSG, and when should you use each?</strong> It is built from a live deep-dive lecture (24 June 2026) that traces the full evolution from plain React SPAs — with their blank first paint, waterfalling, and SEO blindness — through server-side rendering and static site generation, all the way to hydration mechanics and a practical decision framework.</p>
+  <div class="callout warn">
+    <strong>Build Note:</strong> All TypeScript / React code examples are illustrative and faithful to the lecture and Next.js App Router conventions. They have not been compiled or executed in this build environment — treat them as copy-paste-ready starting points, not guaranteed runtime output.
+  </div>
+  <h3>What You Will Learn</h3>
+  <ul>
+    <li>Why a plain React SPA fails on SEO and produces waterfall round-trips.</li>
+    <li>What CSR, SSR, and SSG each do, mechanically, not just as buzzwords.</li>
+    <li>What <strong>hydration</strong> actually means and why mismatches happen.</li>
+    <li>How to choose the right strategy per page using a decision table.</li>
+    <li>The Next.js primitives that implement each strategy (Server Components, <code>fetch</code> cache options, <code>generateStaticParams</code>, <code>dynamic = 'force-dynamic'</code>).</li>
+    <li>ISR (Incremental Static Regeneration) as the pragmatic middle ground.</li>
+  </ul>
+  <h3>Key Insight from the Lecture</h3>
+  <div class="callout analogy">
+    The instructor's one-sentence summary: <em>"We get a static HTML, CSS, JavaScript file; when we do a state update, React happens — all future state updates happen on the client. The initial static HTML is what the server gave us."</em> That sentence is the entire mental model for Next.js rendering in one breath.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this knowledge base you should be able to:</p>
+  <ol class="flow">
+    <li><strong>Explain CSR, SSR, and SSG</strong> to a non-technical interviewer using one analogy each without jargon.</li>
+    <li><strong>Trace the full request lifecycle</strong> for each strategy: what the browser sends, what the server returns, and what happens after JavaScript loads.</li>
+    <li><strong>Identify waterfalling</strong> in a React component tree and explain exactly why it happens and how SSR or SSG eliminates it.</li>
+    <li><strong>Explain hydration</strong>: what it is, what a hydration mismatch looks like, and its performance cost.</li>
+    <li><strong>Choose a rendering strategy</strong> for a given page type (e-commerce product page, admin dashboard, blog post, real-time feed) and justify it using the decision table.</li>
+    <li><strong>Write the Next.js code</strong> for each strategy using App Router conventions (<code>async</code> Server Components, <code>fetch</code> with <code>cache: 'no-store'</code> or <code>force-cache</code>, <code>generateStaticParams</code>).</li>
+    <li><strong>Describe ISR</strong> and why it is the default sweet-spot for most production Next.js pages.</li>
+    <li><strong>Ace the interview</strong> on all four tiers: Beginner, Intermediate, Advanced, and System-Design.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <p>This knowledge base assumes you have already worked through:</p>
+  <ul>
+    <li><a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 — Introduction &amp; App Router Fundamentals</a> — file-based routing, the <code>pages/</code> vs <code>app/</code> directory, Server vs Client Components (<code>'use client'</code>), and basic <code>layout.tsx</code> / <code>page.tsx</code> structure.</li>
+    <li><strong>React fundamentals</strong> — JSX, <code>useState</code>, <code>useEffect</code>, component composition. You must be comfortable with the mental model that <code>useEffect</code> runs <em>only on the client</em>, because that fact is the entire engine of this lecture.</li>
+    <li><strong>HTTP basics</strong> — what a GET request is, what HTML is, what a CDN does, the difference between a server and a browser. The lecture builds on these concepts heavily.</li>
+    <li><strong>TypeScript basics</strong> — you can read interface definitions, <code>Promise&lt;T&gt;</code>, and generic types.</li>
+  </ul>
+  <div class="callout">
+    <strong>No prior SSR knowledge required.</strong> The lecture and this KB start from scratch with "why does a plain React app have these problems?" and derive the need for SSR and SSG from first principles.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p class="lead">Before Next.js existed, every React application was a <strong>Client-Side Rendered (CSR)</strong> Single-Page Application. The server returned a nearly empty HTML file with one giant JavaScript bundle. The browser had to download that bundle, parse it, execute it, fetch data, and finally paint the UI. Three real-world problems forced the industry toward better rendering strategies:</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Problem 1 — Waterfalling</h4>
+      <p>On a full-stack course-selling site: browser gets empty HTML → downloads JS → JS runs → <em>then</em> sends a request to check if user is logged in → only then renders the app bar. Two sequential round-trips before anything useful appears. This "cascade" is waterfalling.</p>
+    </div>
+    <div class="card">
+      <h4>Problem 2 — SEO Blindness</h4>
+      <p>Google's crawler hits your domain, reads the HTML, sees: <code>&lt;div id="root"&gt;&lt;/div&gt;</code>. It does not execute JavaScript. It cannot know you sell Full-Stack Dev courses. Your React SPA is invisible to search engines.</p>
+    </div>
+    <div class="card">
+      <h4>Problem 3 — No-JS Environments</h4>
+      <p>Transactional emails (like those from cal.com or MakeMyTrip) are HTML, not React. If you try to use React's client-side rendering to generate email templates, it simply won't work — email clients don't run JavaScript.</p>
+    </div>
+    <div class="card">
+      <h4>The Solution Family</h4>
+      <p>Next.js (owned and maintained by Vercel) provides <strong>SSR</strong> (render per request on the server), <strong>SSG</strong> (render once at build time), and <strong>ISR</strong> (SSG with periodic regeneration). Each solves a different slice of the problem space.</p>
+    </div>
+  </div>
+
+  <h3>The Three Rendering Strategies at a Glance</h3>
+  <table>
+    <thead><tr><th>Strategy</th><th>Where HTML is built</th><th>When</th><th>Served from</th><th>Data freshness</th></tr></thead>
+    <tbody>
+      <tr><td><strong>CSR</strong> — Client-Side Rendering</td><td>Browser (JS runs)</td><td>On every user visit, client side</td><td>CDN (static bundle)</td><td>Always fresh (fetched at runtime)</td></tr>
+      <tr><td><strong>SSR</strong> — Server-Side Rendering</td><td>Next.js server</td><td>On every HTTP request</td><td>Origin server (not CDN-cacheable without care)</td><td>Always fresh (server fetches per request)</td></tr>
+      <tr><td><strong>SSG</strong> — Static Site Generation</td><td>Build machine</td><td>At <code>next build</code> time</td><td>CDN edge</td><td>Build-time snapshot (stale until rebuild)</td></tr>
+      <tr><td><strong>ISR</strong> — Incremental Static Regeneration</td><td>Build machine + background revalidation</td><td>At build, then revalidated on schedule</td><td>CDN edge</td><td>Stale-while-revalidate (configurable TTL)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The Timeline Picture — First Paint Comparison</h3>
+  <pre class="art">
+CSR (plain React SPA):
+  0ms  ─── Browser requests domain ─────────────────────────────▶
+  ~50ms    Server returns: &lt;html&gt;&lt;div id="root"&gt;&lt;/div&gt;&lt;/html&gt; + big JS bundle
+           ↕ (browser downloads + parses JS bundle, e.g. 500ms on 3G)
+  ~600ms   React renders UI with default state (empty states, spinners)
+           ↕ (useEffect fires, fetch to backend for user/data)
+  ~900ms   Backend responds → React re-renders with real data
+  TOTAL TIME TO MEANINGFUL PAINT: ~900ms (3 sequential steps)
+
+SSR (Next.js, per-request render):
+  0ms  ─── Browser requests domain ─────────────────────────────▶
+  ~20ms    Next.js server fetches data from DB (server-to-server, fast)
+  ~50ms    Server returns FULL HTML with data already injected
+  ~55ms    Browser paints meaningful content immediately
+           ↕ (React bundle downloads in background, hydrates)
+  ~300ms   Page becomes fully interactive
+  TOTAL TIME TO MEANINGFUL PAINT: ~50ms ✓
+
+SSG (pre-rendered at build time):
+  0ms  ─── Browser requests domain ─────────────────────────────▶
+  ~10ms    CDN returns pre-built HTML (no server computation needed)
+  ~15ms    Browser paints meaningful content immediately
+  TOTAL TIME TO MEANINGFUL PAINT: ~10ms ✓✓ (fastest possible)
+  </pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>How the concepts in this KB relate to one another:</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["React SPA (CSR)"] --> B["Problems:<br/>Waterfall · SEO · No-JS envs"]
+  B --> C["SSR — Server-Side Rendering"]
+  B --> D["SSG — Static Site Generation"]
+  C --> E["Hydration<br/>(server HTML + client JS wake-up)"]
+  D --> E
+  D --> F["ISR — Incremental Static Regen"]
+  E --> G["Choosing Strategy:<br/>SEO? Data freshness? Server cost?"]
+  C --> G
+  D --> G
+  F --> G
+  G --> H["Next.js Primitives:<br/>Server Components · fetch cache<br/>generateStaticParams · dynamic"]
+    </div>
+    <figcaption>Concept dependency graph — each arrow means "leads to understanding" or "is a prerequisite for".</figcaption>
+  </figure>
+
+  <h3>Where This Fits in the Full Next.js Learning Arc</h3>
+  <ul>
+    <li><strong>Prerequisite:</strong> <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1</a> — App Router basics, file-based routing, <code>'use client'</code> directive.</li>
+    <li><strong>This KB:</strong> Rendering strategies — <em>when</em> and <em>where</em> HTML is generated.</li>
+    <li><strong>Next:</strong> Next.js Backend — API Routes, Server Actions, database access from Server Components.</li>
+    <li><strong>After that:</strong> Next.js Middleware — auth, redirects, rate limiting at the edge.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="react-spa-problem">
+  <h2>The React SPA Problem</h2>
+
+  <article class="concept">
+    <h3>What a React SPA Actually Returns</h3>
+    <p>When you deploy a plain Create-React-App / Vite React project to a CDN, the server returns HTML that looks roughly like this when a user visits your site:</p>
+    <pre><code>&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+  &lt;head&gt;
+    &lt;title&gt;Coursera Admin&lt;/title&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;div id="root"&gt;&lt;/div&gt;  &lt;!-- completely empty! --&gt;
+    &lt;script src="/bundle.js"&gt;&lt;/script&gt;  &lt;!-- the big JS bundle --&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+    <p>That <code>&lt;div id="root"&gt;&lt;/div&gt;</code> is literally all that exists on first load. No content. No courses. No app bar. Nothing. The browser has to:</p>
+    <ol>
+      <li>Download the JavaScript bundle (could be hundreds of KB on 3G).</li>
+      <li>Parse and execute it (JS is single-threaded — this blocks rendering).</li>
+      <li>Run your React component tree, calling <code>useState</code> initial values.</li>
+      <li>Then, inside <code>useEffect</code>, fire off backend requests to get real data.</li>
+      <li>Finally, re-render with the real data.</li>
+    </ol>
+    <p>This is <strong>Client-Side Rendering (CSR)</strong>: the browser (client) does all the rendering work.</p>
+  </article>
+
+  <h3>The Three Problems in Detail</h3>
+
+  <div class="callout analogy">
+    <strong>Analogy 1 — The Flat-Pack Furniture Problem (CSR):</strong> CSR is like ordering furniture from IKEA. You get a flat box shipped to your door (the JS bundle). You then have to assemble it yourself in your living room (the browser renders the HTML). Only after you've built it does it become a sofa you can sit on. That assembly time is the "blank page" the user sees.
+  </div>
+
+  <h4>Problem 1 — The Waterfall of Round-Trips</h4>
+  <p>The lecture used the <strong>100xDevs course-selling application</strong> as a concrete example. Here is the actual sequence a user experiences:</p>
+  <ol class="flow">
+    <li><strong>Request 1:</strong> Browser → CDN. Returns empty HTML + JS bundle.</li>
+    <li><strong>Bundle load + first render:</strong> React renders with empty state. User sees the app shell, but the app bar shows neither "Sign In" nor the username — it doesn't know yet if you're logged in.</li>
+    <li><strong>Request 2:</strong> <code>useEffect</code> fires → <code>fetch('/admin/me')</code> → backend checks your JWT → returns user data. Now the app bar updates. User sees a flash as it changes.</li>
+    <li><strong>Request 3:</strong> Courses page → <code>useEffect</code> → <code>fetch('/admin/courses')</code> → courses render. Another flash.</li>
+  </ol>
+  <p>This "first get X, then get Y" cascade is called <strong>waterfalling</strong>. Each network hop depends on the previous one completing. On a slow connection or a busy backend, these add up visibly. The instructor showed a live demo where adding a 2-second artificial delay to the courses fetch left the page completely blank for those 2 seconds — just white space where courses should be.</p>
+
+  <h4>Problem 2 — SEO is Completely Broken</h4>
+  <p>SEO stands for Search Engine Optimization. When Google's crawler (Googlebot) visits <code>your-site.com</code>, it sends an HTTP GET request, reads the HTML response, and uses it to understand what your page is about. The algorithm that decides whether your courses page shows up on a Google search looks at the actual HTML content.</p>
+  <p>What does Googlebot see on a React SPA? Exactly that empty <code>&lt;div id="root"&gt;&lt;/div&gt;</code>. Googlebot does not execute JavaScript. It does not wait for React to render. It reads the raw HTML and moves on. The result: your entire site is invisible to search engines. All your course titles, descriptions, and SEO keywords that exist in your React components might as well not exist.</p>
+  <div class="callout analogy">
+    <strong>Analogy 2 — The Blind Visitor:</strong> A search engine crawler is like a blind guest who reads a braille menu at a restaurant. If the menu only says "scan QR code to see dishes" (the script tag), the blind guest gets nothing. You need the actual dish names written on the menu (the HTML). SSR puts the actual content into the HTML that the crawler reads.
+  </div>
+
+  <h4>Problem 3 — Environments That Cannot Run JavaScript</h4>
+  <p>The instructor raised a non-obvious but real use case: <strong>email templates</strong>. If you look at a well-designed HTML email from cal.com, MakeMyTrip, or any major platform, it's styled HTML. You might want to generate those templates using React's component model. But email clients — Gmail, Outlook, Apple Mail — do not execute JavaScript. They only render HTML. A React component that relies on client-side rendering to produce HTML is useless here. SSR (or more precisely, server-side React rendering to static HTML via <code>renderToStaticMarkup</code>) solves this: the server runs React once and returns pure HTML that email clients can display.</p>
+
+  <h3>Why the Instructor Said "React Introduced These Problems"</h3>
+  <p>Before React popularized CSR (around 2013–2015), most websites were server-rendered by default — PHP, Rails, Django, etc. Every page request returned complete HTML. Google could scrape them fine. Waterfalling didn't exist because the server bundled everything into one response. React was genuinely revolutionary for building <em>interactive UIs</em>, but the shift to CSR as the default came at the cost of SEO and first-paint performance for content-heavy sites. Next.js is React's answer to recovering those properties while keeping the developer experience of React.</p>
+
+  <h3>The Counter Component Example — SSR's Exact Behavior</h3>
+  <p>The instructor gave this concrete example to explain exactly what the Next.js server does during server-side rendering:</p>
+  <pre><code>// A simple counter component
+import { useState } from 'react';
+
+export function Counter() {
+  const [c, setC] = useState(2);  // &lt;-- initial value is 2
+
+  return (
+    &lt;div&gt;
+      &lt;p&gt;{c}&lt;/p&gt;
+      &lt;button onClick={() =&gt; setC(c + 1)}&gt;Increment&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+  <p>When Next.js server-side renders this, it does <em>exactly one pass</em>:</p>
+  <ol>
+    <li>Finds <code>useState(2)</code> → initial value is <code>2</code>.</li>
+    <li>Renders the component with <code>c = 2</code>.</li>
+    <li>Produces: <code>&lt;div&gt;&lt;p&gt;2&lt;/p&gt;&lt;button&gt;Increment&lt;/button&gt;&lt;/div&gt;</code>.</li>
+    <li>Sends this HTML to the browser.</li>
+  </ol>
+  <p>The Next.js server does <strong>not</strong> handle <code>onClick</code>. It does <strong>not</strong> run <code>useEffect</code>. It does <strong>not</strong> respond to state changes. All of those happen on the client after the JavaScript bundle hydrates the page. The server's job is only the initial render with default values.</p>
+  <div class="callout warn">
+    <strong>Key Rule:</strong> <code>useEffect</code> calls, event handlers (<code>onClick</code>, etc.), and any logic triggered by state changes <em>never run on the Next.js server during rendering</em>. They all run on the client. This is why <code>localStorage</code>, <code>window</code>, and <code>document</code> are unavailable during server render — the server is a Node.js process; there is no browser there.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="csr">
+  <h2>Client-Side Rendering (CSR)</h2>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p><strong>Client-Side Rendering (CSR)</strong> means: the browser (client) downloads a nearly empty HTML file plus a JavaScript bundle, executes the JavaScript, and the JavaScript builds the UI in the browser's DOM. The server does almost nothing except serve static files. All the "rendering" — converting components into visible HTML elements — happens inside the user's browser.</p>
+  </article>
+
+  <h3>How CSR Works — Step by Step</h3>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  participant B as ["Browser"]
+  participant CDN as ["CDN / Static Server"]
+  participant API as ["Backend API Server"]
+
+  B->>CDN: GET your-site.com
+  CDN-->>B: 200 OK: index.html (empty div + script tag)
+  Note over B: Browser parses HTML, finds &lt;script&gt;
+  B->>CDN: GET /bundle.js (large file)
+  CDN-->>B: 200 OK: React bundle (~500KB)
+  Note over B: JS executes, React mounts with default state
+  Note over B: useEffect fires after mount
+  B->>API: GET /api/me (is user logged in?)
+  API-->>B: 200 OK: { username: "Alice" }
+  Note over B: State update → re-render app bar
+  B->>API: GET /api/courses (get courses list)
+  API-->>B: 200 OK: [ {id:1, ...}, {id:2, ...} ]
+  Note over B: State update → render course cards
+    </div>
+    <figcaption>CSR request lifecycle. Notice three sequential round-trips before the user sees complete content — this is waterfalling.</figcaption>
+  </figure>
+
+  <div class="callout analogy">
+    <strong>Analogy — Flat-Pack Furniture:</strong> CSR is like ordering IKEA furniture. The delivery truck (CDN) drops off flat boxes (the JS bundle) at your door. You (the browser) then spend time assembling everything at home before you can use the sofa. The assembly time is the blank page / spinner the user endures.
+  </div>
+
+  <h3>The CSR Component Pattern (Classic React)</h3>
+  <pre><code>// Classic CSR pattern: fetch data in useEffect
+'use client';  // In Next.js App Router — explicitly opt into CSR
+
+import { useState, useEffect } from 'react';
+
+interface Course { id: number; title: string; price: number; }
+
+export default function CoursesPage() {
+  const [courses, setCourses] = useState&lt;Course[]&gt;([]);  // empty default
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() =&gt; {
+    // This runs ONLY in the browser, AFTER the component mounts
+    fetch('/api/admin/courses')
+      .then(r =&gt; r.json())
+      .then((data: Course[]) =&gt; {
+        setCourses(data);  // triggers re-render
+        setLoading(false);
+      });
+  }, []);  // empty deps → run once on mount
+
+  if (loading) return &lt;div&gt;Loading courses...&lt;/div&gt;;
+
+  return (
+    &lt;ul&gt;
+      {courses.map(c =&gt; (
+        &lt;li key={c.id}&gt;{c.title} — ${c.price}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre>
+  <details>
+    <summary>Walkthrough — what Next.js server sees vs. what the browser sees</summary>
+    <ol>
+      <li><strong>Server render pass:</strong> <code>useState([]))</code> → initial value is <code>[]</code>. <code>useEffect</code> is ignored. Server renders: <code>&lt;div&gt;Loading courses...&lt;/div&gt;</code> (because <code>loading = true</code>). This HTML goes to the browser.</li>
+      <li><strong>Browser receives HTML:</strong> Shows "Loading courses..." immediately (fast first paint, but no content).</li>
+      <li><strong>React hydrates</strong> (see hydration section), hooks up event handlers.</li>
+      <li><strong><code>useEffect</code> fires:</strong> <code>fetch('/api/admin/courses')</code> goes out over the network.</li>
+      <li><strong>Response arrives:</strong> <code>setCourses(data)</code> triggers a re-render. Course list appears. Spinner gone.</li>
+    </ol>
+  </details>
+
+  <h3>Pros and Cons of CSR</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>When CSR Shines</h4>
+      <ul>
+        <li><strong>Dashboards behind login</strong> — Google does not need to index your admin panel. Users are authenticated; SEO is irrelevant.</li>
+        <li><strong>Highly interactive apps</strong> — real-time charts, drag-and-drop, collaborative editors. State lives in the browser; every update is instant without a server round-trip.</li>
+        <li><strong>Cheap infrastructure</strong> — serve HTML/JS from a CDN. No always-on server. Scale to millions of requests with $0 server cost.</li>
+        <li><strong>Snappy after first load</strong> — subsequent navigation between pages is instant (SPA feel); no new HTML document requests.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>When CSR Hurts</h4>
+      <ul>
+        <li><strong>SEO-critical pages</strong> — product pages, blog posts, landing pages that must appear in Google search.</li>
+        <li><strong>Slow first paint</strong> — JS bundle must download and execute before any content is visible. On weak mobile connections this is noticeable.</li>
+        <li><strong>Waterfalling</strong> — multiple sequential data fetches after mount; visible flash of loading states.</li>
+        <li><strong>Weak devices</strong> — parsing and executing large JS bundles is CPU-intensive; old phones lag.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>The Real-World Consequence:</strong> The instructor pointed out that on the 100xDevs course selling website, the app bar (Sign In / Sign Out button) always has a 1-frame flash because the first HTML has no idea if the user is logged in. The <code>/me</code> check runs in <code>useEffect</code> — always on the client, always after the initial render. This is intrinsic to CSR with JWT stored in <code>localStorage</code>. The fix (using cookies so the server can check authentication on the first request) is covered in the assignment.
+  </div>
+
+  <h3>CSR in Next.js App Router</h3>
+  <p>In Next.js, to use CSR you add <code>'use client'</code> at the top of your file. This tells the Next.js compiler: "this component needs browser APIs and state; do not attempt server rendering for it."</p>
+  <pre><code>'use client';  // Top of file — marks this as a Client Component
+
+import { useState } from 'react';
+
+export function LikeButton({ initialCount }: { initialCount: number }) {
+  const [count, setCount] = useState(initialCount);
+
+  return (
+    &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;
+      ❤️ {count}
+    &lt;/button&gt;
+  );
+}</code></pre>
+  <p>Client Components are still server-rendered on first load (they produce HTML), but they receive the <code>initialCount</code> prop from a Server Component parent that fetches the data. The interactive part (<code>onClick</code>, <code>useState</code>) only runs in the browser.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="ssr">
+  <h2>Server-Side Rendering (SSR)</h2>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p><strong>Server-Side Rendering (SSR)</strong> means: for every HTTP request that hits your page, the Next.js server runs your React components, fetches any needed data, produces <em>complete</em> HTML, and sends that HTML to the browser. The browser receives a fully-formed page it can paint immediately — no blank flash, no JS-required first paint. The page is then "hydrated" with JavaScript to become interactive.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — Made-to-Order Furniture:</strong> SSR is like a bespoke furniture shop. Each customer (each browser request) walks in and the craftsman (the server) builds the exact sofa they need, right then and there, with the customer's specific measurements. It takes a little longer than grabbing a pre-built sofa off a shelf (SSG), but every customer gets exactly what they asked for, fresh.
+  </div>
+
+  <h3>SSR Request Lifecycle</h3>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  participant B as ["Browser"]
+  participant NX as ["Next.js Server"]
+  participant DB as ["DB / Backend API"]
+
+  B->>NX: GET /courses
+  Note over NX: getServerSideProps fires
+  NX->>DB: fetch data for this request
+  DB-->>NX: courses data
+  Note over NX: React renders with real data
+  NX-->>B: Full HTML with courses pre-injected
+  Note over B: Browser paints immediately (no blank flash)
+  B->>NX: GET /bundle.js (in background)
+  NX-->>B: React bundle
+  Note over B: Hydration: React attaches event listeners
+  Note over B: Page now fully interactive
+    </div>
+    <figcaption>SSR lifecycle. The key difference from CSR: data is fetched on the server before HTML is sent. The browser always receives complete, pre-populated HTML.</figcaption>
+  </figure>
+
+  <h3>The Concrete Example: Courses SSR Page</h3>
+  <p>The lecture showed exactly this pattern in the <code>pages/courses-ssr.tsx</code> file of the 100xDevs course-selling app. Let's trace what the instructor explained:</p>
+
+  <h4>Without SSR (the broken version — pages/courses.tsx)</h4>
+  <pre><code>// pages/courses.tsx — CSR pattern (the "before" state)
+import { useState, useEffect } from 'react';
+
+interface Course { id: string; title: string; price: number; }
+
+export default function CoursesPage() {
+  const [courses, setCourses] = useState&lt;Course[]&gt;([]);  // empty default!
+
+  useEffect(() =&gt; {
+    // This runs on CLIENT only, AFTER the server has already returned HTML
+    // The server returned HTML with an empty courses list
+    // Google sees: an empty page
+    fetch('http://localhost:3000/api/admin/courses')
+      .then(r =&gt; r.json())
+      .then(data =&gt; setCourses(data));
+  }, []);
+
+  return (
+    &lt;div&gt;
+      {courses.map(c =&gt; &lt;div key={c.id}&gt;{c.title}&lt;/div&gt;)}
+    &lt;/div&gt;
+  );
+}</code></pre>
+  <p>What the Next.js server returns for this component's initial render: an empty <code>&lt;div&gt;&lt;/div&gt;</code>. The courses are only populated after the client fetches them. Google sees nothing.</p>
+
+  <h4>With SSR (the fixed version — pages/courses-ssr.tsx)</h4>
+  <pre><code>// pages/courses-ssr.tsx — SSR pattern (Pages Router)
+// getServerSideProps is the magic: runs on the server for EVERY request
+
+import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
+
+interface Course { id: string; title: string; price: number; }
+
+// Step 1: export this special function — Next.js calls it before rendering
+export const getServerSideProps: GetServerSideProps = async (context) =&gt; {
+  // This code runs on the Next.js server, NOT in the browser
+  // context.req has access to cookies, headers — NOT localStorage
+  const res = await fetch('http://localhost:3000/api/admin/courses');
+  const courses: Course[] = await res.json();
+
+  return {
+    props: { courses },  // returned props go into the component below
+  };
+};
+
+// Step 2: the component receives the pre-fetched courses as props
+export default function CoursesSSRPage(
+  { courses }: InferGetServerSidePropsType&lt;typeof getServerSideProps&gt;
+) {
+  // courses already has data — server passed it in as initial props
+  // No useEffect needed for initial data load!
+  return (
+    &lt;div&gt;
+      {(courses as Course[]).map(c =&gt; (
+        &lt;div key={c.id}&gt;{c.title} — ${c.price}&lt;/div&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+  <details>
+    <summary>Walkthrough — what happens step by step</summary>
+    <ol>
+      <li>Browser requests <code>/courses-ssr</code>.</li>
+      <li>Next.js sees this file exports <code>getServerSideProps</code>.</li>
+      <li>Next.js calls <code>getServerSideProps</code> first, <em>before any HTML is generated</em>.</li>
+      <li>Inside it, <code>fetch('/api/admin/courses')</code> goes from Next.js server → API. This is a server-to-server call — fast, no CORS, no browser involved.</li>
+      <li>API returns courses data.</li>
+      <li><code>getServerSideProps</code> returns <code>{ props: { courses } }</code>.</li>
+      <li>Next.js now calls the default component with <code>courses</code> already populated.</li>
+      <li>React renders the component with real data and produces complete HTML.</li>
+      <li>This HTML — with course titles, prices, all content — is sent to the browser.</li>
+      <li>Browser paints immediately. Google sees full content. No waterfall.</li>
+    </ol>
+  </details>
+
+  <h3>SSR in Next.js App Router</h3>
+  <p>The App Router (Next.js 13+) dramatically simplifies SSR. A Server Component that uses <code>fetch</code> with <code>cache: 'no-store'</code> is SSR by default — no need for <code>getServerSideProps</code>:</p>
+  <pre><code>// app/courses/page.tsx — App Router SSR (async Server Component)
+// No 'use client' = Server Component by default
+
+interface Course { id: string; title: string; price: number; }
+
+// async function = runs on the server, can await data fetching
+export default async function CoursesPage() {
+  // fetch with no-store = no caching = re-fetches on every request = SSR
+  const res = await fetch('http://localhost:3000/api/admin/courses', {
+    cache: 'no-store'  // &lt;-- This is what makes it SSR (per-request)
+  });
+  const courses: Course[] = await res.json();
+
+  // courses is already populated — no useState, no useEffect needed
+  return (
+    &lt;ul&gt;
+      {courses.map(c =&gt; (
+        &lt;li key={c.id}&gt;{c.title} — ${c.price}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}
+
+// Or explicitly declare dynamic rendering:
+export const dynamic = 'force-dynamic';  // equivalent to cache: 'no-store' for the whole page</code></pre>
+
+  <h3>What Cannot Be Done During SSR (Constraints)</h3>
+  <div class="callout danger">
+    <strong>localStorage does not exist on the server.</strong> This was a major point in the lecture. During <code>getServerSideProps</code> (or in a Server Component), you are running Node.js. There is no browser, no DOM, no <code>window</code>, no <code>localStorage</code>. Any attempt to access them throws: <code>ReferenceError: localStorage is not defined</code>.
+  </div>
+  <ul>
+    <li><code>localStorage</code> — browser only.</li>
+    <li><code>window</code>, <code>document</code> — browser only.</li>
+    <li><code>useEffect</code> hooks — not called during server render.</li>
+    <li>Event handlers (<code>onClick</code>, etc.) — not applicable on server.</li>
+    <li>JWT stored in <code>localStorage</code> — inaccessible during server render. This is why the 100xDevs app still had a flash for the app bar authentication state. Fixing it requires moving auth tokens from <code>localStorage</code> to <strong>cookies</strong> (cookies are sent with every HTTP request, including the first server-side one).</li>
+  </ul>
+
+  <h3>SSR Performance Tradeoffs</h3>
+  <p>The instructor addressed the common objection: <em>"isn't SSR slower because the server has to do more work?"</em></p>
+  <div class="grid2">
+    <div class="card">
+      <h4>Claim: SSR is slower (wrong framing)</h4>
+      <p>Yes, the server does more work per request than just serving a static file. But consider: in CSR, that same computation happens on the user's (potentially weak) phone. Moving computation from a weak client to a powerful server is often a net win for user experience.</p>
+    </div>
+    <div class="card">
+      <h4>The geography argument</h4>
+      <p>User is in India. CDN (frontend) and Backend API are both in the US. In CSR: 2 round-trips from India to US. In SSR: 1 round-trip India→Next.js server; Next.js server then talks to the backend on the <em>same datacenter</em> (microseconds). Total: far fewer milliseconds than 2 transatlantic hops.</p>
+    </div>
+  </div>
+
+  <h3>Cons of SSR</h3>
+  <ul>
+    <li><strong>Server cost:</strong> Every page request requires server computation. 10,000 simultaneous users → 10,000 server render operations. You cannot serve SSR pages from a static CDN alone.</li>
+    <li><strong>No caching by default:</strong> Since every user may get different HTML (based on their auth state, preferences), the response cannot easily be cached at the CDN edge.</li>
+    <li><strong>Slower TTFB for complex pages:</strong> If <code>getServerSideProps</code> makes a slow database query, the user waits for that query before seeing anything. (The instructor demonstrated this with a 5-second artificial delay — the browser just hung waiting.)</li>
+    <li><strong>Infrastructure requirement:</strong> You always need a running HTTP server. You cannot deploy an SSR app as a static file to a traditional CDN.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="ssg">
+  <h2>Static Site Generation (SSG)</h2>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p><strong>Static Site Generation (SSG)</strong> means: Next.js runs your React components and fetches all necessary data <em>once, at build time</em> (when you run <code>next build</code>), produces HTML files, and those pre-built files are deployed to a CDN. Every visitor gets the same, pre-built HTML. The server does zero work at request time — it just serves a file that already exists.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — Pre-Built Warehouse Furniture:</strong> SSG is like furniture that was manufactured in a factory and is sitting on shelves in an IKEA warehouse, ready to go. Every customer gets the same pre-built unit. Zero assembly required, zero craftsman needed. Just grab it off the shelf and take it home. It's the fastest possible delivery because all the work was done before any customer arrived.
+  </div>
+
+  <h3>How SSG Works</h3>
+  <pre class="art">
+BUILD TIME (next build — happens once, on a CI server):
+  Next.js calls getStaticProps (Pages Router) or reads async Server Component
+  ↓
+  Fetches data from DB/API
+  ↓
+  Renders React components with that data
+  ↓
+  Produces: /courses.html (pre-populated with all courses)
+            /blog/hello-world.html (pre-populated with blog content)
+            ...one file per page...
+  ↓
+  Uploads HTML files to CDN (Vercel Edge, Cloudflare, S3+CloudFront, etc.)
+
+REQUEST TIME (every user visit — zero server computation):
+  User requests /courses
+  ↓
+  Nearest CDN edge node returns courses.html from cache
+  ↓
+  Browser paints immediately (10ms–50ms TTFB from edge)
+  </pre>
+
+  <h3>SSG with Pages Router — <code>getStaticProps</code></h3>
+  <pre><code>// pages/blog/[slug].tsx — SSG for a blog post (Pages Router)
+import type { GetStaticProps, GetStaticPaths } from 'next';
+
+interface Post { slug: string; title: string; content: string; }
+
+// getStaticPaths: which dynamic URLs to pre-build
+export const getStaticPaths: GetStaticPaths = async () =&gt; {
+  // Fetch all post slugs from CMS/DB at build time
+  const posts = await fetchAllPosts();
+
+  return {
+    paths: posts.map(p =&gt; ({ params: { slug: p.slug } })),
+    fallback: false,  // 404 for unknown slugs
+  };
+};
+
+// getStaticProps: fetch data for each individual page at build time
+export const getStaticProps: GetStaticProps = async ({ params }) =&gt; {
+  const post = await fetchPost(params!.slug as string);
+
+  return {
+    props: { post },
+    revalidate: 3600,  // ISR: rebuild this page at most once per hour
+  };
+};
+
+// Component receives pre-built props — no fetch at runtime
+export default function BlogPost({ post }: { post: Post }) {
+  return (
+    &lt;article&gt;
+      &lt;h1&gt;{post.title}&lt;/h1&gt;
+      &lt;div dangerouslySetInnerHTML={{ __html: post.content }} /&gt;
+    &lt;/article&gt;
+  );
+}</code></pre>
+
+  <details>
+    <summary>Walkthrough — build time vs. request time</summary>
+    <ol>
+      <li><strong>Build time:</strong> <code>next build</code> calls <code>getStaticPaths</code> → gets list of all post slugs.</li>
+      <li><strong>Build time:</strong> For each slug, calls <code>getStaticProps</code> → fetches post content from DB/CMS.</li>
+      <li><strong>Build time:</strong> Renders each post component with its data → produces <code>blog/hello-world.html</code>, <code>blog/nextjs-ssg.html</code>, etc.</li>
+      <li><strong>Deploy:</strong> All these HTML files are uploaded to a CDN.</li>
+      <li><strong>Request time:</strong> User visits <code>/blog/hello-world</code>. CDN immediately returns the pre-built HTML. No server computation. No database query. Just file serving.</li>
+    </ol>
+  </details>
+
+  <h3>SSG with App Router — Default Behavior</h3>
+  <p>In the App Router, <em>static generation is the default</em>. Any page that doesn't use dynamic data or request-specific information is automatically statically generated:</p>
+  <pre><code>// app/blog/[slug]/page.tsx — App Router SSG
+// This is SSG by default because:
+// 1. No 'use client'
+// 2. No cache: 'no-store'
+// 3. No dynamic = 'force-dynamic'
+
+interface Post { slug: string; title: string; content: string; }
+
+// generateStaticParams replaces getStaticPaths
+export async function generateStaticParams() {
+  const posts = await fetchAllPosts();
+  return posts.map(p =&gt; ({ slug: p.slug }));
+}
+
+export default async function BlogPostPage({
+  params
+}: {
+  params: { slug: string }
+}) {
+  // This fetch runs at BUILD TIME and is cached forever by default
+  const post: Post = await fetchPost(params.slug);
+
+  return (
+    &lt;article&gt;
+      &lt;h1&gt;{post.title}&lt;/h1&gt;
+      &lt;div dangerouslySetInnerHTML={{ __html: post.content }} /&gt;
+    &lt;/article&gt;
+  );
+}</code></pre>
+
+  <h3>ISR — Incremental Static Regeneration</h3>
+  <p>Pure SSG has one big limitation: the data is frozen at build time. If a blog post is updated, you have to rebuild and redeploy to see the change. <strong>ISR</strong> is the pragmatic solution: build static pages at build time, but allow Next.js to regenerate them in the background at a configurable interval.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — Stale-While-Revalidate:</strong> ISR is like a newspaper kiosk that always has yesterday's paper ready for immediate sale (instant pickup), but is also receiving the fresh morning edition in the background. Once the new edition arrives, it replaces the old one for the next customer. The customer never waits, but the content eventually becomes fresh.
+  </div>
+
+  <pre><code>// App Router ISR: revalidate every 60 seconds
+export const revalidate = 60;  // seconds
+
+export default async function PricingPage() {
+  // This fetch is cached and re-run at most once every 60 seconds
+  const prices = await fetch('https://api.example.com/prices').then(r =&gt; r.json());
+
+  return &lt;PriceTable prices={prices} /&gt;;
+}</code></pre>
+
+  <h3>When to Use SSG</h3>
+  <table>
+    <thead><tr><th>Good fit for SSG</th><th>Bad fit for SSG</th></tr></thead>
+    <tbody>
+      <tr><td>Marketing landing pages</td><td>User dashboards (data changes per user)</td></tr>
+      <tr><td>Blog posts, documentation</td><td>Real-time feeds (news, stock prices)</td></tr>
+      <tr><td>Product catalog (with ISR for price updates)</td><td>Pages requiring authentication per request</td></tr>
+      <tr><td>Portfolios, company sites</td><td>Search results (query is dynamic per request)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Pros and Cons of SSG</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Advantages</h4>
+      <ul>
+        <li><strong>Fastest TTFB possible</strong> — HTML already exists at CDN edge; 10–20ms globally.</li>
+        <li><strong>Zero server cost at runtime</strong> — just file serving. Scale to any traffic for free with CDN.</li>
+        <li><strong>Perfect SEO</strong> — complete HTML is always returned; crawler sees all content.</li>
+        <li><strong>Highest resilience</strong> — static files always serve, even if your DB goes down.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Disadvantages</h4>
+      <ul>
+        <li><strong>Stale data</strong> — data is frozen at build time. Use ISR to mitigate.</li>
+        <li><strong>Slow builds for large sites</strong> — 10,000 blog posts means 10,000 HTML files to build. Build time can be minutes.</li>
+        <li><strong>Cannot be personalized</strong> — same HTML goes to everyone. No user-specific content.</li>
+        <li><strong>Requires rebuild for content changes</strong> — pure SSG without ISR means a redeploy to update any content.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="hydration">
+  <h2>Hydration</h2>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p><strong>Hydration</strong> is the process where the browser takes the static HTML produced by SSR or SSG and "wakes it up" into an interactive React application. The server gave you a photograph of a UI; hydration is the React runtime arriving to breathe life into it — attaching event listeners, restoring state, and making everything clickable.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Statue Coming to Life:</strong> SSR/SSG builds a perfect marble statue (the HTML). It looks exactly like a person. But it can't move, speak, or respond. Hydration is Pygmalion's prayer — the moment the React JavaScript bundle arrives in the browser, the statue comes to life: buttons become clickable, forms accept input, dropdowns open. Before hydration: beautiful but inert. After hydration: fully interactive.
+  </div>
+
+  <div class="callout">
+    <strong>The Instructor's Definition (from lecture):</strong> "Technically, hydration means something different from the context I'm using it in. What I mean by hydration is just rendering — more specifically, the initial render. Rather than the server returning an empty div, it does an initial render on the server itself and returns all of that. <em>That</em> is what I mean by hydration in this context." — this is "pre-hydrated HTML."
+  </div>
+
+  <h3>What Exactly Happens During Hydration</h3>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  participant Server as ["Next.js Server"]
+  participant Browser as ["Browser"]
+  participant React as ["React Runtime (in browser)"]
+
+  Server->>Browser: Full HTML (pre-rendered)<br/>+ React bundle (script tag)
+  Note over Browser: HTML paints immediately (no JS needed)
+  Browser->>React: Load + execute bundle.js
+  Note over React: React reads the existing DOM
+  Note over React: Reconciles DOM with virtual DOM
+  Note over React: Attaches event listeners
+  Note over React: Restores React state
+  React-->>Browser: Page is now interactive
+  Note over Browser: onClick, useState, etc. all work now
+    </div>
+    <figcaption>Hydration sequence. The critical property: the HTML paints <em>before</em> hydration completes. Users see content instantly; interactivity arrives a moment later.</figcaption>
+  </figure>
+
+  <h3>Hydration in Detail — What React Does</h3>
+  <ol>
+    <li><strong>Server renders HTML:</strong> React renders the component tree on the server with the given props/state. This produces a string of HTML: <code>&lt;div&gt;&lt;p&gt;2&lt;/p&gt;&lt;button&gt;Increment&lt;/button&gt;&lt;/div&gt;</code>.</li>
+    <li><strong>HTML is sent to browser:</strong> Browser paints it immediately. User sees the UI, but clicking the button does nothing — JavaScript hasn't run yet.</li>
+    <li><strong>React bundle downloads:</strong> In the background, <code>bundle.js</code> downloads. This contains the same component code that ran on the server.</li>
+    <li><strong>React reconciles:</strong> React calls <code>hydrateRoot()</code> (in App Router) or <code>hydrate()</code>. It traverses the DOM it finds and matches it against what the component tree would produce. If they match, React doesn't re-create DOM nodes — it just attaches event listeners to the existing ones.</li>
+    <li><strong>Event listeners attached:</strong> Now <code>onClick</code>, <code>onChange</code>, etc. are wired up. The page is interactive.</li>
+  </ol>
+
+  <h3>Hydration Mismatch — The Silent Bug</h3>
+  <p>A <strong>hydration mismatch</strong> happens when the HTML the server produced differs from what React expects to see on the client. React emits a warning (in dev) and may re-render the DOM from scratch, causing a flash.</p>
+  <h4>Common causes:</h4>
+  <pre><code>// BAD: Date.now() produces different values server vs. client
+export default function TimestampBadge() {
+  return &lt;span&gt;Rendered at: {Date.now()}&lt;/span&gt;;
+  // Server: "Rendered at: 1687600000000"
+  // Client: "Rendered at: 1687600000123"  &lt;-- mismatch! different millisecond
+}</code></pre>
+
+  <pre><code>// BAD: Math.random() produces different values
+export default function RandomId() {
+  return &lt;div id={`item-${Math.random()}`}&gt;Content&lt;/div&gt;;
+  // Server id: "item-0.7341..."
+  // Client id: "item-0.2197..."  &lt;-- mismatch!
+}</code></pre>
+
+  <pre><code>// BAD: Reading browser-only APIs at render time (not in useEffect)
+export default function ThemePage() {
+  // localStorage doesn't exist on server → crashes or returns undefined
+  const theme = typeof window !== 'undefined' ? localStorage.getItem('theme') : null;
+  return &lt;div className={theme || 'light'}&gt;Content&lt;/div&gt;;
+  // Server: class="light" (localStorage not available → fallback)
+  // Client: class="dark" (user has dark theme in localStorage) → mismatch
+}</code></pre>
+
+  <h4>How to fix mismatch:</h4>
+  <pre><code>// GOOD: Use useEffect to access browser-only data (runs only on client)
+'use client';
+import { useState, useEffect } from 'react';
+
+export default function ThemePage() {
+  const [theme, setTheme] = useState('light');  // safe default matches server
+
+  useEffect(() =&gt; {
+    // This runs only on client, after hydration
+    const stored = localStorage.getItem('theme');
+    if (stored) setTheme(stored);
+  }, []);
+
+  return &lt;div className={theme}&gt;Content&lt;/div&gt;;
+  // Server: class="light" — matches initial client render
+  // Post-hydration: updates to dark if localStorage says so
+}</code></pre>
+
+  <h3>The Cost of Hydration</h3>
+  <div class="callout warn">
+    <strong>Hydration has a real performance cost.</strong> During hydration, React traverses the entire component tree to reconcile it with the server HTML. On large pages with hundreds of components, this can block the main thread for tens to hundreds of milliseconds. The UI is visible but not interactive during this window — this is called the "Uncanny Valley" of hydration: users can see content but can't interact with it.
+  </div>
+  <p>This is one motivation behind React Server Components: RSCs never hydrate at all (they have no client-side JS), so they eliminate hydration cost for components that don't need interactivity. Only <code>'use client'</code> components are included in the hydration bundle.</p>
+
+  <h3>PlantUML: Complete Hydration State Machine</h3>
+  <details>
+    <summary>PlantUML — Hydration State Diagram (view with PlantUML renderer)</summary>
+    <pre style="font-size:.8rem;color:var(--muted)">
+@startuml
+skinparam backgroundColor #1a1b1d
+skinparam stateBackgroundColor #2c2e31
+skinparam stateBorderColor #3a3c40
+skinparam stateArrowColor #b9bdc2
+skinparam stateFontColor #e9eaec
+
+[*] --> ServerRender : next build / HTTP request
+ServerRender : React renders component tree
+ServerRender : Data fetched (SSR/SSG)
+ServerRender --> HTMLSent : HTML complete
+
+HTMLSent : Browser receives complete HTML
+HTMLSent : Paints immediately (no JS needed)
+HTMLSent --> BundleLoading : &lt;script&gt; tag triggers download
+
+BundleLoading : bundle.js downloading
+BundleLoading : Page is VISIBLE but NOT INTERACTIVE
+BundleLoading --> Hydrating : Bundle downloaded &amp; parsed
+
+Hydrating : React.hydrateRoot() called
+Hydrating : Traverses DOM, matches virtual DOM
+Hydrating --> HydrationMismatch : DOM doesn't match expected
+Hydrating --> Interactive : DOM matches - attach event listeners
+
+HydrationMismatch : React warns (dev)
+HydrationMismatch : Re-renders from scratch
+HydrationMismatch --> Interactive
+
+Interactive : useState, useEffect, onClick all work
+Interactive --> [*]
+@enduml
+    </pre>
+    <p><em>This state diagram shows the full lifecycle from server render to interactive page. The "BundleLoading → Hydrating" transition is where users experience the "uncanny valley" — content visible, interactions not yet working.</em></p>
+  </details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="choosing">
+  <h2>Choosing CSR / SSR / SSG</h2>
+
+  <p class="lead">The lecture's summary: <em>"Not every page needs SSR. All logged-in pages — admin dashboards — are written in React (CSR), because you don't want admin websites indexed by Google. But end-user applications — my website — should be written in Next.js so Google can index them."</em></p>
+
+  <h3>Decision Table</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Page Type</th>
+        <th>SEO critical?</th>
+        <th>Data fresh per-request?</th>
+        <th>User-specific?</th>
+        <th>Recommended Strategy</th>
+        <th>Next.js implementation</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Marketing landing page</td>
+        <td>Yes</td>
+        <td>No (rarely changes)</td>
+        <td>No</td>
+        <td><strong>SSG + ISR</strong></td>
+        <td>Default Server Component + <code>revalidate = 3600</code></td>
+      </tr>
+      <tr>
+        <td>Blog / documentation</td>
+        <td>Yes</td>
+        <td>No</td>
+        <td>No</td>
+        <td><strong>SSG</strong></td>
+        <td><code>generateStaticParams</code>, <code>force-cache</code></td>
+      </tr>
+      <tr>
+        <td>E-commerce product page</td>
+        <td>Yes</td>
+        <td>Yes (inventory/price)</td>
+        <td>No</td>
+        <td><strong>ISR</strong> (60s revalidate)</td>
+        <td><code>revalidate = 60</code> or <code>tags</code> based revalidation</td>
+      </tr>
+      <tr>
+        <td>News / live scores</td>
+        <td>Moderate</td>
+        <td>Yes (every request)</td>
+        <td>No</td>
+        <td><strong>SSR</strong></td>
+        <td><code>cache: 'no-store'</code> or <code>dynamic = 'force-dynamic'</code></td>
+      </tr>
+      <tr>
+        <td>Admin dashboard</td>
+        <td>No</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td><strong>CSR</strong></td>
+        <td><code>'use client'</code>, <code>useEffect</code></td>
+      </tr>
+      <tr>
+        <td>User profile / account</td>
+        <td>No</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td><strong>SSR</strong> (with cookie auth) or <strong>CSR</strong></td>
+        <td>Server Component reading cookies, or client <code>useEffect</code></td>
+      </tr>
+      <tr>
+        <td>Real-time collaborative tool</td>
+        <td>No</td>
+        <td>Yes (WebSocket)</td>
+        <td>Yes</td>
+        <td><strong>CSR</strong></td>
+        <td><code>'use client'</code>, WebSocket / polling in <code>useEffect</code></td>
+      </tr>
+      <tr>
+        <td>Video course page</td>
+        <td>Yes (landing) / No (viewing)</td>
+        <td>Moderate</td>
+        <td>Mixed</td>
+        <td><strong>SSG for landing + CSR for player</strong></td>
+        <td>Mix Server + Client Components on same page</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Decision Flowchart</h3>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Does this page need<br/>to be indexed by Google?"] -->|"No"| B["Is the data user-specific<br/>or highly interactive?"]
+  A -->|"Yes (SEO critical)"| C["Does the data change<br/>per-request / per-user?"]
+
+  B -->|"Yes"| D["CSR — 'use client'<br/>useEffect for data fetching"]
+  B -->|"No"| E["SSG — Server Component<br/>force-cache or revalidate"]
+
+  C -->|"No (same for everyone)"| F["SSG or ISR<br/>generateStaticParams<br/>revalidate = N seconds"]
+  C -->|"Yes, changes per request"| G["Is the data user-specific<br/>(needs auth)?"]
+
+  G -->|"No (public, fresh)"| H["SSR — cache: 'no-store'<br/>or force-dynamic"]
+  G -->|"Yes (auth required)"| I["SSR with cookie auth<br/>OR SSG + CSR for personal parts"]
+    </div>
+    <figcaption>Decision flowchart for choosing a rendering strategy. Start at the top: if Google doesn't need to find it, CSR is simplest. If SEO matters, the data freshness and personalization requirements determine SSG, ISR, or SSR.</figcaption>
+  </figure>
+
+  <h3>The Instructor's Real-World Guidance</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Pages that should be SSR/SSG</h4>
+      <ul>
+        <li>Course listing / product catalog pages</li>
+        <li>Landing / home page</li>
+        <li>Blog posts, pricing pages</li>
+        <li>Any page Google might index</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Pages that can stay CSR</h4>
+      <ul>
+        <li>Sign-in / Sign-up forms (Google doesn't need them)</li>
+        <li>Admin dashboard (protected, not indexed)</li>
+        <li>Video player / course viewer (protected by auth)</li>
+        <li>User settings pages</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Mixing Strategies on One Page</h3>
+  <p>In the App Router, you can mix Server Components (SSR/SSG) and Client Components on the same page. A common real-world pattern:</p>
+  <pre><code>// app/courses/page.tsx — mix of SSR and CSR on one page
+
+// Server Component (SSR) — fetches course list
+export default async function CoursesPage() {
+  const courses = await fetchCourses();  // server-side, no-store
+
+  return (
+    &lt;div&gt;
+      &lt;h1&gt;All Courses&lt;/h1&gt;
+      {courses.map(c =&gt; (
+        &lt;CourseCard key={c.id} course={c}&gt;
+          {/* Client Component for the interactive "Enroll" button */}
+          &lt;EnrollButton courseId={c.id} /&gt;
+        &lt;/CourseCard&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}
+
+// EnrollButton.tsx — 'use client' because it needs state + fetch
+'use client';
+export function EnrollButton({ courseId }: { courseId: string }) {
+  const [enrolled, setEnrolled] = useState(false);
+
+  return (
+    &lt;button onClick={async () =&gt; {
+      await fetch('/api/enroll', { method: 'POST', body: JSON.stringify({ courseId }) });
+      setEnrolled(true);
+    }}&gt;
+      {enrolled ? 'Enrolled!' : 'Enroll Now'}
+    &lt;/button&gt;
+  );
+}</code></pre>
+
+  <h3>The Authentication Problem — Why Not SSR Everything?</h3>
+  <p>The lecture spent significant time on this subtlety. If your JWT is stored in <code>localStorage</code>, you <em>cannot</em> do authenticated SSR, because:</p>
+  <ol>
+    <li>When the user's browser first requests <code>example.com/courses</code>, the request goes to the Next.js server.</li>
+    <li>The server does not have access to the user's <code>localStorage</code> — that exists only in the browser.</li>
+    <li>So <code>getServerSideProps</code> / Server Components cannot include the user's auth token in the backend fetch.</li>
+    <li>Therefore, user-specific data cannot be fetched server-side when using <code>localStorage</code>-based auth.</li>
+  </ol>
+  <div class="callout analogy">
+    <strong>The Cookie Solution:</strong> Cookies, unlike <code>localStorage</code>, are automatically sent with every HTTP request — including the very first one from the browser to the Next.js server. So if the JWT is stored in a cookie (set by the backend's <code>Set-Cookie</code> header), the Next.js server receives it in <code>req.cookies</code> inside <code>getServerSideProps</code>. This enables fully-authenticated SSR. The 100xDevs assignment was: move auth from <code>localStorage</code> to cookies to unlock this capability.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <h3>Mental Model 1 — "Where Does the Work Happen?"</h3>
+  <p>The single most clarifying question for any rendering decision: <strong>where does the computation happen?</strong></p>
+  <pre class="art">
+CSR:  Work = 0% server,  100% browser
+      Server just serves static files (cheap)
+      Browser downloads JS, builds DOM (user pays the cost)
+
+SSR:  Work = 100% server per request
+      Server renders HTML fresh for every visitor (expensive)
+      Browser gets complete HTML immediately (user gets fast paint)
+
+SSG:  Work = 100% build machine, 0% server at runtime
+      CI server builds all HTML once (build cost, not runtime cost)
+      CDN serves pre-built files (zero server work per request)
+
+ISR:  Work = build machine + occasional background server
+      Most requests: CDN (zero cost)
+      Revalidation: background server regenerates stale pages
+  </pre>
+  <div class="callout">
+    <strong>The Insight:</strong> There is no "free lunch." HTML has to come from <em>somewhere</em>. CSR moves the work to the browser (user pays). SSR moves it to the server (you pay per request). SSG moves it to build time (you pay once upfront). Your job is to decide <em>who should pay</em> based on the page's requirements.
+  </div>
+
+  <h3>Mental Model 2 — The SEO Crawler is a Blind Guest</h3>
+  <p>Search engine crawlers (Googlebot, Bingbot) are HTTP clients that make GET requests and read the response body. They do not execute JavaScript. They do not run React. The HTML they receive <em>is</em> the page, from their perspective.</p>
+  <pre class="art">
+What Googlebot does when it visits your React SPA:
+  1. GET your-site.com/courses
+  2. Receives: &lt;html&gt;&lt;body&gt;&lt;div id="root"&gt;&lt;/div&gt;&lt;/html&gt;
+  3. Reads: nothing useful
+  4. Indexes: "This page has no content."
+  5. Ranking: never shown in search results for course-related queries
+
+What Googlebot does when it visits your Next.js SSR/SSG page:
+  1. GET your-site.com/courses
+  2. Receives: &lt;html&gt;&lt;body&gt;
+              &lt;h1&gt;All Courses&lt;/h1&gt;
+              &lt;div&gt;Full Stack Dev Course - $99&lt;/div&gt;
+              &lt;div&gt;System Design - $149&lt;/div&gt;
+              &lt;/body&gt;&lt;/html&gt;
+  3. Reads: course titles, prices, descriptions
+  4. Indexes: "This is a page selling web development courses."
+  5. Ranking: shown for queries like "buy full stack dev course"
+  </pre>
+  <p>This is why the instructor said: <em>"your initial HTML that your server returns is very empty, so your search engine is not able to understand what your website is doing."</em></p>
+
+  <h3>Mental Model 3 — Two-Phase Page Life</h3>
+  <p>Every SSR/SSG page has two distinct phases that are easy to confuse:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>Phase 1: Server Render (or Build)</h4>
+      <ul>
+        <li>React runs once, produces HTML string.</li>
+        <li>Only default values of <code>useState</code> are used.</li>
+        <li><code>useEffect</code> does NOT run.</li>
+        <li><code>localStorage</code>, <code>window</code> do NOT exist.</li>
+        <li>Result: a static HTML snapshot of the initial state.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Phase 2: Client Hydration</h4>
+      <ul>
+        <li>Browser receives HTML, paints it.</li>
+        <li>React bundle downloads.</li>
+        <li>Hydration runs: event listeners attached.</li>
+        <li><code>useEffect</code> fires (data fetching, subscriptions).</li>
+        <li><code>localStorage</code>, <code>window</code> now available.</li>
+        <li>State updates trigger re-renders normally.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout warn">
+    <strong>The Common Confusion:</strong> Beginners think "I'm using Next.js so everything is SSR." Wrong. Only Phase 1 (the initial render) is server-side. Everything in Phase 2 is just normal React running in the browser. Next.js does not magically move your <code>useEffect</code> data fetching to the server.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <h3>Mistake 1 — Using CSR and Wondering Why Google Ignores Your Site</h3>
+  <div class="callout danger">
+    <span class="tag beg">Beginner</span>
+    <strong>Wrong:</strong> Build a React SPA, deploy it, submit to Google Search Console, wait months, traffic never comes. <br/>
+    <strong>Why:</strong> Every page returns <code>&lt;div id="root"&gt;&lt;/div&gt;</code>. Google's crawler reads HTML, not JavaScript. Your content is invisible. <br/>
+    <strong>Fix:</strong> Migrate to Next.js. Use Server Components (App Router) or <code>getServerSideProps</code>/<code>getStaticProps</code> (Pages Router) to pre-populate HTML with actual content. Even for a quick win, you can use Next.js with SSG — just export <code>getStaticProps</code> returning your content.
+  </div>
+
+  <h3>Mistake 2 — Using SSR for Everything (Over-engineering)</h3>
+  <div class="callout danger">
+    <span class="tag tech">Intermediate</span>
+    <strong>Wrong:</strong> Set <code>dynamic = 'force-dynamic'</code> on every page "to be safe" and get fresh data everywhere. <br/>
+    <strong>Why it hurts:</strong> Your marketing landing page (which changes once a month) now triggers a database query and a full server render for every single visitor. Your homepage has 10,000 visitors per day → 10,000 unnecessary DB queries. And you can no longer serve from CDN edge, so TTFB goes from 10ms to 200ms. <br/>
+    <strong>Fix:</strong> Use SSG with ISR for public, non-personalized pages. Reserve SSR (<code>cache: 'no-store'</code> / <code>force-dynamic</code>) only for pages that genuinely need fresh, per-request data (personalized dashboards, search results, live scores).
+  </div>
+
+  <h3>Mistake 3 — Hydration Mismatch from Non-Deterministic Render</h3>
+  <div class="callout danger">
+    <span class="tag tech">Intermediate</span>
+    <strong>Wrong:</strong> Using <code>Date.now()</code>, <code>Math.random()</code>, or reading <code>localStorage</code> directly during component render (outside <code>useEffect</code>). <br/>
+    <strong>Why it hurts:</strong> Server renders with one value; browser renders a moment later with a different value. React detects the DOM doesn't match its virtual DOM → logs a warning, potentially re-renders from scratch → visual flash, performance hit, and in some cases broken UI. <br/>
+    <strong>Fix:</strong> Move all non-deterministic reads to <code>useEffect</code> (runs only on client, after hydration). Initialize state with a safe server-compatible default. Use <code>suppressHydrationWarning</code> only as a last resort for genuinely intentional mismatches (e.g., a timestamp shown in local timezone).
+  </div>
+
+  <h3>Mistake 4 — Blocking SSR on a Slow API Without Caching</h3>
+  <div class="callout danger">
+    <span class="tag adv">Advanced</span>
+    <strong>Wrong:</strong> <code>getServerSideProps</code> calls a third-party API that sometimes takes 3–5 seconds. Every user waits 3–5 seconds before seeing anything. <br/>
+    <strong>Why it hurts:</strong> SSR makes the server responsible for data fetching. If the data source is slow, the browser hangs waiting. Unlike CSR where users at least see a spinner, here the page is completely blank (no HTML sent) until the server finishes. <br/>
+    <strong>Fix:</strong> (a) Add a Redis/in-memory cache in front of the slow API. (b) Switch to ISR: data is pre-fetched at build time and revalidated in the background — users always get the cached version instantly. (c) Use SSR with Suspense boundaries to stream partial HTML and show content progressively. (d) Move slow, non-critical data to CSR (<code>useEffect</code>) so the page shell renders immediately.
+  </div>
+
+  <h3>Mistake 5 — Storing JWT in localStorage and Expecting SSR Authentication</h3>
+  <div class="callout danger">
+    <span class="tag tech">Intermediate</span>
+    <strong>Wrong:</strong> Store the auth token in <code>localStorage</code>, use <code>getServerSideProps</code> to fetch user-specific data, wonder why you still get the "not logged in" state on server render. <br/>
+    <strong>Why it hurts:</strong> <code>localStorage</code> is a browser API. When the initial request hits the Next.js server, the server-side Node.js process has no access to the user's browser storage. The server cannot know who the user is. <br/>
+    <strong>Fix:</strong> Store the JWT in an <code>HttpOnly</code> cookie instead. Cookies are automatically sent with every HTTP request (including the first one). The Next.js server reads it via <code>context.req.cookies</code> in <code>getServerSideProps</code> or via <code>cookies()</code> from <code>next/headers</code> in Server Components.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <h3>Confusion 1 — "CSR vs SSR vs SSG vs ISR — aren't these all the same thing?"</h3>
+  <div class="qa">
+    <p class="q">They all just render a page, right? What's actually different?</p>
+    <p class="a">They differ on <em>when</em> and <em>where</em> the HTML is produced. CSR: browser builds HTML at user visit time. SSR: server builds HTML at each user visit. SSG: build machine builds HTML once before any user arrives. ISR: SSG but the build machine periodically rebuilds stale pages in the background. The resulting HTML looks identical to the user — the difference is latency, server cost, and data freshness.</p>
+  </div>
+
+  <h3>Confusion 2 — "Next.js does SSR, so my useEffect runs on the server"</h3>
+  <div class="qa">
+    <p class="q">I'm using Next.js. Does that mean all my useEffect hooks run on the server now?</p>
+    <p class="a">No. <code>useEffect</code> <em>never</em> runs on the server, not in Pages Router, not in App Router, not anywhere in React. The server only performs one synchronous render pass using the default values of all state variables. <code>useEffect</code> is a client-only lifecycle hook — it runs after the browser has mounted the component and hydration is complete. If you need data fetching on the server, use <code>getServerSideProps</code>, <code>getStaticProps</code>, or simply <code>await fetch()</code> at the top of an async Server Component.</p>
+  </div>
+
+  <h3>Confusion 3 — "Hydration is the same as rendering"</h3>
+  <div class="qa">
+    <p class="q">When people say "hydration," do they just mean rendering?</p>
+    <p class="a">Hydration is a specific step that comes <em>after</em> the initial server render. Rendering (server-side) produces an HTML string. Hydration is the client-side process where React takes that HTML (already in the browser's DOM) and attaches event listeners, restores React state, and makes the page interactive — without re-creating DOM nodes from scratch. The analogy: rendering is building the statue; hydration is the statue coming to life. The instructor acknowledged using "hydrated HTML" loosely to mean "server-pre-rendered HTML" — the technical meaning of hydration is specifically the client-side attachment step.</p>
+  </div>
+
+  <h3>Confusion 4 — "If SSG is fastest, why not use it everywhere?"</h3>
+  <div class="qa">
+    <p class="q">SSG is the fastest. Why doesn't everyone just use SSG for everything?</p>
+    <p class="a">SSG produces the same HTML for every user, built at a specific moment in time. This is fine for a blog post that changes once a week. But consider: (a) a user's account dashboard — every user has different data; (b) a product inventory page where stock updates every minute; (c) a search results page where every query is different. All three require different HTML per user or per request. SSG cannot produce user-specific or request-specific HTML. For those cases you need SSR (per-request render) or CSR (browser fetches personalized data).</p>
+  </div>
+
+  <h3>Confusion 5 — "But I can't access localStorage in my component — why?"</h3>
+  <div class="qa">
+    <p class="q">I put <code>localStorage.getItem('token')</code> in my component, and Next.js throws "localStorage is not defined." But I can see localStorage in my browser. What's going on?</p>
+    <p class="a">Your component renders <em>twice</em>: once on the server (Node.js process) and once on the client (browser). On the server, <code>localStorage</code> doesn't exist — it's a browser API. You're hitting the server render. Fix: wrap the access in <code>useEffect</code> (which only runs on the client), or use the <code>typeof window !== 'undefined'</code> guard for synchronous access outside effects.</p>
+  </div>
+
+  <h3>Confusion 6 — "Next.js 13 App Router vs Pages Router — are they different rendering strategies?"</h3>
+  <div class="qa">
+    <p class="q">Someone said the App Router is "better" for SSR. Is it a different rendering system?</p>
+    <p class="a">The underlying rendering strategies (CSR, SSR, SSG) are the same. The App Router changes the API and defaults. In Pages Router: every component is a potential Client Component and you explicitly add <code>getServerSideProps</code>/<code>getStaticProps</code>. In App Router: every component is a Server Component by default (SSR/SSG) and you explicitly opt into CSR with <code>'use client'</code>. The App Router also adds React Server Components (no client JS, no hydration cost) and Streaming with Suspense. Same concepts, cleaner API, better defaults.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3>Beginner Tier</h3>
+  <div class="qa"><p class="q">What is the difference between CSR, SSR, and SSG?</p><p class="a">CSR: HTML is built in the browser after JS executes. SSR: HTML is built on the server for each request and sent to the browser. SSG: HTML is built on a build machine once, served via CDN to everyone. CSR is cheapest server-wise but slowest first paint and SEO-poor. SSR gives fast first paint and great SEO but costs server resources per request. SSG is the fastest possible (CDN edge) but data is frozen at build time.</p></div>
+  <div class="qa"><p class="q">Why does a plain React app have bad SEO?</p><p class="a">React apps return an empty <code>&lt;div id="root"&gt;&lt;/div&gt;</code> as initial HTML. Search engine crawlers don't execute JavaScript. They read the HTML and see no content, so they can't index the page. SSR/SSG solves this by ensuring the initial HTML response contains the full page content.</p></div>
+  <div class="qa"><p class="q">What is waterfalling in a React app?</p><p class="a">Waterfalling is when multiple backend requests fire sequentially rather than in parallel, because each one depends on the result of the previous render. Classic pattern: get HTML → run JS → fetch user data → render → fetch page data → render again. Each step is a separate round-trip. SSR eliminates this by doing all data fetching on the server before sending any HTML.</p></div>
+
+  <h3>Intermediate Tier</h3>
+  <div class="qa"><p class="q">What is hydration and why does it matter?</p><p class="a">Hydration is the client-side step where React takes the static HTML produced by SSR/SSG and attaches event listeners, restores state, and makes the page interactive. It matters because: (1) it's the "gap" between "page visible" and "page interactive" — if hydration is slow (large components), users see content but can't interact; (2) hydration mismatches (where server HTML differs from what React expects) cause visual flashes and re-renders.</p></div>
+  <div class="qa"><p class="q">When would you choose SSR over SSG for a page?</p><p class="a">Use SSR when: (a) the data must be fresh on every request (real-time stock prices, personalized user dashboards), (b) the page requires authentication/authorization at the server level, (c) the content changes so frequently that ISR's revalidation window would show stale data. Use SSG when content is largely static and shared across users — blog posts, documentation, marketing pages.</p></div>
+  <div class="qa"><p class="q">What is <code>getServerSideProps</code> and how does it work?</p><p class="a">It's a Next.js Pages Router convention: export an <code>async function getServerSideProps(context)</code> from a page file. Next.js calls this function on the server <em>before</em> rendering the page component, for every incoming request. Whatever it returns in <code>{ props: {...} }</code> is passed to the default-exported component as props. This lets you fetch data on the server before HTML is generated, enabling SSR with real data in the initial render.</p></div>
+  <div class="qa"><p class="q">Why can't you access localStorage in getServerSideProps?</p><p class="a"><code>getServerSideProps</code> runs on a Node.js server process. <code>localStorage</code> is a Web API that only exists in browsers. The Node.js runtime has no concept of browser storage APIs. Accessing it throws <code>ReferenceError: localStorage is not defined</code>. Fix: use cookies (automatically sent with HTTP requests) for server-side auth, or defer the localStorage read to <code>useEffect</code> in the client component.</p></div>
+
+  <h3>Advanced Tier</h3>
+  <div class="qa"><p class="q">Explain Incremental Static Regeneration (ISR) and when you'd use it over SSG or SSR.</p><p class="a">ISR builds pages statically at build time (like SSG) but adds a <code>revalidate</code> interval. After the interval expires, the next request triggers a background rebuild of that page. Users always get the cached (fast) version; the rebuild happens asynchronously. Use ISR over SSG when data changes occasionally (product prices, blog posts) and you want fresh-ish data without the per-request server cost of SSR. Use SSR instead of ISR when you need data that must be accurate on every request (stock prices, personalized content).</p></div>
+  <div class="qa"><p class="q">What is a hydration mismatch and how do you debug it?</p><p class="a">A mismatch occurs when the HTML the server rendered differs from what React's virtual DOM expects during hydration. Causes: <code>Date.now()</code>/<code>Math.random()</code> producing different values; reading <code>localStorage</code>/window at render time; conditional rendering based on browser state. React warns in dev console: "Warning: Text content did not match. Server: 'X' Client: 'Y'". Fix: (1) use <code>useEffect</code> for any non-deterministic or browser-specific reads; (2) ensure server and client logic is identical for the initial render; (3) use <code>suppressHydrationWarning</code> only for intentional mismatches like timestamps.</p></div>
+
+  <h3>System-Design Tier</h3>
+  <div class="qa"><p class="q">You're designing an e-commerce site for 1M daily active users. How do you decide the rendering strategy for different pages?</p><p class="a">Home page: SSG + ISR (revalidate every 5 minutes) — mostly static, heavy SEO. Product listing: ISR (revalidate every 60s) — product data changes but not per-request. Product detail: ISR with tag-based revalidation — revalidate when inventory/price changes. Search results: SSR — query is user-specific and unpredictable. Cart/checkout: CSR — auth-required, no SEO value, highly interactive. User account: SSR with cookie auth — personalized data. CDN + Vercel edge for SSG/ISR pages; dedicated server capacity for SSR pages with load balancing and Redis caching in front of the database.</p></div>
+  <div class="qa"><p class="q">How does Next.js SSR scale, and what are the infrastructure implications compared to a React SPA?</p><p class="a">A React SPA scales infinitely via CDN — HTML/JS files are identical for all users, cached at edge nodes globally. Next.js SSR requires a running server (Node.js process) that must handle one render per request. At 10K req/s, you need multiple server instances behind a load balancer. Vercel abstracts this with edge functions (serverless). On AWS: Next.js behind ALB + ECS/EKS auto-scaling. Key tradeoffs: SSR costs $$ per compute unit; SSG/ISR is nearly free at CDN level. Mitigation: use ISR instead of SSR where possible; add Redis caching in <code>getServerSideProps</code>; use React Server Components to reduce hydration payload size.</p></div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p>These are real questions from students during the lecture, cleaned of ASR artifacts, grouped by theme.</p>
+
+  <h3>Theme A — Performance &amp; Waterfalling</h3>
+  <div class="qa"><p class="q">Will load time increase if the initial HTML takes time to generate on the server?</p><p class="a">Yes. If <code>getServerSideProps</code> makes a slow database query, the browser waits for that query before receiving any HTML. The instructor demonstrated: adding a 5-second artificial delay causes the browser to hang for exactly 5 seconds. The fix is to either cache the slow query (Redis), use ISR instead of SSR for that page, or move slow, non-critical data to client-side fetching so the page shell renders fast and slow data loads progressively.</p></div>
+  <div class="qa"><p class="q">How much waterfall would impact the site if we don't update to Next.js?</p><p class="a">The visible impact depends on network speed and backend latency. On fast networks and co-located backends, waterfalling may be imperceptible. On slow 3G or high-latency backends, each round-trip can add 200–500ms. The instructor showed: without SSR, the 100xDevs site had a visible flash on page load where the app bar showed neither "Sign In" nor the username for ~200ms. With SSR, that flash disappears. For public-facing, SEO-critical pages, even subtle flashes hurt conversion rates.</p></div>
+  <div class="qa"><p class="q">I still don't get why SSR would be fast — this looks like going back to old times.</p><p class="a">The benefit of React was never "client-side rendering" — it was the ease of writing component-based UIs. SSR reclaims the performance properties of traditional server-rendered HTML while keeping React's component model. Two specific wins: (1) SEO — content is in the HTML that crawlers read; (2) Reduced round-trips — the server fetches data on behalf of the client in a single server-to-server call (microseconds) rather than two browser-to-server round-trips (potentially hundreds of milliseconds from the user's location).</p></div>
+
+  <h3>Theme B — Authentication &amp; Cookies</h3>
+  <div class="qa"><p class="q">Why cookies and not headers for sending tokens?</p><p class="a">For explicit API calls (fetch, axios), you can add headers manually with the JWT. But for the very first browser request to a URL (typing an address, clicking a link), the browser controls what headers are sent — you can't inject a custom <code>Authorization</code> header into that request. Cookies, however, are automatically included by the browser with every request to the matching domain. This makes cookies the only way to pass the auth token to the Next.js server on the initial page load, enabling authenticated SSR.</p></div>
+  <div class="qa"><p class="q">Still confused — does Next.js hydrate before each new client request?</p><p class="a">No. Hydration happens once per page load: the server sends HTML, React hydrates it in the browser. Subsequent navigation within the Next.js app (using <code>router.push</code> or <code>&lt;Link&gt;</code>) does not trigger a new server render in SSR mode by default — it uses client-side navigation (React's virtual DOM diffing) like a regular SPA. A full server render only happens when you hard-refresh the browser or visit the URL fresh. (Note: with SSR and <code>cache: 'no-store'</code>, a new server render happens on each full page load, not on SPA-style client navigations.)</p></div>
+
+  <h3>Theme C — Next.js Mechanics</h3>
+  <div class="qa"><p class="q">Do all pages need SSR? Or only specific pages?</p><p class="a">Only specific pages. The rule: SSR/SSG for public-facing pages that Google should index (homepage, product pages, blog posts, pricing). CSR for authenticated/private pages that Google should never see (admin dashboards, user account pages, course video player). Most Next.js apps are a mix: public routes are Server Components (SSG/SSR), private routes have <code>'use client'</code> and fetch data in <code>useEffect</code>.</p></div>
+  <div class="qa"><p class="q">Can I run Next.js without any server?</p><p class="a">Not if you're using SSR. SSR requires an always-running HTTP server that performs a render on each request. However, if all your pages are SSG (or you use <code>next export</code> — now <code>output: 'export'</code>), Next.js can produce purely static HTML files that can be served from any CDN without a server. The trade-off: you lose SSR, API routes, Server Actions, and ISR — everything that requires a running server.</p></div>
+  <div class="qa"><p class="q">Where is the Next.js server actually running? Where's the HTTP server?</p><p class="a">When you run <code>npm run dev</code> or <code>npm run start</code>, Next.js starts a Node.js HTTP server (internally using an HTTP module similar to Express). It's the process running in your terminal. In the <code>.next/</code> build folder, there's a <code>server/</code> directory with the compiled server code. On production, you deploy this Node.js process (via pm2, Docker, etc.) or use a platform like Vercel that manages it for you. Every SSR request is handled by this process.</p></div>
+
+  <h3>Theme D — Client Components, Hooks, and State</h3>
+  <div class="qa"><p class="q">Can't render client components which have hooks on the server side?</p><p class="a">Correct. Server Components cannot use <code>useState</code>, <code>useEffect</code>, <code>useContext</code>, or other React hooks. They also can't use browser APIs (<code>window</code>, <code>localStorage</code>). If a component needs any of these, it must be a Client Component (<code>'use client'</code>). In Next.js 13+ App Router, any component file that starts with <code>'use client'</code> is a Client Component. All other component files are Server Components by default. Client Components are still included in the initial SSR render (they produce HTML), but they're also bundled for the browser for hydration and subsequent interactions.</p></div>
+  <div class="qa"><p class="q">If the initial render ignores useEffect, what happens with the courses state that starts empty?</p><p class="a">Exactly right — this is the core of the CSR problem. During server render, <code>useState([]))</code> evaluates with its initial value (<code>[]</code>). The server renders: empty list. The HTML it sends has no courses. Then on the client, <code>useEffect</code> fires, fetches courses, <code>setCourses</code> is called, React re-renders — courses appear. The user sees a flash of empty content. The fix: use <code>getServerSideProps</code> or an async Server Component to pre-fetch courses and pass them as the initial value/prop before any HTML is generated.</p></div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <h3>Next.js Rendering Primitives — App Router</h3>
+  <table>
+    <thead><tr><th>Primitive</th><th>Purpose</th><th>Syntax / Example</th><th>Rendering Effect</th><th>Common Error</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>async function Page()</code><br/>(no 'use client')</td>
+        <td>Server Component — fetches data at request or build time</td>
+        <td><code>export default async function Page() { const d = await fetch(...); }</code></td>
+        <td>SSG by default; SSR if <code>cache: 'no-store'</code></td>
+        <td>"You're importing a component that needs useState. It only works in Client Components." — add <code>'use client'</code></td>
+      </tr>
+      <tr>
+        <td><code>'use client'</code></td>
+        <td>Marks a component as a Client Component — enables hooks, events, browser APIs</td>
+        <td>First line of file: <code>'use client';</code></td>
+        <td>CSR (component JS shipped to browser, hydrated)</td>
+        <td>"Cannot use 'use client' at the top level of a Server Component" — ensure it's the very first statement</td>
+      </tr>
+      <tr>
+        <td><code>fetch(url, { cache: 'no-store' })</code></td>
+        <td>Forces SSR — disables caching so data is re-fetched on every request</td>
+        <td><code>const data = await fetch(url, { cache: 'no-store' });</code></td>
+        <td>SSR (per-request)</td>
+        <td>Forgetting <code>no-store</code> when you need fresh data → stale SSG result served from cache</td>
+      </tr>
+      <tr>
+        <td><code>fetch(url, { next: { revalidate: N } })</code></td>
+        <td>ISR — revalidates cached data after N seconds</td>
+        <td><code>fetch(url, { next: { revalidate: 60 } })</code></td>
+        <td>ISR (SSG + background revalidation every 60s)</td>
+        <td>Setting <code>revalidate: 0</code> — equivalent to <code>no-store</code>, disables caching entirely</td>
+      </tr>
+      <tr>
+        <td><code>export const dynamic = 'force-dynamic'</code></td>
+        <td>Forces entire page to SSR regardless of individual fetch options</td>
+        <td><code>export const dynamic = 'force-dynamic';</code> at page level</td>
+        <td>SSR (every request)</td>
+        <td>Accidentally applying this to a public marketing page — now every visit hits your server</td>
+      </tr>
+      <tr>
+        <td><code>export const dynamic = 'force-static'</code></td>
+        <td>Forces SSG — errors if dynamic data is accessed</td>
+        <td><code>export const dynamic = 'force-static';</code></td>
+        <td>SSG (build time only)</td>
+        <td>"Dynamic server usage: cookies" — page is trying to read cookies but is forced static</td>
+      </tr>
+      <tr>
+        <td><code>generateStaticParams()</code></td>
+        <td>Defines which dynamic route segments to pre-build at build time (replaces <code>getStaticPaths</code>)</td>
+        <td><code>export async function generateStaticParams() { return posts.map(p =&gt; ({ slug: p.slug })); }</code></td>
+        <td>SSG for each returned path</td>
+        <td>Returning an empty array → no pages built (all fallback to 404 or on-demand)</td>
+      </tr>
+      <tr>
+        <td><code>revalidatePath(path)</code></td>
+        <td>Programmatically invalidates cached page (Server Action or API Route)</td>
+        <td><code>import { revalidatePath } from 'next/cache';<br/>revalidatePath('/blog');</code></td>
+        <td>Forces ISR rebuild of specified path on next request</td>
+        <td>Calling in Client Component — must be in Server Action or API Route</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Next.js Rendering Primitives — Pages Router</h3>
+  <table>
+    <thead><tr><th>Function</th><th>Purpose</th><th>When it runs</th><th>Equivalent App Router pattern</th></tr></thead>
+    <tbody>
+      <tr><td><code>getServerSideProps</code></td><td>Fetch data on the server for each request</td><td>Every HTTP request, server-side</td><td>async Server Component + <code>cache: 'no-store'</code></td></tr>
+      <tr><td><code>getStaticProps</code></td><td>Fetch data at build time</td><td>Once at <code>next build</code></td><td>async Server Component (default)</td></tr>
+      <tr><td><code>getStaticPaths</code></td><td>Define which dynamic routes to pre-build</td><td>Once at <code>next build</code></td><td><code>generateStaticParams()</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>CLI Commands</h3>
+  <table>
+    <thead><tr><th>Command</th><th>Purpose</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>npx create-next-app@latest</code></td><td>Scaffold a new Next.js project</td><td>Select TypeScript: Yes, App Router: Yes (or No for Pages Router). Installs all dependencies.</td></tr>
+      <tr><td><code>npm run dev</code></td><td>Start dev server (hot reload)</td><td>Runs on <code>localhost:3000</code> by default. SSR runs on every request; SSG pages also rebuilt on each visit in dev mode.</td></tr>
+      <tr><td><code>npm run build</code></td><td>Production build — runs SSG, generates <code>.next/</code></td><td>SSG pages are built here. Build output shows which pages are static (○) vs dynamic (λ).</td></tr>
+      <tr><td><code>npm run start</code></td><td>Start production server from <code>.next/</code></td><td>Serves pre-built SSG pages from CDN-like static files; processes SSR requests at runtime.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>The best way to internalize rendering strategies is to build the same page three ways and observe the difference with browser DevTools open.</p>
+
+  <h3>Lab: Build the Same Page Three Ways</h3>
+  <ol class="flow">
+    <li>
+      <strong>Setup:</strong> Create a new Next.js app: <code>npx create-next-app@latest rendering-lab --typescript --app</code>. Create a simple JSON API at <code>app/api/items/route.ts</code> that returns a list of items. Add a 500ms artificial delay to simulate a real backend.
+    </li>
+    <li>
+      <strong>Build the CSR version:</strong> Create <code>app/csr/page.tsx</code> with <code>'use client'</code>. Fetch items in <code>useEffect</code>. Open DevTools → Network tab. Observe: first HTML response is empty; a second request fires for the items. Note the flash.
+    </li>
+    <li>
+      <strong>Build the SSR version:</strong> Create <code>app/ssr/page.tsx</code> (no <code>'use client'</code>). Use <code>await fetch(url, { cache: 'no-store' })</code> at the top of the async component. Open DevTools → Network tab. Observe: first HTML response already contains the items. No second request. Check "View Source" — items are in the raw HTML.
+    </li>
+    <li>
+      <strong>Build the SSG version:</strong> Create <code>app/ssg/page.tsx</code>. Use <code>await fetch(url)</code> (default cache = force-cache for SSG). Run <code>npm run build</code> and <code>npm run start</code>. Open DevTools. Observe: page loads from the build artifact; no fetch request at all at runtime (data is baked into the HTML).
+    </li>
+    <li>
+      <strong>Compare TTFB:</strong> In DevTools → Network → click each page request → Timing. Compare Time to First Byte across CSR, SSR, and SSG. SSG should be fastest, SSR second, CSR last (for the content-complete paint).
+    </li>
+    <li>
+      <strong>SEO test:</strong> Use <code>curl http://localhost:3000/csr</code> and <code>curl http://localhost:3000/ssr</code>. Notice: CSR returns empty HTML, SSR returns content. This is what Googlebot sees.
+    </li>
+    <li>
+      <strong>Bonus — add authentication:</strong> In the SSR page, try reading <code>localStorage</code> during the server render. Observe the error. Then fix it with cookies: in a Server Component, use <code>import { cookies } from 'next/headers'; const token = cookies().get('token')?.value;</code>. Notice how this works even on the first request.
+    </li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="revision">
+  <h2>Revision Guide</h2>
+  <p>Use this to review the topic 24 hours and 7 days after first reading. Answer from memory first, then check.</p>
+  <ol>
+    <li>Draw from memory: the CSR request lifecycle from browser click to content visible.</li>
+    <li>What two things does <code>getServerSideProps</code> do that a component's <code>useEffect</code> doesn't?</li>
+    <li>What is the HTML that a pure React SPA returns on first load? (Write the rough template.)</li>
+    <li>Why is <code>localStorage</code> unavailable during SSR? On what event does it become available?</li>
+    <li>What is a hydration mismatch? Give two code examples that cause one.</li>
+    <li>What is the difference between SSG and ISR? Write the App Router code for each.</li>
+    <li>For these pages, choose a strategy and justify: (a) your portfolio home page, (b) your company's product catalog (1000 products, prices update hourly), (c) a user's personal dashboard, (d) a live news ticker.</li>
+    <li>What does <code>export const dynamic = 'force-dynamic'</code> do? When is it useful?</li>
+    <li>Why do cookies solve the SSR authentication problem but <code>localStorage</code> doesn't?</li>
+    <li>Describe what Vercel does that makes deploying SSR Next.js apps simple compared to a manual AWS setup.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <h3>Part 1 — Core Definitions</h3>
+  <table>
+    <thead><tr><th>Term</th><th>One-line definition</th></tr></thead>
+    <tbody>
+      <tr><td>CSR</td><td>Browser downloads JS bundle, executes it to build HTML — all rendering in the browser</td></tr>
+      <tr><td>SSR</td><td>Server builds complete HTML per HTTP request and sends it to the browser</td></tr>
+      <tr><td>SSG</td><td>Build machine produces HTML files once; CDN serves same pre-built HTML to all users</td></tr>
+      <tr><td>ISR</td><td>SSG with periodic background rebuilds — stale-while-revalidate at a configurable TTL</td></tr>
+      <tr><td>Hydration</td><td>Client-side step where React attaches event listeners to server-generated HTML</td></tr>
+      <tr><td>Waterfalling</td><td>Sequential dependent data fetches causing cascading delay in rendering</td></tr>
+      <tr><td>Server Component</td><td>React component that renders only on server (no hooks, no browser APIs, no client JS)</td></tr>
+      <tr><td>Client Component</td><td>React component with <code>'use client'</code> — can use hooks and browser APIs, shipped to browser</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Comparison Table</h3>
+  <table>
+    <thead><tr><th>Criterion</th><th>CSR</th><th>SSR</th><th>SSG</th><th>ISR</th></tr></thead>
+    <tbody>
+      <tr><td>First paint speed</td><td>Slowest</td><td>Fast</td><td>Fastest</td><td>Fastest</td></tr>
+      <tr><td>SEO</td><td>Poor</td><td>Excellent</td><td>Excellent</td><td>Excellent</td></tr>
+      <tr><td>Data freshness</td><td>Always fresh (fetched at runtime)</td><td>Always fresh (per request)</td><td>Build-time snapshot</td><td>Configurable (TTL)</td></tr>
+      <tr><td>Server cost</td><td>Zero (CDN)</td><td>High (per request)</td><td>Zero (CDN)</td><td>Minimal (background)</td></tr>
+      <tr><td>Can be personalized?</td><td>Yes (client fetches)</td><td>Yes (with cookie auth)</td><td>No</td><td>No</td></tr>
+      <tr><td>Infrastructure needed</td><td>CDN only</td><td>Always-on server</td><td>CDN only</td><td>CDN + occasional server</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 3 — App Router Quick Reference</h3>
+  <table>
+    <thead><tr><th>Intent</th><th>Code</th></tr></thead>
+    <tbody>
+      <tr><td>SSG (default)</td><td><code>export default async function Page() { const d = await fetch(url); }</code></td></tr>
+      <tr><td>SSR (per request)</td><td><code>export default async function Page() { const d = await fetch(url, { cache: 'no-store' }); }</code></td></tr>
+      <tr><td>ISR (60s TTL)</td><td><code>export default async function Page() { const d = await fetch(url, { next: { revalidate: 60 } }); }</code></td></tr>
+      <tr><td>CSR (client component)</td><td><code>'use client'; export default function Page() { const [d,setD]=useState([]); useEffect(()=&gt;{...},[]) }</code></td></tr>
+      <tr><td>Force SSR for whole page</td><td><code>export const dynamic = 'force-dynamic';</code></td></tr>
+      <tr><td>Define SSG paths</td><td><code>export async function generateStaticParams() { return [...] }</code></td></tr>
+      <tr><td>Invalidate SSG on demand</td><td><code>revalidatePath('/blog');</code> or <code>revalidateTag('posts');</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 4 — When Things Go Wrong</h3>
+  <table>
+    <thead><tr><th>Error / Symptom</th><th>Root cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td><code>ReferenceError: localStorage is not defined</code></td><td>Accessing localStorage during server render</td><td>Move to <code>useEffect</code> or add <code>'use client'</code></td></tr>
+      <tr><td>"Warning: Text content did not match. Server: X Client: Y"</td><td>Hydration mismatch (non-deterministic render)</td><td>Move <code>Date.now()</code>/<code>Math.random()</code> to <code>useEffect</code></td></tr>
+      <tr><td>Page shows stale data</td><td>SSG cache not invalidated after content update</td><td>Add <code>revalidate</code> or call <code>revalidatePath()</code> on update</td></tr>
+      <tr><td>SSR page hangs for seconds</td><td>Slow database query in <code>getServerSideProps</code></td><td>Add Redis cache; or switch to ISR; or move slow data to CSR</td></tr>
+      <tr><td>App bar flash on every page load</td><td>Auth check in <code>useEffect</code> with <code>localStorage</code> JWT</td><td>Move JWT to cookie; read in Server Component via <code>cookies()</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>If you have 2 hours to prepare for an interview on Next.js rendering, focus on these items in order:</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span>
+      <strong>The CSR Problem → SSR Solution mental model.</strong>
+      Know the empty HTML → JS bundle → waterfall story cold. This is the foundational "why" that drives everything else. Interviewers love "why was Next.js invented?" as an opener.
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>What getServerSideProps / async Server Components actually do.</strong>
+      Be able to explain: control flows there first, data is fetched on the server, result is passed as props/initial state, then HTML is generated with real data. Demo it mentally with the courses example.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>The decision table.</strong>
+      Admin dashboards → CSR. Marketing/blog → SSG. Personalized/fresh public pages → SSR. Product catalog → ISR. Know the reasoning, not just the answer.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong>Hydration basics + mismatch.</strong>
+      Server renders HTML → browser paints → React attaches events = hydration. Mismatch = server HTML differs from client expectation → visual flash. Causes: <code>Date.now()</code>, <code>localStorage</code> at render.
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>The localStorage-cookies authentication problem.</strong>
+      localStorage is browser-only → can't use in SSR → auth state always comes late → flash. Cookies auto-sent with every request → server can read them → authenticated SSR possible.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>App Router primitives.</strong>
+      <code>cache: 'no-store'</code> → SSR. Default → SSG. <code>revalidate: N</code> → ISR. <code>'use client'</code> → CSR. <code>dynamic = 'force-dynamic'</code> → force SSR. <code>generateStaticParams</code> → define SSG paths.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>ISR as the practical default.</strong>
+      Most production pages should use ISR: fast as SSG, but data refreshes periodically. Pure SSG for truly static content. Pure SSR for personalized or real-time pages. CSR only when Google shouldn't see the page.
+    </li>
+    <li>
+      <span class="rank">#8</span>
+      <strong>Infrastructure implications for system design.</strong>
+      SSG/ISR → CDN, scales infinitely, near-zero cost. SSR → server needed, scales with compute, TTFB affected by server latency. This matters for system design rounds.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>TTFB / FCP / LCP</h4>
+      <p><strong>TTFB</strong> (Time to First Byte): SSG from CDN achieves 10–50ms globally. SSR TTFB = server compute time + network. CSR TTFB is fast (CDN serves empty HTML quickly) but Time to Content is slow.</p>
+      <p><strong>FCP</strong> (First Contentful Paint) and <strong>LCP</strong> (Largest Contentful Paint) are Core Web Vitals that Google uses for search ranking. SSR/SSG dramatically improves both vs. CSR because meaningful content is in the initial HTML.</p>
+    </div>
+    <div class="card">
+      <h4>CDN &amp; Edge</h4>
+      <p>SSG pages can be served from CDN edge nodes (Cloudflare, Fastly, Vercel Edge). A request from India served from a Mumbai edge node: ~5ms TTFB. The same page served SSR from a US server: ~250ms TTFB. This geography argument alone is often sufficient justification for SSG on public pages.</p>
+    </div>
+    <div class="card">
+      <h4>Server Cost at Scale</h4>
+      <p>At 1M daily page views: SSG → ~$0 extra (CDN costs are flat and cheap). SSR → potentially $100s–$1000s/month depending on compute requirements. The 100xDevs instructor noted: "if 10,000 people come at the same time, your Next.js server will have to send 10,000 backend calls." This is the operational reality of SSR at scale.</p>
+    </div>
+    <div class="card">
+      <h4>Vercel Edge Functions</h4>
+      <p>Vercel distributes Next.js SSR pages as edge functions across their global network — closer in behavior to CDN than to a single origin server. This is one key reason Vercel is the recommended deployment target for Next.js apps. It effectively gives you SSR performance comparable to SSG in many regions.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Next.js Rendering Knowledge Base &mdash; CSR vs SSR vs SSG &mdash; Built from live lecture transcript &middot; 2026-06-24</p>
+  <p>Prereq: <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 &rarr;</a> &nbsp;&middot;&nbsp; Note: code examples are illustrative; not runtime-verified.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Database Indexing &amp; Sharding — Knowledge Base</title>
+<meta name="description" content="Deep-dive knowledge base on Database Indexing and Sharding: B-tree indexes, composite indexes, EXPLAIN ANALYZE in Postgres, horizontal partitioning via sharding, shard keys, and the scaling ladder." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Database Knowledge Base &middot; Week 22 &middot; Indexing &amp; Sharding</div>
+  <h1>Database Indexing &amp; Sharding — Knowledge Base</h1>
+  <p class="sub">Why full table scans are O(n) slow, how B-tree indexes slash query time to O(log n), Postgres <code>CREATE INDEX</code> and <code>EXPLAIN ANALYZE</code> in practice, and when to break a giant table across machines via sharding. The scaling ladder: optimize queries first, index second, shard last.</p>
+  <div class="badges">
+    <span class="badge">Topic: Database Indexing &amp; Sharding</span>
+    <span class="badge">Database: PostgreSQL</span>
+    <span class="badge">Data Structures: B-tree / B+ Tree</span>
+    <span class="badge">Scale: Millions of rows</span>
+    <span class="badge">Week 22 — System Design Track</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Context</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Concept Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#why-performance">Why Query Performance Matters</a>
+  <a href="#what-is-index">What Is a Database Index?</a>
+  <a href="#btree">B-Tree &amp; B+ Tree Deep Dive</a>
+  <a href="#postgres-indexes">Indexes in Postgres</a>
+  <a href="#sharding">Sharding — Horizontal Partitioning</a>
+  <a href="#indexing-vs-sharding">Indexing vs Sharding vs Query Optimization</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Guide</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Analysis</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">When a database table holds millions of rows and a query must filter on a non-primary-key column, the naive approach is a <strong>sequential scan</strong> — reading every row from top to bottom. On a 2.5-million-row posts table this can cost 63–90 milliseconds per query; multiply by thousands of concurrent users and the database becomes the bottleneck of your entire application. This knowledge base teaches the two main engineering tools for attacking that problem: <strong>indexes</strong> (a secondary data structure that lets the database jump straight to matching rows in O(log n) time) and <strong>sharding</strong> (splitting the table across multiple machines so each machine handles a fraction of the data).</p>
+
+  <div class="callout">
+    <strong>Scope note:</strong> This KB covers <em>indexing</em> and <em>sharding</em>. Database normalisation (1NF/2NF/3NF) is a separate topic — see the <a href="Database-Normalization-Knowledge-Base.html">Database Normalization KB</a>. Horizontal scaling, autoscaling groups, and capacity maths are covered in the <a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling KB</a>. All SQL code snippets use PostgreSQL syntax and are illustrative — they were not executed in the build environment; verify against your Postgres version before deploying.
+  </div>
+
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>A full table scan is O(n). An index-backed lookup is O(log n). On 2.5 million rows that is roughly a 1000× speedup in practice.</li>
+    <li>An index is a separate, sorted B-tree data structure that maps column values → physical row locations (page + offset in Postgres). The database consults the index first, then does a single direct read of the actual row.</li>
+    <li>Indexes cost storage and marginally slow down writes (every INSERT/UPDATE must also update the index B-tree). This is almost always worth it because most applications are overwhelmingly <em>read-heavy</em>.</li>
+    <li>A composite index on <code>(col_a, col_b)</code> serves queries that filter on <code>col_a</code> alone or on <code>(col_a, col_b)</code> together, but <em>not</em> queries that filter only on <code>col_b</code> (the left-prefix rule).</li>
+    <li>Sharding (horizontal partitioning) spreads rows across multiple database servers. It solves write throughput limits and storage limits that a single machine cannot handle — but it introduces complexity: cross-shard JOINs, rebalancing, and hotspot risk.</li>
+    <li>The engineering scaling ladder is: <strong>query optimization first → add indexes → shard last</strong>. Do not shard prematurely.</li>
+  </ul>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After working through this knowledge base you will be able to:</p>
+  <ol>
+    <li>Explain why a sequential scan is O(n) and why an index reduces lookup to O(log n).</li>
+    <li>Describe the internal structure of a B-tree and B+ tree and explain why B+ trees are preferred for database indexes.</li>
+    <li>Distinguish <em>primary</em> keys, <em>secondary</em> indexes, <em>composite</em> (multi-column) indexes, and <em>partial</em> indexes — and choose the right one for a given query pattern.</li>
+    <li>Write <code>CREATE INDEX</code> and <code>CREATE INDEX … ON (col_a, col_b)</code> SQL in Postgres; interpret <code>EXPLAIN ANALYZE</code> output to confirm whether an index scan is being used.</li>
+    <li>Add indexes in a Prisma schema using the <code>@@index</code> directive.</li>
+    <li>Define sharding, name the three common shard key strategies (range, hash, directory), and explain the tradeoffs of each.</li>
+    <li>Identify the classic sharding failure modes: hotspots, uneven data distribution, and cross-shard join complexity.</li>
+    <li>Apply the scaling ladder to a system design question: optimize query → index → shard.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Must-know concepts</h4>
+      <ul>
+        <li><strong>SQL basics</strong> — <code>SELECT</code>, <code>WHERE</code>, <code>JOIN</code>, <code>CREATE TABLE</code>, <code>INSERT</code>; primary keys and foreign keys.</li>
+        <li><strong>Binary search</strong> — why searching a sorted array takes O(log n) steps; this underpins how B-tree indexes work.</li>
+        <li><strong>Big-O notation</strong> — O(1), O(log n), O(n) comparisons are central to the whole motivation.</li>
+        <li><strong>What a database table is</strong> — rows stored on disk, queries served by a database engine (PostgreSQL in this KB).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but not required</h4>
+      <ul>
+        <li><strong>Docker basics</strong> — the lecture demos run Postgres inside Docker. See the Docker KB if needed.</li>
+        <li><strong>Prisma ORM</strong> — the <code>@@index</code> syntax is shown; familiarity with <code>schema.prisma</code> helps.</li>
+        <li><strong>Horizontal vs vertical scaling</strong> — covered in the <a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling KB</a>.</li>
+        <li><strong>Database normalisation</strong> — structuring tables correctly before worrying about indexes; see <a href="Database-Normalization-Knowledge-Base.html">Database Normalization KB</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>Every production application eventually hits a wall where the database query that worked fine at 10,000 rows starts timing out at 10,000,000 rows. The root cause is almost always the same: the database is doing a <strong>full sequential scan</strong> — reading every single row to find the ones that match the query's <code>WHERE</code> clause. This KB addresses that problem by building up from first principles:</p>
+
+  <ol class="flow">
+    <li><strong>Why queries get slow</strong> — the cost model of a sequential scan, and why the query that returns one row still forces Postgres to read millions.</li>
+    <li><strong>What an index actually is</strong> — a secondary, sorted data structure maintained alongside the table that gives the engine a fast path to relevant rows without a full scan.</li>
+    <li><strong>B-tree / B+ tree mechanics</strong> — the actual data structure Postgres uses by default, why it supports both point queries and range queries, and why inserts stay at O(log n).</li>
+    <li><strong>Postgres practice</strong> — <code>CREATE INDEX</code>, composite indexes, <code>EXPLAIN ANALYZE</code>, and the Prisma ORM equivalent.</li>
+    <li><strong>Sharding</strong> — when a single machine cannot hold all the data or absorb all the writes, you split the table across multiple machines. Three strategies, their tradeoffs, and the re-balancing problem.</li>
+    <li><strong>The scaling ladder</strong> — the right order to reach for these tools: query optimisation, then indexes, then sharding.</li>
+  </ol>
+
+  <div class="callout analogy">
+    <strong>The city-as-database analogy:</strong> Imagine a city's entire population registry written on paper, one person per line, in no particular order. Finding one person means reading every line — that is a sequential scan. Now imagine an alphabetical phone book: you skip straight to the right page — that is an index. Sharding is splitting the phone book by postcode into ten regional offices so no single office drowns in requests.
+  </div>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Application<br/>sends query"] --> B["Postgres<br/>Query Planner"]
+  B --> C{"Index<br/>exists?"}
+  C -- "Yes" --> D["Index Scan<br/>O(log n)"]
+  C -- "No" --> E["Sequential Scan<br/>O(n)"]
+  D --> F["Fetch matching<br/>rows by pointer"]
+  E --> G["Read EVERY row,<br/>filter on the fly"]
+  F --> H["Return result set"]
+  G --> H
+    </div>
+    <figcaption>Fig 1 — Postgres query execution path: the planner checks whether a usable index exists and chooses between an index scan (O(log n)) and a sequential scan (O(n)).</figcaption>
+  </figure>
+</section>
+
+<section id="dep-graph">
+  <h2>Concept Dependency Graph</h2>
+  <p>Understanding the concepts in this KB in dependency order prevents the common mistake of jumping to sharding before understanding why indexes often make sharding unnecessary.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["SQL basics<br/>(SELECT / WHERE / JOIN)"] --> B["Sequential scan<br/>cost model O(n)"]
+  C["Binary search O(log n)"] --> D["B-tree / B+ tree<br/>structure"]
+  B --> E["Why indexes exist"]
+  D --> E
+  E --> F["CREATE INDEX<br/>in Postgres"]
+  F --> G["Composite index<br/>left-prefix rule"]
+  F --> H["Partial index<br/>filtered index"]
+  F --> I["EXPLAIN ANALYZE<br/>output reading"]
+  E --> J["Index write overhead<br/>trade-off"]
+  I --> K["Query optimisation<br/>ladder"]
+  K --> L["Sharding<br/>horizontal partitioning"]
+  L --> M["Shard key strategies<br/>range / hash / directory"]
+  M --> N["Sharding tradeoffs<br/>hotspots, cross-shard joins"]
+    </div>
+    <figcaption>Fig 2 — Concept dependency graph. Read top-to-bottom: each node builds on the ones above it.</figcaption>
+  </figure>
+</section>
+
+<section id="why-performance">
+  <h2>Why Query Performance Matters</h2>
+
+  <h3>The Full Scan Problem</h3>
+  <p>Consider the simplest possible query on a table with 2.5 million rows:</p>
+  <pre><code>-- Filtering on a non-indexed column
+SELECT * FROM posts WHERE user_id = 2;</code></pre>
+  <p>Without an index, Postgres has no choice but to execute a <strong>sequential scan</strong>: it opens the data file for the <code>posts</code> table, reads the first row, checks whether <code>user_id = 2</code>, discards it or keeps it, reads the next row, and so on — all 2.5 million rows, every single time you run this query. The instructor measured this at <strong>63–90 milliseconds</strong> on a single developer laptop. At production scale, with thousands of concurrent queries, that quickly saturates the database's I/O capacity.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — Reading a novel to find one sentence:</strong> A sequential scan is like being handed a 1,000-page novel and asked "find me the sentence about the red bicycle." You must read every page. Even if the sentence is on page 3, you don't know that in advance, so worst-case you read all 1,000 pages. A book index (the appendix at the back) tells you directly: "red bicycle — see page 47."
+  </div>
+
+  <h3>Why O(n) is dangerous at scale</h3>
+  <p>The cost of a full scan grows <em>linearly</em> with table size. Double the rows → double the query time. Here is what that looks like concretely:</p>
+  <table>
+    <thead><tr><th>Rows in table</th><th>Sequential scan cost (approx.)</th><th>Index scan cost (approx.)</th></tr></thead>
+    <tbody>
+      <tr><td>10,000</td><td>~0.5 ms</td><td>~0.05 ms</td></tr>
+      <tr><td>100,000</td><td>~5 ms</td><td>~0.05 ms</td></tr>
+      <tr><td>1,000,000</td><td>~50 ms</td><td>~0.05 ms</td></tr>
+      <tr><td>2,500,000</td><td>~90 ms (measured)</td><td>~0.05 ms (measured after index)</td></tr>
+      <tr><td>100,000,000</td><td>~3,600 ms</td><td>~0.05–0.1 ms</td></tr>
+    </tbody>
+  </table>
+  <p>Index scan cost stays <em>nearly flat</em> because log₂(2,500,000) ≈ 21.2 — the B-tree needs roughly 21 comparisons to locate any row, regardless of table size.</p>
+
+  <div class="callout warn">
+    <strong>Real numbers from the lecture:</strong> The instructor seeded a <code>posts</code> table with 5 users × 500,000 posts = 2.5 million rows. Running <code>EXPLAIN ANALYZE SELECT * FROM posts WHERE user_id = 2</code> gave ~63 ms with no index and ~0.05 ms after adding one — approximately a 1,000× improvement.
+  </div>
+
+  <h3>Postgres's own parallel scan optimisation</h3>
+  <p>Postgres will sometimes spawn multiple background workers to parallelize a sequential scan — splitting the table into chunks and reading them on different CPU cores. The instructor observed this in <code>EXPLAIN ANALYZE</code> output. This can cut scan time by 2–4× on a multi-core machine, but it does <em>not</em> change the O(n) scaling law; it only shrinks the constant. An index beats it by orders of magnitude once the table is large.</p>
+
+  <h3>When does slow query performance actually hurt?</h3>
+  <p>The instructor listed the three realistic scenarios where you will feel the pain:</p>
+  <ul>
+    <li><strong>Unexpected fire</strong> — one day queries start timing out. Users complain. The on-call engineer looks at the slow-query log and finds a sequential scan on a table that has grown to a billion rows.</li>
+    <li><strong>Architecture review</strong> — "we're designing the Udemy clone; courses belong to educators, users per educator are independent — can we shard?" This forces you to think about indexing and sharding upfront.</li>
+    <li><strong>Scale threshold</strong> — typically around one million active users, or when a specific table's row count reaches tens of millions, queries that were fast start degrading noticeably.</li>
+  </ul>
+
+  <div class="callout story">
+    <strong>Instructor's real example — DailyCode (LeetCode-like platform):</strong> The <code>submissions</code> table stores every user's code submission for every problem. A query like <code>SELECT * FROM submissions WHERE user_id = ? AND problem_id = ?</code> is called every time a user opens the submissions panel. At a company like Codeforces or LeetCode — millions of users each making thousands of submissions — that table can have <em>billions</em> of rows. Without a composite index on <code>(user_id, problem_id)</code>, that query becomes catastrophically slow.
+  </div>
+</section>
+
+<section id="what-is-index">
+  <h2>What Is a Database Index?</h2>
+
+  <h3>Plain-English Definition</h3>
+  <p>A database index is a <strong>separate, sorted data structure</strong> that the database engine maintains alongside your table. It stores a mapping from the values in one or more columns to the physical location of the corresponding rows in the original table. When a query includes a <code>WHERE</code> clause on an indexed column, the engine consults the index first, finds the exact location of matching rows, and retrieves just those rows — without scanning the rest of the table.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy 1 — Book index / appendix:</strong> At the back of a textbook you find an index: "binary search … 47, 112, 305". To find every mention of binary search, you look it up in the index (O(log n) in the index itself), get the page numbers, and jump directly to those pages. Without the index, you read all 500 pages. The database index works identically: the "words" are column values, the "page numbers" are row pointers.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy 2 — Library card catalogue:</strong> Before digital systems, every library had a physical card catalogue — a set of drawers with alphabetically sorted cards, each card giving the shelf location of a book. The card catalogue is the index; the shelves are the table. You find the card in O(log n) time (binary search through the drawer), then walk straight to the shelf location.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy 3 — Phone book directory:</strong> A phone book is sorted by surname. Looking up "Williams" takes about 20 page-flips via binary search on ~1,000 pages — O(log n). Without sorting (imagine a random-order phone book), you'd need to read every entry — O(n). The index is the "sorted" property plus the pointer structure.
+  </div>
+
+  <h3>The internal mapping</h3>
+  <p>When you run <code>CREATE INDEX idx_user_id ON posts(user_id)</code>, Postgres creates a new on-disk structure that looks conceptually like this:</p>
+  <pre><code>-- Conceptual view of the index structure
+-- (not actual Postgres internals, but a helpful mental model)
+
+Index: idx_user_id on table posts
+Column: user_id (sorted ascending)
+
+  user_id  |  row_pointer (page + offset)
+-----------+------------------------------
+     1     |  (page 0, offset 0)     → points to post_id=1
+     1     |  (page 0, offset 200)   → points to post_id=6
+     2     |  (page 3, offset 0)     → points to post_id=2
+     3     |  (page 6, offset 0)     → points to post_id=3
+     4     |  (page 9, offset 0)     → points to post_id=4
+     5     |  (page 12, offset 0)    → points to post_id=5
+   ...     |  ...</code></pre>
+  <details>
+    <summary>Walkthrough — What each column means</summary>
+    <ol>
+      <li><strong>user_id (sorted)</strong> — the index column values, kept in sorted order. Because they are sorted, the engine can binary-search for any given user_id in O(log n) steps.</li>
+      <li><strong>row_pointer</strong> — in PostgreSQL this is a <em>ctid</em> (tuple identifier), which encodes the physical page number and the offset within that page where the row lives in the heap file. This is how the engine jumps directly to the row after finding it in the index.</li>
+      <li>User 1 appears twice because they have two posts (post_id = 1 and post_id = 6). Both entries are adjacent in the index (sorted by user_id), so all of user 1's posts are retrieved with a single range scan through the index — no jumps needed.</li>
+      <li>The <em>original table</em> (the heap) is NOT sorted. Post_id=6 could be anywhere. The index is what imposes order and enables fast lookup.</li>
+    </ol>
+  </details>
+
+  <h3>How the query engine uses the index</h3>
+  <p>When Postgres receives <code>SELECT * FROM posts WHERE user_id = 5</code>:</p>
+  <ol class="flow">
+    <li>The query planner checks whether an index exists on the <code>user_id</code> column of the <code>posts</code> table and whether using it would be cheaper than a sequential scan (for small tables, a seq scan is sometimes faster because the index has overhead).</li>
+    <li>If it chooses the index, it descends the B-tree (see next section) from root to leaf, arriving at the leaf entry for <code>user_id = 5</code> in O(log n) steps.</li>
+    <li>The leaf node stores the row pointer — in Postgres this is the <em>page ID</em> and <em>offset within the page</em>. The engine fetches exactly that physical page from disk (or the buffer cache) and extracts the row.</li>
+    <li>If there are multiple matching rows (user 5 has many posts), the planner follows the linked list of leaf nodes (a B+ tree property — all leaves are doubly linked) to collect them all.</li>
+    <li>The result is returned without having touched any of the other 2.499 million rows.</li>
+  </ol>
+
+  <h3>Primary vs Secondary Indexes</h3>
+  <table>
+    <thead>
+      <tr><th>Type</th><th>Definition</th><th>Example</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Primary index</strong></td>
+        <td>Automatically created on the primary key column when you declare <code>PRIMARY KEY</code>. Enforces uniqueness.</td>
+        <td><code>user_id SERIAL PRIMARY KEY</code></td>
+        <td>In most RDBMS the table is physically clustered on the primary key (in Postgres this is not always true — Postgres heaps are unordered unless you run <code>CLUSTER</code>).</td>
+      </tr>
+      <tr>
+        <td><strong>Secondary index</strong></td>
+        <td>An index you create explicitly on any other column(s) to speed up specific queries.</td>
+        <td><code>CREATE INDEX idx_user_id ON posts(user_id)</code></td>
+        <td>Does not enforce uniqueness unless you add <code>UNIQUE</code>. Multiple secondary indexes can exist on the same table.</td>
+      </tr>
+      <tr>
+        <td><strong>Composite index</strong></td>
+        <td>An index on two or more columns, evaluated together as a combined sort key.</td>
+        <td><code>CREATE INDEX ON posts(title, description)</code></td>
+        <td>Serves queries that filter on the leftmost column alone or on all indexed columns together. Does NOT serve queries on the right column alone (see Common Mistakes).</td>
+      </tr>
+      <tr>
+        <td><strong>Partial index</strong></td>
+        <td>An index with a <code>WHERE</code> clause that only indexes a subset of rows.</td>
+        <td><code>CREATE INDEX ON posts(user_id) WHERE published = true</code></td>
+        <td>Much smaller and faster to maintain than a full index when queries always filter on the same condition.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>The write overhead tradeoff</h3>
+  <p>Every time a row is inserted or updated, Postgres must also update all indexes on that table. This adds a small per-write cost. The instructor's framing:</p>
+  <div class="callout warn">
+    <strong>Write overhead is almost always acceptable</strong> because: (1) most web applications are 80–95% reads and 5–20% writes; (2) the index write overhead is proportional to O(log n) — the same asymptotic cost as a read; (3) even if a write takes 2× longer (e.g. 0.02 ms instead of 0.01 ms), the read speedup (from 90 ms down to 0.05 ms) is a 1,800× improvement. The trade is highly favourable.
+  </div>
+
+  <h3>Index storage cost</h3>
+  <p>Indexes consume disk space. A B-tree index on a single integer column of a 2.5-million-row table is typically 50–150 MB. For a table that is already large, adding indexes increases storage requirements — a meaningful cost in cloud environments where storage is priced per GB. Monitor index size with:</p>
+  <pre><code>-- Check size of all indexes on the posts table
+SELECT indexname, pg_size_pretty(pg_relation_size(indexrelid)) AS index_size
+FROM pg_stat_user_indexes
+WHERE relname = 'posts';</code></pre>
+</section>
+
+<section id="btree">
+  <h2>B-Tree &amp; B+ Tree Deep Dive</h2>
+
+  <h3>Why not a simple sorted array?</h3>
+  <p>The naive index design — a sorted array of (column_value, row_pointer) pairs — allows O(log n) binary search for reads but O(n) insertion: inserting a new value in the middle of a sorted array requires shifting all subsequent elements. For a 2.5-million-row table, every INSERT into the posts table would require up to 2.5 million element shifts in the index. That is unacceptably slow.</p>
+  <p>The solution is a tree structure that keeps elements sorted and allows both insertion and search in O(log n) time: the <strong>B-tree</strong>.</p>
+
+  <h3>B-tree structure</h3>
+  <p>A B-tree (Balanced tree) is a <em>self-balancing</em>, multi-way search tree. Unlike a binary search tree (at most 2 children per node), a B-tree node can hold many keys and have many children — this keeps the tree very shallow, which minimises disk I/O (disk reads are slow; fewer levels = fewer reads).</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — Multi-level signpost system:</strong> Imagine driving to a destination you've never visited. The motorway has signs saying "London ↓ | Manchester → | Edinburgh ↑". When you take "Manchester →" you see more specific signs: "Manchester City Centre | Salford | Trafford". Each level narrows your path until you arrive. A B-tree is exactly this — each node is a signpost with multiple choices, and you descend level-by-level until you reach the destination (a leaf node with the row pointer).
+  </div>
+
+  <p>Key properties of a B-tree:</p>
+  <ul>
+    <li>Every node holds between ⌈m/2⌉ and m keys, where m is the <em>order</em> of the tree (a tunable parameter; Postgres typically uses pages of 8KB, so a node holds hundreds of keys).</li>
+    <li>All leaf nodes are at the same depth — the tree is always balanced. This guarantees O(log n) for search, insert, and delete.</li>
+    <li>Keys within a node are kept sorted. Nodes also contain pointers to child nodes (for internal nodes) or to the actual row data (for leaf nodes).</li>
+  </ul>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  Root["Root node<br/>[10 | 20 | 30]"] --> L1["Internal node<br/>[3 | 7]"]
+  Root --> L2["Internal node<br/>[14 | 17]"]
+  Root --> L3["Internal node<br/>[24 | 27]"]
+  Root --> L4["Internal node<br/>[35 | 40]"]
+  L1 --> Leaf1["Leaf<br/>[1,2] → row ptrs"]
+  L1 --> Leaf2["Leaf<br/>[4,5,6] → row ptrs"]
+  L1 --> Leaf3["Leaf<br/>[8,9] → row ptrs"]
+  L2 --> Leaf4["Leaf<br/>[11,12] → row ptrs"]
+  L2 --> Leaf5["Leaf<br/>[15,16] → row ptrs"]
+    </div>
+    <figcaption>Fig 3 — Simplified B-tree structure. Each internal node holds sorted keys that act as routing guides. Leaf nodes hold the actual index entries (column value + row pointer). The tree stays balanced; all leaves are at the same depth.</figcaption>
+  </figure>
+
+  <h3>B+ tree — the variant Postgres actually uses</h3>
+  <p>Postgres uses a <strong>B+ tree</strong>, a variant of the B-tree with one critical difference: <em>all data pointers live only in leaf nodes</em>. Internal nodes contain only keys for routing. This has two important consequences:</p>
+  <ol>
+    <li><strong>Internal nodes hold more keys</strong> — because they don't store row pointers, only routing keys. More keys per node = fewer levels = shallower tree = fewer disk reads.</li>
+    <li><strong>Leaf nodes are linked in a doubly linked list</strong> — this means range queries (<code>WHERE user_id BETWEEN 100 AND 200</code>) are extremely efficient: find the first matching leaf, then follow the linked list forward without re-traversing the tree.</li>
+  </ol>
+
+  <details>
+    <summary>PlantUML — B+ Tree formal diagram</summary>
+    <pre>
+@startuml
+skinparam rectangle {
+  BackgroundColor #e7e8ea
+  BorderColor #7e848c
+  FontColor #15203a
+}
+skinparam ArrowColor #6a6f77
+
+rectangle "Root\n[10 | 20 | 30]" as root
+rectangle "Internal\n[3 | 7]" as i1
+rectangle "Internal\n[14 | 17]" as i2
+rectangle "Leaf\n[1,2 | ptr1,ptr2]" as l1
+rectangle "Leaf\n[4,5,6 | ptr3..5]" as l2
+rectangle "Leaf\n[8,9 | ptr6,7]" as l3
+rectangle "Leaf\n[11,12 | ptr8,9]" as l4
+rectangle "Leaf\n[15,16 | ptr10,11]" as l5
+
+root --> i1
+root --> i2
+i1 --> l1
+i1 --> l2
+i1 --> l3
+i2 --> l4
+i2 --> l5
+
+l1 -right-> l2 : linked list
+l2 -right-> l3 : linked list
+l3 -right-> l4 : linked list
+l4 -right-> l5 : linked list
+
+note bottom of l1
+  Leaf nodes contain actual
+  row pointers (ctid in Postgres)
+end note
+@enduml
+    </pre>
+    <p class="muted">The PlantUML above shows the B+ tree leaf linked list. Internal nodes route only; all data is in leaves. The linked list lets range queries traverse leaves sequentially without re-visiting the tree.</p>
+  </details>
+
+  <h3>Search algorithm walkthrough</h3>
+  <p>Query: <code>SELECT * FROM posts WHERE user_id = 5</code>. The B+ tree has (let's say) 3 levels for 2.5 million rows.</p>
+  <ol>
+    <li><strong>Start at root</strong> — compare 5 against the root's keys. If keys are [500000, 1000000, 1500000, 2000000], then 5 &lt; 500000 → follow the leftmost child pointer.</li>
+    <li><strong>Internal node level</strong> — compare 5 against this node's keys. Follow the appropriate child pointer downward.</li>
+    <li><strong>Leaf level</strong> — binary search within the leaf node to find user_id = 5. Retrieve the row pointer (page, offset). This is ~21 comparisons total for log₂(2,500,000).</li>
+    <li><strong>Heap fetch</strong> — use the pointer to fetch the exact page from the Postgres heap file. Extract the row.</li>
+  </ol>
+
+  <h3>Insert algorithm (why it's still O(log n))</h3>
+  <p>When a new post is inserted for user_id = 3 (which already has entries in the index):</p>
+  <ol>
+    <li>Descend the B+ tree to the correct leaf node, as in a search.</li>
+    <li>Insert the new (user_id=3, row_pointer) entry into the leaf node, maintaining sorted order within the node.</li>
+    <li>If the leaf node is full, <strong>split</strong> it: create a new leaf node, move half the entries to it, and promote the middle key up to the parent node.</li>
+    <li>If the parent node is also full, split it too — propagate upward. In the worst case, the root splits and the tree grows one level taller.</li>
+  </ol>
+  <p>Crucially, the split operation only touches O(log n) nodes in the tree — it does not shift millions of entries like a sorted array would. This is why B-tree inserts are O(log n).</p>
+
+  <div class="callout">
+    <strong>Postgres default index type:</strong> When you run <code>CREATE INDEX</code> without specifying a type, Postgres creates a B-tree index. This covers: equality (<code>=</code>), range (<code>&lt;</code>, <code>&gt;</code>, <code>BETWEEN</code>), and sort operations. Other types include Hash (equality only), GIN (full-text search, JSONB, arrays), GiST (geometric types, full-text), and BRIN (large tables with naturally ordered data). For most web application queries, B-tree is the correct choice.
+  </div>
+</section>
+
+<section id="postgres-indexes">
+  <h2>Indexes in Postgres</h2>
+
+  <h3>Setting up the demo environment</h3>
+  <p>The instructor ran a local Postgres instance via Docker, then connected via <code>psql</code>. The full setup:</p>
+  <pre><code># Step 1 — Start Postgres in Docker (background, port 5432)
+docker run -p 5432:5432 \
+  -e POSTGRES_PASSWORD=mysecretpass \
+  -d postgres
+
+# Step 2 — Connect to the running container's bash shell
+docker exec -it &lt;container_id&gt; /bin/bash
+
+# Step 3 — Open the psql shell inside the container
+psql -U postgres</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>-p 5432:5432</code> maps container port 5432 to host port 5432 so your local tools can connect.</li>
+      <li><code>-e POSTGRES_PASSWORD=mysecretpass</code> sets the superuser password. In production this would come from a secrets manager, not a command-line flag.</li>
+      <li><code>-d</code> runs the container in detached (background) mode.</li>
+      <li><code>docker exec -it &lt;container_id&gt; /bin/bash</code> opens an interactive bash session inside the container. <code>docker ps</code> reveals the container ID.</li>
+      <li><code>psql -U postgres</code> opens the SQL interactive shell connected as the <code>postgres</code> superuser.</li>
+    </ol>
+  </details>
+
+  <h3>Creating the demo tables</h3>
+  <pre><code>-- Users table: one row per registered user
+CREATE TABLE users (
+  user_id SERIAL PRIMARY KEY,       -- auto-incrementing integer PK
+  email   VARCHAR(255) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  name    VARCHAR(255)
+);
+
+-- Posts table: many posts per user (blog/social media posts)
+CREATE TABLE posts (
+  post_id     SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(user_id),  -- foreign key
+  title       VARCHAR(255),
+  description TEXT,
+  image       VARCHAR(500)
+);</code></pre>
+
+  <h3>Seeding 2.5 million rows</h3>
+  <pre><code>-- Insert 5 users
+DO $$
+BEGIN
+  FOR i IN 1..5 LOOP
+    INSERT INTO users (email, password, name)
+    VALUES ('user' || i || '@example.com', 'hashed_password', 'User ' || i);
+  END LOOP;
+END $$;
+
+-- Insert 500,000 posts per user (2.5 million total)
+DO $$
+BEGIN
+  FOR i IN 1..5 LOOP           -- outer loop: 5 users
+    FOR j IN 1..500000 LOOP    -- inner loop: 500k posts per user
+      INSERT INTO posts (user_id, title, description)
+      VALUES (
+        i,
+        'Post title ' || j,
+        'Description ' || j
+      );
+    END LOOP;
+  END LOOP;
+END $$;
+-- This takes ~2-5 minutes; the table ends up with 2,500,000 rows</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>The outer <code>DO $$ … $$</code> block is an anonymous PL/pgSQL function — Postgres's scripting language for procedural SQL.</li>
+      <li><code>FOR i IN 1..5 LOOP … END LOOP</code> iterates 5 times; the inner loop iterates 500,000 times.</li>
+      <li>The <code>||</code> operator in Postgres concatenates strings, e.g. <code>'user' || 1 || '@example.com'</code> → <code>'user1@example.com'</code>.</li>
+      <li>In production you would never seed data this way. You'd use a migration tool or generate a CSV and use <code>COPY</code> for bulk loading, which is orders of magnitude faster.</li>
+    </ol>
+  </details>
+
+  <h3>Measuring query performance with EXPLAIN ANALYZE</h3>
+  <pre><code>-- Syntax: EXPLAIN ANALYZE &lt;query&gt;
+-- This executes the query AND reports timing + execution plan
+
+EXPLAIN ANALYZE
+  SELECT * FROM posts WHERE user_id = 2;
+
+-- Sample output (BEFORE index):
+-- Seq Scan on posts  (cost=0.00..68543.00 rows=500000 width=60)
+--                   (actual time=0.021..63.472 ms rows=500000 loops=1)
+-- Planning Time: 0.1 ms
+-- Execution Time: 63.5 ms
+
+EXPLAIN ANALYZE
+  SELECT * FROM posts WHERE user_id = 2 LIMIT 10;
+
+-- Sample output (BEFORE index, with LIMIT):
+-- Seq Scan on posts  (cost=0.00..68543.00 rows=10 width=60)
+--                   (actual time=0.015..0.021 ms rows=10 loops=1)
+-- Execution Time: 0.03 ms   &lt;-- fast because LIMIT short-circuits the scan</code></pre>
+  <details>
+    <summary>Walkthrough — Reading EXPLAIN ANALYZE output</summary>
+    <ol>
+      <li><strong>Seq Scan on posts</strong> — the planner chose a sequential scan. This is the warning sign. If you see this on a large table with a selective <code>WHERE</code> clause, you likely need an index.</li>
+      <li><strong>cost=0.00..68543.00</strong> — the planner's estimated cost in abstract units. The two numbers are startup cost and total cost. Higher is slower.</li>
+      <li><strong>rows=500000</strong> — estimated rows returned. For <code>user_id=2</code> this is 500,000 because user 2 has 500k posts.</li>
+      <li><strong>actual time=0.021..63.472 ms</strong> — real elapsed time. The first number is time to return the first row; the second is time to return all rows.</li>
+      <li><strong>Execution Time: 63.5 ms</strong> — total wall-clock time for the query.</li>
+      <li>The <code>LIMIT 10</code> version is fast (0.03 ms) not because Postgres scanned less — it still started from the top — but because it found 10 matching rows quickly by luck (user 2's posts happen to be near the start). In the worst case (user 5), LIMIT 10 would still take nearly as long as no LIMIT because all of user 5's posts are near the end.</li>
+    </ol>
+  </details>
+
+  <h3>Creating a simple index</h3>
+  <pre><code>-- Create a B-tree index on the user_id column of posts
+-- This is the command that drops query time from 63ms to 0.05ms
+CREATE INDEX idx_user_id ON posts(user_id);
+
+-- Verify the index was created
+\d posts   -- psql meta-command: shows table structure including indexes
+
+-- Now run the same query again
+EXPLAIN ANALYZE
+  SELECT * FROM posts WHERE user_id = 2;
+
+-- Sample output (AFTER index):
+-- Index Scan using idx_user_id on posts
+--   (cost=0.43..18765.43 rows=500000 width=60)
+--   (actual time=0.059..12.4 ms rows=500000 loops=1)
+-- Execution Time: 12.4 ms
+-- (Even faster for selective queries like user_id = 99 with few posts: ~0.05 ms)</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>CREATE INDEX idx_user_id ON posts(user_id)</code> — <code>idx_user_id</code> is a human-chosen name for the index; use a naming convention like <code>idx_tablename_columnname</code>. <code>posts</code> is the table; <code>(user_id)</code> is the column to index.</li>
+      <li>The output now says <strong>Index Scan using idx_user_id</strong> — Postgres switched from a sequential scan to an index scan. The key indicator of success.</li>
+      <li>The time for user 2 is still ~12 ms because user 2 has 500,000 matching rows — even with an index, fetching half a million rows from disk takes time. The dramatic speedup is on <em>selective</em> queries (e.g. user_id = 99 with only a handful of posts) or queries with <code>LIMIT</code>.</li>
+    </ol>
+  </details>
+
+  <h3>Composite (multi-column) indexes</h3>
+  <p>When a query filters on multiple columns simultaneously, a single-column index on either column alone is suboptimal. You need a composite index.</p>
+  <pre><code>-- Query that filters on both title AND description
+EXPLAIN ANALYZE
+  SELECT * FROM posts
+  WHERE title = 'Post title 42'
+  AND   description = 'Description 42'
+  LIMIT 100;
+-- Without a composite index: Seq Scan, ~83 ms
+
+-- Create the composite index
+CREATE INDEX idx_posts_title_desc ON posts(title, description);
+
+-- Now the same query uses the index:
+-- Index Scan using idx_posts_title_desc on posts
+-- Execution Time: 0.06 ms</code></pre>
+  <div class="callout warn">
+    <strong>The left-prefix rule:</strong> A composite index on <code>(title, description)</code> serves queries that filter on <code>title</code> alone, or on <code>(title, description)</code> together. It does <em>NOT</em> serve queries that filter only on <code>description</code> without <code>title</code>. The index is sorted first by <code>title</code>, then by <code>description</code> within each title group — so searching by description alone is still a sequential scan on the index. See Common Mistakes for a full worked example.
+  </div>
+
+  <h3>Partial indexes</h3>
+  <pre><code>-- Index only published posts — much smaller, faster to maintain
+CREATE INDEX idx_posts_published ON posts(user_id)
+WHERE published = true;
+
+-- This index is only used when the query includes: WHERE published = true
+EXPLAIN ANALYZE
+  SELECT * FROM posts WHERE user_id = 2 AND published = true;
+-- Uses the partial index: Index Scan using idx_posts_published</code></pre>
+
+  <h3>Adding indexes via Prisma ORM</h3>
+  <pre><code>// schema.prisma — adding a single-column index
+model Post {
+  id          Int     @id @default(autoincrement())
+  userId      Int
+  title       String?
+  description String?
+  user        User    @relation(fields: [userId], references: [id])
+
+  @@index([userId])           // creates idx on user_id column
+}
+
+// Composite index for the submissions use case
+model Submission {
+  id          Int  @id @default(autoincrement())
+  userId      Int
+  problemId   Int
+  code        String
+  createdAt   DateTime @default(now())
+
+  @@index([userId, problemId])   // composite index for the common query:
+                                  // SELECT * FROM submissions
+                                  // WHERE user_id = ? AND problem_id = ?
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>@@index([userId])</code> tells Prisma to generate a <code>CREATE INDEX</code> SQL statement for the <code>user_id</code> column when you run <code>prisma migrate dev</code>.</li>
+      <li><code>@@index([userId, problemId])</code> generates a composite index. The order of columns in the array matters — it determines the left-prefix rule (see above).</li>
+      <li>Prisma translates this to: <code>CREATE INDEX "Submission_userId_problemId_idx" ON "Submission"("userId", "problemId");</code></li>
+      <li>For unique indexes use <code>@@unique([col1, col2])</code> which generates <code>CREATE UNIQUE INDEX</code>.</li>
+    </ol>
+  </details>
+
+  <h3>The DailyCode real-world example</h3>
+  <p>The instructor pointed to the submissions feature in the DailyCode project (a LeetCode-like platform the class is building). Every time a user opens a problem page, the frontend queries: <em>what were my last 5 submissions on this problem?</em></p>
+  <pre><code>-- The query that runs every time a user opens a problem page
+SELECT * FROM submissions
+WHERE user_id    = &lt;current_user_id&gt;
+  AND problem_id = &lt;current_problem_id&gt;
+ORDER BY created_at DESC
+LIMIT 5;
+
+-- Without an index: seq scan on potentially billions of rows
+-- With a composite index:
+CREATE INDEX idx_submissions_user_problem
+  ON submissions(user_id, problem_id);</code></pre>
+  <p>At a company like LeetCode with millions of users each making thousands of submissions, that table can have billions of rows. The index is not optional at that scale — it is a correctness requirement (the query would time out without it).</p>
+</section>
+
+<section id="sharding">
+  <h2>Sharding — Horizontal Partitioning</h2>
+
+  <h3>What is sharding?</h3>
+  <p>Sharding (also called <strong>horizontal partitioning</strong>) is the practice of splitting a large database table across multiple database servers (machines). Each server holds a <em>shard</em> — a subset of the rows. Together, all shards hold the complete dataset. No single machine holds everything.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy 1 — Splitting a giant phone book:</strong> Imagine a phone book so large that no single printing press can produce it. You split it: the first press prints A–M (shard 1), the second prints N–Z (shard 2). To look up a name, you first decide which press (shard) has it based on the first letter of the surname, then look it up there. This is range sharding by initial letter.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy 2 — Multiple post offices:</strong> A city with 10 million residents splits its mail delivery: postal code 1000–1999 → post office A, 2000–2999 → post office B, and so on. Each post office processes only its slice of the total mail volume. Sharding distributes database rows across servers the same way — each server is a "post office" responsible for its designated range of rows.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy 3 — Udemy multi-tenant partitioning:</strong> The instructor used Udemy as an example. Udemy has thousands of instructors. The data for Instructor A's course (students, assignments, grades) is completely independent of Instructor B's course data. You could store each instructor's data on a separate shard. A query about Instructor A's students never needs to touch Instructor B's shard. This is a natural, low-pain sharding scenario.
+  </div>
+
+  <h3>Why sharding is needed — the ceiling of a single machine</h3>
+  <p>Indexes help the database find rows faster, but they don't reduce the total amount of data stored on the machine, and they don't help with <em>write throughput</em>. A single Postgres server has hardware limits:</p>
+  <ul>
+    <li><strong>Storage limit</strong> — even with SSDs, a single server might hold 2–10 TB of data. A table at trillion-row scale cannot fit.</li>
+    <li><strong>Write throughput limit</strong> — a single server can absorb perhaps 50,000–200,000 writes per second before disk I/O, CPU, or lock contention saturates it.</li>
+    <li><strong>Memory limit</strong> — the buffer cache (which keeps hot pages in RAM to avoid disk reads) has a fixed size. Beyond a certain dataset size, cache miss rates skyrocket and even indexed queries hit disk frequently.</li>
+  </ul>
+  <p>Sharding breaks through all three limits simultaneously by distributing data across N servers, each handling 1/N of the load.</p>
+
+  <h3>Sharding strategies — how to decide which shard a row lives on</h3>
+  <p>The <strong>shard key</strong> is the column (or columns) whose value determines which shard a row belongs to. Choosing the right shard key is the most critical sharding decision.</p>
+
+  <table>
+    <thead>
+      <tr><th>Strategy</th><th>How it works</th><th>Pros</th><th>Cons</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Range sharding</strong></td>
+        <td>Assign ranges of shard key values to each shard. E.g. user_id 1–1,000,000 → Shard A; 1,000,001–2,000,000 → Shard B.</td>
+        <td>Simple to implement and understand. Excellent for range queries (<code>WHERE created_at BETWEEN …</code>). Easy to add a new shard for future ranges.</td>
+        <td>Hotspot risk: if new users always get high user_ids, all recent writes go to the last shard (Shard B in the example). Uneven data distribution over time.</td>
+      </tr>
+      <tr>
+        <td><strong>Hash sharding</strong></td>
+        <td>Compute <code>shard_id = hash(shard_key) % N</code>. E.g. <code>hash(user_id) % 4</code> gives a value 0–3 routing to one of 4 shards.</td>
+        <td>Even data distribution (a good hash function spreads values uniformly). No hotspots for writes.</td>
+        <td>Range queries are terrible — data for <code>user_id BETWEEN 100 AND 200</code> is scattered across all shards. Adding a new shard (changing N) requires rehashing/moving most data — expensive rebalancing.</td>
+      </tr>
+      <tr>
+        <td><strong>Directory sharding</strong></td>
+        <td>Maintain an explicit lookup table (shard directory) that maps shard key → shard ID. E.g. a separate <code>shard_map</code> table. Fully flexible routing.</td>
+        <td>Complete flexibility: any distribution strategy. Rebalancing is possible by updating the directory without rehashing. Easy to handle special cases.</td>
+        <td>The directory is a new single point of failure and a potential bottleneck — every query must first consult the directory. Adds latency and operational complexity. Directory must be highly available.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  App["Application<br/>INSERT post for user_id=42"]
+  ShardRouter["Shard Router<br/>hash(42) % 3 = 0"]
+  S0["Shard 0<br/>user_ids: 0,3,6,9,12,..."]
+  S1["Shard 1<br/>user_ids: 1,4,7,10,13,..."]
+  S2["Shard 2<br/>user_ids: 2,5,8,11,14,..."]
+  App --> ShardRouter
+  ShardRouter -- "mod 0 → Shard 0" --> S0
+  ShardRouter -. "mod 1 → Shard 1" .-> S1
+  ShardRouter -. "mod 2 → Shard 2" .-> S2
+    </div>
+    <figcaption>Fig 4 — Hash sharding example. The application computes <code>hash(user_id) % 3</code> and routes writes and reads to the correct shard. Each shard holds roughly ⅓ of the users. No shard is hotter than the others.</figcaption>
+  </figure>
+
+  <h3>What sharding solves and what it doesn't</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Sharding helps with</h4>
+      <ul>
+        <li>Write throughput — each shard handles a fraction of all writes.</li>
+        <li>Storage scale — data is distributed; no single disk fills up.</li>
+        <li>Read throughput (when queries stay within one shard).</li>
+        <li>Isolation — a failure on Shard 2 doesn't affect Shards 0 and 1.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Sharding does NOT help with</h4>
+      <ul>
+        <li>Cross-shard queries — a JOIN between two tables on different shards requires fetching data from multiple machines, aggregating in the application layer. Slow and complex.</li>
+        <li>Transactions across shards — distributed transactions are notoriously hard; two-phase commit adds latency and failure modes.</li>
+        <li>Schema changes — an <code>ALTER TABLE</code> must be replayed on every shard simultaneously.</li>
+        <li>Rebalancing — adding new shards (or resharding) requires moving data, which is operationally painful.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Hotspot problem and how to avoid it</h3>
+  <p>A <strong>hotspot</strong> occurs when one shard receives significantly more traffic than others. This defeats the purpose of sharding — that shard becomes the bottleneck while others sit idle.</p>
+  <p>Common causes:</p>
+  <ul>
+    <li><strong>Low-cardinality shard key</strong> — sharding by <code>status</code> (active/inactive) puts 99% of rows on the "active" shard.</li>
+    <li><strong>Monotonic shard key with range sharding</strong> — using <code>created_at</code> as the shard key means all new data always goes to the last shard.</li>
+    <li><strong>Celebrity problem</strong> — in a social network, one celebrity user might generate 1,000× more read traffic than an average user. All that traffic hits the shard containing the celebrity's data.</li>
+  </ul>
+  <p>Mitigations: use a high-cardinality shard key (e.g. <code>user_id</code> with hash sharding); add a suffix to the shard key to split a hot key across multiple shards (e.g. <code>celebrity_user_id:0</code>, <code>celebrity_user_id:1</code>).</p>
+
+  <h3>Cross-shard JOIN — the ugly problem</h3>
+  <p>Suppose posts are sharded by <code>user_id</code> across 4 shards, and a query needs to:</p>
+  <pre><code>-- This query is EASY before sharding (single machine):
+SELECT u.name, COUNT(p.post_id) AS post_count
+FROM users u
+JOIN posts p ON u.user_id = p.user_id
+GROUP BY u.name;
+
+-- After sharding: users and their posts may be on different shards.
+-- The database cannot do a standard JOIN across shard boundaries.
+-- You must:
+-- 1. Query each shard independently for its portion of posts
+-- 2. Fetch user data from the users shard
+-- 3. Aggregate the results in application code
+-- This is called "scatter-gather" and is expensive in both latency and complexity.</code></pre>
+  <div class="callout danger">
+    <strong>The cardinal rule of sharding:</strong> Design your shard key so that the most frequent and performance-critical queries stay within a single shard. Queries that must scatter across all shards are anti-patterns; if they are unavoidable, they indicate a poor choice of shard key.
+  </div>
+
+  <h3>Rebalancing — the ongoing operational pain</h3>
+  <p>When you add a 5th shard to a system that had 4 shards using hash sharding with <code>% 4</code>, the formula changes to <code>% 5</code>. Now almost every row is on the wrong shard. You must migrate ~80% of your data. This is painful and risky.</p>
+  <p>Solutions:</p>
+  <ul>
+    <li><strong>Consistent hashing</strong> — a technique where adding a node only moves 1/N of the data instead of all of it. Used by systems like DynamoDB and Cassandra.</li>
+    <li><strong>Pre-sharding</strong> — start with more shards than you need (e.g. 256 logical shards on 4 physical machines). When you add a 5th machine, migrate 51 logical shards to it — no rehashing, just moving shard files.</li>
+    <li><strong>Directory sharding</strong> — update the directory to point some keys to the new shard; no rehashing.</li>
+  </ul>
+</section>
+
+<section id="indexing-vs-sharding">
+  <h2>Indexing vs Sharding vs Query Optimization</h2>
+
+  <h3>The scaling ladder</h3>
+  <p>The instructor stated this ladder explicitly and it is one of the most practical take-aways from the entire lecture: reach for these tools in order. Using a sledgehammer (sharding) when a screwdriver (index) is sufficient is a classic engineering over-engineering mistake.</p>
+
+  <ol class="flow">
+    <li><strong>Query optimisation first</strong> — before adding any infrastructure, look at the query itself. Are you doing a <code>SELECT *</code> when you only need 3 columns (wastes I/O and network bandwidth)? Are you doing a JOIN where a denormalised column would suffice? Are you missing a <code>LIMIT</code>? Rewriting the query is free, instant, and often provides a 2–10× speedup with no infrastructure changes.</li>
+    <li><strong>Add indexes second</strong> — identify the columns that appear in <code>WHERE</code>, <code>ORDER BY</code>, and <code>JOIN ON</code> clauses for your most frequent queries. Add targeted B-tree indexes. As demonstrated: a single line of SQL (<code>CREATE INDEX</code>) can cut query time by 1,000×. This is almost always the right move before sharding.</li>
+    <li><strong>Shard last</strong> — only after a single well-indexed machine cannot handle the write throughput or storage requirements. Sharding is expensive to implement, expensive to operate, and introduces new failure modes. Do not shard until you have evidence that indexing is insufficient.</li>
+  </ol>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  Start["Query is slow"] --> QO["Step 1: Query Optimisation<br/>Rewrite the SQL<br/>Add LIMIT, drop SELECT *<br/>Avoid N+1 queries"]
+  QO --> QOFixed{"Fixed?"}
+  QOFixed -- "Yes" --> Done["Done!"]
+  QOFixed -- "No" --> Index["Step 2: Add an Index<br/>CREATE INDEX on WHERE/JOIN columns<br/>Use EXPLAIN ANALYZE to verify<br/>Check composite / partial index"]
+  Index --> IndexFixed{"Fixed?"}
+  IndexFixed -- "Yes" --> Done
+  IndexFixed -- "No" --> HW["Step 2b: Vertical Scaling<br/>Bigger machine? More RAM?<br/>(buys time, hits ceiling)"]
+  HW --> HWFixed{"Fixed?"}
+  HWFixed -- "Yes" --> Done
+  HWFixed -- "No" --> Shard["Step 3: Sharding<br/>Horizontal partitioning<br/>Choose shard key carefully<br/>Prepare for operational complexity"]
+  Shard --> Done2["Scaled!"]
+    </div>
+    <figcaption>Fig 5 — The database scaling ladder. Exhaust each step before moving to the next. Sharding is the last resort, not the first response to a slow query.</figcaption>
+  </figure>
+
+  <h3>Decision matrix</h3>
+  <table>
+    <thead>
+      <tr><th>Symptom</th><th>Root cause</th><th>Right tool</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Single query is slow on a large table</td><td>Sequential scan on non-indexed column</td><td>Add an index</td></tr>
+      <tr><td>Query is slow even with an index</td><td>Query returns huge result set; or statistics are stale</td><td>Add LIMIT/pagination; run ANALYZE to refresh planner statistics</td></tr>
+      <tr><td>All queries slow, CPU at 100%</td><td>Server is underpowered for the workload</td><td>Vertical scale (bigger machine) or connection pooling (PgBouncer)</td></tr>
+      <tr><td>Disk full or approaching capacity</td><td>Too much data for one machine</td><td>Shard or archive cold data</td></tr>
+      <tr><td>Writes timing out under high concurrency</td><td>Lock contention or write throughput ceiling</td><td>Shard (distribute write load) or use read replicas for reads</td></tr>
+      <tr><td>Specific company has fully independent tenant datasets</td><td>Natural partitioning opportunity</td><td>Shard by tenant ID (e.g. by instructor for Udemy clone)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Indexing and sharding together</h3>
+  <p>These two techniques are not mutually exclusive — in a sharded system, you still need indexes on each individual shard. Sharding reduces the volume of data each machine holds; indexes speed up queries within each shard. At large scale, you use both.</p>
+
+  <div class="callout">
+    <strong>Normalization note:</strong> A third related concept is <em>database normalisation</em> — structuring your tables to eliminate redundancy and update anomalies. Normalisation happens at schema design time and affects correctness, not just performance. It is covered fully in the <a href="Database-Normalization-Knowledge-Base.html">Database Normalization KB</a>. Do not confuse normalisation with indexing: normalisation is about data structure integrity; indexing is about query performance.
+  </div>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — "The Index as a Book Back-Matter"</h3>
+    <p>Every time you want to reason about whether an index will help a query, picture the back of a non-fiction book. The index there is:</p>
+    <ul>
+      <li><strong>Sorted</strong> — alphabetically by term. This is why binary search (O(log n)) works on it.</li>
+      <li><strong>Selective</strong> — it lists terms worth looking up; it doesn't list every word like "the" or "and". A database index on a low-cardinality column (like a boolean <code>is_active</code>) is analogous to indexing the word "the" — it appears so frequently that the index is useless.</li>
+      <li><strong>Secondary</strong> — the book itself is not reorganised; the index is a parallel structure that points into the book. Similarly, the database table (heap) is not sorted; the index is a separate B+ tree that points to rows.</li>
+      <li><strong>Maintained separately</strong> — the publisher updates the index when the book content changes (new edition). The database updates the index on every INSERT/UPDATE/DELETE.</li>
+    </ul>
+    <p><strong>Mapping:</strong> <em>book back-index</em> → B-tree index file; <em>terms in the index</em> → indexed column values; <em>page numbers next to each term</em> → row pointers (ctids); <em>the book itself</em> → the table heap file.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — "Indexes Are Read-Optimised Write-Tax"</h3>
+    <p>Think of an index as a pre-paid tax on writes that buys a discount on reads. Every time you INSERT a row, you pay a small extra cost (O(log n) insert into the B-tree). In exchange, every future SELECT query on that column gets a massive discount (O(log n) instead of O(n)).</p>
+    <p>The tax makes economic sense when:</p>
+    <ul>
+      <li>Reads vastly outnumber writes (most web applications: 80–95% reads).</li>
+      <li>The indexed column appears in frequent <code>WHERE</code> clauses.</li>
+      <li>The table is large enough that sequential scan cost is significant (&gt; ~10,000 rows for selective queries).</li>
+    </ul>
+    <p>The tax does NOT make sense when:</p>
+    <ul>
+      <li>The workload is write-heavy (e.g. a log ingestion table with a million inserts/second and rare reads).</li>
+      <li>The column has very low cardinality (boolean, status enum with 2–3 values) — the planner may not use the index at all.</li>
+      <li>The table is tiny — Postgres will prefer a sequential scan on tables with a few hundred rows because the overhead of an index lookup outweighs the scan cost.</li>
+    </ul>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — "Sharding as Regional Warehouses"</h3>
+    <p>A national e-commerce company has one giant central warehouse. As order volume grows, the central warehouse can't process all orders fast enough. The solution: open four regional warehouses — West, Midwest, East, South. Each handles orders from its region. Orders from Texas go to the South warehouse; orders from California go to the West warehouse.</p>
+    <p><strong>Mapping:</strong> <em>central warehouse</em> → single database server; <em>regional warehouses</em> → shards; <em>region (geography)</em> → shard key; <em>routing orders to the right warehouse</em> → shard router; <em>picking items from multiple warehouses for one order</em> → cross-shard JOIN problem.</p>
+    <p>The analogy also illustrates the rebalancing problem: if you open a 5th warehouse (Plains region), you need to redistribute some inventory from existing warehouses. This is operationally painful — equivalent to resharding.</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <h3>Mistake 1 — Indexing every column "just in case"</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong> Adding an index on every column in the table to ensure all possible queries are fast.
+  </div>
+  <p><strong>Why it's wrong:</strong> Every index is a separate B-tree that must be updated on every INSERT, UPDATE, and DELETE. A table with 10 indexes needs 10 B-tree insertions per row INSERT. This multiplies write overhead 10×. It also bloats storage significantly. And the planner may not even use many of these indexes — if the column has low cardinality (few distinct values), a sequential scan is often faster and the planner will choose it anyway.</p>
+  <p><strong>The fix:</strong> Index only the columns that appear in <code>WHERE</code>, <code>JOIN ON</code>, or <code>ORDER BY</code> clauses of your most frequent or slowest queries. Use <code>EXPLAIN ANALYZE</code> to identify which queries are doing sequential scans on large tables. Index those specific columns. Periodically audit unused indexes:</p>
+  <pre><code>-- Find indexes that are never used (zero index scans)
+SELECT schemaname, tablename, indexname, idx_scan
+FROM pg_stat_user_indexes
+WHERE idx_scan = 0
+ORDER BY tablename, indexname;</code></pre>
+
+  <h3>Mistake 2 — Violating the composite index left-prefix rule</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong> Creating <code>CREATE INDEX ON posts(user_id, created_at)</code> and expecting it to speed up <code>WHERE created_at &gt; '2024-01-01'</code>.
+  </div>
+  <p><strong>Why it's wrong:</strong> A composite index on <code>(user_id, created_at)</code> is sorted first by <code>user_id</code>, then by <code>created_at</code> within each user_id group. A query filtering only on <code>created_at</code> (without <code>user_id</code>) would need to scan every entry in the index regardless — because the index is not sorted by <code>created_at</code> globally. The planner recognises this and falls back to a sequential scan.</p>
+  <p><strong>The fix:</strong> The composite index serves queries filtering on:</p>
+  <ul>
+    <li><code>WHERE user_id = ?</code> (leftmost prefix alone — yes)</li>
+    <li><code>WHERE user_id = ? AND created_at &gt; ?</code> (full index — yes)</li>
+    <li><code>WHERE created_at &gt; ?</code> (rightmost column alone — no, creates a new index: <code>CREATE INDEX ON posts(created_at)</code>)</li>
+  </ul>
+
+  <h3>Mistake 3 — Sharding with a low-cardinality or monotonic shard key</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong> Sharding a users table by <code>account_type</code> (values: 'free', 'premium') — 95% of users are 'free', so one shard holds 95% of the data. Or sharding by <code>created_at</code> with range sharding — all new users always land on the last shard, creating a permanent write hotspot.
+  </div>
+  <p><strong>Why it's wrong:</strong> A low-cardinality shard key produces severely uneven data distribution. A monotonic shard key (auto-increment ID or timestamp) with range sharding means all writes go to the highest-valued shard.</p>
+  <p><strong>The fix:</strong> Choose a high-cardinality shard key with uniform distribution (e.g. <code>user_id</code> with hash sharding). If user_id is a UUID or random integer, hash sharding gives near-perfect distribution. Avoid timestamps or sequential integers as range shard keys for write-heavy tables.</p>
+
+  <h3>Mistake 4 — Premature sharding</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong> Designing a sharded database architecture from day one for a startup with 1,000 users because "we'll scale to millions someday."
+  </div>
+  <p><strong>Why it's wrong:</strong> Sharding introduces enormous operational complexity: you must handle cross-shard queries, distributed transactions, rebalancing, and schema migrations across multiple databases. At small scale this complexity provides zero benefit while slowing down development dramatically. The instructor was explicit: most applications don't need sharding until they have millions of users and billions of rows.</p>
+  <p><strong>The fix:</strong> Follow the scaling ladder. Start with a single well-indexed database. Add read replicas when read throughput is the bottleneck. Shard only when a single machine — even the largest available — cannot handle the write throughput or storage requirements. Let your monitoring tell you when you've hit the ceiling, rather than engineering for a ceiling you haven't reached.</p>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <h4>Confusion 1 — "An index makes EVERY query faster"</h4>
+  <p><strong>Misconception:</strong> Once I add an index, all my slow queries will become fast.</p>
+  <p><strong>Reality:</strong> An index only speeds up queries that filter on the <em>indexed column</em>. If you add an index on <code>user_id</code> but your slow query filters on <code>email</code>, the index on <code>user_id</code> is irrelevant for that query. You need to identify which columns appear in each slow query's <code>WHERE</code> clause and create indexes specifically for those columns. One index per query pattern.</p>
+
+  <h4>Confusion 2 — "Postgres automatically creates indexes on all columns"</h4>
+  <p><strong>Misconception:</strong> Postgres is smart; it must index everything automatically.</p>
+  <p><strong>Reality:</strong> Postgres automatically creates an index only on the <code>PRIMARY KEY</code> and on <code>UNIQUE</code> constraints. All other columns start with no index. You must explicitly create them. The planner will use a sequential scan on any column without an index, no matter how large the table.</p>
+
+  <h4>Confusion 3 — "Sharding and replication are the same thing"</h4>
+  <p><strong>Misconception:</strong> Adding read replicas and sharding are equivalent.</p>
+  <p><strong>Reality:</strong> They solve different problems. <em>Replication</em> creates copies of the entire database on multiple machines — every replica has all the data. This helps with read throughput (spread reads across replicas) and availability (if the primary dies, a replica takes over). <em>Sharding</em> splits the data so each machine holds only a fraction — this helps with write throughput and storage capacity. A sharded system can also be replicated: each shard has its own replicas.</p>
+
+  <h4>Confusion 4 — "EXPLAIN ANALYZE tells me the query is fast because it says 0.02 ms"</h4>
+  <p><strong>Misconception:</strong> My query is fast when EXPLAIN ANALYZE shows a small number.</p>
+  <p><strong>Reality:</strong> The instructor was caught by this himself: a query with <code>LIMIT 5</code> returned 0.02 ms but was still doing a sequential scan — it happened to find the first 5 matching rows near the top of the table by accident. Changing the query to look for a different user_id (whose rows were at the end) revealed the true cost: 63 ms. Always test with a variety of input values and check whether the output says "Seq Scan" or "Index Scan" — the scan type matters more than the time on a single run.
+  </p>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">Q: What is a database index and why would you use one?</p>
+    <p class="a">A: An index is a separate data structure (typically a B-tree) that maps column values to the physical row locations in the table. You use one to avoid a sequential scan — instead of reading all N rows to find matches, the engine binary-searches the index in O(log n) and jumps directly to matching rows. The trade-off is slightly slower writes and extra storage.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is a sequential scan and when does Postgres use it?</p>
+    <p class="a">A: A sequential scan reads every row in the table from first to last, filtering on the way. Postgres uses it when there is no usable index on the filtered column, when the table is very small (index overhead not worth it), or when the query is expected to return a large fraction of the table (in which case scanning is cheaper than many index lookups).</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What does <code>EXPLAIN ANALYZE</code> show you?</p>
+    <p class="a">A: It executes the query and reports: (1) the execution plan (which nodes in the plan — Seq Scan, Index Scan, Hash Join, etc.), (2) estimated vs actual rows, (3) actual execution time per node, and (4) total planning and execution time. The key line to look for is whether it says "Seq Scan" (bad for large tables with selective WHERE clauses) or "Index Scan" (good).</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">Q: How does a composite index differ from two separate single-column indexes?</p>
+    <p class="a">A: A composite index on <code>(a, b)</code> is a single B-tree sorted first by <code>a</code>, then by <code>b</code> within each <code>a</code> group. It serves queries on <code>a</code> alone (left-prefix) or on <code>(a, b)</code> together. Two separate indexes — one on <code>a</code>, one on <code>b</code> — each independently serve queries on their respective columns, but neither alone is as efficient for queries filtering on both columns simultaneously. The planner can sometimes use a bitmap index scan to combine two indexes, but a single composite index is generally faster for the combined query.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why does adding an index slow down writes?</p>
+    <p class="a">A: Every INSERT, UPDATE, and DELETE must also update all indexes on the table. Inserting a row requires inserting a new (value, row_pointer) entry into the index B-tree and potentially triggering a node split. With N indexes, there are N extra B-tree insertions per write. These are O(log n) each, but the constant factor adds up. For write-intensive workloads, this overhead can be significant — though for typical read-heavy web apps it is almost always acceptable.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is a partial index and when is it better than a full index?</p>
+    <p class="a">A: A partial index includes only rows satisfying a predicate (e.g. <code>WHERE published = true</code>). It is better when: queries almost always include that predicate (so the full index would be wasteful); and when the predicate selects a small fraction of rows (small index = fast maintenance, fits in RAM). Example: an index on <code>email</code> for <code>WHERE verified = false</code> on an auth system where 99% of users are verified — the partial index is 100× smaller than a full index.</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">Q: Why does Postgres sometimes ignore an index and do a sequential scan even when the index exists?</p>
+    <p class="a">A: The query planner uses cost estimates. If the query is expected to return a large fraction of the table (e.g. 40% of rows), an index scan generates many random I/O operations — one disk read per matching row. A sequential scan reads pages linearly, which is faster for I/O (due to OS page prefetching and disk read-ahead). The planner chooses whichever it estimates is cheaper. This can also happen if the planner's table statistics are stale (run <code>ANALYZE</code> to refresh). For highly selective queries (returning &lt;5% of rows), the planner almost always chooses the index.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Explain the difference between index-only scans and index scans in Postgres.</p>
+    <p class="a">A: An <em>index scan</em> uses the index to find row pointers, then fetches each matching row from the heap (the table data file). An <em>index-only scan</em> occurs when all columns needed by the query are already in the index — the heap does not need to be consulted at all. This is significantly faster. To enable index-only scans, use covering indexes: <code>CREATE INDEX ON posts(user_id) INCLUDE (title, created_at)</code>. The <code>INCLUDE</code> columns are stored in the leaf nodes but not used for sorting/searching.</p>
+  </div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Q: You're designing a system like Twitter with 500 million users. Each user has a timeline that shows tweets from people they follow. How would you approach the database design, indexing, and potential sharding?</p>
+    <p class="a">A: Start with the access patterns: "give me the 20 most recent tweets from users I follow" is the core query. Schema: a <code>tweets</code> table (tweet_id, user_id, content, created_at) and a <code>follows</code> table (follower_id, followee_id). Indexing: <code>tweets</code> needs a composite index on <code>(user_id, created_at DESC)</code> for timeline lookups; <code>follows</code> needs an index on <code>follower_id</code>. Even with indexes, at 500M users a single machine can't hold all tweets. Shard <code>tweets</code> by <code>user_id</code> (hash sharding so a celebrity's writes don't hotspot). The timeline query (fan-out) becomes a scatter-gather across shards — mitigate by maintaining a pre-computed timeline cache (Redis sorted set) per user, updated when a followee tweets. This is the "push model" vs "pull model" timeline architecture.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Your DailyCode platform's submissions table currently has 50 million rows and queries are running slowly. Walk me through your diagnostic and resolution process.</p>
+    <p class="a">A: (1) Run <code>EXPLAIN ANALYZE</code> on the slow queries — identify whether they're doing sequential scans. (2) Check existing indexes: <code>\d submissions</code> in psql. (3) If the query is <code>WHERE user_id = ? AND problem_id = ?</code> and there's no composite index, add <code>CREATE INDEX ON submissions(user_id, problem_id)</code>. (4) If queries are still slow, check whether the planner's statistics are fresh: run <code>ANALYZE submissions</code>. (5) If the table has grown to billions of rows and write throughput is the issue, consider: read replicas first (if reads are the bottleneck), then partitioning by range (archive old submissions to cold storage), then sharding by user_id as a last resort. (6) Monitor with <code>pg_stat_user_indexes</code> and <code>pg_stat_user_tables</code> to confirm the index is being used.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+
+  <h4>Theme: Index mechanics and query behaviour</h4>
+  <div class="qa">
+    <p class="q">Q (from lecture): We have an index on user_id. Why did the query with LIMIT 5 run in 0.02 ms but the query without LIMIT ran in 63 ms?</p>
+    <p class="a">A: The LIMIT 5 query short-circuits as soon as it finds 5 matching rows. Before the index was added, if user_id=1's rows happened to be near the top of the table (they were, since they were inserted first), the engine found 5 matches quickly during the sequential scan. After the index, the engine finds matching rows via the B-tree regardless of their physical position. The 63 ms figure is the correct worst-case cost for a full table scan without an index.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q (from lecture): The query was returning results faster after running it a few times — is that caching?</p>
+    <p class="a">A: Yes, partially. Postgres has a shared buffer cache (buffer pool) in RAM. The first run of a query reads pages from disk (slow). Subsequent runs of the same query find those pages already in the buffer cache (fast). This is a natural OS and database page cache effect. However, the index provides a more reliable and scalable speedup — the cache can be evicted under memory pressure, while the index benefit is algorithmic and does not depend on cache state.</p>
+  </div>
+
+  <h4>Theme: When and why to index</h4>
+  <div class="qa">
+    <p class="q">Q (from lecture): If writes become slower with an index, should we avoid indexing write-heavy tables?</p>
+    <p class="a">A: It depends on the ratio of reads to writes and how selective the index is. For a write-heavy table like a log or event stream where you rarely query by specific column values, indexes may not be worth it. For the typical web application table — a users table, posts table, or submissions table — where you read far more than you write, the index write overhead (a few microseconds per row) is dwarfed by the query speedup (63 ms → 0.05 ms). Measure first; avoid indexes only when write overhead is measured to be a bottleneck.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q (from lecture): Do we need to add an index to every new table we create from the beginning?</p>
+    <p class="a">A: The instructor's recommendation: add indexes for your known query patterns upfront, but don't over-engineer. At early scale (thousands of users), any decent machine can handle sequential scans on small tables. As the product grows, monitor slow queries (Postgres logs queries over <code>log_min_duration_statement</code>) and add indexes reactively when they show up. For core access patterns you know will exist from day one (like <code>user_id</code> on <code>submissions</code>), add the index in the initial migration.</p>
+  </div>
+
+  <h4>Theme: Sharding practicalities</h4>
+  <div class="qa">
+    <p class="q">Q (from lecture): The Udemy example — if we shard by instructor, what happens to a query that asks "show me all courses from all instructors sorted by rating"?</p>
+    <p class="a">A: That is a cross-shard query. Every shard must be queried, each returning its courses, and then the application layer must merge and sort the results. This is called a "scatter-gather" or "fan-out" query. It works, but it is slower and more complex than a single-shard query. This is why you design your shard key around your most frequent queries — if "show all courses from one instructor" is 99% of traffic and "global course leaderboard" is 1%, sharding by instructor is correct.
+    </p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q (from lecture): Is there a managed cloud solution that handles sharding for you so you don't have to implement it yourself?</p>
+    <p class="a">A: Yes. AWS Aurora with Aurora Global Database, Google Cloud Spanner (globally distributed, auto-sharded), and CockroachDB (distributed SQL) handle sharding transparently — you write standard SQL and the database engine routes queries to the right partition. However, these come at a significant cost premium over a single-instance Postgres. PlanetScale (based on Vitess) does transparent sharding for MySQL. For most applications at most stages of growth, a single well-indexed Postgres instance with read replicas is sufficient and much simpler to operate.</p>
+  </div>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <article class="concept">
+    <h3>CREATE INDEX</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td>Purpose</td><td>Create a B-tree (or other type) index on one or more columns of a table to accelerate queries that filter, sort, or join on those columns.</td></tr>
+        <tr><td>Syntax</td><td><code>CREATE [UNIQUE] INDEX [CONCURRENTLY] index_name ON table_name [USING method] (column1 [ASC|DESC], column2, ...) [WHERE predicate];</code></td></tr>
+        <tr><td>Basic example</td><td><code>CREATE INDEX idx_posts_user_id ON posts(user_id);</code></td></tr>
+        <tr><td>Composite example</td><td><code>CREATE INDEX idx_submissions_user_problem ON submissions(user_id, problem_id);</code></td></tr>
+        <tr><td>Partial example</td><td><code>CREATE INDEX idx_posts_published ON posts(user_id) WHERE published = true;</code></td></tr>
+        <tr><td>Concurrent (no lock)</td><td><code>CREATE INDEX CONCURRENTLY idx_name ON table(col);</code> — builds the index without locking writes; takes longer but safe for production.</td></tr>
+        <tr><td>Drop an index</td><td><code>DROP INDEX idx_name;</code> or <code>DROP INDEX CONCURRENTLY idx_name;</code></td></tr>
+        <tr><td>Common errors</td><td><code>ERROR: relation "idx_name" already exists</code> — use <code>CREATE INDEX IF NOT EXISTS</code>. <code>ERROR: column "col" does not exist</code> — check spelling and schema.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>EXPLAIN ANALYZE</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td>Purpose</td><td>Execute a query and display its execution plan with actual timing data. Essential for verifying that an index is being used and identifying slow plan nodes.</td></tr>
+        <tr><td>Syntax</td><td><code>EXPLAIN [ANALYZE] [VERBOSE] [BUFFERS] [FORMAT {TEXT|JSON}] query;</code></td></tr>
+        <tr><td>Basic example</td><td><code>EXPLAIN ANALYZE SELECT * FROM posts WHERE user_id = 5;</code></td></tr>
+        <tr><td>With buffer info</td><td><code>EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM posts WHERE user_id = 5;</code> — shows cache hits vs disk reads.</td></tr>
+        <tr><td>Key output fields</td><td><strong>Seq Scan</strong> = sequential scan (warning on large tables); <strong>Index Scan</strong> = B-tree index used; <strong>Bitmap Index Scan</strong> = combines multiple indexes; <strong>actual time=X..Y ms</strong> = real elapsed time; <strong>rows=N</strong> = actual rows processed.</td></tr>
+        <tr><td>Common errors</td><td>Forgetting ANALYZE still executes the query — don't run on expensive mutations in production without care. EXPLAIN (without ANALYZE) shows the plan only, without executing.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>psql meta-commands</h3>
+    <table>
+      <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>\d table_name</code></td><td>Show table structure, columns, and indexes. Use this to verify an index was created.</td></tr>
+        <tr><td><code>\dt</code></td><td>List all tables in the current schema.</td></tr>
+        <tr><td><code>\di</code></td><td>List all indexes in the current schema.</td></tr>
+        <tr><td><code>\timing</code></td><td>Toggle display of query execution time after each SQL command.</td></tr>
+        <tr><td><code>\q</code></td><td>Quit the psql shell.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>ANALYZE (statistics refresh)</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td>Purpose</td><td>Update Postgres's internal statistics about a table (row count, column value distribution). The query planner uses these statistics to choose between index scan and sequential scan. Stale statistics can cause the planner to make wrong choices.</td></tr>
+        <tr><td>Syntax</td><td><code>ANALYZE table_name;</code> or <code>ANALYZE;</code> (entire database)</td></tr>
+        <tr><td>When to run</td><td>After bulk data load (seeding millions of rows), after significant INSERT/DELETE operations. Postgres autovacuum runs ANALYZE automatically in most production setups.</td></tr>
+        <tr><td>Common errors</td><td>None common — it's a safe, non-destructive operation.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>pg_stat_user_indexes — monitoring index usage</h3>
+    <pre><code>-- Check which indexes are being used and how often
+SELECT
+  schemaname,
+  tablename,
+  indexname,
+  idx_scan,       -- number of index scans initiated
+  idx_tup_read,   -- number of index entries read
+  idx_tup_fetch   -- number of table rows fetched via this index
+FROM pg_stat_user_indexes
+ORDER BY idx_scan DESC;
+
+-- Find completely unused indexes (candidates for removal)
+SELECT tablename, indexname, idx_scan
+FROM pg_stat_user_indexes
+WHERE idx_scan = 0 AND schemaname = 'public';</code></pre>
+  </article>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>These are hands-on exercises to cement the concepts. Follow the scaling ladder approach.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Set up the demo environment</strong><br/>
+      Start a local Postgres instance via Docker (<code>docker run -p 5432:5432 -e POSTGRES_PASSWORD=pass -d postgres</code>). Connect via <code>psql -U postgres</code>. Create the <code>users</code> and <code>posts</code> tables from the Postgres Indexes section. Run the seeding script to insert 2.5 million rows. Confirm with <code>SELECT COUNT(*) FROM posts;</code>.
+    </li>
+    <li>
+      <strong>Measure the baseline query cost</strong><br/>
+      Run <code>EXPLAIN ANALYZE SELECT * FROM posts WHERE user_id = 3;</code>. Record the execution time. Confirm it says "Seq Scan". Try several different user_id values. Note how the time varies (it should be roughly similar — ~50–90 ms — for all user_ids).
+    </li>
+    <li>
+      <strong>Add an index and measure the improvement</strong><br/>
+      Run <code>CREATE INDEX idx_user_id ON posts(user_id);</code>. Re-run the same queries from step 2. Confirm the EXPLAIN ANALYZE output now says "Index Scan using idx_user_id". Record the new execution times. Calculate the speedup factor.
+    </li>
+    <li>
+      <strong>Test composite indexes</strong><br/>
+      Write a query that filters on two columns (e.g. <code>WHERE title = 'Post title 42' AND description = 'Description 42'</code>). Run EXPLAIN ANALYZE — it will use a seq scan. Add a composite index. Re-run. Confirm the speedup. Then test the left-prefix rule: create an index on <code>(user_id, created_at)</code> and verify that a query filtering only on <code>created_at</code> (without <code>user_id</code>) still does a seq scan.
+    </li>
+    <li>
+      <strong>Apply to DailyCode (or your own project)</strong><br/>
+      In your Prisma schema, identify the 3 most frequent query patterns (look at your service layer code). Add <code>@@index</code> directives for the relevant column combinations. Run <code>prisma migrate dev</code>. Use a database seeding script to add 100k+ rows. Test query performance before and after via EXPLAIN ANALYZE. Open a PR with the migration file and a comment explaining why each index was added.
+    </li>
+    <li>
+      <strong>Simulate sharding mentally</strong><br/>
+      Design (on paper or in a diagram) how you would shard the DailyCode <code>submissions</code> table. Answer: What is your shard key? Why? How many shards would you start with? What queries would work perfectly on a single shard? What queries would require cross-shard scatter-gather? What happens when you want to add a 5th shard?
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Guide</h2>
+
+  <h3>5-minute recap</h3>
+  <ul>
+    <li>Full table scan = O(n). Index lookup = O(log n). 2.5M rows: 63 ms → 0.05 ms.</li>
+    <li>Index = sorted B+ tree (value → row pointer). Leaf nodes linked for range queries.</li>
+    <li>CREATE INDEX idx ON table(col); — drops to O(log n). Write overhead is worth it for read-heavy apps.</li>
+    <li>Composite index (a, b): serves WHERE a=? and WHERE a=? AND b=?. Does NOT serve WHERE b=? alone.</li>
+    <li>EXPLAIN ANALYZE: "Seq Scan" = no index used; "Index Scan" = index used.</li>
+    <li>Sharding = split rows across machines by shard key. Range / hash / directory strategies.</li>
+    <li>Scaling ladder: query optimize → index → shard.</li>
+  </ul>
+
+  <h3>One-week-later quiz</h3>
+  <ol>
+    <li>What is the time complexity of a sequential scan? Of an index scan?</li>
+    <li>What does <code>CREATE INDEX idx_name ON table(col)</code> actually create on disk?</li>
+    <li>Why do writes become slightly slower after adding an index?</li>
+    <li>You have a composite index on (first_name, last_name). Will it speed up <code>WHERE last_name = 'Smith'</code>? Why or why not?</li>
+    <li>What is a hotspot in sharding, and what causes it?</li>
+    <li>What is the difference between sharding and replication?</li>
+    <li>In what order should you apply: query optimization, indexing, sharding?</li>
+  </ol>
+
+  <details>
+    <summary>Answers</summary>
+    <ol>
+      <li>Sequential scan: O(n). Index scan: O(log n).</li>
+      <li>A B+ tree — a balanced tree stored as pages on disk, mapping column values to row pointers (page + offset ctids).</li>
+      <li>Every INSERT/UPDATE/DELETE must also update the B+ tree index, which is an O(log n) operation per index.</li>
+      <li>No. The composite index is sorted by first_name first. A query on last_name alone cannot benefit from the sort order. A separate index on last_name is needed.</li>
+      <li>A hotspot is when one shard receives disproportionately more traffic than others. Caused by low-cardinality shard keys (e.g. boolean), monotonic shard keys with range sharding (all new data goes to the last shard), or celebrity users generating outsized traffic.</li>
+      <li>Replication: every replica holds all data — helps reads and availability. Sharding: each shard holds a fraction of the data — helps write throughput and storage scale.</li>
+      <li>Query optimization first (free, instant), then indexes (one SQL command), then sharding (expensive, complex, last resort).</li>
+    </ol>
+  </details>
+</section>
+
+<section id="cheatsheet">
+  <h2>One-Page Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1 — Key Concepts</h4>
+      <ul>
+        <li><strong>Sequential scan</strong> — reads all N rows, O(n)</li>
+        <li><strong>Index scan</strong> — B-tree lookup, O(log n)</li>
+        <li><strong>B+ tree</strong> — sorted, balanced; all data in leaves; leaves linked (for range queries); insert O(log n) via node splits</li>
+        <li><strong>Shard key</strong> — column that determines which machine a row lives on</li>
+        <li><strong>Hotspot</strong> — one shard receives most traffic</li>
+        <li><strong>Scatter-gather</strong> — query touches all shards, merges in app layer</li>
+        <li><strong>Scaling ladder</strong> — optimize → index → shard</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Part 2 — Key SQL Commands</h4>
+      <pre><code>-- Simple index
+CREATE INDEX idx_name ON tbl(col);
+
+-- Composite index
+CREATE INDEX idx_name ON tbl(col_a, col_b);
+
+-- Partial index
+CREATE INDEX idx_name ON tbl(col)
+WHERE condition;
+
+-- Non-blocking (production)
+CREATE INDEX CONCURRENTLY idx_name ON tbl(col);
+
+-- Check plan
+EXPLAIN ANALYZE SELECT ...;
+
+-- Drop
+DROP INDEX idx_name;</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 3 — Sharding Strategies</h4>
+      <table>
+        <thead><tr><th>Strategy</th><th>Key rule</th><th>Best for</th></tr></thead>
+        <tbody>
+          <tr><td>Range</td><td>shard_key 1–1M → S1; 1M+1–2M → S2</td><td>Range queries, simple routing</td></tr>
+          <tr><td>Hash</td><td>hash(key) % N</td><td>Even distribution, point queries</td></tr>
+          <tr><td>Directory</td><td>lookup table: key → shard_id</td><td>Full flexibility, complex routing</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Part 4 — Key Definitions</h4>
+      <ul>
+        <li><strong>ctid</strong> — Postgres row pointer: (page_id, offset_within_page)</li>
+        <li><strong>Composite index left-prefix rule</strong> — index (a,b) serves WHERE a=? but NOT WHERE b=? alone</li>
+        <li><strong>Partial index</strong> — index only rows matching a WHERE predicate; smaller &amp; faster</li>
+        <li><strong>Read replica</strong> — full copy of DB, read-only; helps read throughput but not write scale</li>
+        <li><strong>EXPLAIN ANALYZE</strong> — executes query, prints plan + real timings</li>
+        <li><strong>ANALYZE</strong> — refresh planner statistics (run after bulk loads)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="8020">
+  <h2>80/20 Analysis</h2>
+  <p>20% of the knowledge in this KB yields 80% of the practical value. Here it is, ranked:</p>
+
+  <ol>
+    <li>
+      <span class="rank">#1</span>
+      <strong>Create an index on any column that appears in a frequent WHERE clause on a large table.</strong> This single action accounts for 90% of "my queries are suddenly fast" fixes in production. Command: <code>CREATE INDEX idx_name ON table(col)</code>. Verify with <code>EXPLAIN ANALYZE</code>.
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>Read EXPLAIN ANALYZE output.</strong> Knowing whether your query says "Seq Scan" or "Index Scan" tells you immediately whether you have a problem and whether your fix worked. This skill is used on every performance investigation.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>Understand the composite index left-prefix rule.</strong> This is the most common source of "I added an index but it's still slow" bugs. Index (a, b): serves WHERE a=? and WHERE a=? AND b=?. Does NOT serve WHERE b=? alone.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong>Know the scaling ladder.</strong> Query optimize → index → shard. Do not jump to sharding. In an interview, always apply this ladder when asked "how would you scale this database?"
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>Understand why indexes cost writes but save reads.</strong> This explains when to add an index and when not to. For read-heavy apps (which is most apps), indexes are almost always worth the write overhead.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>Know the three sharding strategies and their core tradeoff.</strong> Range: simple but hotspot risk. Hash: even distribution but range queries are terrible and rebalancing is painful. Directory: flexible but a new operational overhead. In interviews, name all three and explain when to choose each.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>The B+ tree leaf linked list enables fast range queries.</strong> This is the "why" behind why Postgres B-tree indexes support both equality (<code>=</code>) and range (<code>BETWEEN</code>, <code>&lt;</code>, <code>&gt;</code>) queries efficiently. Useful depth for senior-level interviews.
+    </li>
+    <li>
+      <span class="rank">#8</span>
+      <strong>Sharding and replication are orthogonal.</strong> Replication = copies of everything (helps reads and HA). Sharding = split data (helps writes and storage). A sharded system typically has replication per shard.
+    </li>
+  </ol>
+
+  <div class="callout analogy">
+    <strong>Engineering insight — When to actually shard in the real world:</strong> The vast majority of startups and mid-size companies (even with millions of users) never need to shard their primary SQL database. A single well-indexed Postgres instance on a modern cloud machine (128 CPU, 256 GB RAM, high-IOPS NVMe) can serve hundreds of thousands of requests per second with the right indexes and connection pooling. Instagram famously ran on a handful of Postgres servers for years at massive scale. The time to consider sharding is when you have concrete evidence — measured in production — that a single machine's write throughput or storage capacity is a bottleneck, and vertical scaling is no longer cost-effective.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Database Indexing &amp; Sharding Knowledge Base &mdash; Week 22 System Design Track &mdash; Built from lecture transcript.</p>
+  <p>Cross-links: <a href="Database-Normalization-Knowledge-Base.html">Database Normalization KB</a> &nbsp;|&nbsp; <a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling KB</a></p>
+  <p class="muted">Code snippets are illustrative and were not executed in the build environment. Verify SQL syntax against your Postgres version before running in production.</p>
+</footer>
+</body>
+</html>

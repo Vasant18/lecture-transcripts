@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>tRPC Part 2 — Context, Middleware &amp; React Integration — Knowledge Base</title>
+<meta name="description" content="Advanced tRPC: createContext, middleware chains, protectedProcedure, @trpc/react-query integration, and merging routers. Full TypeScript examples with Zod, end-to-end type inference, and framework-agnostic adapters." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Dev-Infra Knowledge Base &middot; tRPC Part 2 &middot; Advanced Patterns</div>
+  <h1>tRPC Part 2 — Context, Middleware &amp; React Integration</h1>
+  <p class="sub">Per-request context injection, reusable middleware chains, protected procedures, <code>@trpc/react-query</code> client setup, and merging feature routers — with full TypeScript examples, Zod validation, and framework-agnostic deployment. Continuation of <a href="tRPC-Intro-Knowledge-Base.html">tRPC Part 1</a>.</p>
+  <div class="badges">
+    <span class="badge">Topic: tRPC Advanced</span>
+    <span class="badge">Language: TypeScript</span>
+    <span class="badge">Packages: @trpc/server · @trpc/react-query · @tanstack/react-query · zod</span>
+    <span class="badge">Date: 24 June 2026</span>
+    <span class="badge">Reading time: ~70 min</span>
+    <span class="badge">Note: Code blocks are illustrative — not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#recap">Recap — tRPC Part 1</a>
+  <a href="#context">Context</a>
+  <a href="#middleware">Middleware</a>
+  <a href="#protected-procedures">Protected Procedures</a>
+  <a href="#react-integration">React Integration</a>
+  <a href="#merging-routers">Merging Routers</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Cards</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers the advanced half of tRPC: how to inject per-request data into every procedure via <strong>context</strong>, how to enforce cross-cutting logic (auth, logging) with <strong>middleware</strong>, how to compose <strong>protected procedures</strong> that throw typed errors for unauthenticated requests, how to wire a tRPC backend into a React application using <strong>@trpc/react-query</strong>, and how to scale a project by <strong>merging routers</strong> into a single typed <code>AppRouter</code>. It is a direct continuation of <a href="tRPC-Intro-Knowledge-Base.html">tRPC Part 1 (Intro)</a> — concepts from that session (router, procedure, query vs mutation, Zod, <code>AppRouter</code> type export) are assumed known.</p>
+<div class="callout">
+  <strong>Note on code snippets:</strong> All TypeScript/JSX blocks in this KB are illustrative and have not been executed in the build environment. They are syntactically faithful to the tRPC v10/v11 API surface and the patterns demonstrated in the lecture. Cross-check against the <a href="https://trpc.io/docs" target="_blank">official tRPC docs</a> for the latest API details.
+</div>
+<div class="grid2">
+  <div class="card">
+    <div class="tag tech">Session</div>
+    <p>tRPC Part 2 — continuation of Part 1 (standalone server + Zod + queries/mutations covered previously)</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Stack</div>
+    <p>TypeScript · @trpc/server · @trpc/react-query · @tanstack/react-query · zod · jsonwebtoken · mongoose · Express (adapter)</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Key Output</div>
+    <p>A full-stack typed to-do API: sign-up, login, me, create-todo, get-todos — with auth middleware guarding private routes and a React client with useQuery/useMutation hooks</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Cross-links</div>
+    <p><a href="tRPC-Intro-Knowledge-Base.html">tRPC Part 1</a> · <a href="GRPC-Knowledge-Base.html">gRPC KB</a> · <a href="OpenAPI-Spec-Knowledge-Base.html">OpenAPI KB</a></p>
+  </div>
+</div>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<ol>
+  <li>Explain what <strong>context</strong> is in tRPC and why per-request data (user id, DB client) lives there rather than in global module scope.</li>
+  <li>Write a <code>createContext</code> function that extracts a JWT from the <code>Authorization</code> header and returns a typed context object.</li>
+  <li>Understand <strong>promisification</strong> — how to wrap a callback-only async function (like <code>jwt.verify</code>) so it can be awaited.</li>
+  <li>Write a tRPC <strong>middleware</strong> using <code>t.middleware()</code> and compose it into a reusable <code>protectedProcedure</code>.</li>
+  <li>Distinguish the <em>purpose</em> of context (extract &amp; populate data) from middleware (gate / stop the request).</li>
+  <li>Set up <strong>@trpc/react-query</strong>: providers, client URL, auth headers, <code>useQuery</code> / <code>useMutation</code> hooks.</li>
+  <li>Merge multiple feature routers (user router, to-do router) into one <code>appRouter</code> using nested routing.</li>
+  <li>Swap out the HTTP adapter without touching any router logic.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<p>This is Part 2. You must be comfortable with everything in <a href="tRPC-Intro-Knowledge-Base.html">tRPC Part 1</a> before reading this KB. The required baseline:</p>
+<table>
+  <thead><tr><th>Concept</th><th>Where covered</th><th>Why needed here</th></tr></thead>
+  <tbody>
+    <tr><td><code>initTRPC.create()</code> + <code>t.router()</code> + <code>t.procedure</code></td><td>tRPC Part 1</td><td>All advanced patterns build on this scaffold</td></tr>
+    <tr><td>Query vs Mutation</td><td>tRPC Part 1</td><td>Protected procedures are still queries or mutations</td></tr>
+    <tr><td>Zod input validation</td><td>tRPC Part 1</td><td>Inputs are still Zod schemas; context/middleware adds <em>around</em> them</td></tr>
+    <tr><td>End-to-end type inference (<code>AppRouter</code>)</td><td>tRPC Part 1</td><td>React client imports this type to get intellisense</td></tr>
+    <tr><td>JavaScript Promises &amp; async/await</td><td>General JS</td><td>Context creation uses promisification of <code>jwt.verify</code></td></tr>
+    <tr><td>React hooks (<code>useState</code>, <code>useEffect</code>)</td><td>React basics</td><td>Needed to understand what react-query replaces</td></tr>
+    <tr><td>JWT basics (sign / verify)</td><td>Week 8 auth</td><td>Context parses the Bearer token from the request header</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Prerequisite check:</strong> If you haven't done tRPC Part 1, start there. This KB opens mid-story — context and middleware only make sense once you know what a procedure <em>is</em>.
+</div>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>tRPC Part 1 gave you a single-file server: one <code>trpc.ts</code> initialising the framework, one <code>index.ts</code> defining all procedures, one standalone adapter for HTTP. That works for tiny demos. A production to-do API with sign-up, login, "me", and CRUD on todos needs <em>structure</em>. tRPC Part 2 fills in the missing architectural pieces:</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["HTTP Request<br/>(with Authorization header)"] --> B["createContext()<br/>extracts JWT → userId<br/>injects DB client"]
+  B --> C["Middleware chain<br/>(isAuthed: block if no userId)"]
+  C --> D["Procedure handler<br/>(query / mutation logic)"]
+  D --> E["Typed Response<br/>to client"]
+
+  style A fill:#e7e8ea,stroke:#7e848c
+  style B fill:#e7e8ea,stroke:#7e848c
+  style C fill:#e7e8ea,stroke:#7e848c
+  style D fill:#e7e8ea,stroke:#7e848c
+  style E fill:#e7e8ea,stroke:#7e848c
+</div>
+<figcaption>Every tRPC request travels through three sequential layers before reaching your business logic. <strong>Context</strong> reads the raw request and populates shared data. <strong>Middleware</strong> decides whether to let the request through. The <strong>procedure handler</strong> runs only if middleware calls <code>next()</code>.</figcaption>
+</figure>
+
+<p>The <strong>four additions</strong> in this session:</p>
+<ol class="flow">
+  <li><strong>Context</strong> — a factory (<code>createContext</code>) run once per request. Reads the HTTP headers, verifies the JWT, and returns a plain object (the "context") that every procedure can read from <code>opts.ctx</code>. Also attaches the DB client so procedures don't import it as a global.</li>
+  <li><strong>Middleware</strong> — a function inserted into the procedure chain via <code>.use(isAuthed)</code>. Runs <em>after</em> context, <em>before</em> the handler. Can throw a <code>TRPCError</code> (stopping the request) or enrich the context further before calling <code>opts.next()</code>.</li>
+  <li><strong>React integration</strong> — <code>@trpc/react-query</code> wraps React Query to give you typed <code>useQuery</code> / <code>useMutation</code> hooks. The React app needs two providers at the root: <code>trpc.Provider</code> and <code>QueryClientProvider</code>.</li>
+  <li><strong>Merging routers</strong> — instead of one huge <code>appRouter</code>, split procedures into feature routers (<code>userRouter</code>, <code>todoRouter</code>), then compose them: <code>appRouter = router({ user: userRouter, todo: todoRouter })</code>. The client calls them as <code>trpc.user.me.useQuery()</code>.</li>
+</ol>
+
+<div class="callout analogy">
+  <strong>Mental model — the Airport analogy:</strong> Think of an airport as a tRPC server.
+  <ul>
+    <li><strong>Context</strong> = the passport control desk at the entrance. Every traveller (request) must pass through; the desk stamps their passport (populates userId) and they carry it with them everywhere inside.</li>
+    <li><strong>Middleware</strong> = the security checkpoint <em>before the gate</em>. Only passengers with a valid boarding pass (token) can pass. Others are turned away right there.</li>
+    <li><strong>Procedure handler</strong> = the boarding gate. This is where the actual work happens — only reached by passengers who cleared security.</li>
+  </ul>
+</div>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The diagram below shows how the files in a typical tRPC + React project relate. Arrows mean "imports from".</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  subgraph Server["Server (Node.js)"]
+    T["trpc.ts<br/>initTRPC.context&lt;Context&gt;().create()"]
+    IDX["index.ts<br/>createHttpServer + createContext"]
+    UR["routers/user.ts<br/>userRouter"]
+    TR["routers/todo.ts<br/>todoRouter"]
+    DB["db/index.ts<br/>mongoose models"]
+  end
+  subgraph Client["React Client"]
+    UTR["utils/trpc.ts<br/>createTRPCReact&lt;AppRouter&gt;"]
+    APP["App.tsx<br/>Providers + QueryClient"]
+    COMP["Components<br/>trpc.user.me.useQuery()"]
+  end
+
+  T --> IDX
+  T --> UR
+  T --> TR
+  DB --> IDX
+  UR --> IDX
+  TR --> IDX
+  IDX -. "exports AppRouter type" .-> UTR
+  UTR --> APP
+  UTR --> COMP
+  APP --> COMP
+
+  style Server fill:#f3f4f6,stroke:#a0a4aa
+  style Client fill:#f3f4f6,stroke:#a0a4aa
+</div>
+<figcaption>The <code>AppRouter</code> type flows from the server's <code>index.ts</code> to the React client's <code>utils/trpc.ts</code>. That single import is the bridge of end-to-end type safety — no code generation, no OpenAPI schema, just TypeScript module imports.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML component diagram (formal UML companion)</summary>
+<pre>
+@startuml
+package "tRPC Server" {
+  [trpc.ts] as T
+  [index.ts] as IDX
+  [routers/user.ts] as UR
+  [routers/todo.ts] as TR
+  [db/index.ts] as DB
+}
+package "React Client" {
+  [utils/trpc.ts] as UTR
+  [App.tsx] as APP
+  [Components] as COMP
+}
+T --> IDX : initialises
+T --> UR : provides procedure builder
+T --> TR : provides procedure builder
+DB --> IDX : provides mongoose models
+UR --> IDX : merged into appRouter
+TR --> IDX : merged into appRouter
+IDX ..> UTR : exports AppRouter type
+UTR --> APP : createTRPCReact
+APP --> COMP : provides QueryClient + trpc context
+COMP --> UTR : calls useQuery / useMutation
+@enduml
+</pre>
+<p class="muted">Paste the above into <a href="https://www.plantuml.com/plantuml/uml/" target="_blank">plantuml.com</a> to render the formal component diagram.</p>
+</details>
+</section>
+
+<section id="recap">
+<h2>Recap — tRPC Part 1</h2>
+<p>This section is a compressed refresher. For full depth see <a href="tRPC-Intro-Knowledge-Base.html">tRPC Part 1 KB</a>.</p>
+<article class="concept">
+<h3>The tRPC Mental Model</h3>
+<p>tRPC is a library for building fully type-safe APIs in TypeScript <em>without</em> any schema language, code generation, or separate contract file. You define server-side functions ("procedures") and import their types directly on the client. If the server says a function returns <code>{ id: string; title: string }</code>, TypeScript <em>on the client</em> already knows that — at the IDE level, not at runtime.</p>
+<div class="callout analogy">
+  <strong>Analogy — two calculators sharing the same instruction manual:</strong> In a traditional REST API the backend and frontend each need their own "instruction manual" (OpenAPI spec, hand-written types). With tRPC there is only one manual — the TypeScript source — and both sides read it directly. Change a field name on the server and the TypeScript compiler immediately flags every frontend callsite that uses the old name.
+</div>
+</article>
+
+<h3>Core Building Blocks</h3>
+<table>
+  <thead><tr><th>Concept</th><th>What it is</th><th>tRPC code</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Router</strong></td><td>Groups related procedures (like an Express Router)</td><td><code>t.router({ signup, login, me })</code></td></tr>
+    <tr><td><strong>Procedure</strong></td><td>A single callable function (like an Express route handler)</td><td><code>t.procedure.input(z.object({…})).query(…)</code></td></tr>
+    <tr><td><strong>Query</strong></td><td>Read-only; maps to HTTP GET under the hood</td><td><code>.query(async (opts) =&gt; …)</code></td></tr>
+    <tr><td><strong>Mutation</strong></td><td>Write/change; maps to HTTP POST</td><td><code>.mutation(async (opts) =&gt; …)</code></td></tr>
+    <tr><td><strong>Zod input</strong></td><td>Runtime + compile-time validation of procedure arguments</td><td><code>.input(z.object({ email: z.string() }))</code></td></tr>
+    <tr><td><strong>AppRouter type</strong></td><td>The root type exported from the server; imported by clients</td><td><code>export type AppRouter = typeof appRouter</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Minimal Server from Part 1</h3>
+<pre><code>// trpc.ts — Part 1 version (no context yet)
+import { initTRPC } from '@trpc/server';
+
+const t = initTRPC.create();
+export const router = t.router;
+export const publicProcedure = t.procedure;
+
+// index.ts
+import { router, publicProcedure } from './trpc';
+import { createHTTPServer } from '@trpc/server/adapters/standalone';
+import { z } from 'zod';
+
+const appRouter = router({
+  signup: publicProcedure
+    .input(z.object({ email: z.string(), password: z.string() }))
+    .mutation(async (opts) =&gt; {
+      // opts.input.email, opts.input.password available
+      return { token: 'jwt-here' };
+    }),
+});
+
+export type AppRouter = typeof appRouter;
+
+createHTTPServer({ router: appRouter }).listen(3000);</code></pre>
+
+<p>The key insight for Part 2: the <code>initTRPC.create()</code> call above has no context. Part 2 adds <code>initTRPC.context&lt;Context&gt;().create()</code> — every procedure now receives the context object that <code>createContext()</code> built from the raw request.</p>
+</section>
+
+<section id="context">
+<h2>Context</h2>
+
+<article class="concept">
+<h3>What is Context?</h3>
+<p>Context is a plain TypeScript object that tRPC creates <em>once per incoming request</em> and makes available to every procedure as <code>opts.ctx</code>. It is the standard mechanism — shared across Go, Rust, Node.js — for attaching request-scoped data: who is the caller, what database client is in scope, any parsed headers.</p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — The backpack handed at the security desk:</strong> When you enter a concert venue, security hands you a wristband with your ticket tier and section. Every staff member at every gate can look at that wristband. They don't call the ticket office again. Context works the same way: the JWT is decoded once in <code>createContext</code>, and every downstream procedure reads <code>opts.ctx.userId</code> without re-verifying the token.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — The "request file" in a hospital:</strong> When a patient arrives, a nurse opens a chart and fills it with the patient's ID, allergies, and attending doctor. Every department the patient visits that day reads the same chart rather than interviewing the patient again. <code>createContext</code> opens and fills the chart; procedures read from it.
+</div>
+</article>
+
+<h3>What lives in Context?</h3>
+<p>There are two canonical things to put in a tRPC context:</p>
+<ol>
+  <li><strong>Authentication info</strong> — the decoded <code>userId</code> (or the full user object) extracted from the JWT in the <code>Authorization</code> header. It is <code>string | undefined</code> because unauthenticated requests arrive without a token.</li>
+  <li><strong>Database client</strong> — the Mongoose models (<code>User</code>, <code>Todo</code>) or a Prisma client instance. This is what lets procedures interact with the database without importing a global variable directly, which in turn makes writing unit tests much easier (you can inject a mock DB via the context).</li>
+</ol>
+
+<div class="callout warn">
+  <strong>Why not a global import?</strong> You <em>can</em> import your Mongoose models globally in every router file. It works. But the moment you want to write a unit test for a procedure, you have to mock a global module, which is painful. If the model comes in via <code>opts.ctx.db</code>, tests can simply call the procedure with <code>{ ctx: { db: mockDb } }</code> and nothing touches a real database.
+</div>
+
+<h3>Defining the Context Type</h3>
+<pre><code>// trpc.ts — Part 2 version with context
+import { initTRPC } from '@trpc/server';
+import { User, Todo } from './db';       // mongoose models
+
+// 1. Define the shape of the context
+export type Context = {
+  userId: string | undefined;   // undefined = not authenticated
+  db: {
+    user: typeof User;           // mongoose model
+    todo: typeof Todo;
+  };
+};
+
+// 2. Create the tRPC instance with the context type
+const t = initTRPC.context&lt;Context&gt;().create();
+
+export const router = t.router;
+export const publicProcedure = t.procedure;</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><strong>Context type</strong> — TypeScript interface describing what every procedure can expect in <code>opts.ctx</code>. <code>userId</code> is <code>string | undefined</code> because unauthenticated callers won't have one.</li>
+  <li><strong><code>initTRPC.context&lt;Context&gt;()</code></strong> — passes the context type to tRPC so it can infer the right type for <code>opts.ctx</code> in every procedure handler. Without this, <code>opts.ctx</code> would be <code>unknown</code>.</li>
+  <li><strong>Exported <code>router</code> and <code>publicProcedure</code></strong> — the building blocks used by all feature routers. They both "know" the context shape.</li>
+</ol>
+</details>
+
+<h3>The <code>createContext</code> Function</h3>
+<p>Context is populated by a factory function you supply to the HTTP adapter. tRPC calls this function before any procedure runs, passing it the raw request and response objects. Whatever you return becomes <code>opts.ctx</code>.</p>
+
+<pre><code>// index.ts
+import jwt from 'jsonwebtoken';
+import { User, Todo } from './db';
+import type { CreateHTTPContextOptions } from '@trpc/server/adapters/standalone';
+
+const JWT_SECRET = process.env.JWT_SECRET ?? 'dev-secret';
+
+export async function createContext({ req }: CreateHTTPContextOptions) {
+  const db = { user: User, todo: Todo };     // always in context
+
+  const authHeader = req.headers['authorization'];
+  if (!authHeader) {
+    // no token sent — return context without userId
+    return { db, userId: undefined };
+  }
+
+  // Header format: "Bearer &lt;token&gt;"
+  const token = authHeader.split(' ')[1];
+
+  // jwt.verify is callback-only — must promisify
+  const decoded = await new Promise&lt;{ userId: string } | undefined&gt;((resolve) =&gt; {
+    jwt.verify(token, JWT_SECRET, (err, user) =&gt; {
+      if (err || !user) {
+        resolve(undefined);
+      } else {
+        resolve(user as { userId: string });
+      }
+    });
+  });
+
+  return {
+    db,
+    userId: decoded?.userId,
+  };
+}</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><strong>DB is always attached</strong> — even unauthenticated procedures (like <code>signup</code>) need the database, so <code>db</code> is returned unconditionally.</li>
+  <li><strong>Header parsing</strong> — the <code>Authorization</code> header looks like <code>Bearer eyJhbGci...</code>; splitting on <code>' '</code> gives the raw token at index 1.</li>
+  <li><strong>Promisification</strong> — <code>jwt.verify</code> from the <code>jsonwebtoken</code> library does not return a Promise; it uses a Node.js-style callback <code>(err, decoded) =&gt; …</code>. The solution is to wrap it in <code>new Promise(resolve =&gt; { jwt.verify(…, (err, user) =&gt; { resolve(user) }) })</code>. This is called <em>promisifying</em> a callback function.</li>
+  <li><strong>Graceful failure</strong> — if the token is invalid (expired, tampered), <code>resolve(undefined)</code> is called. <code>userId</code> comes back as <code>undefined</code>. Middleware (not context) is responsible for blocking the request if <code>userId</code> is absent.</li>
+  <li><strong>Who calls <code>createContext</code>?</strong> — tRPC does, automatically, for every incoming request. You never call it yourself; you just pass it to the adapter.</li>
+</ol>
+</details>
+
+<h3>Registering Context with the Adapter</h3>
+<pre><code>// index.ts — wiring context to the standalone adapter
+import { createHTTPServer } from '@trpc/server/adapters/standalone';
+import { createContext } from './context';
+import { appRouter } from './routers';
+
+createHTTPServer({
+  router: appRouter,
+  createContext,        // &lt;-- tRPC calls this before every procedure
+}).listen(3000);
+
+console.log('tRPC server listening on port 3000');</code></pre>
+
+<h3>Promisification: the JavaScript Concept Behind the Code</h3>
+<p>This is one of the most important JavaScript concepts in this session. Before Promises (pre-2015), async functions took a callback as their last argument:</p>
+<pre><code>// Old callback style
+jwt.verify(token, secret, (err, decoded) =&gt; {
+  // can only "return" data via callback — nothing propagates upward
+  console.log(decoded);
+});
+// ↑ jwt.verify returns void, not decoded</code></pre>
+<p>If you write <code>const decoded = jwt.verify(token, secret, cb)</code> you get <code>undefined</code> — the library returns nothing; it gives you data by <em>calling your callback</em>. To convert this to an awaitable promise:</p>
+<pre><code>// Promisify pattern — wrap in new Promise
+function verifyToken(token: string): Promise&lt;{ userId: string } | undefined&gt; {
+  return new Promise((resolve) =&gt; {
+    jwt.verify(token, JWT_SECRET, (err, decoded) =&gt; {
+      if (err) resolve(undefined);
+      else resolve(decoded as { userId: string });
+    });
+  });
+}
+
+// Now you can await it:
+const decoded = await verifyToken(token);
+// decoded is { userId: string } | undefined</code></pre>
+
+<div class="callout story">
+  <strong>Interview connection:</strong> "Given a function <code>f(arg, callback)</code> where callback receives the result — how do you promisify it?" This is a canonical Node.js interview question. The answer is exactly the <code>new Promise(resolve =&gt; { f(arg, (err, result) =&gt; resolve(result)) })</code> pattern. Node.js also ships <code>util.promisify(f)</code> which does this automatically for functions that follow the <code>(err, result)</code> convention.
+</div>
+
+<h3>Using Context in a Procedure</h3>
+<pre><code>// routers/user.ts
+import { router, publicProcedure } from '../trpc';
+import { z } from 'zod';
+import jwt from 'jsonwebtoken';
+
+export const userRouter = router({
+  signup: publicProcedure
+    .input(z.object({ username: z.string(), password: z.string() }))
+    .mutation(async (opts) =&gt; {
+      const { username, password } = opts.input;
+      // opts.ctx.db.user is the Mongoose User model from context
+      const newUser = new opts.ctx.db.user({ username, password });
+      const saved = await newUser.save();
+      const token = jwt.sign({ userId: saved._id.toString() }, JWT_SECRET);
+      return { token };
+    }),
+
+  me: publicProcedure           // will become protectedProcedure in next section
+    .output(z.object({ email: z.string() }))
+    .query(async (opts) =&gt; {
+      const userId = opts.ctx.userId;  // populated by createContext
+      if (!userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+      const user = await opts.ctx.db.user.findById(userId);
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+      return { email: user.username };
+    }),
+});</code></pre>
+</section>
+
+<section id="middleware">
+<h2>Middleware</h2>
+
+<article class="concept">
+<h3>What is Middleware in tRPC?</h3>
+<p>A tRPC middleware is a reusable function that is inserted into the procedure execution chain via <code>.use(middlewareFn)</code>. It runs <strong>after</strong> <code>createContext</code> and <strong>before</strong> the procedure handler. Middleware can:</p>
+<ul>
+  <li>Inspect <code>opts.ctx</code> and <code>opts.input</code></li>
+  <li>Throw a <code>TRPCError</code> to stop the request</li>
+  <li>Enrich the context with additional data before passing it to the handler</li>
+  <li>Add cross-cutting concerns: timing, logging, rate limiting</li>
+</ul>
+<p>The critical difference from context: <strong>context populates data; middleware gates access.</strong></p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — The security checkpoint before the gate:</strong> Every flight departure has two queues: passport control (context — run for everyone) then the boarding gate scanner (middleware — blocks you if your boarding pass is invalid). You can only board if you clear both. The context desk never turns you away; the middleware gate can.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — The middleware stack in Express (familiar ground):</strong> In Express you write <code>router.get('/me', authenticateJwt, handler)</code>. <code>authenticateJwt</code> is the middleware: it either calls <code>next()</code> (pass through) or <code>res.status(401).json(…)</code> (block). tRPC middleware works identically, except instead of <code>next()</code> you call <code>opts.next()</code>, and instead of <code>res.status(401)</code> you throw <code>new TRPCError({ code: 'UNAUTHORIZED' })</code>.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy 3 — AOP (aspect-oriented programming):</strong> Middleware is a form of AOP. The "core concern" is your business logic. The "cross-cutting concern" is auth. Middleware lets you separate them cleanly: the business logic procedure never checks tokens; the middleware handles that.
+</div>
+</article>
+
+<h3>Request Flow with Middleware</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant C as ["Client"]
+  participant A as ["HTTP Adapter"]
+  participant CTX as ["createContext()"]
+  participant MW as ["isAuthed middleware"]
+  participant P as ["Procedure handler"]
+
+  C->>A: ["POST /trpc/todo.create<br/>Authorization: Bearer &lt;token&gt;"]
+  A->>CTX: ["createContext(req)"]
+  CTX-->>A: ["{ userId, db }"]
+  A->>MW: ["opts.ctx = { userId, db }"]
+  alt ["userId is undefined"]
+    MW-->>C: ["TRPCError UNAUTHORIZED"]
+  else ["userId exists"]
+    MW->>P: ["opts.next({ ctx: { ...ctx, user } })"]
+    P-->>C: ["{ id, title, done }"]
+  end
+</div>
+<figcaption>The middleware sits between context creation and the procedure handler. If authentication fails, the request never reaches the business logic.</figcaption>
+</figure>
+
+<h3>Writing a Middleware</h3>
+<pre><code>// trpc.ts — adding the middleware builder
+import { initTRPC, TRPCError } from '@trpc/server';
+import type { Context } from './context';
+
+const t = initTRPC.context&lt;Context&gt;().create();
+
+export const router = t.router;
+export const publicProcedure = t.procedure;
+
+// The isAuthed middleware
+const isAuthed = t.middleware((opts) =&gt; {
+  const { ctx } = opts;
+
+  if (!ctx.userId) {
+    // Block the request — user has no valid token
+    throw new TRPCError({
+      code: 'UNAUTHORIZED',
+      message: 'You must be logged in to access this resource.',
+    });
+  }
+
+  // Pass through, and optionally narrow / enrich context
+  // opts.next returns the result of the downstream handler
+  return opts.next({
+    ctx: {
+      ...ctx,
+      userId: ctx.userId,   // TypeScript now knows userId is string, not string|undefined
+    },
+  });
+});</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><strong><code>t.middleware(fn)</code></strong> — creates a reusable middleware function. <code>fn</code> receives the same <code>opts</code> object a procedure gets: <code>ctx</code>, <code>input</code>, <code>type</code>, <code>path</code>.</li>
+  <li><strong>Throwing <code>TRPCError</code></strong> — stops the chain immediately. The client receives a structured error response with a machine-readable error code. <code>UNAUTHORIZED</code> maps to HTTP 401. Other codes: <code>FORBIDDEN</code> (403), <code>NOT_FOUND</code> (404), <code>BAD_REQUEST</code> (400), <code>INTERNAL_SERVER_ERROR</code> (500).</li>
+  <li><strong><code>opts.next()</code></strong> — calls the next handler in the chain (another middleware, or the procedure itself). Whatever it returns is what this middleware returns to the caller.</li>
+  <li><strong>Context narrowing</strong> — passing <code>ctx: { ...ctx, userId: ctx.userId }</code> into <code>opts.next()</code> re-emits the context with a <em>narrowed</em> type. Since we've confirmed <code>userId</code> is not <code>undefined</code>, TypeScript can infer that downstream handlers see <code>userId: string</code>, eliminating the need for <code>if (!ctx.userId)</code> guards in every protected procedure.</li>
+</ol>
+</details>
+
+<h3>Context Narrowing in Detail</h3>
+<p>Context type narrowing is one of the most powerful features of tRPC middleware. Before the middleware, <code>ctx.userId</code> is <code>string | undefined</code>. After <code>isAuthed</code> runs, the downstream handler's <code>ctx.userId</code> is typed as <code>string</code>. TypeScript enforces this at the type level:</p>
+<pre><code>// Without middleware: userId might be undefined
+publicProcedure.query((opts) =&gt; {
+  const id: string | undefined = opts.ctx.userId;  // must handle both cases
+});
+
+// With isAuthed middleware: userId is guaranteed string
+protectedProcedure.query((opts) =&gt; {
+  const id: string = opts.ctx.userId;  // TypeScript knows this is non-null
+});</code></pre>
+
+<h3>Multiple Middleware — Chaining</h3>
+<p>You can chain multiple middleware via repeated <code>.use()</code> calls or by composing in <code>t.middleware</code>:</p>
+<pre><code>// A timing / logging middleware
+const withTiming = t.middleware(async (opts) =&gt; {
+  const start = Date.now();
+  const result = await opts.next();   // run the rest of the chain
+  const durationMs = Date.now() - start;
+  console.log(`[${opts.type}] ${opts.path} — ${durationMs}ms`);
+  return result;
+});
+
+// Admin-only middleware (requires isAuthed first)
+const isAdmin = t.middleware(async (opts) =&gt; {
+  if (!opts.ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+  const user = await opts.ctx.db.user.findById(opts.ctx.userId);
+  if (!user?.isAdmin) throw new TRPCError({ code: 'FORBIDDEN', message: 'Admins only' });
+  return opts.next();
+});
+
+// Compose into tiered procedures
+export const publicProcedure   = t.procedure.use(withTiming);
+export const protectedProcedure = publicProcedure.use(isAuthed);
+export const adminProcedure     = protectedProcedure.use(isAdmin);</code></pre>
+
+<div class="callout">
+  <strong>Middleware vs. Express middleware:</strong> In Express, middleware is added to a route via positional arguments before the handler. In tRPC, middleware is baked into a <em>procedure builder</em> via <code>.use()</code>. The result is a new procedure type (<code>protectedProcedure</code>) that you can use exactly like <code>publicProcedure</code> — no need to remember to add the middleware to each route individually.
+</div>
+
+<h3>Middleware Can Enrich Context</h3>
+<p>The middleware's <code>opts.next({ ctx: enriched })</code> call replaces the context for all downstream handlers. This lets you fetch the full user object once in middleware so procedures don't each re-query the database:</p>
+<pre><code>const isAuthedWithUser = t.middleware(async (opts) =&gt; {
+  const { ctx } = opts;
+  if (!ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+
+  // Fetch the full user object once
+  const user = await ctx.db.user.findById(ctx.userId);
+  if (!user) throw new TRPCError({ code: 'UNAUTHORIZED' });
+
+  // Downstream procedures now have opts.ctx.user as a full DB document
+  return opts.next({ ctx: { ...ctx, user } });
+});</code></pre>
+</section>
+
+<section id="protected-procedures">
+<h2>Protected Procedures</h2>
+
+<article class="concept">
+<h3>publicProcedure vs protectedProcedure</h3>
+<p>A <strong>public procedure</strong> is accessible to anyone — no JWT required. Examples: <code>signup</code>, <code>login</code>, public product listings. A <strong>protected procedure</strong> is a public procedure with the <code>isAuthed</code> middleware baked in. Any procedure that needs to know "who is the caller" should use it.</p>
+<div class="callout analogy">
+  <strong>Analogy — the Members-Only door:</strong> A coffee shop has a general area (public procedures — anyone can enter) and a back-room for loyalty members (protected procedures — you must show your membership card). The back-room door has a built-in card reader; you don't add one to every seat inside. Similarly, <code>protectedProcedure</code> has the auth check built in — you don't add it to each handler individually.
+</div>
+</article>
+
+<h3>Creating protectedProcedure</h3>
+<pre><code>// trpc.ts — the complete file for Part 2
+import { initTRPC, TRPCError } from '@trpc/server';
+import type { Context } from './context';
+
+const t = initTRPC.context&lt;Context&gt;().create();
+
+const isAuthed = t.middleware((opts) =&gt; {
+  if (!opts.ctx.userId) {
+    throw new TRPCError({ code: 'UNAUTHORIZED' });
+  }
+  return opts.next({
+    ctx: {
+      ...opts.ctx,
+      userId: opts.ctx.userId,  // narrowed: string (not string|undefined)
+    },
+  });
+});
+
+export const router           = t.router;
+export const publicProcedure  = t.procedure;
+export const protectedProcedure = t.procedure.use(isAuthed);</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>t.procedure.use(isAuthed)</code> — creates a new procedure builder that always runs <code>isAuthed</code> before the handler. It is not a new concept; it is just a pre-configured <code>t.procedure</code>.</li>
+  <li>Any file that imports <code>protectedProcedure</code> automatically gets auth guarding — the procedure handler never needs to check for a userId manually.</li>
+  <li>If <code>isAuthed</code> throws, tRPC converts it to a JSON error response. The client throws a <code>TRPCClientError</code> which your React component can catch.</li>
+</ol>
+</details>
+
+<h3>Using protectedProcedure in Routers</h3>
+<pre><code>// routers/user.ts
+import { router, publicProcedure, protectedProcedure } from '../trpc';
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import jwt from 'jsonwebtoken';
+
+const JWT_SECRET = process.env.JWT_SECRET ?? 'dev-secret';
+
+export const userRouter = router({
+  // Public — anyone can sign up
+  signup: publicProcedure
+    .input(z.object({ username: z.string(), password: z.string() }))
+    .mutation(async (opts) =&gt; {
+      const { username, password } = opts.input;
+      const newUser = new opts.ctx.db.user({ username, password });
+      const saved = await newUser.save();
+      const token = jwt.sign({ userId: saved._id.toString() }, JWT_SECRET);
+      return { token };
+    }),
+
+  // Public — anyone can log in
+  login: publicProcedure
+    .input(z.object({ username: z.string(), password: z.string() }))
+    .mutation(async (opts) =&gt; {
+      const { username, password } = opts.input;
+      const user = await opts.ctx.db.user.findOne({ username, password });
+      if (!user) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid credentials' });
+      const token = jwt.sign({ userId: user._id.toString() }, JWT_SECRET);
+      return { token };
+    }),
+
+  // Protected — only authenticated users can access their own data
+  me: protectedProcedure
+    .output(z.object({ email: z.string() }))
+    .query(async (opts) =&gt; {
+      // opts.ctx.userId is string here (not string|undefined) — middleware narrowed it
+      const user = await opts.ctx.db.user.findById(opts.ctx.userId);
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+      return { email: user.username };
+    }),
+});
+
+// routers/todo.ts
+import { router, protectedProcedure } from '../trpc';
+import { z } from 'zod';
+
+export const todoRouter = router({
+  // Create a new to-do for the logged-in user
+  create: protectedProcedure
+    .input(z.object({ title: z.string(), description: z.string().optional() }))
+    .mutation(async (opts) =&gt; {
+      const newTodo = new opts.ctx.db.todo({
+        title: opts.input.title,
+        description: opts.input.description,
+        userId: opts.ctx.userId,   // guaranteed non-null by middleware
+        done: false,
+      });
+      const saved = await newTodo.save();
+      return { id: saved._id.toString() };
+    }),
+
+  // Get all to-dos for the logged-in user
+  getAll: protectedProcedure
+    .output(z.array(z.object({ title: z.string(), description: z.string(), done: z.boolean() })))
+    .query(async (opts) =&gt; {
+      const todos = await opts.ctx.db.todo.find({ userId: opts.ctx.userId });
+      return todos.map((t) =&gt; ({
+        title: t.title,
+        description: t.description ?? '',
+        done: t.done,
+      }));
+    }),
+});</code></pre>
+
+<h3>TRPCError — Typed Error Codes</h3>
+<table>
+  <thead><tr><th>Code</th><th>HTTP equivalent</th><th>When to use</th></tr></thead>
+  <tbody>
+    <tr><td><code>UNAUTHORIZED</code></td><td>401</td><td>No valid token / not logged in</td></tr>
+    <tr><td><code>FORBIDDEN</code></td><td>403</td><td>Logged in but insufficient role/permissions</td></tr>
+    <tr><td><code>NOT_FOUND</code></td><td>404</td><td>Resource does not exist</td></tr>
+    <tr><td><code>BAD_REQUEST</code></td><td>400</td><td>Invalid input (though Zod usually catches this first)</td></tr>
+    <tr><td><code>CONFLICT</code></td><td>409</td><td>Duplicate resource (e.g. email already registered)</td></tr>
+    <tr><td><code>INTERNAL_SERVER_ERROR</code></td><td>500</td><td>Unexpected server error</td></tr>
+    <tr><td><code>TOO_MANY_REQUESTS</code></td><td>429</td><td>Rate limiting middleware</td></tr>
+  </tbody>
+</table>
+
+<div class="callout danger">
+  <strong>Common mistake:</strong> Throwing <code>new Error('Unauthorized')</code> instead of <code>new TRPCError({ code: 'UNAUTHORIZED' })</code>. A plain <code>Error</code> maps to a 500 on the client side. <code>TRPCError</code> maps to the right HTTP status code and gives the client a machine-readable <code>code</code> field it can act on.
+</div>
+
+<details>
+<summary>PlantUML — procedure composition inheritance diagram</summary>
+<pre>
+@startuml
+skinparam backgroundColor #f3f4f6
+class "t.procedure" as Base {
+  +input(schema)
+  +output(schema)
+  +query(handler)
+  +mutation(handler)
+  +use(middleware)
+}
+class "publicProcedure" as Pub {
+  [no auth check]
+}
+class "protectedProcedure" as Prot {
+  [+ isAuthed middleware]
+  ctx.userId: string
+}
+class "adminProcedure" as Admin {
+  [+ isAuthed + isAdmin]
+  ctx.userId: string
+  ctx.user.isAdmin: true
+}
+Base &lt;|-- Pub
+Pub &lt;|-- Prot : .use(isAuthed)
+Prot &lt;|-- Admin : .use(isAdmin)
+@enduml
+</pre>
+<p class="muted">Render at plantuml.com to see the inheritance hierarchy.</p>
+</details>
+</section>
+
+<section id="react-integration">
+<h2>React Integration</h2>
+
+<article class="concept">
+<h3>Why @trpc/react-query?</h3>
+<p>Before libraries like React Query and SWR, fetching data in a React component looked like this:</p>
+<pre><code>// Old way — verbose, error-prone, lots of boilerplate
+function Todos() {
+  const [todos, setTodos] = useState&lt;Todo[]&gt;([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() =&gt; {
+    async function fetchTodos() {
+      setLoading(true);
+      const res = await fetch('/api/todos', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+      const data = await res.json();
+      setTodos(data);
+      setLoading(false);
+    }
+    fetchTodos();
+  }, []);
+
+  if (loading) return &lt;div&gt;Loading...&lt;/div&gt;;
+  return &lt;ul&gt;{todos.map(t =&gt; &lt;li key={t.id}&gt;{t.title}&lt;/li&gt;)}&lt;/ul&gt;;
+}</code></pre>
+<p>React Query replaces all of that boilerplate with one hook call, and adds automatic caching, background refetching, error retries, and cache invalidation. <code>@trpc/react-query</code> wraps React Query to make those hooks <strong>fully type-safe</strong> — the hook knows what the server returns because it imports the <code>AppRouter</code> type.</p>
+<div class="callout analogy">
+  <strong>Analogy — the smart fridge that auto-restocks:</strong> Old-style data fetching is like manually driving to the supermarket every time you need groceries. React Query is a smart fridge: it knows what's inside (cache), checks expiry (stale time), sends a resupply order if you've been away (refetch on window focus), and retries if the delivery fails (error retry). <code>@trpc/react-query</code> is that same smart fridge but it also knows the exact type of every item — it won't let you put a <code>User</code> where a <code>Todo[]</code> goes.
+</div>
+</article>
+
+<h3>How the Three Libraries Relate</h3>
+<table>
+  <thead><tr><th>Library</th><th>Role</th><th>Without it</th></tr></thead>
+  <tbody>
+    <tr><td><code>@tanstack/react-query</code></td><td>Manages server state: caching, background refetch, loading/error states</td><td>Manual useEffect + useState</td></tr>
+    <tr><td><code>@trpc/client</code></td><td>Makes typed HTTP calls to your tRPC server</td><td>Manual fetch with casting</td></tr>
+    <tr><td><code>@trpc/react-query</code></td><td>Bridges the two: gives you typed <code>useQuery</code> / <code>useMutation</code> backed by React Query</td><td>You'd wire the two yourself (lose type safety)</td></tr>
+  </tbody>
+</table>
+
+<h3>Step-by-Step Setup</h3>
+
+<h4>Step 1 — Install dependencies</h4>
+<pre><code># In your React project directory
+npm install @trpc/client @trpc/react-query @tanstack/react-query zod</code></pre>
+
+<h4>Step 2 — Create the typed tRPC client (utils/trpc.ts)</h4>
+<pre><code>// react/src/utils/trpc.ts
+import { createTRPCReact } from '@trpc/react-query';
+import type { AppRouter } from '../../../server/index';  // import server type only
+
+// This gives us a typed 'trpc' object:
+//   trpc.user.me.useQuery()
+//   trpc.todo.create.useMutation()
+export const trpc = createTRPCReact&lt;AppRouter&gt;();</code></pre>
+<p>This is the only file that imports from the server. It imports only the <strong>type</strong> (erased at runtime via <code>import type</code>), not any runtime code. No circular dependency, no bundle size increase.</p>
+
+<h4>Step 3 — Wrap the app in providers (App.tsx)</h4>
+<pre><code>// react/src/App.tsx
+import React, { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { httpBatchLink } from '@trpc/client';
+import { trpc } from './utils/trpc';
+
+function App() {
+  // Create query client once — inside useState to avoid re-creation on re-render
+  const [queryClient] = useState(
+    () =&gt; new QueryClient({
+      defaultOptions: {
+        queries: {
+          refetchOnWindowFocus: false,  // prevents hammering a slow dev DB
+          retry: false,
+        },
+      },
+    })
+  );
+
+  const [trpcClient] = useState(
+    () =&gt; trpc.createClient({
+      links: [
+        httpBatchLink({
+          url: 'http://localhost:3000/trpc',  // your tRPC server URL
+          headers() {
+            // Attach the JWT on every request
+            const token = localStorage.getItem('token');
+            return token ? { Authorization: `Bearer ${token}` } : {};
+          },
+        }),
+      ],
+    })
+  );
+
+  return (
+    // Both providers must wrap your component tree
+    &lt;trpc.Provider client={trpcClient} queryClient={queryClient}&gt;
+      &lt;QueryClientProvider client={queryClient}&gt;
+        &lt;MainApp /&gt;
+      &lt;/QueryClientProvider&gt;
+    &lt;/trpc.Provider&gt;
+  );
+}</code></pre>
+
+<details>
+<summary>Walkthrough — Provider setup</summary>
+<ol>
+  <li><strong><code>QueryClient</code></strong> — the React Query cache. All fetched data lives here. Created once inside <code>useState</code> so it is not recreated on every render.</li>
+  <li><strong><code>httpBatchLink</code></strong> — the transport layer. Batches multiple concurrent tRPC calls into a single HTTP request (e.g. if two components call <code>useQuery</code> simultaneously, they become one network request). The <code>url</code> points at your tRPC server's <code>/trpc</code> prefix.</li>
+  <li><strong><code>headers()</code></strong> — a function called before every request. Reads the JWT from localStorage and sends it as <code>Authorization: Bearer &lt;token&gt;</code>. This is how the server's <code>createContext</code> picks up the token.</li>
+  <li><strong>Provider nesting</strong> — <code>trpc.Provider</code> wraps <code>QueryClientProvider</code> which wraps your app. Both must be present. <code>trpc.Provider</code> ties the tRPC client to the React Query client.</li>
+  <li><strong><code>refetchOnWindowFocus: false</code></strong> — React Query re-fetches stale data when the user switches back to the tab. Disabled here because a shared development MongoDB can be slow — leave enabled in production unless you have a reason not to.</li>
+</ol>
+</details>
+
+<h4>Step 4 — Use queries and mutations in components</h4>
+<pre><code>// react/src/pages/Dashboard.tsx
+import React, { useState } from 'react';
+import { trpc } from '../utils/trpc';
+
+export function Dashboard() {
+  const [title, setTitle] = useState('');
+
+  // useQuery — fetches and caches the user's profile
+  const userQuery = trpc.user.me.useQuery();
+
+  // useQuery — fetches and caches all todos
+  const todosQuery = trpc.todo.getAll.useQuery();
+
+  // useMutation — creates a todo, then invalidates the todos cache
+  const createTodo = trpc.todo.create.useMutation({
+    onSuccess: () =&gt; {
+      // After a mutation succeeds, tell React Query the todos cache is stale
+      utils.todo.getAll.invalidate();
+    },
+  });
+
+  const utils = trpc.useContext();
+
+  // Loading state — show while either query is in flight
+  if (userQuery.isLoading) return &lt;p&gt;Loading profile...&lt;/p&gt;;
+
+  // Error state — if the me endpoint fails (no JWT / expired token)
+  if (userQuery.isError) {
+    return &lt;p&gt;Not logged in. &lt;a href="/signup"&gt;Sign up&lt;/a&gt;&lt;/p&gt;;
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;h1&gt;Welcome, {userQuery.data?.email}&lt;/h1&gt;
+
+      &lt;h2&gt;Your Todos&lt;/h2&gt;
+      {todosQuery.isLoading &amp;&amp; &lt;p&gt;Loading todos...&lt;/p&gt;}
+      &lt;ul&gt;
+        {todosQuery.data?.map((todo, i) =&gt; (
+          &lt;li key={i}&gt;{todo.title} — {todo.done ? 'Done' : 'Pending'}&lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+
+      &lt;h2&gt;Add Todo&lt;/h2&gt;
+      &lt;input value={title} onChange={e =&gt; setTitle(e.target.value)} placeholder="Todo title" /&gt;
+      &lt;button
+        onClick={() =&gt; createTodo.mutate({ title, description: '' })}
+        disabled={createTodo.isLoading}
+      &gt;
+        {createTodo.isLoading ? 'Creating...' : 'Create'}
+      &lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<details>
+<summary>Walkthrough — component with useQuery + useMutation</summary>
+<ol>
+  <li><strong><code>trpc.user.me.useQuery()</code></strong> — the path mirrors the router hierarchy. <code>trpc.user</code> is the <code>userRouter</code>, <code>.me</code> is the procedure, <code>.useQuery()</code> calls it. Returns <code>{ data, isLoading, isError, error }</code>.</li>
+  <li><strong><code>trpc.todo.getAll.useQuery()</code></strong> — similar. <code>data</code> is typed as <code>{ title: string; description: string; done: boolean }[]</code> — the exact return type the server declared with <code>.output()</code>. No casting needed.</li>
+  <li><strong><code>trpc.todo.create.useMutation()</code></strong> — returns a <code>{ mutate, isLoading, isError }</code> object. Call <code>mutate(input)</code> to trigger the mutation. Input type is inferred from the procedure's <code>.input(z.object(…))</code>.</li>
+  <li><strong><code>onSuccess: () =&gt; utils.todo.getAll.invalidate()</code></strong> — cache invalidation. After creating a todo, the cached result of <code>todo.getAll</code> is stale. Calling <code>invalidate()</code> tells React Query to re-fetch it. The UI updates automatically.</li>
+  <li><strong><code>userQuery.data?.email</code></strong> — optional chaining because <code>data</code> is <code>{ email: string } | undefined</code> while loading. Once loaded, TypeScript knows <code>email</code> is a string.</li>
+</ol>
+</details>
+
+<h3>Signup Component with useMutation</h3>
+<pre><code>// react/src/pages/Signup.tsx
+import React, { useState } from 'react';
+import { trpc } from '../utils/trpc';
+
+export function Signup() {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+
+  const signup = trpc.user.signup.useMutation({
+    onSuccess: (data) =&gt; {
+      // Store token in localStorage, then redirect to dashboard
+      localStorage.setItem('token', data.token);
+      window.location.href = '/dashboard';   // simple redirect; use router.push in production
+    },
+    onError: (err) =&gt; {
+      console.error('Signup failed:', err.message);
+    },
+  });
+
+  return (
+    &lt;form onSubmit={(e) =&gt; { e.preventDefault(); signup.mutate({ username, password }); }}&gt;
+      &lt;input type="text"     value={username} onChange={e =&gt; setUsername(e.target.value)} placeholder="Username" /&gt;
+      &lt;input type="password" value={password} onChange={e =&gt; setPassword(e.target.value)} placeholder="Password" /&gt;
+      &lt;button type="submit" disabled={signup.isLoading}&gt;
+        {signup.isLoading ? 'Signing up...' : 'Sign Up'}
+      &lt;/button&gt;
+      {signup.isError &amp;&amp; &lt;p style={{ color: 'red' }}&gt;{signup.error.message}&lt;/p&gt;}
+    &lt;/form&gt;
+  );
+}</code></pre>
+
+<h3>CORS — enabling cross-origin calls</h3>
+<p>React (typically port 5173) and tRPC (port 3000) are on different origins. The server must send CORS headers:</p>
+<pre><code>// server/index.ts — add CORS before creating the HTTP server
+import cors from 'cors';
+import { createHTTPServer } from '@trpc/server/adapters/standalone';
+import { createContext } from './context';
+import { appRouter } from './routers';
+
+const { listen } = createHTTPServer({
+  middleware: cors(),          // allow all origins in dev
+  router: appRouter,
+  createContext,
+});
+
+listen(3000);</code></pre>
+
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant RC as ["React Component"]
+  participant TRQ as ["@trpc/react-query<br/>hook"]
+  participant QC as ["QueryClient<br/>(cache)"]
+  participant S as ["tRPC Server"]
+
+  RC->>TRQ: ["trpc.todo.getAll.useQuery()"]
+  TRQ->>QC: ["is ['todo','getAll'] cached?"]
+  alt ["cache miss / stale"]
+    QC->>S: ["POST /trpc/todo.getAll<br/>Authorization: Bearer &lt;token&gt;"]
+    S-->>QC: ["[{ title, done, ... }]"]
+    QC-->>TRQ: ["data = [...]"]
+  else ["cache hit"]
+    QC-->>TRQ: ["data = cached value"]
+  end
+  TRQ-->>RC: ["{ data, isLoading: false }"]
+</div>
+<figcaption>React Query acts as an in-memory cache between the component and the network. If data is fresh in cache, no HTTP call is made. The tRPC hook is just a type-safe wrapper over this caching machinery.</figcaption>
+</figure>
+</section>
+
+<section id="merging-routers">
+<h2>Merging Routers &amp; Framework-Agnostic Deploy</h2>
+
+<article class="concept">
+<h3>Why Merge Routers?</h3>
+<p>A real application has dozens of procedures. Defining them all in one file produces a single 500-line <code>index.ts</code>. tRPC lets you split procedures into <em>feature routers</em> and compose them into one top-level <code>appRouter</code>. The client sees a single hierarchical namespace; the codebase stays organised.</p>
+<div class="callout analogy">
+  <strong>Analogy — the department phone directory switchboard:</strong> A large company has separate phone directories for Sales, Engineering, and HR. The main receptionist has one master directory that routes to each department. <code>appRouter</code> is the master directory; <code>userRouter</code>, <code>todoRouter</code>, and <code>adminRouter</code> are the department books. Callers (clients) dial <code>trpc.user.me</code> and get connected automatically.
+</div>
+<div class="callout analogy">
+  <strong>Analogy — Express router files:</strong> In Week 8 you split Express routes into <code>routes/auth.ts</code> and <code>routes/todo.ts</code>, then mounted them with <code>app.use('/auth', authRouter)</code>. tRPC nested routing is the same idea — a visual namespace instead of a URL prefix.
+</div>
+</article>
+
+<h3>Nested Routing (the recommended pattern)</h3>
+<pre><code>// server/routers/index.ts — the master router
+import { router } from '../trpc';
+import { userRouter } from './user';
+import { todoRouter } from './todo';
+
+// Nest the feature routers — creates a hierarchical namespace
+export const appRouter = router({
+  user: userRouter,  // accessed as trpc.user.signup, trpc.user.me, etc.
+  todo: todoRouter,  // accessed as trpc.todo.create, trpc.todo.getAll, etc.
+});
+
+export type AppRouter = typeof appRouter;</code></pre>
+
+<h3>mergeRouters() — the alternative (flat namespace)</h3>
+<pre><code>// Alternative: flat merging — all procedures at the top level
+import { mergeRouters } from '@trpc/server';
+import { router } from '../trpc';
+import { userRouter } from './user';
+import { todoRouter } from './todo';
+
+export const appRouter = mergeRouters(userRouter, todoRouter);
+// All procedures are at the top level:
+// trpc.signup, trpc.login, trpc.me, trpc.create, trpc.getAll
+// (naming conflicts will throw a compile error)</code></pre>
+<p>Nested routing is preferred for larger projects because it provides namespace isolation. <code>mergeRouters</code> is convenient for smaller projects or when you want a flat API surface.</p>
+
+<h3>Framework-Agnostic Deploy</h3>
+<p>The key insight of tRPC's architecture: <strong>you write your router logic once and deploy it anywhere</strong>. The router doesn't know or care whether it's served by Express, Next.js, AWS Lambda, or Fastify. You swap the adapter, not the logic.</p>
+
+<h4>Adapter 1 — Standalone HTTP server (dev/simple Node.js)</h4>
+<pre><code>// Standalone adapter — good for local dev and simple Node.js backends
+import { createHTTPServer } from '@trpc/server/adapters/standalone';
+import { appRouter } from './routers';
+import { createContext } from './context';
+
+createHTTPServer({ router: appRouter, createContext }).listen(3000);</code></pre>
+
+<h4>Adapter 2 — Express (for existing Express apps)</h4>
+<pre><code>// Express adapter — mount tRPC on an existing Express app
+import express from 'express';
+import { createExpressMiddleware } from '@trpc/server/adapters/express';
+import { appRouter } from './routers';
+import { createContext } from './context';
+
+const app = express();
+app.use(express.json());
+
+// Mount the tRPC handler at /trpc
+app.use('/trpc', createExpressMiddleware({ router: appRouter, createContext }));
+
+// You can still have regular Express routes alongside tRPC
+app.get('/health', (req, res) =&gt; res.json({ status: 'ok' }));
+
+app.listen(3000);</code></pre>
+
+<h4>Adapter 3 — Next.js API Routes</h4>
+<pre><code>// next/pages/api/trpc/[trpc].ts
+import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
+import { appRouter } from '../../../server/routers';
+import { createContext } from '../../../server/context';
+
+export default async function handler(req: Request) {
+  return fetchRequestHandler({
+    endpoint: '/api/trpc',
+    req,
+    router: appRouter,
+    createContext: () =&gt; createContext({ req }),
+  });
+}</code></pre>
+
+<details>
+<summary>Walkthrough — why adapters matter</summary>
+<ol>
+  <li>Each deployment target (Express, Next.js, Lambda, Fastify) has a different HTTP server interface. Adapters are thin wrappers that translate between tRPC's internal request/response model and the target's model.</li>
+  <li>Your <code>appRouter</code> definition is identical in all three examples above. This is the value proposition: as new frameworks emerge (Bun, Deno, Hono), the community writes new adapters and <em>your router code doesn't change</em>.</li>
+  <li>In the lecture, the instructor started with the standalone adapter on Day 1, then discussed the Next.js adapter as a natural next step. Both use the same <code>appRouter</code>.</li>
+</ol>
+</details>
+
+<h3>Router Structure Diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["appRouter<br/>(root)"]
+  A --> B["user: userRouter"]
+  A --> C["todo: todoRouter"]
+  B --> B1["signup (mutation)"]
+  B --> B2["login (mutation)"]
+  B --> B3["me (query) — protected"]
+  C --> C1["create (mutation) — protected"]
+  C --> C2["getAll (query) — protected"]
+
+  style A fill:#e7e8ea,stroke:#7e848c
+  style B fill:#e7e8ea,stroke:#7e848c
+  style C fill:#e7e8ea,stroke:#7e848c
+  style B1 fill:#dddfe2,stroke:#7e848c
+  style B2 fill:#dddfe2,stroke:#7e848c
+  style B3 fill:#dddfe2,stroke:#7e848c
+  style C1 fill:#dddfe2,stroke:#7e848c
+  style C2 fill:#dddfe2,stroke:#7e848c
+</div>
+<figcaption>The merged appRouter tree. Clients navigate it as <code>trpc.user.signup.useMutation()</code> or <code>trpc.todo.getAll.useQuery()</code>. The hierarchy matches the file structure: <code>routers/user.ts</code> → <code>userRouter</code> → mounted at <code>user</code> key.</figcaption>
+</figure>
+</section>
+
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1 — "The Three-Layer Funnel"</h3>
+<p>Every tRPC request passes through exactly three layers in order, and each has one job:</p>
+<ol>
+  <li><strong>createContext</strong> — "What do I know about this caller?" Reads the request and populates shared data. Never blocks. Never returns an error to the client. It is the information-gathering phase.</li>
+  <li><strong>Middleware</strong> — "Is this caller allowed to proceed?" Acts as a gate. Throws a <code>TRPCError</code> to block; calls <code>opts.next()</code> to pass. Can enrich context for downstream handlers.</li>
+  <li><strong>Procedure handler</strong> — "What does this caller want?" Runs the actual business logic (DB queries, data transformation). By this point, context is fully populated and auth is already verified.</li>
+</ol>
+<p>When debugging a tRPC auth issue, ask: "Which layer failed?" Context returned no userId? Middleware threw the wrong code? Procedure accessed the wrong context field? Each layer has a distinct responsibility.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2 — "publicProcedure is a Template, not a Call"</h3>
+<p><code>publicProcedure</code> and <code>protectedProcedure</code> are <em>builder objects</em>, not function calls. Calling <code>t.procedure.use(isAuthed)</code> returns a new builder with the middleware baked in. It is essentially a partial application:</p>
+<pre><code>// This is NOT a function call — it is a builder
+const protectedProcedure = t.procedure.use(isAuthed);
+
+// Only THIS is a real procedure definition
+const myProcedure = protectedProcedure
+  .input(z.object({ id: z.string() }))
+  .query(async (opts) =&gt; { /* handler */ });</code></pre>
+<p>Think of <code>publicProcedure</code> as a template for a Word document with pre-filled headers. <code>protectedProcedure</code> is a version of that template with "auth required" already stamped on it. Each actual procedure you define fills in the body.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3 — "Type Safety is a Compile-Time Bridge, Not a Runtime Bridge"</h3>
+<p>The <code>AppRouter</code> type that the React client imports is a pure TypeScript type — it is completely erased at runtime. The client never actually imports the server's code, only its types. This means:</p>
+<ul>
+  <li>The client bundle never grows larger because of your server code.</li>
+  <li>There is no runtime coupling — you can run the server in a completely different process, machine, or cloud region.</li>
+  <li>Changing the <code>AppRouter</code> type (rename a procedure, change an output field) immediately shows TypeScript errors in the client at the IDE level, before any tests or deployments run.</li>
+</ul>
+<p>This is tRPC's core value: the compile-time bridge. Compare with gRPC (requires a <code>.proto</code> schema and <code>protoc</code> codegen) or OpenAPI (requires running a codegen tool after every change). tRPC achieves the same effect with zero tooling, just TypeScript module types.</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<ol>
+  <li>
+    <div class="callout danger">
+      <strong>Mistake 1 — Doing auth in every procedure instead of a middleware</strong><br/>
+      <strong>Wrong:</strong>
+      <pre><code>me: publicProcedure.query(async (opts) =&gt; {
+  if (!opts.ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED' }); // repeated in 10 procedures
+  …
+})</code></pre>
+      <strong>Why it's wrong:</strong> DRY violation. Every protected route must remember to add the check. One forgotten check is a security hole.<br/>
+      <strong>Fix:</strong> Use <code>protectedProcedure</code>. The <code>isAuthed</code> middleware runs before every handler that uses it — you only write the check once.
+    </div>
+  </li>
+
+  <li>
+    <div class="callout danger">
+      <strong>Mistake 2 — Not narrowing ctx type in middleware, so ctx.userId is possibly-null in protected handlers</strong><br/>
+      <strong>Wrong:</strong>
+      <pre><code>const isAuthed = t.middleware((opts) =&gt; {
+  if (!opts.ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+  return opts.next();  // ← forgot to pass narrowed ctx
+});</code></pre>
+      <strong>Why it's wrong:</strong> Downstream handlers still see <code>ctx.userId: string | undefined</code>. TypeScript forces you to handle <code>undefined</code> even though you know it can't be after this middleware.<br/>
+      <strong>Fix:</strong>
+      <pre><code>return opts.next({ ctx: { ...opts.ctx, userId: opts.ctx.userId } });
+// Now ctx.userId is string (not string|undefined) downstream</code></pre>
+    </div>
+  </li>
+
+  <li>
+    <div class="callout danger">
+      <strong>Mistake 3 — Using a query procedure for a write (should be a mutation)</strong><br/>
+      <strong>Wrong:</strong>
+      <pre><code>createTodo: publicProcedure
+  .input(z.object({ title: z.string() }))
+  .query(async (opts) =&gt; {             // ← query for a write!
+    await opts.ctx.db.todo.create(…);
+  })</code></pre>
+      <strong>Why it's wrong:</strong> Queries map to HTTP GET. GET requests can be cached, batched, or retried. A write operation executed multiple times causes duplicate DB rows. GET semantics are "safe and idempotent" — creating a record violates both.<br/>
+      <strong>Fix:</strong> Use <code>.mutation()</code> for any operation that changes server-side state.
+    </div>
+  </li>
+
+  <li>
+    <div class="callout danger">
+      <strong>Mistake 4 — Forgetting to wrap the React app in both providers</strong><br/>
+      <strong>Wrong:</strong>
+      <pre><code>// App.tsx
+root.render(&lt;Dashboard /&gt;);  // ← no providers
+// Error: No QueryClient set. Use QueryClientProvider to set one.</code></pre>
+      <strong>Why it's wrong:</strong> <code>useQuery</code> / <code>useMutation</code> hooks look for a <code>QueryClient</code> and a tRPC client in React context. Without both providers, the hooks throw at runtime.<br/>
+      <strong>Fix:</strong> Always wrap with <code>&lt;trpc.Provider&gt;</code> and <code>&lt;QueryClientProvider&gt;</code> at the root of your app, as shown in the Setup section above.
+    </div>
+  </li>
+
+  <li>
+    <div class="callout danger">
+      <strong>Mistake 5 — Trying to return from inside a callback (the promisification trap)</strong><br/>
+      <strong>Wrong:</strong>
+      <pre><code>export async function createContext({ req }) {
+  let userId;
+  jwt.verify(token, secret, (err, decoded) =&gt; {
+    userId = decoded?.userId;  // ← this assignment happens asynchronously
+  });
+  return { userId };  // ← userId is always undefined here
+}</code></pre>
+      <strong>Why it's wrong:</strong> <code>jwt.verify</code> is asynchronous. The assignment inside the callback runs <em>after</em> <code>return { userId }</code> has already executed. <code>userId</code> is always <code>undefined</code>.<br/>
+      <strong>Fix:</strong> Wrap <code>jwt.verify</code> in a <code>new Promise</code> and <code>await</code> it, as shown in the Context section.
+    </div>
+  </li>
+
+  <li>
+    <div class="callout danger">
+      <strong>Mistake 6 — Throwing <code>new Error()</code> instead of <code>new TRPCError()</code></strong><br/>
+      <strong>Wrong:</strong> <code>throw new Error('Not authenticated')</code> — client gets HTTP 500, error code <code>INTERNAL_SERVER_ERROR</code>.<br/>
+      <strong>Fix:</strong> <code>throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Not authenticated' })</code> — client gets HTTP 401, properly typed error object.
+    </div>
+  </li>
+</ol>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<div class="card">
+  <h3>Confusion 1 — Context vs Middleware: what's the difference?</h3>
+  <p><strong>Context</strong> runs for <em>every</em> request unconditionally and its job is to <em>populate</em> data (userId, DB client). It never returns an error to the client. <strong>Middleware</strong> runs selectively (only on procedures that use it) and its job is to <em>gate</em> access. It can throw a <code>TRPCError</code> to block the request. You can think of it this way: context is the setup phase, middleware is the validation phase.</p>
+  <table>
+    <thead><tr><th></th><th>Context (<code>createContext</code>)</th><th>Middleware (<code>t.middleware</code>)</th></tr></thead>
+    <tbody>
+      <tr><td>Runs for</td><td>Every request</td><td>Only procedures that call <code>.use()</code></td></tr>
+      <tr><td>Can block the request?</td><td>No</td><td>Yes — throw <code>TRPCError</code></td></tr>
+      <tr><td>Primary job</td><td>Extract &amp; populate data</td><td>Validate &amp; gate access</td></tr>
+      <tr><td>Gets raw request?</td><td>Yes — <code>req</code>, <code>res</code></td><td>No — gets <code>ctx</code> only</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Confusion 2 — protectedProcedure: is it a new concept or just a shortcut?</h3>
+  <p>It is just a shortcut. <code>protectedProcedure = t.procedure.use(isAuthed)</code>. There is no new concept. It is a pre-configured procedure builder that has the auth middleware already attached. Using it instead of <code>publicProcedure.use(isAuthed)</code> on every route is purely a DRY (Don't Repeat Yourself) pattern.</p>
+</div>
+
+<div class="card">
+  <h3>Confusion 3 — tRPC vs React Query: how do they relate?</h3>
+  <p>React Query manages <em>server state</em> in the browser: caching, loading states, background refetching. tRPC handles <em>type-safe RPC calls</em> to the backend. <code>@trpc/react-query</code> bridges them: it gives you tRPC-aware hooks (<code>trpc.user.me.useQuery()</code>) that are backed by React Query's caching machinery. You get tRPC's type safety <em>and</em> React Query's server-state management in one API.</p>
+</div>
+
+<div class="card">
+  <h3>Confusion 4 — Why does AppRouter need to be imported on the client if the server is a separate process?</h3>
+  <p>The import is a <em>type-only</em> import (<code>import type { AppRouter }</code>). TypeScript erases it at compile time. No server code is bundled into the client. The client bundle only contains the runtime tRPC client library and your React components. The type import is purely for IDE intellisense and compile-time checking — it has zero runtime cost.</p>
+</div>
+
+<div class="card">
+  <h3>Confusion 5 — Why not just fetch('/api/me') with a type assertion instead of all this tRPC setup?</h3>
+  <p>You can. It works. But when you change the server's response shape, the client silently breaks. With tRPC, changing the server response is immediately flagged as a TypeScript error in every client callsite — before you run, build, or deploy anything. For small projects the setup cost of tRPC may not be worth it; for large TypeScript full-stack projects, the type-safety payoff is significant. The instructor's note: "here.com is the real-world project I've seen using it — it's very powerful when you're writing TypeScript everywhere."</p>
+</div>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa">
+  <p class="q">Q: What is tRPC context and what two things are typically stored in it?</p>
+  <p class="a">A: Context is a per-request object created by <code>createContext()</code> before any procedure runs. It typically holds: (1) authentication info — the decoded JWT's <code>userId</code> (or <code>undefined</code> if unauthenticated), and (2) the database client — Mongoose models or a Prisma client — so procedures don't import them as global variables and tests can inject mocks easily.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What is the difference between a query and a mutation in tRPC?</p>
+  <p class="a">A: A query is for read-only operations (maps to HTTP GET semantics — safe, idempotent, cacheable). A mutation is for write operations — creating, updating, or deleting data. Using a query for a write is wrong because GET requests can be cached or retried, causing duplicate writes.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: How do you block an unauthenticated request in tRPC?</p>
+  <p class="a">A: Throw <code>new TRPCError({ code: 'UNAUTHORIZED' })</code> inside a middleware function attached to the procedure via <code>.use(isAuthed)</code>. tRPC converts this to a 401 HTTP response. Never throw a plain <code>new Error()</code> — that becomes a 500.</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa">
+  <p class="q">Q: Why put the database client in context rather than importing it directly in each router file?</p>
+  <p class="a">A: Two reasons. (1) <strong>Testability</strong>: when writing unit tests for a procedure, you can call the procedure with a mocked DB in the context (<code>{ ctx: { db: mockDb } }</code>). If the DB is a global import, you must mock the entire module, which is harder. (2) <strong>Single source of change</strong>: if you switch ORMs (Mongoose → Prisma), you change only <code>createContext</code>, not every router that imports the DB model.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What is context type narrowing in tRPC middleware, and why does it matter?</p>
+  <p class="a">A: When the context type declares <code>userId: string | undefined</code>, every procedure sees it as possibly-undefined. Inside a middleware that has confirmed userId is present, you can call <code>opts.next({ ctx: { ...ctx, userId: ctx.userId } })</code> — because you've confirmed userId is a string, TypeScript narrows the type for all downstream handlers to <code>userId: string</code>, eliminating redundant null checks in every protected handler.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: How does <code>@trpc/react-query</code> relate to <code>@tanstack/react-query</code>?</p>
+  <p class="a">A: <code>@trpc/react-query</code> is a thin wrapper around <code>@tanstack/react-query</code>. It intercepts procedure calls and routes them through the tRPC client while exposing the same React Query API (<code>useQuery</code>, <code>useMutation</code>, <code>useContext</code>). The result is typed hooks: instead of <code>useQuery&lt;Todo[]&gt;('/api/todos')</code> you write <code>trpc.todo.getAll.useQuery()</code>, and the return type is inferred automatically from the server procedure's <code>.output()</code> or return type.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa">
+  <p class="q">Q: How does tRPC achieve end-to-end type safety without any codegen or schema language?</p>
+  <p class="a">A: Through TypeScript's type inference and module system. The server defines an <code>AppRouter</code> using TypeScript functions. The type of <code>AppRouter</code> encodes all procedure names, input schemas (Zod types), and return types. The client imports this type (erased at runtime, no bundle cost) and passes it as a generic to <code>createTRPCReact&lt;AppRouter&gt;()</code>. TypeScript then infers the correct types for every hook. When the server changes, the TypeScript compiler reports errors at every mismatched callsite — no codegen step, no runtime type check, just TypeScript's static analysis.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Given <code>jwt.verify(token, secret, callback)</code> which is callback-based — write a promisified version.</p>
+  <p class="a">A:
+  <pre><code>function verifyToken(token: string, secret: string): Promise&lt;{ userId: string } | undefined&gt; {
+  return new Promise((resolve) =&gt; {
+    jwt.verify(token, secret, (err, decoded) =&gt; {
+      if (err || !decoded) resolve(undefined);
+      else resolve(decoded as { userId: string });
+    });
+  });
+}</code></pre>
+  The key: the callback runs asynchronously; the only way to propagate its result out of the function is to wrap it in a <code>Promise</code> and call <code>resolve()</code> inside the callback. Node.js also provides <code>util.promisify()</code> as a general-purpose helper for functions that follow the <code>(err, result)</code> Node.js callback convention.</p>
+</div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa">
+  <p class="q">Q: You're building a monorepo with a tRPC backend and three clients (React web, React Native, a CLI tool). How do you share types without duplicating code?</p>
+  <p class="a">A: Use a monorepo workspace (Turborepo, Nx, pnpm workspaces). Create a shared package (e.g. <code>packages/api</code>) that exports <code>AppRouter</code> type and the tRPC router definition. Each client package adds a dependency on <code>packages/api</code> and imports the type: <code>import type { AppRouter } from '@myapp/api'</code>. No server code is bundled — only types. The tRPC client is then initialized per-target with the appropriate transport (HTTP for web, websocket for mobile, etc.).</p>
+</div>
+<div class="qa">
+  <p class="q">Q: How would you add rate-limiting middleware to tRPC so that each user can make at most 100 API calls per minute?</p>
+  <p class="a">A: Create a middleware that uses an in-memory store (Redis for production) keyed by <code>ctx.userId</code>. Increment a counter on each call; if it exceeds the limit within the time window, throw <code>new TRPCError({ code: 'TOO_MANY_REQUESTS' })</code>. Mount this middleware on a <code>rateLimitedProcedure = t.procedure.use(withRateLimit)</code>. Add it to the procedure chain before <code>isAuthed</code> for public endpoints or after for authenticated ones.</p>
+</div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A from the Lecture</h2>
+<p class="muted">Questions from students during the session, cleaned and grouped by theme.</p>
+
+<h3>Theme: Context &amp; Auth</h3>
+<div class="qa">
+  <p class="q">Q: Why does <code>createContext</code> return the DB models even when the user is not authenticated?</p>
+  <p class="a">A: Because public procedures like <code>signup</code> and <code>login</code> also need database access — you have to look up or create users. Context's job is to populate all possibly-needed data for any procedure; it is not responsible for deciding who is allowed to use it. Blocking unauthenticated access to specific procedures is middleware's job.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Shouldn't <code>createContext</code> return a 403 if the token is invalid, rather than just setting <code>userId: undefined</code>?</p>
+  <p class="a">A: No. Context is not the right layer to block requests — that is middleware's job. Context gracefully handles an invalid token by setting <code>userId: undefined</code>. Middleware (<code>isAuthed</code>) then checks for this and throws the <code>UNAUTHORIZED</code> error. This separation keeps the concerns clean: context reads, middleware decides.</p>
+</div>
+
+<h3>Theme: Promisification</h3>
+<div class="qa">
+  <p class="q">Q: Can't we just do <code>return jwt.verify(token, secret, callback)</code> and get the user id?</p>
+  <p class="a">A: No. <code>jwt.verify</code> returns <code>void</code> — it does not return the decoded payload; it gives the payload to the callback. Returning <code>jwt.verify(…)</code> returns <code>undefined</code>. The callback runs asynchronously after <code>createContext</code> has already returned. The only correct fix is to wrap it in a <code>Promise</code> and <code>resolve()</code> inside the callback.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What about <code>let userId; jwt.verify(…, (err, d) =&gt; { userId = d.userId }); return { userId }</code>?</p>
+  <p class="a">A: Still broken. The assignment inside the callback runs asynchronously. The <code>return { userId }</code> line executes before the callback fires, so <code>userId</code> is still <code>undefined</code> at the moment of return. The execution order is: line 1 → line 2 (jwt.verify dispatched) → line 3 (return — userId = undefined) → ... callback fires. Promisification is the only correct solution.</p>
+</div>
+
+<h3>Theme: React Integration</h3>
+<div class="qa">
+  <p class="q">Q: Why does React Query resend the request when I switch tabs back to the app?</p>
+  <p class="a">A: React Query uses a "stale-while-revalidate" strategy. When you refocus the window, it considers cached data potentially stale and re-fetches in the background to ensure freshness. For development with a slow database, set <code>refetchOnWindowFocus: false</code> in the <code>QueryClient</code> options. In production on a fast database, leave it enabled — it is a desirable behavior (the user sees fresh data after tabbing away and returning).</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Why use <code>useState</code> to create the <code>QueryClient</code> in <code>App.tsx</code>?</p>
+  <p class="a">A: If you create the <code>QueryClient</code> at module level (<code>const queryClient = new QueryClient()</code>), React will create a new one on server-side render (Next.js) or on every hot-module reload, potentially losing all cached data. Inside <code>useState(() =&gt; new QueryClient())</code>, React creates it once per component mount and reuses it across re-renders.</p>
+</div>
+
+<h3>Theme: Merging Routers</h3>
+<div class="qa">
+  <p class="q">Q: What's the difference between nested routing (<code>router({ user: userRouter })</code>) and <code>mergeRouters</code>?</p>
+  <p class="a">A: Nested routing creates a <em>hierarchical namespace</em>: procedures are accessed as <code>trpc.user.signup</code>. <code>mergeRouters</code> creates a <em>flat namespace</em>: all procedures from both routers are at the top level — <code>trpc.signup</code>. If two routers have a procedure with the same name, <code>mergeRouters</code> throws a compile error. Nested routing avoids name collisions naturally. For large projects, nested routing is preferred.</p>
+</div>
+</section>
+
+<section id="commands-tools">
+<h2>Commands &amp; Tools Reference</h2>
+
+<table>
+  <thead>
+    <tr><th>Package / Tool</th><th>Purpose</th><th>Install</th><th>Key import</th><th>Common errors</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>@trpc/server</code></td>
+      <td>Core tRPC library for the Node.js backend: router, procedures, middleware, TRPCError</td>
+      <td><code>npm install @trpc/server</code></td>
+      <td><code>import { initTRPC, TRPCError } from '@trpc/server'</code></td>
+      <td>Forgetting <code>@trpc/server/adapters/standalone</code> sub-path for the adapter</td>
+    </tr>
+    <tr>
+      <td><code>@trpc/client</code></td>
+      <td>Client-side tRPC library: <code>createTRPCClient</code>, link transports (<code>httpBatchLink</code>)</td>
+      <td><code>npm install @trpc/client</code></td>
+      <td><code>import { httpBatchLink } from '@trpc/client'</code></td>
+      <td>Wrong server URL in <code>httpBatchLink.url</code> → 404 on every call</td>
+    </tr>
+    <tr>
+      <td><code>@trpc/react-query</code></td>
+      <td>React bindings: <code>createTRPCReact</code>, typed <code>useQuery</code>/<code>useMutation</code> hooks, providers</td>
+      <td><code>npm install @trpc/react-query</code></td>
+      <td><code>import { createTRPCReact } from '@trpc/react-query'</code></td>
+      <td>Using <code>trpc.procedure.useQuery()</code> outside a <code>QueryClientProvider</code> → runtime error</td>
+    </tr>
+    <tr>
+      <td><code>@tanstack/react-query</code></td>
+      <td>Server-state management: <code>QueryClient</code>, <code>QueryClientProvider</code>, cache invalidation</td>
+      <td><code>npm install @tanstack/react-query</code></td>
+      <td><code>import { QueryClient, QueryClientProvider } from '@tanstack/react-query'</code></td>
+      <td>Version mismatch with <code>@trpc/react-query</code> — pin both to compatible versions</td>
+    </tr>
+    <tr>
+      <td><code>zod</code></td>
+      <td>Schema validation for procedure inputs (and optional outputs)</td>
+      <td><code>npm install zod</code></td>
+      <td><code>import { z } from 'zod'</code></td>
+      <td>Zod validation error → tRPC returns <code>BAD_REQUEST</code> with the Zod error message</td>
+    </tr>
+    <tr>
+      <td><code>jsonwebtoken</code></td>
+      <td>Sign and verify JWTs in context; note: <code>verify()</code> is callback-based, needs promisification</td>
+      <td><code>npm install jsonwebtoken</code> + <code>npm install -D @types/jsonwebtoken</code></td>
+      <td><code>import jwt from 'jsonwebtoken'</code></td>
+      <td><code>jwt.verify</code> throws (not calls callback with err) if secret is wrong format</td>
+    </tr>
+    <tr>
+      <td><code>cors</code></td>
+      <td>Enable cross-origin requests in the standalone/Express adapter</td>
+      <td><code>npm install cors</code> + <code>npm install -D @types/cors</code></td>
+      <td><code>import cors from 'cors'</code></td>
+      <td>Forgetting CORS → browser blocks all tRPC calls with CORS policy error</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Key CLI Commands</h3>
+<pre><code># Create a new React project (Vite)
+npm create vite@latest my-app -- --template react-ts
+cd my-app
+
+# Install all tRPC + React Query deps
+npm install @trpc/server @trpc/client @trpc/react-query @tanstack/react-query zod
+
+# TypeScript compile-check (catches broken tRPC types)
+npx tsc --noEmit
+
+# Watch mode build for the tRPC server
+npx tsc -b --watch
+
+# Start the standalone tRPC server
+node dist/index.js
+
+# Start the React dev server
+npm run dev</code></pre>
+
+<h3>initTRPC Configuration Options</h3>
+<pre><code>const t = initTRPC.context&lt;Context&gt;().create({
+  // Optional: custom error formatter
+  errorFormatter({ shape, error }) {
+    return { ...shape, data: { ...shape.data, zodError: error.cause?.issues } };
+  },
+  // Optional: custom transformer (e.g. superjson for Date support)
+  transformer: superjson,
+});</code></pre>
+</section>
+
+<section id="action-items">
+<h2>Action Items — Mini Lab</h2>
+<p>Build a complete authenticated to-do API from scratch, step by step:</p>
+
+<ol class="flow">
+  <li>
+    <strong>Initialise the project</strong><br/>
+    <code>mkdir trpc-todo &amp;&amp; cd trpc-todo &amp;&amp; npm init -y &amp;&amp; npm install @trpc/server zod jsonwebtoken cors</code>. Add a <code>tsconfig.json</code>. Create <code>src/trpc.ts</code>, <code>src/context.ts</code>, <code>src/db.ts</code>, <code>src/routers/user.ts</code>, <code>src/routers/todo.ts</code>, <code>src/routers/index.ts</code>, <code>src/index.ts</code>.
+  </li>
+  <li>
+    <strong>Define Context type and createContext</strong><br/>
+    In <code>src/context.ts</code>: define the <code>Context</code> interface with <code>userId: string | undefined</code> and <code>db: { user: typeof User; todo: typeof Todo }</code>. Write <code>createContext</code> that extracts the Bearer token, promisifies <code>jwt.verify</code>, and returns the context object.
+  </li>
+  <li>
+    <strong>Create trpc.ts with isAuthed middleware</strong><br/>
+    Export <code>router</code>, <code>publicProcedure</code>, and <code>protectedProcedure</code>. The <code>isAuthed</code> middleware should throw <code>TRPCError({ code: 'UNAUTHORIZED' })</code> if <code>ctx.userId</code> is falsy, and call <code>opts.next({ ctx: { ...ctx, userId: ctx.userId } })</code> otherwise.
+  </li>
+  <li>
+    <strong>Build the user router</strong><br/>
+    Three procedures: <code>signup</code> (public, mutation), <code>login</code> (public, mutation), <code>me</code> (protected, query). <code>signup</code> and <code>login</code> use Zod to validate username + password. <code>me</code> uses <code>opts.ctx.userId</code> to find and return the user's email.
+  </li>
+  <li>
+    <strong>Build the todo router</strong><br/>
+    Two procedures: <code>create</code> (protected, mutation — saves a todo with <code>userId</code> from context) and <code>getAll</code> (protected, query — returns all todos for the logged-in user).
+  </li>
+  <li>
+    <strong>Merge routers and start the server</strong><br/>
+    In <code>src/routers/index.ts</code>: <code>export const appRouter = router({ user: userRouter, todo: todoRouter })</code>. In <code>src/index.ts</code>: use the standalone adapter with <code>createContext</code> and CORS. Run with <code>ts-node src/index.ts</code>.
+  </li>
+  <li>
+    <strong>Add a React client</strong><br/>
+    Create a Vite React app. Add <code>src/utils/trpc.ts</code> importing <code>AppRouter</code> type. Update <code>App.tsx</code> with both providers. Build a <code>Signup</code> component using <code>trpc.user.signup.useMutation</code> and a <code>Dashboard</code> component using <code>trpc.user.me.useQuery</code> + <code>trpc.todo.getAll.useQuery</code> + <code>trpc.todo.create.useMutation</code>.
+  </li>
+  <li>
+    <strong>Test with a broken JWT</strong><br/>
+    Send a request with an invalid token. Confirm the <code>isAuthed</code> middleware returns <code>UNAUTHORIZED</code>. Then sign up, store the token in localStorage, reload, and confirm the dashboard loads.
+  </li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>Revision Cards</h2>
+<div class="grid2">
+  <div class="card">
+    <div class="tag tech">Card 1</div>
+    <h4>createContext lifecycle</h4>
+    <p>Runs once per request → reads raw HTTP headers → decodes JWT → returns <code>{ userId, db }</code>. Called by tRPC, not by you. Attached to the adapter via <code>createHTTPServer({ createContext })</code>.</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Card 2</div>
+    <h4>Middleware pattern</h4>
+    <p><code>t.middleware(opts =&gt; { if(!opts.ctx.userId) throw new TRPCError({code:'UNAUTHORIZED'}); return opts.next(); })</code>. Attaches via <code>t.procedure.use(isAuthed)</code>. Creates <code>protectedProcedure</code>.</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Card 3</div>
+    <h4>Promisification</h4>
+    <p><code>jwt.verify</code> is callback-based. Wrap in <code>new Promise(resolve =&gt; { jwt.verify(token, secret, (err, d) =&gt; resolve(d)) })</code> to make it awaitable. Node's <code>util.promisify</code> automates this for <code>(err, result)</code> callbacks.</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Card 4</div>
+    <h4>React integration</h4>
+    <p>1) <code>createTRPCReact&lt;AppRouter&gt;()</code> → <code>trpc</code> object. 2) <code>trpc.createClient({ links: [httpBatchLink({ url, headers })] })</code>. 3) Wrap app in <code>&lt;trpc.Provider&gt;</code> + <code>&lt;QueryClientProvider&gt;</code>. 4) Call <code>trpc.user.me.useQuery()</code>.</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Card 5</div>
+    <h4>Router merging</h4>
+    <p>Nested: <code>router({ user: userRouter, todo: todoRouter })</code> — hierarchical paths (<code>trpc.user.me</code>). Flat: <code>mergeRouters(a, b)</code> — all at top level. Nested preferred for large apps.</p>
+  </div>
+  <div class="card">
+    <div class="tag tech">Card 6</div>
+    <h4>TRPCError codes</h4>
+    <p><code>UNAUTHORIZED</code> (401) · <code>FORBIDDEN</code> (403) · <code>NOT_FOUND</code> (404) · <code>BAD_REQUEST</code> (400) · <code>CONFLICT</code> (409) · <code>INTERNAL_SERVER_ERROR</code> (500) · <code>TOO_MANY_REQUESTS</code> (429). Always use <code>TRPCError</code>, never plain <code>Error</code>.</p>
+  </div>
+</div>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<h3>Part 1 — Key Concepts</h3>
+<table>
+  <thead><tr><th>Concept</th><th>One-line definition</th><th>Key API</th></tr></thead>
+  <tbody>
+    <tr><td>Context</td><td>Per-request object with userId and DB client</td><td><code>initTRPC.context&lt;Context&gt;()</code>, <code>createContext()</code></td></tr>
+    <tr><td>Middleware</td><td>Gating function before procedure handler</td><td><code>t.middleware(fn)</code>, <code>.use(fn)</code></td></tr>
+    <tr><td>protectedProcedure</td><td>publicProcedure with isAuthed baked in</td><td><code>t.procedure.use(isAuthed)</code></td></tr>
+    <tr><td>TRPCError</td><td>Typed HTTP error with machine-readable code</td><td><code>new TRPCError({ code: 'UNAUTHORIZED' })</code></td></tr>
+    <tr><td>React integration</td><td>Typed useQuery/useMutation via react-query</td><td><code>createTRPCReact&lt;AppRouter&gt;()</code></td></tr>
+    <tr><td>Router merging</td><td>Compose feature routers into one AppRouter</td><td><code>router({ user: userRouter, todo: todoRouter })</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Part 2 — Key Commands (copy-paste ready)</h3>
+<pre><code># Backend — full install
+npm install @trpc/server zod jsonwebtoken cors mongoose
+npm install -D typescript @types/node @types/jsonwebtoken ts-node
+
+# Frontend React — full install
+npm install @trpc/client @trpc/react-query @tanstack/react-query zod
+
+# Compile check
+npx tsc --noEmit</code></pre>
+
+<h3>Part 3 — Key Patterns</h3>
+<pre><code>// 1. Create context
+export async function createContext({ req }) {
+  const token = req.headers['authorization']?.split(' ')[1];
+  const decoded = token ? await promisifiedVerify(token) : undefined;
+  return { userId: decoded?.userId, db: { user: User, todo: Todo } };
+}
+
+// 2. Create middleware + procedures
+const isAuthed = t.middleware((opts) =&gt; {
+  if (!opts.ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+  return opts.next({ ctx: { ...opts.ctx, userId: opts.ctx.userId } });
+});
+export const protectedProcedure = t.procedure.use(isAuthed);
+
+// 3. Use in router
+export const todoRouter = router({
+  create: protectedProcedure
+    .input(z.object({ title: z.string() }))
+    .mutation(async (opts) =&gt; { /* opts.ctx.userId is string */ }),
+});
+
+// 4. React hook
+const todos = trpc.todo.getAll.useQuery();      // { data, isLoading, isError }
+const create = trpc.todo.create.useMutation();  // { mutate, isLoading }</code></pre>
+
+<h3>Part 4 — Key Definitions</h3>
+<table>
+  <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+  <tbody>
+    <tr><td>Promisification</td><td>Converting a callback-based async function into one that returns a Promise, by wrapping it in <code>new Promise(resolve =&gt; { fn(…, (err, result) =&gt; resolve(result)) })</code></td></tr>
+    <tr><td>Context type narrowing</td><td>Passing an enriched context into <code>opts.next({ ctx })</code> inside middleware so TypeScript infers a stricter type for downstream handlers</td></tr>
+    <tr><td>httpBatchLink</td><td>A tRPC client transport that batches multiple concurrent procedure calls into a single HTTP request, reducing round-trip overhead</td></tr>
+    <tr><td>cache invalidation</td><td>Calling <code>utils.todo.getAll.invalidate()</code> after a mutation to tell React Query the cached data is stale and should be refetched</td></tr>
+    <tr><td>AppRouter type</td><td>The TypeScript type of the merged root router, exported from the server and imported (as a type-only import) by the client to enable end-to-end type inference</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="8020">
+<h2>80/20 Analysis — Ranked by Impact</h2>
+<p class="lead">20% of the concepts here will appear in 80% of real tRPC codebases. Master these first:</p>
+
+<ol>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#1</span><strong>Context + createContext</strong> — Every tRPC app needs this. It is the foundation for auth and DB access. Without understanding how createContext works, you cannot explain how auth tokens reach procedures.
+  </li>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#2</span><strong>isAuthed middleware + protectedProcedure</strong> — The canonical auth pattern. This is what makes tRPC production-ready. Virtually every non-trivial app has a protected procedure pattern.
+  </li>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#3</span><strong>@trpc/react-query setup (providers + useQuery/useMutation)</strong> — The front-end integration story. The four-step setup (install, trpc.ts, App.tsx providers, hook usage) is what you must be able to do from memory.
+  </li>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#4</span><strong>Merging routers into appRouter</strong> — Structural skill. Every real project does this. Understanding nested routing vs mergeRouters is a frequent code-review and interview topic.
+  </li>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#5</span><strong>TRPCError codes</strong> — You will throw these constantly. Knowing the difference between UNAUTHORIZED (no token) and FORBIDDEN (has token but insufficient permissions) is important for correct error semantics.
+  </li>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#6</span><strong>Promisification</strong> — Not tRPC-specific, but triggered by tRPC's JWT context pattern. Comes up in senior-level Node.js interviews. Understanding it unlocks understanding of the entire callback → promise migration story in Node.js history.
+  </li>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#7</span><strong>Context type narrowing in middleware</strong> — The "advanced" pattern that eliminates nullable type guards in every handler. Worth knowing for code quality; not a day-1 requirement.
+  </li>
+  <li class="card" style="margin-bottom:12px">
+    <span class="rank">#8</span><strong>Framework adapters (Express, Next.js)</strong> — Important to know conceptually (one router, many adapters) but the specific adapter API changes between targets. Understand the concept; look up the specific syntax when needed.
+  </li>
+</ol>
+
+<h3>Engineering Insights</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Performance</h4>
+    <p><code>httpBatchLink</code> batches multiple concurrent hook calls into one HTTP request. This matters in components that call 3-4 hooks on mount — without batching you get 3-4 serial round-trips. With batching, one request carries all of them.</p>
+  </div>
+  <div class="card">
+    <h4>Security</h4>
+    <p>Context extracts the JWT but never trusts it blindly — <code>jwt.verify</code> validates the signature. If verification fails, <code>userId</code> is <code>undefined</code>. Middleware blocks any protected procedure if <code>userId</code> is falsy. This two-layer design prevents bypassing auth by sending a malformed token.</p>
+  </div>
+  <div class="card">
+    <h4>Scalability</h4>
+    <p>The router-merge pattern scales to 50+ procedures without degrading developer experience. Each team or feature owns its router file. The merge step is additive — adding a new router never touches existing ones.</p>
+  </div>
+  <div class="card">
+    <h4>Operability</h4>
+    <p>tRPC is framework-agnostic. Migrating from a standalone Node.js server to AWS Lambda or Next.js requires changing only the adapter import — the entire business logic (routers, procedures, middleware) stays identical. This is a significant ops advantage over Express-specific code.</p>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>Comparison with alternatives:</strong>
+  <ul>
+    <li><strong>gRPC</strong> (see <a href="GRPC-Knowledge-Base.html">gRPC KB</a>): requires a <code>.proto</code> schema, <code>protoc</code> codegen, binary Protobuf encoding. Better for polyglot systems (Go ↔ Node ↔ Python) and streaming. tRPC is TypeScript-only but zero-config.</li>
+    <li><strong>OpenAPI/REST</strong> (see <a href="OpenAPI-Spec-Knowledge-Base.html">OpenAPI KB</a>): HTTP-native, browser-friendly, language-agnostic. Requires maintaining a schema file and running codegen for type safety. tRPC is tighter but only works when both ends are TypeScript.</li>
+    <li><strong>GraphQL</strong>: flexible queries (clients request exactly what they need), great for complex data graphs. More complex to set up; requires a schema and resolvers. tRPC is simpler for CRUD APIs where the client can't define its own queries.</li>
+  </ul>
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>tRPC Part 2 Knowledge Base &mdash; Context, Middleware &amp; React Integration &mdash; 2026. Built from lecture transcript. See also: <a href="tRPC-Intro-Knowledge-Base.html">tRPC Part 1</a> &middot; <a href="GRPC-Knowledge-Base.html">gRPC</a> &middot; <a href="OpenAPI-Spec-Knowledge-Base.html">OpenAPI</a>.</p>
+</footer>
+
+</body>
+</html>

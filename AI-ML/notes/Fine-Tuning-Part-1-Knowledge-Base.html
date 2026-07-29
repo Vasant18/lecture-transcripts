@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fine-Tuning LLMs — Part 1 — Knowledge Base</title>
+<meta name="description" content="Fine-Tuning LLMs Part 1: what fine-tuning is, pre-training vs fine-tuning, taxonomy of fine-tuning types (SFT, RLHF, DPO, RLVR), LoRA / PEFT efficiency, and the end-to-end workflow. Concept-centric knowledge base." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI / ML Knowledge Base &middot; Week 12 &middot; Fine-Tuning LLMs</div>
+  <h1>Fine-Tuning LLMs &mdash; Part 1</h1>
+  <p class="sub">What fine-tuning is and why it exists, the full taxonomy (Continual Pre-training, SFT, RLHF/DPO, RLVR), LoRA / PEFT efficiency, and the end-to-end fine-tuning workflow. Concept-centric. Part 2 (SFT deep-dive) at <a href="Fine-Tuning-Part-2-Knowledge-Base.html">Fine-Tuning Part 2</a>.</p>
+  <div class="badges">
+    <span class="badge">AI / ML &mdash; Week 12</span>
+    <span class="badge">Fine-Tuning &mdash; Part 1 of 2</span>
+    <span class="badge">Concepts: SFT &bull; RLHF &bull; DPO &bull; RLVR &bull; LoRA</span>
+    <span class="badge">Date: 04 Apr 2026</span>
+    <span class="badge">Reading time: ~70 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Big Picture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Concept Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-fine-tuning">What Is Fine-Tuning &amp; Why</a>
+  <a href="#pretrain-vs-finetune">Pre-Training vs Fine-Tuning</a>
+  <a href="#types-of-finetuning">Types of Fine-Tuning</a>
+  <a href="#lora">LoRA / Low-Rank Adaptation</a>
+  <a href="#finetuning-workflow">Fine-Tuning Workflow</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════ EXEC SUMMARY ═══ -->
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers <strong>Fine-Tuning LLMs — Part 1</strong> from the AI/ML Week 12 lecture. It teaches what fine-tuning is, why you would choose it over prompting or RAG, the full taxonomy of fine-tuning approaches (Continual Pre-training, Supervised Fine-Tuning, RLHF/DPO, and RLVR), the LoRA / PEFT efficiency technique, and the end-to-end fine-tuning workflow. The lecture walks through a live Colab notebook fine-tuning a language model on SEC 10-K financial filings using QLoRA and the Unsloth library.</p>
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All Python code blocks in this document are illustrative. They are not executed during KB construction (no Python/GPU environment on the build machine). They are written to be correct and idiomatic — verify in your own environment before running.
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>Key Takeaways</h4>
+    <ul>
+      <li>Fine-tuning <em>changes the model weights</em> — the only technique that does.</li>
+      <li>Start with prompting, then RAG, then fine-tune only when needed.</li>
+      <li>Full fine-tune = expensive; LoRA = parameter-efficient, comparable quality.</li>
+      <li>Four types: Continual Pre-training &rarr; SFT &rarr; RLHF/DPO &rarr; RLVR.</li>
+      <li>LoRA freezes original weights; trains only low-rank adapter matrices A and B.</li>
+      <li>Catastrophic forgetting is real — mix data, use low learning rate, keep LoRA frozen.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Where This Fits</h4>
+    <ul>
+      <li>After: <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a> (pre-training loop)</li>
+      <li>After: <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a> (retrieval-augmented generation)</li>
+      <li>Before: <a href="Fine-Tuning-Part-2-Knowledge-Base.html">Fine-Tuning Part 2</a> (SFT deep-dive)</li>
+      <li>Builds on: <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a> (attention + FFN weight matrices)</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ OBJECTIVES ═══ -->
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>By the end of this knowledge base you will be able to:</p>
+<ol>
+  <li>Define fine-tuning and articulate when to use it versus prompting or RAG.</li>
+  <li>Distinguish pre-training from fine-tuning in terms of cost, data scale, and purpose.</li>
+  <li>Name and describe each of the four fine-tuning types: Continual Pre-training (CPT), Supervised Fine-Tuning (SFT), RLHF/DPO, and RLVR.</li>
+  <li>Explain the LoRA intuition — low intrinsic dimensionality, the filter analogy, the A/B matrix math — and compute parameter savings for a concrete matrix size.</li>
+  <li>Identify the four problems with full fine-tuning (memory, overfitting, catastrophic forgetting, storage) and how LoRA addresses each.</li>
+  <li>Walk through the end-to-end fine-tuning workflow: base model selection, dataset preparation, LoRA config, training, evaluation (perplexity), and saving/merging.</li>
+  <li>Describe QLoRA, quantization (FP32/FP16/FP8/INT4), and gradient checkpointing at an intuition level.</li>
+  <li>Explain why CPT requires updating <code>embed_tokens</code> and <code>lm_head</code>, but SFT does not.</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════ PREREQUISITES ═══ -->
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Must Know</h4>
+    <ul>
+      <li><strong>Transformers:</strong> Attention blocks (Q, K, V, O projections) and FFN blocks — see <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a>.</li>
+      <li><strong>Training loop:</strong> Forward pass, loss, backpropagation, weight update — see <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a>.</li>
+      <li><strong>Tokens and embeddings:</strong> Token IDs, embedding tables, LM head as inverse embedding.</li>
+      <li><strong>RAG basics:</strong> What retrieval-augmented generation is — see <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful But Not Required</h4>
+    <ul>
+      <li>Linear algebra basics: matrix rank, low-rank approximations, SVD intuition.</li>
+      <li>Floating-point representations: FP32 vs FP16 vs INT8.</li>
+      <li>Python/HuggingFace <code>transformers</code> library basics.</li>
+      <li>GPU memory model (VRAM, CUDA kernels).</li>
+      <li>Reinforcement learning concepts (reward, policy) — helps for RLHF/DPO section.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ BIG PICTURE ═══ -->
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>The modern LLM development pipeline has several stages, each building on the previous:</p>
+<ol class="flow">
+  <li><strong>Pre-training (Base Model):</strong> Train on trillions of tokens from the internet. Learns language structure, world knowledge, reasoning patterns. Extremely expensive — millions of dollars, months of compute. Output: a "base model" that completes text but has no instruction-following behavior.</li>
+  <li><strong>Alignment &amp; Instruction Tuning:</strong> Fine-tune the base model on (instruction, response) pairs. Teaches the model to answer questions, stop appropriately, follow a chat template. This is Supervised Fine-Tuning (SFT). Output: a chat model.</li>
+  <li><strong>Preference Optimization:</strong> Further fine-tune using human preference signals (RLHF) or contrastive pairs (DPO). Shapes style, safety, helpfulness. Output: the polished model you see in ChatGPT, Claude, Gemini.</li>
+  <li><strong>Specialized Fine-Tuning (Optional):</strong> Domain-specific organizations fine-tune the chat model further for their use case — legal, medical, coding, finance — using Continual Pre-training or SFT on private data.</li>
+  <li><strong>Reasoning Tuning (Latest Wave):</strong> Use reinforcement learning with verifiable rewards (RLVR) to teach the model to reason through math, code, and logic step by step. DeepSeek-R1, o1, and Gemini Thinking are products of this stage.</li>
+</ol>
+<div class="callout analogy">
+  <strong>The Analogy Tree:</strong> A student goes through school and university (pre-training — general education), graduates and starts a specialist job in finance (continual pre-training — domain knowledge), learns to write formal client reports (SFT — instruction following), gets feedback from a manager about writing style (RLHF/DPO — preference optimization), and eventually learns to show full working when solving hard problems (RLVR — reasoning). Each stage adds a layer of capability without throwing away the previous.
+</div>
+<p>Fine-tuning, in this context, refers to <em>all</em> the stages after pre-training. This Part 1 focuses on the foundations: what fine-tuning is, the full taxonomy, and the key efficiency technique (LoRA) that makes it practical. Part 2 focuses on SFT in depth.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════ DEP GRAPH ═══ -->
+<section id="dep-graph">
+<h2>Concept Dependency Graph</h2>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Pre-training<br/>(Base Model)"] --> B["Prompting<br/>(no weight change)"]
+  A --> C["RAG<br/>(no weight change)"]
+  A --> D["Fine-Tuning<br/>(weight change)"]
+  D --> D1["Continual<br/>Pre-training (CPT)"]
+  D --> D2["Supervised<br/>Fine-Tuning (SFT)"]
+  D --> D3["RLHF / DPO<br/>(Alignment)"]
+  D --> D4["RLVR<br/>(Reasoning)"]
+  D1 --> E["LoRA / QLoRA<br/>(Efficiency Technique)"]
+  D2 --> E
+  D3 --> E
+  D4 --> E
+  E --> F["Trained Adapter<br/>or Merged Model"]
+</div>
+<figcaption>Concept dependency tree for Fine-Tuning Part 1. All four fine-tuning types can leverage LoRA for efficiency. Prompting and RAG are shown as alternatives that do not update weights.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════ WHAT IS FINE-TUNING ═══ -->
+<section id="what-is-fine-tuning">
+<h2>What Is Fine-Tuning &amp; Why</h2>
+
+<article class="concept">
+<h3>The Core Definition</h3>
+<p>Fine-tuning means taking a <strong>pre-trained base model</strong> — a model already trained on billions of tokens from the internet — and continuing to train it on a smaller, targeted dataset to specialize its behavior. The training procedure is identical to pre-training: forward pass, compute loss, backpropagate, update weights. The difference is <em>what</em> data you train on and <em>what goal</em> you are optimizing toward.</p>
+<p>The crucial distinction: fine-tuning is the <strong>only technique that changes the model weights</strong>. Prompting, RAG, and tool use all operate on top of a frozen model. Fine-tuning reaches inside and rewires the network itself.</p>
+<div class="callout analogy">
+  <strong>Analogy — University vs Job:</strong> After school and university you are a "base model" — you have broad general knowledge. When you take a job in finance or software engineering, you develop deep domain expertise through on-the-job training. You still remember general skills, but you become increasingly specialized. Fine-tuning a model follows exactly this arc. The instructor put it precisely: "You get better at one domain while not caring much about the others."
+</div>
+</article>
+
+<article class="concept">
+<h3>Why Not Just Prompt? — The Fine-Tune vs RAG vs Prompting Decision Tree</h3>
+<p>Before committing to fine-tuning (which costs engineering hours, compute, and ongoing maintenance), work through this decision tree in order:</p>
+<ol>
+  <li><strong>Try prompting first.</strong> Phrase the request clearly, add system instructions, few-shot examples. If ChatGPT or Claude can do it out of the box with good prompting, you do not need to fine-tune.</li>
+  <li><strong>Try RAG (Retrieval-Augmented Generation).</strong> If the gap is missing factual knowledge — documents, databases, or a private knowledge base the model was not trained on — inject those as context. RAG is cheap, updatable without retraining, and excellent for knowledge-heavy tasks. See <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a>.</li>
+  <li><strong>Fine-tune if neither works.</strong> When the model structurally does not know the domain, cannot follow the required output format, exhibits undesired behavior patterns, or when you need a small cheap model to do a specific job, fine-tuning is the answer.</li>
+</ol>
+<div class="callout analogy">
+  <strong>Analogy — Teaching a Skill vs Handing a Manual:</strong> RAG is like handing someone a reference book — they can look things up but their underlying knowledge is unchanged. Fine-tuning is like teaching them the skill until it becomes second nature — the behavior is baked in, even without the book. Both are useful, but for different problems.
+</div>
+<table>
+  <thead><tr><th>Technique</th><th>Changes Weights?</th><th>Best For</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td>Prompting</td><td>No</td><td>Behavior already possible, just needs framing</td><td>Zero extra</td></tr>
+    <tr><td>RAG</td><td>No</td><td>Adding factual knowledge from documents</td><td>Low (retrieval infra)</td></tr>
+    <tr><td>Fine-tuning</td><td><strong>Yes</strong></td><td>New domain knowledge, style, behavior, small+cheap model</td><td>Medium–High</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>When Each Type of Fine-Tuning Applies</h3>
+<p>The lecture gives a clean four-way taxonomy:</p>
+<ul>
+  <li><strong>CPT (Continual Pre-training):</strong> Model doesn't know the domain at all. Teach it new domain vocabulary and knowledge.</li>
+  <li><strong>SFT (Supervised Fine-Tuning):</strong> Model knows the domain but doesn't respond the way you want — wrong format, doesn't stop, doesn't follow a chat template.</li>
+  <li><strong>RLHF / DPO (Alignment):</strong> Model responds but you prefer a different style, tone, or safety level. Use preference data to shape behavior.</li>
+  <li><strong>RLVR (Reasoning):</strong> Model gives right-ish answers but skips working. Train it to reason through problems step by step with verifiable rewards.</li>
+</ul>
+<div class="callout story">
+  <strong>From the Lecture — Enterprise Use:</strong> Companies like Prime Intellect offer fine-tuning as a service: they take a large general model (say 8B parameters), fine-tune it for a client's specific task, and deliver something that is "10x cheaper and 20x faster" than running the large general model at inference time. This is a real, growing industry.
+</div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ PRETRAIN VS FINETUNE ═══ -->
+<section id="pretrain-vs-finetune">
+<h2>Pre-Training vs Fine-Tuning</h2>
+
+<article class="concept">
+<h3>What Pre-Training Is</h3>
+<p>Pre-training is the original, massively expensive step of training a model from scratch on the entire internet (or a carefully curated subset of it). A pre-trained model sees billions to trillions of tokens, learns the structure of language, factual world knowledge, arithmetic, reasoning patterns, and code. This process takes weeks to months on thousands of GPUs and costs millions of dollars. The output is a <strong>base model</strong> that is essentially a very powerful next-token predictor: given any partial text, it continues it.</p>
+<p>Critically, a freshly pre-trained base model does not know how to answer questions, does not know when to stop, and does not know how to follow a chat template. It just continues text. (The lecture illustrates this: ask a base model "what was Apple's revenue?" and it will continue the sentence with more financial text, never stopping and not giving a direct answer.)</p>
+</article>
+
+<article class="concept">
+<h3>What Fine-Tuning Is (Relative to Pre-Training)</h3>
+<p>Fine-tuning starts from a base model and continues training on a much smaller, task-specific dataset. The mechanism is identical — forward pass, backpropagation, weight update — but the scale and purpose differ completely:</p>
+<table>
+  <thead><tr><th>Dimension</th><th>Pre-Training</th><th>Fine-Tuning</th></tr></thead>
+  <tbody>
+    <tr><td>Data size</td><td>Trillions of tokens</td><td>Thousands to millions of tokens</td></tr>
+    <tr><td>Compute cost</td><td>Millions of dollars, months</td><td>Hours to days, tens to thousands of dollars</td></tr>
+    <tr><td>Goal</td><td>Learn language + world knowledge</td><td>Specialize behavior, style, domain, safety</td></tr>
+    <tr><td>Starting point</td><td>Random weights</td><td>Pre-trained weights</td></tr>
+    <tr><td>Weight update scope</td><td>All weights</td><td>All weights (full FT) or subset (LoRA)</td></tr>
+    <tr><td>Frequency</td><td>Once per model family</td><td>Many times for many tasks</td></tr>
+    <tr><td>Who does it</td><td>Anthropic, OpenAI, Google, Meta</td><td>Enterprises, researchers, developers</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>The Model Lifecycle</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Raw Data<br/>(Internet-scale)"] --> B["Pre-Training<br/>(weeks, $$$$)"]
+  B --> C["Base Model<br/>(next-token predictor)"]
+  C --> D["SFT<br/>(instruction tuning)"]
+  D --> E["Chat Model<br/>(answers questions)"]
+  E --> F["RLHF / DPO<br/>(preference tuning)"]
+  F --> G["Aligned Model<br/>(safe, helpful, honest)"]
+  G -. "optional CPT" .-> H["Domain Fine-Tune<br/>(legal, medical, finance...)"]
+  H --> I["Specialized Model<br/>(deployed to users)"]
+</div>
+<figcaption>The full model lifecycle from raw data to deployed specialized product. Each arrow is a fine-tuning step. CPT (dashed) can be applied at any stage to inject new domain knowledge.</figcaption>
+</figure>
+
+<div class="callout analogy">
+  <strong>Analogy — The School-to-Career Arc:</strong> Pre-training is K-12 through university — broad, general education, long, expensive. SFT is the first months at a job — you learn how to communicate in this workplace's format. RLHF is performance reviews where your manager gives you feedback on which answers they liked better. Continual pre-training is picking up a specialized certification mid-career to enter a new domain.
+</div>
+</article>
+
+<article class="concept">
+<h3>What Is Happening Inside the Model</h3>
+<p>A transformer has two main block types stacked repeatedly:</p>
+<ul>
+  <li><strong>Attention Block:</strong> Contains four weight matrices — Q (query), K (key), V (value), O (output) projections.</li>
+  <li><strong>FFN Block:</strong> Contains three weight matrices — up-projection, down-projection, and gate projection.</li>
+</ul>
+<p>Plus two special matrices at the boundaries:</p>
+<ul>
+  <li><strong>embed_tokens:</strong> Input embedding table — converts token IDs to high-dimensional vectors.</li>
+  <li><strong>lm_head:</strong> Output projection — converts vectors back to a probability distribution over the vocabulary.</li>
+</ul>
+<p>Fine-tuning updates these matrices (some or all, depending on the technique). The training loop is unchanged from pre-training: forward pass through all layers, compute loss, backpropagate, update selected weight matrices. The difference is which matrices you choose to update and what data you train on.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ TYPES ═══ -->
+<section id="types-of-finetuning">
+<h2>Types of Fine-Tuning</h2>
+
+<p>The lecture introduces four distinct fine-tuning paradigms. They are not mutually exclusive — a production model typically goes through them in sequence. Think of them as layers of capability stacked on top of a base model.</p>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  ROOT["Base Model<br/>(Pre-trained)"]
+  ROOT --> CPT["1. Continual Pre-Training<br/>(CPT)<br/>Same objective, domain data"]
+  ROOT --> SFT["2. Supervised Fine-Tuning<br/>(SFT)<br/>Input → output pairs"]
+  ROOT --> ALIGN["3. Alignment<br/>RLHF / DPO<br/>Preference pairs"]
+  ROOT --> RLVR["4. Reasoning<br/>RLVR<br/>Verifiable reward signal"]
+  CPT -. "then" .-> SFT
+  SFT -. "then" .-> ALIGN
+  ALIGN -. "then" .-> RLVR
+</div>
+<figcaption>Taxonomy of the four fine-tuning types. In practice a model often goes through CPT → SFT → alignment → reasoning, though not every model uses every stage. All can be implemented with LoRA for efficiency.</figcaption>
+</figure>
+
+<article class="concept">
+<h3>Type 1 — Continual Pre-Training (CPT)</h3>
+<h4>What it is</h4>
+<p>CPT takes a base model and continues training it on new domain text using the same <em>next-token prediction</em> objective from pre-training. No instruction-response pairs, no human preference labels — just raw domain text. The goal is to add or deepen domain knowledge: finance, legal, medical, code, etc.</p>
+<h4>When to use it</h4>
+<p>When the base model has essentially no exposure to a domain — it doesn't know the vocabulary, acronyms, or conceptual structure. For example, training a general model on thousands of SEC 10-K financial filings so it starts to "speak finance" — knowing what EBITDA, diluted EPS, or subordinated debentures mean as coherent concepts rather than collections of sub-word tokens.</p>
+<h4>The embed_tokens / lm_head requirement</h4>
+<p>This is the CPT-specific detail the lecture emphasizes. In SFT you are not introducing new vocabulary — you use existing English words in a new format. In CPT you may want domain acronyms like "EBITDA" or "K8s" to be their own tokens (a single token ID maps to the whole word). For this to work, you must update both:</p>
+<ul>
+  <li><code>embed_tokens</code> — so the model can take in the new token ID and generate a meaningful vector for it.</li>
+  <li><code>lm_head</code> — so the model can output the new token ID when it wants to generate that term.</li>
+</ul>
+<p>The most common CPT mistake is forgetting to add these two matrices to the LoRA target modules.</p>
+<h4>CPT vs SFT: What it teaches vs what it lacks</h4>
+<p>After CPT, ask the model "What was Apple's revenue in fiscal year 2023?" and it will output coherent-sounding financial text — but it won't stop. It won't say "Revenue was $X billion." It will keep predicting the next token indefinitely because it still has no instruction-following training. It sounds domain-fluent, but cannot answer. That is what SFT fixes.</p>
+<div class="callout analogy">
+  <strong>Analogy — Reading Phase vs Interview Prep:</strong> CPT is like reading every finance book and annual report you can find — you absorb the domain knowledge deeply. But you haven't practiced answering interview questions yet. You can talk about finance all day but you won't structure a clean answer. SFT is the interview-prep phase: here's how you format an answer and when to stop.
+</div>
+<h4>Measuring CPT success — Perplexity</h4>
+<p>The standard metric is <strong>perplexity</strong> — a measure of how "surprised" the model is by the tokens in a test set. Lower perplexity = model finds the text less surprising = model has learned the domain better. In the live notebook: before CPT on financial filings, perplexity was 19.1. After just 15 minutes of training on 84 financial documents (a tiny run), perplexity dropped to 13.2 — a 31% improvement. With more data and training time, gains would compound further.</p>
+</article>
+
+<article class="concept">
+<h3>Type 2 — Supervised Fine-Tuning (SFT)</h3>
+<h4>What it is</h4>
+<p>SFT trains the model on (input, desired output) pairs — also called instruction-response pairs, QA pairs, or chat template pairs. The model learns to follow instructions, answer questions, format responses, use special tokens like <code>&lt;EOS&gt;</code> (end of sequence) to stop at the right time, and conform to the chat template (human asks → model answers, back and forth).</p>
+<h4>When to use it</h4>
+<p>Any time the model knows the content but doesn't respond in the format or style you need. This is the universal second step after CPT. It is also the focus of <a href="Fine-Tuning-Part-2-Knowledge-Base.html">Fine-Tuning Part 2</a> which goes deep on data construction, template formatting, and SFT training details.</p>
+<h4>What SFT teaches the model to do</h4>
+<p>Before SFT, a base or CPT model:</p>
+<ul>
+  <li>Doesn't know when to stop (just keeps generating)</li>
+  <li>Doesn't distinguish between user messages and its own outputs</li>
+  <li>Doesn't follow a <code>Human: ... Assistant: ...</code> template</li>
+</ul>
+<p>After SFT on enough instruction pairs, the model learns that when a human asks something, it should give a complete, bounded answer. It learns to predict <code>&lt;EOS&gt;</code> as the next token when its answer is done. This is how a base model becomes a chat model.</p>
+<div class="callout analogy">
+  <strong>Analogy — Teaching to Interview:</strong> CPT made the model a domain expert who speaks naturally about finance. SFT teaches it to behave in a Q&amp;A format: "When asked a question, give a direct structured answer and stop." Like coaching a brilliant but rambling expert to give concise answers.
+</div>
+<p><em>SFT deep-dive (data formats, prompt templates, training setup) in <a href="Fine-Tuning-Part-2-Knowledge-Base.html">Fine-Tuning Part 2</a>.</em></p>
+</article>
+
+<article class="concept">
+<h3>Type 3 — Alignment: RLHF and DPO</h3>
+<h4>What it is</h4>
+<p>Even after SFT, a model can answer correctly but in a style or tone that humans don't prefer, or it may exhibit biases or produce unsafe outputs. Alignment fine-tuning uses <strong>human preference data</strong> to shape the model's behavior at a finer level.</p>
+<p>There are two main approaches:</p>
+<ul>
+  <li><strong>RLHF (Reinforcement Learning from Human Feedback):</strong> Humans are shown two model responses (A and B) and say which they prefer. A reward model is trained on this data. Then the language model is trained via RL (typically PPO) to maximize the reward model's scores.</li>
+  <li><strong>DPO (Direct Preference Optimization):</strong> A mathematically cleaner alternative to RLHF that removes the separate reward model. Given (prompt, chosen response, rejected response) triples, DPO directly fine-tunes the model to make the chosen response more likely and the rejected response less likely. Much simpler to implement than PPO-based RLHF.</li>
+</ul>
+<h4>When to use it</h4>
+<p>When the model answers correctly but you prefer different: a warmer tone, more concise answers, fewer refusals, better safety behavior. The "personality" of a chatbot — why people say "I prefer Claude to ChatGPT" — is substantially shaped by alignment tuning.</p>
+<div class="callout analogy">
+  <strong>Analogy — Manager Feedback:</strong> RLHF is like your manager reviewing two versions of your report every day and telling you which one they preferred. Over time you internalize what they like. DPO is like directly studying examples of your manager's preferred vs rejected reports without the intermediate step of asking someone to score your future drafts.
+</div>
+<h4>Internal techniques (beyond scope of Part 1)</h4>
+<p>Inside RL-based RLHF there are several optimization algorithms: PPO (Proximal Policy Optimization), GRPO (Group Relative Policy Optimization), and others. The lecture mentions GRPO was used to train the Kimi K2 trillion-parameter open-source model successfully, validating that GRPO scales to very large models.</p>
+</article>
+
+<article class="concept">
+<h3>Type 4 — Reasoning: RLVR (RL with Verifiable Rewards)</h3>
+<h4>What it is</h4>
+<p>RLVR is the newest type — the technique behind DeepSeek-R1, OpenAI o1, Gemini Thinking, and other "reasoning models." It uses reinforcement learning where the reward signal comes from <em>verifiable outcomes</em> rather than human preferences.</p>
+<p>For math: the reward is 1 if the final answer is correct, 0 otherwise. For code: the reward is 1 if the code passes unit tests, 0 otherwise. Because the reward is objective and automatic (no humans needed to label which answer is "better"), it can be applied at scale.</p>
+<h4>What it produces</h4>
+<p>Models trained with RLVR learn to "think before they answer" — to spend more tokens on reasoning steps, explore multiple solution paths, backtrack when stuck, and verify their own answers before committing. This produces the long "chain of thought" outputs you see in reasoning models.</p>
+<h4>When to use it</h4>
+<p>When the task has a verifiable correct answer: math problems, code execution, logic puzzles, formal proofs. Not useful for open-ended generation tasks where "correct" is subjective.</p>
+<div class="callout story">
+  <strong>How New Is This?</strong> The instructor noted that the DeepSeek-R1 paper, which popularized RLVR, was published only about two months before this lecture. This is an extremely active research frontier. The GRPO algorithm used in RLVR was specifically developed to scale RL training to trillion-parameter models without the instability of earlier approaches.
+</div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ LORA ═══ -->
+<section id="lora">
+<h2>LoRA / Low-Rank Adaptation</h2>
+
+<article class="concept">
+<h3>The Problem: Why Full Fine-Tuning Is Impractical</h3>
+<p>Full fine-tuning means updating <em>every single weight</em> in the model. For an 8-billion parameter model, this requires loading onto the GPU:</p>
+<ol>
+  <li><strong>The model weights:</strong> 8B × 2 bytes (FP16) = 16 GB</li>
+  <li><strong>The gradients:</strong> One gradient per parameter = another 16 GB</li>
+  <li><strong>The optimizer states:</strong> Adam stores two moment vectors per parameter = two more copies = 32 GB</li>
+</ol>
+<p>Total: roughly <strong>64–128 GB of GPU VRAM</strong> for an 8B model at FP16. That requires multiple expensive A100s or H100s. And the cost scales with model size — a 70B model needs 7–10× more.</p>
+<p>Beyond memory, full fine-tuning faces three other serious problems:</p>
+<ul>
+  <li><strong>Overfitting:</strong> If you have only 5 million tokens of domain data but an 8B parameter model, the model will memorize those 5 million tokens perfectly (driving loss to zero) at the cost of forgetting everything else. 8B parameters on 5M tokens is a wildly over-parameterized system.</li>
+  <li><strong>Catastrophic Forgetting:</strong> When fine-tuning on domain data, gradients push all weights to minimize the domain loss. They will happily forget general English, math, or reasoning ability if that helps lower the domain training loss. The model becomes a domain specialist that can't do anything else.</li>
+  <li><strong>Storage &amp; Serving:</strong> If you need five different fine-tuned variants (for five clients or five tasks), you need to store five complete copies of the model. At 16 GB per copy, that's 80 GB of storage before you even think about deployment infrastructure.</li>
+</ul>
+<div class="callout warn">
+  <strong>Summary of Full Fine-Tuning Problems:</strong> Memory explosion (4× model size on GPU), overfitting on small data, catastrophic forgetting of general knowledge, and prohibitive storage for multiple variants. LoRA solves all four.
+</div>
+</article>
+
+<article class="concept">
+<h3>The Key Insight: Weight Changes Are Low Rank</h3>
+<p>In 2021, Microsoft researchers published the LoRA paper (<em>LoRA: Low-Rank Adaptation of Large Language Models</em>). Their key empirical finding:</p>
+<blockquote style="border-left:4px solid var(--accent-2);padding:10px 16px;margin:14px 0;color:var(--ink)">
+  When you fine-tune a large pre-trained model, the weight changes ΔW have very low <em>intrinsic dimensionality</em> — that is, they have very low rank.
+</blockquote>
+<p>What does "low rank" mean intuitively? A matrix with rank <em>r</em> can be fully described by <em>r</em> independent directions (or "patterns"). A 4096×4096 matrix has 4096 independent dimensions in theory. But the actual weight <em>changes</em> during fine-tuning cluster into only a handful of meaningful directions — maybe 16, 32, or 64. The rest are redundant or near-zero.</p>
+
+<h4>The Instagram Filter Analogy (from the Lecture)</h4>
+<div class="callout analogy">
+  A photo has 10 million pixels. When you apply a filter, every pixel changes. But you don't set 10 million pixels individually — you have 4 or 5 sliders: warmth, coolness, vignette, grain, contrast. Those 5 sliders control all 10 million pixels. The rank of the transformation is 5. Fine-tuning large models is the same: you have billions of parameters but only ~32 independent "directions" the weights actually need to change in.
+</div>
+<div class="callout analogy">
+  <strong>The Choir Analogy (from the Lecture):</strong> A 100-person choir makes hundreds of sounds, but there are only 4–5 distinct instruments: guitar, piano, violin, harp, voice. To record the concert you don't need 100 microphones — you only need 5 (one per instrument). The rank of the musical output is 5, not 100.
+</div>
+</article>
+
+<article class="concept">
+<h3>The LoRA Mechanism — The Math</h3>
+<p>Instead of updating the full weight matrix W (shape d×d, e.g. 4096×4096), LoRA:</p>
+<ol>
+  <li><strong>Freezes W</strong> — the original pre-trained weights are never updated.</li>
+  <li><strong>Introduces two small matrices A and B</strong> that are trained:</li>
+</ol>
+
+<div class="formula">
+  W' = W + ΔW = W + (α/r) · B · A
+  <br/>
+  where:  A ∈ ℝ^{r×d}  (down-projection)
+  <br/>
+         B ∈ ℝ^{d×r}  (up-projection)
+  <br/>
+         r ≪ d  (rank, e.g. r=32, d=4096)
+  <br/>
+         α = scaling factor (usually = r, so α/r = 1)
+</div>
+
+<p>The matrix A projects from d dimensions down to r dimensions. B projects back up from r to d. Their product B·A has shape d×d — the same as the original W. So the effective weight update ΔW = B·A has the same shape as W and can be added directly.</p>
+
+<h4>ASCII Visualization of the LoRA Architecture</h4>
+<pre class="art">
+  Input x (d-dim)
+       |
+  ┌────┴─────────────────────────────────────────┐
+  │  FROZEN path                                  │
+  │  W (d×d, 4096×4096)  ─────────────────────►  │──────► Output
+  └──────────────────────────────────────────────┘    ↑
+       |                                              │ (add)
+  ┌────┴──────────────────────────────────────────┐   │
+  │  TRAINABLE LoRA path                          │───┘
+  │  A (r×d = 32×4096)   ── down-project         │
+  │        ↓                                      │
+  │  hidden (r=32 dim)                            │
+  │        ↓                                      │
+  │  B (d×r = 4096×32)   ── up-project           │
+  └───────────────────────────────────────────────┘
+</pre>
+<p>The frozen W provides the base capability. The trainable B·A provides the task-specific delta. At inference time they can be merged: <code>W_merged = W + B·A</code> — no extra latency.</p>
+
+<h4>Parameter Count Comparison — Worked Example</h4>
+<p>Consider a single attention weight matrix of shape 4096×4096:</p>
+<table>
+  <thead><tr><th>What is trained</th><th>Parameters</th><th>Ratio</th></tr></thead>
+  <tbody>
+    <tr><td>Full W (full fine-tune)</td><td>4096 × 4096 = <strong>16,777,216</strong></td><td>1×</td></tr>
+    <tr><td>A + B at rank 32</td><td>(4096×32) + (32×4096) = 131,072 + 131,072 = <strong>262,144</strong></td><td>1/64×</td></tr>
+    <tr><td>A + B at rank 16</td><td>(4096×16) + (16×4096) = <strong>131,072</strong></td><td>1/128×</td></tr>
+    <tr><td>A + B at rank 8</td><td>(4096×8) + (8×4096) = <strong>65,536</strong></td><td>1/256×</td></tr>
+  </tbody>
+</table>
+<p>At rank 32 you train only 262K instead of 16.7M parameters — <strong>64× fewer parameters</strong> per matrix. Across the entire model (which has many such matrices), total trainable parameters drop from 8B to roughly 40M for an 8B model — less than 1% of the model.</p>
+
+<h4>The Live Notebook Numbers</h4>
+<p>The instructor showed this in the Colab notebook: a 150M-parameter model with LoRA at rank 32 had only 40M trainable parameters and 110M frozen. The GPU VRAM requirement dropped from 64–128 GB (full fine-tune of 8B) to just 4–5 GB — <strong>runnable on a free Google Colab T4 GPU</strong>.</p>
+</article>
+
+<article class="concept">
+<h3>LoRA Hyperparameters Explained</h3>
+<table>
+  <thead><tr><th>Hyperparameter</th><th>What It Controls</th><th>Typical Values</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>r</code> (rank)</td>
+      <td>Number of independent "directions" to train. Higher = more capacity but more memory and training time.</td>
+      <td>8, 16, 32, 64. Start with 16 or 32.</td>
+    </tr>
+    <tr>
+      <td><code>alpha</code></td>
+      <td>Scaling factor for the LoRA output. In practice, alpha/r is what matters. At alpha=rank, scaling = 1 (no change to magnitude). Increase alpha to amplify LoRA's influence.</td>
+      <td>Usually same as rank (e.g. 32 for rank=32).</td>
+    </tr>
+    <tr>
+      <td><code>target_modules</code></td>
+      <td>Which weight matrices in the model receive LoRA adapters. Typically all attention (q, k, v, o projections) and all FFN (up, down, gate projections). For CPT, also add <code>embed_tokens</code> and <code>lm_head</code>.</td>
+      <td>All attention + all FFN (for SFT); add embed/lm_head for CPT.</td>
+    </tr>
+    <tr>
+      <td><code>dropout</code></td>
+      <td>Dropout applied to the LoRA adapter. Helps prevent overfitting. Often set to 0 for fine-tuning (the frozen weights themselves act as regularization).</td>
+      <td>0.0 (usual), 0.05 (if overfitting).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h4>How to Choose Rank</h4>
+<p>Rank is a hyperparameter you must tune experimentally. The key intuition:</p>
+<ul>
+  <li><strong>Low rank (8, 16):</strong> For tasks where the target domain is similar to the pre-training data, or where you have limited data. Fewer parameters means less risk of overfitting.</li>
+  <li><strong>Higher rank (32, 64):</strong> For tasks requiring more capacity — the domain is very different, or you have lots of data. Costs more memory and training time.</li>
+</ul>
+<p>The right approach: train at rank 16 and rank 32, compare validation loss and task performance, pick the better one. The instructor emphasized experimentation: "What happens at 8, what happens at 64 — you have to build up the intuition."</p>
+</article>
+
+<article class="concept">
+<h3>QLoRA — Quantized LoRA</h3>
+<p>QLoRA extends LoRA with <strong>quantization</strong> of the base model weights. Quantization means using fewer bits to represent each number:</p>
+<table>
+  <thead><tr><th>Precision</th><th>Bits per weight</th><th>Bytes per weight</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>FP32</td><td>32</td><td>4</td><td>Standard CPU floating point. High precision, high memory.</td></tr>
+    <tr><td>FP16 / BF16</td><td>16</td><td>2</td><td>Standard GPU training. Half memory, slightly lower range.</td></tr>
+    <tr><td>INT8</td><td>8</td><td>1</td><td>Good for inference, some quality loss.</td></tr>
+    <tr><td>NF4 (used in QLoRA)</td><td>4</td><td>0.5</td><td>Designed for neural network weight distributions. Almost no quality loss per the paper.</td></tr>
+  </tbody>
+</table>
+<p>In QLoRA: the frozen base model is loaded in 4-bit (NF4) quantization — massively reducing the memory footprint of the frozen weights. The LoRA adapter matrices A and B are still trained at 16-bit precision (FP16/BF16) for numerical stability. This combination allows fine-tuning 8B-scale models on a single consumer GPU with 8–12 GB VRAM.</p>
+<div class="callout">
+  <strong>Full Fine-Tune vs LoRA vs QLoRA (8B model):</strong><br/>
+  Full fine-tune: ~64–128 GB VRAM needed (not feasible on consumer GPU)<br/>
+  LoRA (FP16 base): ~16 GB VRAM (1–2 x A100/H100 GPUs)<br/>
+  QLoRA (4-bit base + FP16 adapter): ~4–6 GB VRAM (single T4, free Colab!)
+</div>
+</article>
+
+<article class="concept">
+<h3>Catastrophic Forgetting and How to Avoid It</h3>
+<p>When you fine-tune on domain-specific data, gradients are greedy — they push weights to minimize the fine-tuning loss as fast as possible, potentially at the cost of the general knowledge encoded in the pre-trained weights. The model may "forget" general English, math, or reasoning if the fine-tuning examples don't reinforce those skills.</p>
+<p>Classic CPT example from the lecture:</p>
+<ul>
+  <li><em>Before CPT:</em> "The cat sat on the mat" → correct completion; "Revenue increased by..." → garbled, no finance knowledge.</li>
+  <li><em>After naïve full fine-tune on 100% finance data:</em> "Revenue increased by 12% year over year" → correct; "The cat sat on the..." → outputs "balance sheet" — the model forgot how sentences work.</li>
+</ul>
+<p><strong>Solutions:</strong></p>
+<ol>
+  <li><strong>Data Mixing:</strong> Don't train on 100% domain data. Mix 80–90% domain with 10–20% general text. The general text keeps the pre-trained knowledge alive.</li>
+  <li><strong>Low Learning Rate:</strong> Smaller gradient steps mean each update moves weights less far from their pre-trained values. The model changes more slowly and is less likely to overwrite general knowledge.</li>
+  <li><strong>LoRA Itself (the built-in solution):</strong> Because LoRA freezes the original weights W, catastrophic forgetting is dramatically reduced by design. The frozen W still encodes all the pre-training knowledge. Only A and B change — a small delta on top of W. The 90%+ of parameters that are frozen can never forget anything.</li>
+  <li><strong>Early Stopping:</strong> Watch the validation loss. When it plateaus or starts rising, stop training. Don't train indefinitely just because the training loss is still going down.</li>
+</ol>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ WORKFLOW ═══ -->
+<section id="finetuning-workflow">
+<h2>Fine-Tuning Workflow</h2>
+
+<p>The end-to-end fine-tuning workflow consists of eight steps. The lecture walked through all eight in a live Colab notebook doing CPT on SEC 10-K financial filings using QLoRA and Unsloth.</p>
+
+<details open>
+<summary>PlantUML — Full Fine-Tuning Pipeline (click to toggle)</summary>
+<pre style="background:var(--panel);color:var(--ink);font-size:.82rem;padding:14px;border-radius:8px;">
+@startuml
+skinparam backgroundColor #232427
+skinparam defaultFontColor #e9eaec
+skinparam ArrowColor #b9bdc2
+skinparam BorderColor #3a3c40
+
+rectangle "1. Choose Base Model" as BM #2c2e31
+rectangle "2. Prepare Dataset" as DS #2c2e31
+rectangle "3. Configure LoRA" as LC #2c2e31
+rectangle "4. Training Loop\n(forward → loss → backward → update A,B)" as TR #2c2e31
+rectangle "5. Evaluate\n(perplexity / task metric)" as EV #2c2e31
+rectangle "6. Merge Adapter\n(W_new = W + BA)" as MG #2c2e31
+rectangle "7. Save / Push\n(HuggingFace Hub)" as SV #2c2e31
+rectangle "8. Inference / Deploy" as DE #2c2e31
+
+BM --> DS
+DS --> LC
+LC --> TR
+TR --> EV
+EV --> TR : "not good enough\n(adjust hyperparams)"
+EV --> MG : "satisfactory"
+MG --> SV
+SV --> DE
+@enduml
+</pre>
+</details>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  BM["1. Choose<br/>Base Model"] --> DS["2. Prepare<br/>Dataset"]
+  DS --> LC["3. Configure<br/>LoRA / QLoRA"]
+  LC --> TR["4. Training<br/>Loop"]
+  TR --> EV["5. Evaluate<br/>(perplexity)"]
+  EV -. "adjust &amp; retry" .-> LC
+  EV --> MG["6. Merge<br/>Adapter"]
+  MG --> SV["7. Save / Push<br/>to Hub"]
+  SV --> DE["8. Deploy &amp;<br/>Serve"]
+</div>
+<figcaption>The complete fine-tuning workflow. Steps 3–5 form an iterative loop: adjust hyperparameters (rank, learning rate, epochs, data mix) until evaluation metrics are satisfactory. The adapter merge in step 6 is optional — you can serve the base model plus adapter separately.</figcaption>
+</figure>
+
+<article class="concept">
+<h3>Step-by-Step Detail</h3>
+<ol class="flow">
+  <li>
+    <strong>Choose a Base Model.</strong> From HuggingFace Hub, pick an open-source model appropriate for your use case — size, license, pre-training data coverage. For the lecture notebook: a 150M-parameter model (small, fast for demo). For production fine-tuning: Llama 3.1 8B, Qwen 3, Mistral 7B, or similar. Load with QLoRA: <code>model = FastLanguageModel.from_pretrained(model_name, load_in_4bit=True)</code>.
+  </li>
+  <li>
+    <strong>Prepare the Dataset.</strong> For CPT: raw domain text. For SFT: (instruction, response) pairs in a chat template. The lecture downloaded the PLIE SEC filings dataset from HuggingFace (373K rows), selected a subset (84 train / 24 validation), cleaned out special characters, split into overlapping text chunks (overlap prevents sentences from being cut mid-idea), and converted to HuggingFace Dataset format with a single "text" column and 6,830 training chunks.
+  </li>
+  <li>
+    <strong>Configure LoRA.</strong> Wrap the model using <code>get_peft_model()</code>. Key parameters: rank (32 for CPT), alpha (32), target_modules (all attention + all FFN + embed_tokens + lm_head for CPT), dropout (0). The framework prints trainable vs frozen parameter counts.
+  </li>
+  <li>
+    <strong>Training Loop.</strong> Standard supervised training using the Trainer API. Key hyperparameters: epochs (2), per-device batch size, gradient accumulation steps, learning rate, warmup steps, evaluation and checkpoint frequency (every 25 steps in the notebook). Training loss and validation loss are both logged and displayed.
+  </li>
+  <li>
+    <strong>Evaluate.</strong> For CPT, measure perplexity on a held-out set before and after. For SFT, evaluate on task-specific benchmarks. For alignment, use human eval or automated preference judges. The notebook showed perplexity dropping from 19.1 → 13.2 (31% reduction) in just 15 minutes on a T4 GPU.
+  </li>
+  <li>
+    <strong>Merge the Adapter.</strong> After training, you have the frozen base W plus the trained A and B. You can serve them separately (smaller deployment footprint) or merge: W_new = W + B·A. Since B·A has the same shape as W, they can be added directly. The merged model is a standard transformer with no extra architecture — inference speed is unchanged.
+  </li>
+  <li>
+    <strong>Save and Push.</strong> Save model and tokenizer locally via <code>model.save_pretrained(path)</code>. Push to HuggingFace Hub like pushing to GitHub: <code>model.push_to_hub("username/my-finetuned-model")</code>. The model is now publicly discoverable (or private if you choose).
+  </li>
+  <li>
+    <strong>Deploy and Serve.</strong> Load the saved model for inference using Unsloth, Ollama (for local serving), or any HuggingFace inference endpoint. The QLoRA-trained model is significantly smaller and faster than the equivalent large general model for the specific task.
+  </li>
+</ol>
+</article>
+
+<article class="concept">
+<h3>About Unsloth</h3>
+<p>The lecture uses <strong>Unsloth</strong> as the fine-tuning library. Unsloth is not a different algorithm or architecture — it implements the same LoRA/QLoRA math. What it adds is speed and memory efficiency through:</p>
+<ul>
+  <li><strong>Custom CUDA kernels</strong> — hand-written optimized implementations of attention, FFN, and other operations. (Not open-source — the public repo is an older version.)</li>
+  <li><strong>Kernel fusion</strong> — combining multiple sequential operations into one to reduce memory bandwidth usage.</li>
+  <li><strong>Automatic mixed precision</strong> — choosing the right precision for each operation automatically.</li>
+  <li><strong>Unsloth gradient checkpointing</strong> — their own implementation that is faster than the PyTorch default. Rather than storing activations for every layer, store only some and recompute others on the backward pass. Like saving only at checkpoints in a game rather than every frame.</li>
+</ul>
+<p>The analogy in the lecture: "Unsloth vs generic LoRA is like PyTorch vs NumPy for matrix operations — the math is the same but PyTorch runs on optimized GPU kernels so it's much faster." Unsloth also provides a library of ready-made notebooks for fine-tuning Llama 4, Qwen 3, Mistral, DeepSeek, and others.</p>
+<div class="callout">
+  <strong>Gradient Checkpointing:</strong> Standard training stores the forward-pass activations for every layer in memory (needed for backprop). Gradient checkpointing trades compute for memory: discard most activations, recompute them during the backward pass when needed. This can reduce GPU memory usage by 60–70% at a 20–30% increase in compute time. For memory-constrained fine-tuning, this is usually a worthwhile tradeoff.
+</div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ MENTAL MODELS ═══ -->
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1 — The School-to-Career Arc</h3>
+<p><strong>Pre-training = general education (K-12 + university)</strong>. Broad, deep, expensive, done once. You graduate able to read, write, reason, and recall general world knowledge. You are the "base model."</p>
+<p><strong>CPT = domain certification or on-the-job learning</strong>. Reading every SEC filing, medical paper, or legal contract in a field. You absorb the domain vocabulary and concepts deeply. Still may not know how to format an answer.</p>
+<p><strong>SFT = interview prep and professional communication training</strong>. Someone teaches you how to write formal answers, structure reports, use the right tone. Now you can produce well-formatted outputs.</p>
+<p><strong>RLHF = performance reviews</strong>. Your manager or a committee tells you "I prefer version A over version B of this report." Over time you internalize their preferences and adjust your style.</p>
+<p><strong>RLVR = learning to show your work</strong>. A strict math teacher won't accept "the answer is 42" — you must show every step. You learn to reason out loud. Each step that leads to the right answer gets rewarded; wrong or missing steps don't.</p>
+<p>This mental model works end-to-end and correctly predicts which technique to apply in which situation.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2 — The Instagram Filter</h3>
+<p>A photo has 10 million pixels. Applying a filter changes all of them. But you don't individually adjust 10 million pixels — you move 4 or 5 sliders (warmth, grain, vignette, contrast, saturation). Those 5 sliders span all 10 million pixel changes. The rank of the operation is 5, not 10 million.</p>
+<p>Fine-tuning large models follows the same pattern. A weight matrix has 16.7 million parameters. But the actual change needed to adapt it to a new task has rank 32 (or 16 or 64). LoRA finds and trains only those r "sliders" — the minimum set of directions that captures the full needed adaptation.</p>
+<p>This also explains why LoRA is not lossy: the research showed LoRA-tuned models match or beat full fine-tuned models. The low-rank constraint is not a limitation — it correctly captures the actual structure of fine-tuning updates. The "extra" 16 million parameters in a full fine-tune were mostly noise.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3 — The Sticky-Note Correction Method</h3>
+<p>Imagine an enormous textbook (the base model's weights). Full fine-tuning means rewriting large sections of the textbook every time you want to teach it something new. This is expensive, risks overwriting correct content (catastrophic forgetting), and requires a full copy of the textbook per variant (storage problem).</p>
+<p>LoRA is like adding a small set of sticky notes to the margins. The textbook itself is never altered. The sticky notes contain targeted corrections and additions — exactly what's needed for the new task. You can have a different set of sticky notes for finance (one adapter), medical (another adapter), and legal (a third adapter) — all stored cheaply and swapped on top of the same base textbook.</p>
+<p>At inference time you can either read with the sticky notes attached (adapter served separately) or paste them directly into the textbook (merge W + B·A) for zero-overhead serving.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ MISTAKES ═══ -->
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<article class="concept">
+<ol>
+  <li>
+    <h4>Mistake 1 — Fine-Tuning When Prompting or RAG Would Suffice</h4>
+    <p><strong>The wrong approach:</strong> Immediately jumping to fine-tuning because the model's output doesn't look right with the default prompt.</p>
+    <p><strong>Why it's wrong:</strong> Fine-tuning is expensive (compute, data, engineering time, ongoing maintenance). If the behavior gap can be closed by better prompting (few-shot examples, system prompt, chain-of-thought instructions) or by adding context via RAG, those approaches are orders of magnitude cheaper and faster to iterate on.</p>
+    <p><strong>The fix:</strong> Follow the decision tree: try prompting first, then RAG, then fine-tune only when neither is sufficient — typically when the model genuinely lacks domain knowledge, can't produce the right format, or needs fundamentally different behavior baked into its weights.</p>
+  </li>
+  <li>
+    <h4>Mistake 2 — Too Little or Too Low-Quality Training Data</h4>
+    <p><strong>The wrong approach:</strong> Collecting 50 or 100 examples and expecting meaningful improvement from fine-tuning.</p>
+    <p><strong>Why it's wrong:</strong> At very small data scales (relative to model size), the model either doesn't learn meaningfully (no gain) or overfits — memorizing those few examples perfectly while failing to generalize. For an 8B parameter model to shift its behavior, you typically need thousands to hundreds of thousands of high-quality examples.</p>
+    <p><strong>The fix:</strong> Prioritize data quality over quantity (garbage in, garbage out), but ensure enough volume. For CPT, aim for at least tens of thousands to millions of domain tokens. For SFT, thousands of diverse, high-quality instruction pairs. Monitor training vs validation loss curves to detect overfitting early.</p>
+  </li>
+  <li>
+    <h4>Mistake 3 — Full Fine-Tuning When LoRA Would Suffice</h4>
+    <p><strong>The wrong approach:</strong> Doing full fine-tuning on an 8B model because "I want to really change the model."</p>
+    <p><strong>Why it's wrong:</strong> Full fine-tuning requires 64–128+ GB of GPU VRAM for 8B model, runs much slower, is more prone to overfitting and catastrophic forgetting, and produces a full-model-size artifact per variant. LoRA matches full fine-tuning quality in almost all benchmarks while using a fraction of the memory and time.</p>
+    <p><strong>The fix:</strong> Default to LoRA (or QLoRA) for all practical fine-tuning. Only consider full fine-tuning if you have strong evidence that LoRA is insufficient for your task, and you have the infrastructure to support it.</p>
+  </li>
+  <li>
+    <h4>Mistake 4 — Catastrophic Forgetting via Unconstrained CPT</h4>
+    <p><strong>The wrong approach:</strong> Training on 100% domain data, for many epochs, with a high learning rate, and no freezing.</p>
+    <p><strong>Why it's wrong:</strong> Gradients are greedy — they will destroy whatever weights are needed to minimize the current loss, including the weights that encode general English, math, and reasoning. The model becomes a domain-expert that can't hold a conversation or do basic arithmetic.</p>
+    <p><strong>The fix:</strong> Mix domain data with general data (80/20 or 90/10). Use a low learning rate. Use LoRA (which keeps most weights frozen). Stop training when validation loss plateaus. Monitor on general capability benchmarks if possible.</p>
+  </li>
+  <li>
+    <h4>Mistake 5 — Forgetting embed_tokens and lm_head in CPT</h4>
+    <p><strong>The wrong approach:</strong> Setting target_modules to only attention + FFN weights when doing CPT on a domain with new vocabulary.</p>
+    <p><strong>Why it's wrong:</strong> If you're introducing domain-specific terms (EBITDA, K8s, diluted EPS) as new tokens, the embed_tokens table must learn to embed those token IDs into meaningful vectors, and lm_head must learn to output those token IDs when needed. Without updating these matrices, new tokens have random or garbage embeddings.</p>
+    <p><strong>The fix:</strong> Add <code>embed_tokens</code> and <code>lm_head</code> to the LoRA target_modules list when doing CPT. These two matrices are not needed for SFT (which uses existing vocabulary in new formats).</p>
+  </li>
+</ol>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ CONFUSIONS ═══ -->
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<article class="concept">
+<div class="qa">
+  <p class="q">Confusion 1 — "Fine-tuning, RAG, and prompting all do the same thing, right?"</p>
+  <p class="a"><strong>No — they operate at completely different levels.</strong> Prompting gives the model instructions at inference time — no weights change, and the instructions exist only for that call. RAG injects external text into the model's context at inference time — again, no weights change, and the knowledge is ephemeral. Fine-tuning <em>changes the model weights</em> during a training process — the knowledge is permanent and present for every future call, even without providing extra context. Only fine-tuning changes the model from inside.</p>
+</div>
+<div class="qa">
+  <p class="q">Confusion 2 — "Pre-training and fine-tuning use different algorithms, right?"</p>
+  <p class="a"><strong>No — the training algorithm is identical.</strong> Both use forward pass, loss computation, backpropagation, and gradient descent to update weights. The differences are: (1) what data you train on (internet-scale general vs task-specific small), (2) which weights you update (all vs LoRA subset), (3) what objective (language modeling vs instruction following vs preference), and (4) cost and duration (months and millions vs hours and dollars). The code structure of the training loop is the same.</p>
+</div>
+<div class="qa">
+  <p class="q">Confusion 3 — "SFT, RLHF, and DPO are different names for the same thing"</p>
+  <p class="a"><strong>No — they serve different purposes and use different data.</strong> SFT trains on (input, desired output) pairs to teach format and task-following. RLHF trains on human preference signals (A vs B) using a reward model and RL (PPO) to shape style and safety. DPO is a cleaner mathematical alternative to RLHF that directly uses (prompt, chosen, rejected) triples without a separate reward model. They are applied in sequence: SFT first (teaches format), then RLHF/DPO (refines preference).</p>
+</div>
+<div class="qa">
+  <p class="q">Confusion 4 — "LoRA trains fewer layers of the model, right?"</p>
+  <p class="a"><strong>No — LoRA adds adapter matrices alongside existing layers.</strong> The original weight matrices W in attention and FFN are frozen (untouched). LoRA adds separate small matrices A and B alongside each target W. Only A and B are trained. The original W is still used for every forward pass — it's not skipped or removed. LoRA adds capacity, it doesn't remove layers. At the end, W + B·A can be merged so there's no architectural overhead at inference.</p>
+</div>
+<div class="qa">
+  <p class="q">Confusion 5 — "A fine-tuned model needs special serving infrastructure"</p>
+  <p class="a"><strong>Usually no.</strong> Once the LoRA adapter is merged into the base model (W_merged = W + B·A), the resulting model is a standard transformer with no extra architecture. You can serve it with any standard inference stack: HuggingFace transformers, Ollama, vLLM, etc. If you serve the adapter separately (without merging), you do need a LoRA-aware serving layer — but merged models are drop-in replacements.</p>
+</div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ INTERVIEW ═══ -->
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<article class="concept">
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa"><p class="q">Q: What is fine-tuning and when would you use it?</p><p class="a">A: Fine-tuning takes a pre-trained base model and continues training it on a smaller, task-specific dataset to specialize behavior. Use it when prompting and RAG are insufficient — when the model doesn't know the domain, can't follow the required format, exhibits unwanted behaviors, or when you need a small cheap model optimized for a specific task. Fine-tuning is the only technique that changes the model's weights.</p></div>
+<div class="qa"><p class="q">Q: What is the difference between fine-tuning and prompt engineering?</p><p class="a">A: Prompt engineering shapes model behavior at inference time without touching weights — it's transient. Fine-tuning changes the model weights permanently through a training process. Prompting is free and instant; fine-tuning costs time and compute but bakes the behavior in permanently.</p></div>
+<div class="qa"><p class="q">Q: What is a base model?</p><p class="a">A: A model that has been pre-trained on large-scale internet text using next-token prediction, but has not undergone any instruction tuning or alignment. It can complete text coherently but doesn't know how to answer questions, follow instructions, or use a chat format.</p></div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa"><p class="q">Q: What are the four types of fine-tuning and when is each used?</p><p class="a">A: (1) Continual Pre-training (CPT): add domain knowledge via next-token prediction on domain text. (2) Supervised Fine-Tuning (SFT): teach instruction following via (input, output) pairs. (3) RLHF/DPO: alignment using human preference signals. (4) RLVR: reasoning improvement using verifiable reward signals (correct/incorrect math or code). Applied in this order: CPT → SFT → RLHF/DPO → RLVR.</p></div>
+<div class="qa"><p class="q">Q: When should you fine-tune vs use RAG?</p><p class="a">A: RAG is better when the knowledge changes frequently (documents are updated), you need to cite sources, or the knowledge base is very large. Fine-tuning is better when you need the knowledge to be deeply embedded (fast recall without retrieval), when you're changing the model's behavioral style or format, or when you want a small model that doesn't require a retrieval infrastructure at inference time. They are complementary — a fine-tuned model can also use RAG.</p></div>
+<div class="qa"><p class="q">Q: What is LoRA and why does it work?</p><p class="a">A: LoRA (Low-Rank Adaptation) freezes the pre-trained weight matrices W and adds small trainable matrices A (d×r) and B (r×d) alongside each target layer, where r ≪ d. The effective update is ΔW = B·A. It works because empirically, fine-tuning weight changes have low intrinsic dimensionality — only ~32 independent directions of change are needed, not all 4096+ dimensions of the full matrix. This reduces trainable parameters by 64–256× with comparable or better quality than full fine-tuning.</p></div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa"><p class="q">Q: What is the relationship between LoRA rank and the number of trainable parameters? Give a concrete example.</p><p class="a">A: For a weight matrix of shape d×d, LoRA adds A (d×r) and B (r×d). Trainable parameters = 2×d×r. For d=4096, r=32: 2×4096×32 = 262,144 parameters, vs 4096×4096 = 16,777,216 for full fine-tune — a 64× reduction. For r=16: 131,072 params (128× reduction). Higher rank = more capacity but more memory. Rank is a hyperparameter tuned experimentally.</p></div>
+<div class="qa"><p class="q">Q: What is catastrophic forgetting in fine-tuning, and how does LoRA mitigate it?</p><p class="a">A: Catastrophic forgetting occurs when fine-tuning on domain data causes gradients to overwrite the general knowledge encoded in the model's weights (e.g., the model learns finance but forgets English grammar). LoRA mitigates this because the original weight matrices W are frozen — they never change. Only the small A and B matrices change. The frozen W retains all pre-trained knowledge, and the LoRA adapters add task-specific capability on top. Complementary mitigations: data mixing (include 10–20% general text), low learning rate, and early stopping.</p></div>
+<div class="qa"><p class="q">Q: Why does CPT require updating embed_tokens and lm_head, but SFT does not?</p><p class="a">A: In CPT you may introduce new domain vocabulary (e.g., "EBITDA" as a single token). embed_tokens maps token IDs to vectors — without updating it, new token IDs have random, uninformative embeddings. lm_head maps vectors back to token ID distributions — without updating it, the model cannot output new domain tokens. In SFT you're not introducing new tokens — you're teaching new patterns with the existing vocabulary. So embed_tokens and lm_head don't need to change.</p></div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa"><p class="q">Q: Design a fine-tuning pipeline for a company that wants to deploy a legal document assistant. Walk through each decision.</p><p class="a">A: (1) Base model: Llama 3.1 8B or Qwen 3 8B — good open-source options with permissive licenses. (2) Stage 1 — CPT on legal text (case law, contracts, statutes) using QLoRA rank 32, updating embed_tokens + lm_head for new legal vocabulary. (3) Stage 2 — SFT on (legal question, expert answer) pairs in a chat template. (4) Optionally Stage 3 — DPO using preference pairs from legal experts (preferred vs rejected answers). (5) Serve with merged adapter via vLLM for throughput. (6) Augment with RAG for current case law not in training data. (7) Monitor perplexity on legal test sets and downstream task accuracy. (8) Keep 10% general text in all training data to prevent catastrophic forgetting.</p></div>
+<div class="qa"><p class="q">Q: Compare the memory requirements for full fine-tuning vs LoRA vs QLoRA for a 7B parameter model at FP16.</p><p class="a">A: Full fine-tune at FP16: model (14 GB) + gradients (14 GB) + optimizer states (28 GB) = ~56 GB minimum, often 64–80 GB in practice. LoRA at FP16: frozen model (14 GB) + trainable adapter only (gradients and optimizer only for ~40M params ≈ 0.5 GB) ≈ 15 GB — fits on one 16 GB GPU. QLoRA: 4-bit model (3.5 GB) + FP16 adapter overhead (~0.5 GB) ≈ 4–6 GB — fits on a free Colab T4 GPU.</p></div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ QNA ═══ -->
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p>Cleaned questions from the live lecture chat, grouped by theme.</p>
+
+<article class="concept">
+<h3>Theme: LoRA Internals</h3>
+<div class="qa"><p class="q">Q: How do we decide the rank? Why 32?</p><p class="a">A: Rank is a hyperparameter — you choose it based on the task and data. A good starting point is 16 or 32. If your domain data is similar to the pre-training data, use a lower rank (8 or 16) — fewer directions needed. If the domain is very different or you have lots of data, try 32 or 64. Train at two settings, compare validation loss and downstream task metrics, and pick the better one. The instructor's advice: do the experiment — "what happens at 8, what happens at 64" is something you have to experience.</p></div>
+<div class="qa"><p class="q">Q: How do we get matrices A and B initially?</p><p class="a">A: A is initialized with random Gaussian values (so gradients are non-zero from the start). B is initialized to zero (so ΔW = B·A = 0 at initialization — the LoRA path contributes nothing at the start). This ensures the adapted model begins identically to the base model and learns incrementally. The PEFT library handles this automatically.</p></div>
+<div class="qa"><p class="q">Q: After LoRA, when we multiply A and B, don't we get the original matrix size? Isn't that the same memory?</p><p class="a">A: The merged W+BA does have the same shape and memory as W, but you only compute and store A and B <em>during training</em> — that's where the memory saving comes from. At inference you can merge them once for free (adds back to W) and then serve the merged model normally. The training memory savings (no gradients/optimizer states for the frozen 99%) is the key benefit.</p></div>
+
+<h3>Theme: CPT vs SFT</h3>
+<div class="qa"><p class="q">Q: What is the difference between CPT and SFT?</p><p class="a">A: CPT (Continual Pre-training) uses raw domain text and the same next-token prediction objective as pre-training. It teaches domain vocabulary, concepts, and knowledge. The model learns to "speak the domain" but still doesn't know how to answer questions. SFT (Supervised Fine-Tuning) uses (instruction, response) pairs. It teaches the model to answer questions, follow a chat template, stop at the right time, and format responses. CPT is the learning phase; SFT is the interview-prep phase.</p></div>
+<div class="qa"><p class="q">Q: If the model has already done SFT, can we just add CPT for domain knowledge?</p><p class="a">A: Yes, this is a valid approach. Apply CPT to a model that's already been SFT-trained. The risks are: (1) CPT may degrade the instruction-following behavior learned in SFT if you train aggressively, and (2) you may need to re-do SFT after CPT. A safer approach for production: CPT → SFT in order. But for quick experiments with an already-SFT-tuned model, adding CPT is worth trying — just watch the chat behavior carefully post-CPT.</p></div>
+<div class="qa"><p class="q">Q: What is perplexity and why does it decrease after CPT?</p><p class="a">A: Perplexity is a measure of how "surprised" the model is by the next token in a test set. Lower perplexity = the model finds the text more predictable = it has learned the domain better. Before CPT on financial filings, the model found financial text surprising (perplexity 19.1). After 15 minutes of CPT on 84 financial documents, it was less surprised (perplexity 13.2) — a 31% improvement. The model has internalized some of the vocabulary and patterns of financial text.</p></div>
+
+<h3>Theme: Enterprises and Real-World Use</h3>
+<div class="qa"><p class="q">Q: Do enterprises actually use fine-tuning?</p><p class="a">A: Yes. Companies like Prime Intellect offer fine-tuning as a service — take a large general model, fine-tune a small 8B version for a specific enterprise task, and deploy it at 10× lower cost and 20× lower latency than running the large general model. This is a real market segment. Claude Code, for example, is likely backed by specialized models for coding tasks (not confirmed publicly, but strong circumstantial evidence). The economics favor fine-tuned small models for narrow, high-volume tasks.</p></div>
+<div class="qa"><p class="q">Q: Should we fine-tune for specific libraries/frameworks (e.g., a new SDK)?</p><p class="a">A: Probably not for a first attempt. Better to: (1) give the model a tool to access the library's documentation at runtime (RAG or tool use), or (2) include the documentation in context. Only fine-tune if the library is very new (not in training data), very large (won't fit in context), or if inference-time latency from RAG is unacceptable. Fine-tuning for SDK knowledge is valid but requires maintaining the training data as the SDK evolves.</p></div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ CODE ═══ -->
+<section id="code-reference">
+<h2>Code Reference</h2>
+<p class="muted">All code is illustrative — not executed during KB construction. Written to be correct and idiomatic; verify in your own environment. Uses HuggingFace transformers + peft + unsloth as shown in the lecture Colab notebook.</p>
+
+<article class="concept">
+<h3>Snippet 1 — Loading a Model with QLoRA (Unsloth / HuggingFace)</h3>
+<details>
+<summary>Code — Load 4-bit quantized model for fine-tuning</summary>
+<pre><code>
+# Install: pip install unsloth peft transformers datasets trl
+from unsloth import FastLanguageModel
+import torch
+
+model_name = "meta-llama/Llama-3.2-1B"   # or any HuggingFace model id
+max_seq_length = 2048                      # max tokens per training example
+dtype = None                               # auto-detect: bf16 on Ampere+, fp16 otherwise
+load_in_4bit = True                        # QLoRA: quantize base to 4-bit (NF4)
+
+# Load the base model + tokenizer in 4-bit
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name=model_name,
+    max_seq_length=max_seq_length,
+    dtype=dtype,
+    load_in_4bit=load_in_4bit,
+)
+
+# Apply LoRA adapters on top of the frozen base
+# For CPT (new domain vocabulary): add embed_tokens, lm_head
+# For SFT (instruction following):  omit embed_tokens, lm_head
+model = FastLanguageModel.get_peft_model(
+    model,
+    r=32,                        # LoRA rank — number of independent update directions
+    lora_alpha=32,               # scaling factor; alpha/r = 1 means no extra scaling
+    target_modules=[             # which weight matrices get LoRA adapters
+        "q_proj", "k_proj",      # attention: query, key
+        "v_proj", "o_proj",      # attention: value, output
+        "gate_proj",             # FFN: gate
+        "up_proj", "down_proj",  # FFN: up and down projections
+        "embed_tokens",          # CPT only: input embedding table
+        "lm_head",               # CPT only: output projection
+    ],
+    lora_dropout=0,              # 0 is recommended for fine-tuning (frozen weights regularize)
+    bias="none",                 # don't train bias terms
+    use_gradient_checkpointing="unsloth",  # Unsloth's optimized checkpoint
+    random_state=42,
+)
+
+# The model will print trainable vs frozen parameter counts.
+# Example for a ~150M model at rank 32:
+#   Total parameters:     149,000,000
+#   Trainable parameters:  40,000,000  (~27%)
+#   Frozen parameters:    109,000,000  (~73%)
+</code></pre>
+</details>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>FastLanguageModel.from_pretrained()</code> — Unsloth's optimized loader. Equivalent to HuggingFace's <code>AutoModelForCausalLM.from_pretrained()</code> but with custom CUDA kernels. <code>load_in_4bit=True</code> activates QLoRA: the frozen base model weights are stored in NF4 (4-bit neural float) quantization, cutting base model memory by ~4×.</li>
+  <li><code>FastLanguageModel.get_peft_model()</code> — wraps the model with LoRA adapters. Equivalent to <code>get_peft_model(model, LoraConfig(...))</code> from the peft library but with Unsloth optimizations.</li>
+  <li><code>r=32</code> — rank. Each targeted weight matrix gets A (d×32) and B (32×d) adapters. A is initialized with random values; B is initialized to zero so ΔW=0 at the start.</li>
+  <li><code>lora_alpha=32</code> — scaling. Output of LoRA path = (alpha/r)·BA = 1·BA. Setting alpha = r means no scaling of the LoRA contribution.</li>
+  <li><code>target_modules</code> — every listed matrix gets LoRA adapters. All others are frozen. For CPT, include <code>embed_tokens</code> and <code>lm_head</code> to support new domain vocabulary. For SFT, omit them.</li>
+  <li><code>use_gradient_checkpointing="unsloth"</code> — Unsloth's custom gradient checkpointing. Reduces activation memory at training time by recomputing some layers during the backward pass rather than storing all activations.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>Snippet 2 — Training with the Trainer API (CPT Example)</h3>
+<details>
+<summary>Code — CPT training loop on domain text</summary>
+<pre><code>
+from datasets import Dataset
+from trl import SFTTrainer
+from transformers import TrainingArguments, DataCollatorForLanguageModeling
+
+# Assume `train_dataset` and `eval_dataset` are HuggingFace Dataset objects
+# with a single "text" column containing domain text chunks.
+# (For CPT: raw text. For SFT: formatted prompt-response strings.)
+
+training_args = TrainingArguments(
+    output_dir="./cpt-output",
+    num_train_epochs=2,                # 2 epochs for CPT demo (tune up for production)
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=4,     # effective batch = 4*4 = 16
+    learning_rate=2e-4,                # typical LoRA learning rate for CPT
+    warmup_steps=50,
+    logging_steps=25,
+    eval_strategy="steps",
+    eval_steps=25,
+    save_steps=25,
+    bf16=True,                         # bf16 for Ampere GPUs; use fp16 for T4
+    optim="adamw_8bit",                # 8-bit Adam saves optimizer state memory
+    seed=42,
+)
+
+# SFTTrainer handles the training loop, evaluation, and checkpointing
+trainer = SFTTrainer(
+    model=model,
+    tokenizer=tokenizer,
+    train_dataset=train_dataset,
+    eval_dataset=eval_dataset,
+    dataset_text_field="text",          # column name containing training text
+    max_seq_length=max_seq_length,
+    args=training_args,
+    data_collator=DataCollatorForLanguageModeling(tokenizer, mlm=False),
+)
+
+# Start training
+trainer_stats = trainer.train()
+
+# Training logs will show train_loss and eval_loss every 25 steps.
+# For CPT, watch eval perplexity (exp(eval_loss)) — should decrease.
+# Stop when eval_loss plateaus to avoid catastrophic forgetting.
+print(f"Training complete. Final train loss: {trainer_stats.training_loss:.4f}")
+</code></pre>
+</details>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>TrainingArguments</code> — wraps all hyperparameters. Key: <code>num_train_epochs=2</code> (small for demo — increase for production with more data), <code>gradient_accumulation_steps=4</code> (simulate larger batch size without more memory).</li>
+  <li><code>learning_rate=2e-4</code> — typical for LoRA fine-tuning. Lower than pre-training LRs (1e-3 or higher) to avoid overshooting the fine-tune basin. Use even lower (5e-5 to 1e-4) for SFT to preserve SFT-learned behavior.</li>
+  <li><code>optim="adamw_8bit"</code> — 8-bit quantized Adam optimizer. Reduces optimizer state memory from 16 GB to ~4 GB for an 8B model.</li>
+  <li><code>bf16=True</code> — bfloat16 training precision. Better numerical range than fp16 for training. Use <code>fp16=True</code> on T4/V100 GPUs which don't support bf16.</li>
+  <li><code>eval_steps=25</code> — evaluate validation loss every 25 training steps. This gives early-stopping signals and lets you see the perplexity improvement curve.</li>
+  <li><code>SFTTrainer</code> — HuggingFace TRL's trainer designed for language model fine-tuning. Handles tokenization, packing sequences, and loss computation automatically.</li>
+  <li><code>DataCollatorForLanguageModeling(..., mlm=False)</code> — for causal language modeling (next-token prediction). <code>mlm=False</code> means no masked language modeling — we do autoregressive next-token prediction as in GPT-style pre-training.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>Snippet 3 — Evaluating Perplexity and Saving the Model</h3>
+<details>
+<summary>Code — Perplexity measurement and model saving</summary>
+<pre><code>
+import math
+import torch
+
+def compute_perplexity(model, tokenizer, text_samples, max_length=512):
+    """
+    Compute average perplexity over a list of text samples.
+    Lower = model finds the text less surprising = domain knowledge better.
+    """
+    model.eval()
+    total_loss = 0.0
+    total_tokens = 0
+
+    with torch.no_grad():
+        for text in text_samples:
+            inputs = tokenizer(
+                text, return_tensors="pt",
+                max_length=max_length, truncation=True
+            ).to(model.device)
+
+            # Labels = same as input_ids for causal LM (next-token prediction)
+            outputs = model(**inputs, labels=inputs["input_ids"])
+            loss = outputs.loss                     # cross-entropy loss per token
+            n_tokens = inputs["input_ids"].numel()
+
+            total_loss += loss.item() * n_tokens    # accumulate token-weighted loss
+            total_tokens += n_tokens
+
+    avg_loss = total_loss / total_tokens
+    perplexity = math.exp(avg_loss)
+    return perplexity
+
+# Before CPT
+ppl_before = compute_perplexity(model, tokenizer, eval_texts)
+print(f"Perplexity before CPT: {ppl_before:.2f}")   # e.g. 19.1
+
+# ... run trainer.train() ...
+
+# After CPT
+ppl_after = compute_perplexity(model, tokenizer, eval_texts)
+print(f"Perplexity after CPT:  {ppl_after:.2f}")    # e.g. 13.2
+print(f"Improvement: {(1 - ppl_after/ppl_before)*100:.1f}%")  # 31%
+
+# Save model + tokenizer (adapter weights only if not merged)
+save_path = "./cpt-financial-llama"
+model.save_pretrained(save_path)
+tokenizer.save_pretrained(save_path)
+
+# Push to HuggingFace Hub (like git push)
+# First: huggingface-cli login
+model.push_to_hub("your-username/financial-llama-cpt")
+tokenizer.push_to_hub("your-username/financial-llama-cpt")
+
+# Optionally: merge adapter into base for single-file serving
+# merged_model = model.merge_and_unload()
+# merged_model.save_pretrained("./merged-financial-llama")
+</code></pre>
+</details>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>compute_perplexity()</code> — runs the model on held-out domain text and computes exp(average cross-entropy loss). If loss is 2.9, perplexity = e^2.9 ≈ 18.2. A perfectly deterministic text would have perplexity = 1. Real language has perplexity of 10–50 for a well-matched model.</li>
+  <li><code>model(**inputs, labels=inputs["input_ids"])</code> — for causal LM, labels = input_ids shifted by one position internally. The model computes next-token cross-entropy automatically when labels are provided.</li>
+  <li><code>outputs.loss</code> — the mean cross-entropy per token across the batch. Multiply by number of tokens to get total loss for weighted averaging.</li>
+  <li><code>model.save_pretrained()</code> — saves only the LoRA adapter weights (A and B matrices) when called on a PEFT model. Much smaller than saving the full model. The base model can be re-loaded from HuggingFace Hub at inference time.</li>
+  <li><code>model.merge_and_unload()</code> — computes W_new = W + B·A for every targeted layer, removes the LoRA adapter wrapper, and returns a standard model with no PEFT overhead. The merged model is a drop-in replacement for the base model with no extra inference cost.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>Snippet 4 — Manual LoRA Math (Pure Python/NumPy, No Libraries)</h3>
+<details>
+<summary>Code — Illustrating LoRA math with a tiny 4×4 matrix</summary>
+<pre><code>
+import numpy as np
+
+# Illustrative demonstration of LoRA math.
+# In production, PEFT / Unsloth handles all of this automatically.
+
+d = 4    # weight matrix dimension (in reality: 4096 or larger)
+r = 2    # LoRA rank (in reality: 16-64)
+
+np.random.seed(0)
+
+# Frozen pre-trained weight matrix W (d x d)
+W = np.random.randn(d, d) * 0.02
+
+# LoRA adapter matrices
+# A: initialized with small random values (standard normal * 1/sqrt(r))
+A = np.random.randn(r, d) * (1.0 / r**0.5)   # shape: r x d
+# B: initialized to zero (so initial LoRA contribution = 0)
+B = np.zeros((d, r))                            # shape: d x r
+
+print("W (frozen, d x d):\n", W.round(4))
+print("A (trainable, r x d):\n", A.round(4))
+print("B (trainable, d x r):\n", B.round(4))
+
+# Forward pass input
+x = np.random.randn(d)                          # shape: d
+
+# Standard forward pass (no LoRA, just W)
+h_base = W @ x
+
+# LoRA forward pass: W frozen + trainable delta W = B @ A
+delta_W = B @ A                                 # shape: d x d (same as W)
+h_lora = (W + delta_W) @ x                     # h = (W + BA) @ x
+
+# At init, B=0 so delta_W = 0, so h_lora == h_base (correct initialization)
+print("\nh_base (output with W only):", h_base.round(6))
+print("h_lora (output with W+BA):   ", h_lora.round(6))
+print("Difference at init:           ", (h_lora - h_base).round(8))  # should be ~0
+
+# Simulate gradient step: update only A and B (W stays frozen)
+lr = 0.1
+# Pretend gradient of loss w.r.t. A and B (random, for illustration)
+grad_A = np.random.randn(r, d) * 0.01
+grad_B = np.random.randn(d, r) * 0.01
+
+A -= lr * grad_A          # gradient descent on A
+B -= lr * grad_B          # gradient descent on B
+
+# Now delta_W is non-zero
+delta_W_updated = B @ A
+print("\nAfter one gradient step:")
+print("delta_W (the learned update):\n", delta_W_updated.round(4))
+print("W + delta_W (effective weights):\n", (W + delta_W_updated).round(4))
+
+# Parameter count comparison
+full_params = d * d
+lora_params = r * d + d * r    # A + B
+print(f"\nFull fine-tune parameters: {full_params}")
+print(f"LoRA parameters:           {lora_params}")
+print(f"Reduction factor:          {full_params / lora_params:.1f}x")
+</code></pre>
+</details>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li>We use a tiny d=4, r=2 example to make the shapes visible. In production, d=4096 and r=32 are typical.</li>
+  <li><code>A = randn(r, d) * (1/sqrt(r))</code> — A is initialized with small random values so gradients flow from the start. The 1/sqrt(r) scaling keeps activation magnitudes stable.</li>
+  <li><code>B = zeros(d, r)</code> — B is zero-initialized. This ensures delta_W = B@A = 0 at the start, meaning the LoRA model is identical to the base model before any training. This is the key initialization invariant.</li>
+  <li><code>delta_W = B @ A</code> — the LoRA update. After training, this captures all the task-specific weight change in only r×d + d×r parameters.</li>
+  <li><code>(W + delta_W) @ x</code> — this is what gets computed every forward pass. In practice, the model first computes W@x and then adds B@(A@x) — two smaller matrix multiplications instead of one d×d one, which is faster during training.</li>
+  <li>The final print shows the reduction factor: for d=4, r=2: full=16, LoRA=8 (2×). For d=4096, r=32: full=16.7M, LoRA=262K (64×).</li>
+</ol>
+</details>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ ACTION ITEMS ═══ -->
+<section id="action-items">
+<h2>Action Items</h2>
+<p>Concrete experiments to build intuition — all runnable on a free Google Colab T4 GPU using QLoRA and Unsloth.</p>
+
+<article class="concept">
+<ol class="flow">
+  <li>
+    <strong>Run the Perplexity Baseline.</strong> Pick any small open-source model (e.g. Qwen 3 0.6B or Llama 3.2 1B from HuggingFace). Find a domain dataset on HuggingFace — medical text, legal documents, code commits, or SEC filings (the lecture used plie/sec10k). Compute perplexity on 50 samples from the dataset before any training. Record the number. This is your baseline.
+  </li>
+  <li>
+    <strong>Run CPT at Rank 16 and Rank 32.</strong> Fine-tune the model for 1 epoch on 100–200 domain text samples using QLoRA at rank 16 and then at rank 32 (two separate runs). Measure perplexity after each. Record training time, GPU VRAM peak, and perplexity change. You should see perplexity drop and observe rank 32 taking slightly longer than rank 16.
+  </li>
+  <li>
+    <strong>Probe Catastrophic Forgetting.</strong> After CPT, run 5 general-knowledge prompts on the fine-tuned model (e.g., "Explain what a neural network is", "Solve: if x+3=7, what is x?"). Run the same prompts on the base model. Compare — does the fine-tuned model handle general prompts as well? If you trained on 100% domain data without mixing, you may see degradation. Try again with 20% general text mixed in.
+  </li>
+  <li>
+    <strong>Inspect the LoRA Adapter File.</strong> After saving with <code>model.save_pretrained()</code>, look at the saved adapter_model.safetensors. Check its size (should be much smaller than the base model). Load it and inspect the shape of one A matrix and one B matrix. Verify: A has shape (rank, d) and B has shape (d, rank).
+  </li>
+  <li>
+    <strong>Merge and Compare Inference Speed.</strong> Merge the adapter with <code>model.merge_and_unload()</code> and save the merged model. Time inference on 10 prompts with (a) base + adapter (PEFT mode) and (b) merged model. They should be similar — merged may be slightly faster. Confirm that the merged model output matches the PEFT-mode output.
+  </li>
+  <li>
+    <strong>Design a Fine-Tuning Plan for Your Use Case.</strong> Pick a real problem you have. Answer: What type of fine-tuning do you need (CPT, SFT, RLHF, or RLVR)? What base model would you use? What data do you have or can you collect? What rank would you start with? How would you evaluate success? Write this up in a one-page design doc before writing any code.
+  </li>
+</ol>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ REVISION ═══ -->
+<section id="revision">
+<h2>Revision</h2>
+
+<article class="concept">
+<h3>10 Core Concepts — Can You Explain Each Without Notes?</h3>
+<ol>
+  <li><strong>Fine-tuning definition:</strong> What it is, what it changes, how it differs from prompting and RAG.</li>
+  <li><strong>The decision tree:</strong> When to try prompting → RAG → fine-tune (in that order).</li>
+  <li><strong>Pre-training vs fine-tuning:</strong> Scale, cost, purpose, starting point, frequency.</li>
+  <li><strong>CPT:</strong> What data it uses, what it teaches, why embed_tokens and lm_head must be updated.</li>
+  <li><strong>SFT:</strong> What data it uses, what it teaches (format/template/stopping), why it's needed after CPT.</li>
+  <li><strong>RLHF vs DPO:</strong> What problem they solve (preference/alignment), how each works at a high level.</li>
+  <li><strong>RLVR:</strong> What verifiable rewards are, what behavior it produces, what tasks it applies to.</li>
+  <li><strong>LoRA key insight:</strong> Weight changes have low intrinsic dimensionality; rank &lt; d captures them fully.</li>
+  <li><strong>LoRA math:</strong> W' = W + B·A; shapes of A (r×d) and B (d×r); why B is init to zero.</li>
+  <li><strong>Catastrophic forgetting:</strong> What it is, how LoRA's frozen W prevents it, other mitigations.</li>
+</ol>
+
+<h3>5 Quick-Fire Calculations</h3>
+<ol>
+  <li>Weight matrix: 2048×2048. Full fine-tune parameters? LoRA at rank 16? Reduction factor?</li>
+  <li>8B model at FP16: how much memory for model weights? With gradients and Adam optimizer?</li>
+  <li>Model with 150M total params, rank 32, ~40M trainable: what % is frozen?</li>
+  <li>Perplexity was 20.0 before CPT and 14.0 after: what is the percentage improvement?</li>
+  <li>If alpha=32 and r=32, what is the scaling factor alpha/r? What does it mean for the LoRA output?</li>
+</ol>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ CHEATSHEET ═══ -->
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<article class="concept">
+<div class="grid2">
+  <div class="card">
+    <h4>Key Concepts</h4>
+    <ul>
+      <li><strong>Fine-tuning:</strong> Continue training a pre-trained model on task-specific data. Only technique that updates weights.</li>
+      <li><strong>Base model:</strong> Pre-trained, next-token predictor. No instruction following.</li>
+      <li><strong>CPT:</strong> Raw domain text, next-token objective. Adds domain knowledge.</li>
+      <li><strong>SFT:</strong> (Instruction, response) pairs. Teaches format, stopping, chat templates.</li>
+      <li><strong>RLHF:</strong> Human preference labels → reward model → RL (PPO) to shape style/safety.</li>
+      <li><strong>DPO:</strong> Cleaner RLHF alternative. (Prompt, chosen, rejected) triples. No reward model.</li>
+      <li><strong>RLVR:</strong> Verifiable reward (correct/wrong answer). Produces reasoning/chain-of-thought.</li>
+      <li><strong>LoRA:</strong> Freeze W; train small A (r×d) and B (d×r). ΔW = B·A.</li>
+      <li><strong>QLoRA:</strong> LoRA + 4-bit quantized base model. Fits 7B on one T4 GPU.</li>
+      <li><strong>Catastrophic forgetting:</strong> Domain training overwrites general knowledge. LoRA frozen W prevents it.</li>
+      <li><strong>Perplexity:</strong> exp(avg cross-entropy). Lower = model less surprised by domain text.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Key Formulas</h4>
+    <div class="formula">LoRA update: W' = W + (α/r) · B · A</div>
+    <div class="formula">A: shape r×d — down-project<br/>B: shape d×r — up-project<br/>r ≪ d (e.g. r=32, d=4096)</div>
+    <div class="formula">Params saved: d² vs 2·d·r<br/>e.g. 4096²=16.7M vs 2·4096·32=262K<br/>Reduction: d/(2r) = 64×</div>
+    <div class="formula">Perplexity = exp(loss)<br/>loss = -log P(correct token)</div>
+    <div class="formula">GPU memory (full FT, 8B FP16):<br/>model 16GB + grads 16GB + optimizer 32GB ≈ 64GB<br/>QLoRA 8B: ≈ 4–6 GB</div>
+  </div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+  <div class="card">
+    <h4>Key Code / APIs</h4>
+    <ul>
+      <li><code>FastLanguageModel.from_pretrained(..., load_in_4bit=True)</code> — QLoRA load</li>
+      <li><code>FastLanguageModel.get_peft_model(model, r=32, ...)</code> — attach LoRA adapters</li>
+      <li><code>target_modules=[...,"embed_tokens","lm_head"]</code> — add for CPT, omit for SFT</li>
+      <li><code>SFTTrainer(model, tokenizer, train_dataset, ...)</code> — training loop</li>
+      <li><code>model.save_pretrained(path)</code> — save adapter weights</li>
+      <li><code>model.merge_and_unload()</code> — merge W + BA into standard model</li>
+      <li><code>model.push_to_hub("username/model-name")</code> — publish to HuggingFace</li>
+      <li><code>use_gradient_checkpointing="unsloth"</code> — Unsloth optimized checkpoint</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Key Definitions</h4>
+    <ul>
+      <li><strong>Rank (r):</strong> Number of independent directions the LoRA update can take. Hyperparameter: 8–64.</li>
+      <li><strong>Alpha (α):</strong> LoRA scaling factor. At α=r, scaling=1. Increase α to amplify LoRA contribution.</li>
+      <li><strong>target_modules:</strong> Which weight matrices get LoRA adapters (q, k, v, o, up, down, gate, optionally embed/lm_head).</li>
+      <li><strong>Intrinsic dimensionality:</strong> The true number of independent dimensions in which a system changes. Fine-tuning updates have low intrinsic dimensionality ≈ low rank.</li>
+      <li><strong>Gradient checkpointing:</strong> Trade compute for memory: don't store all forward activations; recompute some during backprop.</li>
+      <li><strong>NF4:</strong> 4-bit neural float quantization, designed for neural weight distributions. Used in QLoRA.</li>
+      <li><strong>embed_tokens:</strong> Maps token IDs → vectors (input). Must update in CPT for new vocabulary.</li>
+      <li><strong>lm_head:</strong> Maps vectors → token probabilities (output). Must update in CPT for new vocabulary.</li>
+    </ul>
+  </div>
+</div>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ 80/20 ═══ -->
+<section id="8020">
+<h2>80/20 Priorities</h2>
+<p>These are the concepts that appear in interviews, production decisions, and research papers most frequently. Master these first.</p>
+
+<article class="concept">
+<table>
+  <thead><tr><th>Rank</th><th>Concept</th><th>Why It Matters</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><span class="rank">#1</span></td>
+      <td>LoRA — the math and intuition</td>
+      <td>Asked in almost every ML engineer interview. Used in every practical fine-tuning project. Encapsulates the deepest insight of the lecture (low intrinsic dimensionality). If you understand LoRA, you understand why PEFT works.</td>
+    </tr>
+    <tr>
+      <td><span class="rank">#2</span></td>
+      <td>The Fine-Tune vs RAG vs Prompting Decision</td>
+      <td>The most common practical question engineers face when building LLM products. Getting this wrong wastes enormous resources. The decision tree (try prompting → RAG → fine-tune) is directly actionable.</td>
+    </tr>
+    <tr>
+      <td><span class="rank">#3</span></td>
+      <td>The Four Fine-Tuning Types (CPT, SFT, RLHF/DPO, RLVR)</td>
+      <td>Provides a complete mental map of the modern LLM training pipeline. Instantly orients you when reading model cards, papers, or deciding what technique to apply to a given problem.</td>
+    </tr>
+    <tr>
+      <td><span class="rank">#4</span></td>
+      <td>Catastrophic Forgetting and Mitigations</td>
+      <td>A real production failure mode that bites teams who fine-tune too aggressively. Understanding this (and the LoRA solution) prevents a common class of bugs.</td>
+    </tr>
+    <tr>
+      <td><span class="rank">#5</span></td>
+      <td>QLoRA — quantization enables consumer GPU training</td>
+      <td>Makes fine-tuning accessible. Without QLoRA you need expensive A100s; with it you can fine-tune on a free Colab T4. Understanding the memory math (4-bit base + 16-bit adapters) is practically important.</td>
+    </tr>
+    <tr>
+      <td><span class="rank">#6</span></td>
+      <td>Pre-training vs fine-tuning (scale, cost, purpose)</td>
+      <td>Foundational distinction. Prevents confusion about what these two stages of the model lifecycle accomplish.</td>
+    </tr>
+    <tr>
+      <td><span class="rank">#7</span></td>
+      <td>embed_tokens + lm_head in CPT</td>
+      <td>A subtle but important detail that causes production bugs if missed. Specific to CPT. Easy to forget (many tutorials omit it).</td>
+    </tr>
+    <tr>
+      <td><span class="rank">#8</span></td>
+      <td>Perplexity as a CPT evaluation metric</td>
+      <td>The standard CPT metric. Knowing what it measures (model surprise), how to interpret direction (lower = better), and that it doesn't directly measure task performance — all practically useful.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Engineering Insights</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Compute and Memory</h4>
+    <ul>
+      <li>Rule of thumb: GPU memory needed for inference ≈ 2× model size in bytes (at FP16). For training: 4–8× (gradients + optimizer).</li>
+      <li>QLoRA (4-bit base): inference memory ≈ 0.5× model size. 8B model fits in 4–5 GB.</li>
+      <li>Gradient checkpointing cuts training memory ~60% at ~25% compute overhead. Worth it for memory-constrained setups.</li>
+      <li>Higher rank → more memory and slower training. Rank 32 is a good default; tune only if evaluation warrants it.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Data Quality and Evaluation</h4>
+    <ul>
+      <li>Data quality matters more than quantity. 1,000 clean, diverse SFT examples beat 10,000 noisy ones.</li>
+      <li>Always hold out a validation set. Watch for validation loss rising while training loss falls — that's overfitting.</li>
+      <li>For CPT: perplexity is a proxy, not a guarantee. Always test on downstream tasks after perplexity improves.</li>
+      <li>Mix 10–20% general text into CPT data. This small cost prevents catastrophic forgetting at scale.</li>
+      <li>Test general capability benchmarks (MMLU, HellaSwag) before and after fine-tuning to detect regression.</li>
+    </ul>
+  </div>
+</div>
+</article>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Fine-Tuning LLMs &mdash; Part 1 Knowledge Base &mdash; AI/ML Week 12 &mdash; Built 2026-06-27</p>
+  <p>Cross-links: <a href="Fine-Tuning-Part-2-Knowledge-Base.html">Fine-Tuning Part 2 (SFT deep-dive)</a> &bull; <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a> &bull; <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a> &bull; <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Redis, Pub/Sub &amp; Messaging Queues — Knowledge Base</title>
+<meta name="description" content="Graphite (neutral grey) theme knowledge base covering Redis in-memory store, Pub/Sub channels, and Messaging Queues with Node.js implementation, Mermaid diagrams, and interview prep." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(124,92,255,.22),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:10px;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:.9rem}
+  footer{text-align:center;padding:32px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="eyebrow">Dev Infrastructure Series</div>
+  <h1>Redis, Pub/Sub &amp; Messaging Queues</h1>
+  <p class="sub">In-memory key-value store, channel-based fan-out broadcast, and durable work distribution queues — with Node.js implementation, Redis CLI, Mermaid diagrams, and interview prep.</p>
+  <div class="badges">
+    <span class="badge">Redis</span>
+    <span class="badge">Pub/Sub</span>
+    <span class="badge">Messaging Queues</span>
+    <span class="badge">Node.js</span>
+    <span class="badge">ioredis</span>
+    <span class="badge">Backend Infra</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-redis">What is Redis</a>
+  <a href="#why-backend-only">Why Backend Only</a>
+  <a href="#pubsub">Pub/Sub</a>
+  <a href="#queues">Messaging Queues</a>
+  <a href="#pubsub-vs-queue">Pub/Sub vs Queue</a>
+  <h2>Implementation</h2>
+  <a href="#nodejs-impl">Node.js Implementation</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>📋 Executive Summary</h2>
+<article class="concept">
+<p>This knowledge base covers three tightly-related backend infrastructure concepts taught in a single live session: <strong>Redis</strong> (an in-memory key-value store), <strong>Pub/Sub</strong> (a fire-and-forget broadcast mechanism), and <strong>Messaging Queues</strong> (durable, one-consumer-per-message work distribution). Together they form the communication backbone for any system that needs to decouple services, fan out events, or throttle expensive async work.</p>
+<p>The motivating example throughout is a <strong>LeetCode-style code submission system</strong>: a user submits a solution, the primary backend enqueues it, an auto-scaled fleet of isolated worker VMs processes it one job at a time, and the result is pushed back to the correct browser tab via a WebSocket layer that is itself coordinated by a Pub/Sub channel — preventing any worker from having to know which WebSocket server a specific user is connected to.</p>
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All Node.js / TypeScript / redis-cli examples in this knowledge base are illustrative and written for clarity. They have <em>not</em> been executed in the build environment. Always test in a real local or staging environment before production use.
+</div>
+<h4>What you will learn</h4>
+<ul>
+  <li>What Redis is, why it exists, and how it persists data despite being in-memory (AOF + RDB snapshots).</li>
+  <li>Why Pub/Sub and Messaging Queues belong strictly between backend services — never browser-to-broker.</li>
+  <li>The exact semantics and Redis CLI commands for Pub/Sub (<code>PUBLISH</code> / <code>SUBSCRIBE</code>) and queues (<code>LPUSH</code> / <code>BRPOP</code>).</li>
+  <li>When to use Pub/Sub vs a queue and the architectural trade-offs.</li>
+  <li>Complete Node.js implementations: a publisher, a subscriber, a job producer (Express server), and a job worker.</li>
+  <li>Engineering insights: persistence modes, scaling, and when to graduate from Redis to Kafka.</li>
+</ul>
+</article>
+</section>
+
+<section id="objectives">
+<h2>🎯 Learning Objectives</h2>
+<p>After studying this knowledge base you should be able to:</p>
+<ol>
+  <li>Define Redis and articulate its role as cache, Pub/Sub broker, and queue — and why it is <em>not</em> a primary database.</li>
+  <li>Explain the fire-and-forget semantics of Redis Pub/Sub and give a concrete fan-out use case.</li>
+  <li>Explain the at-most-once-per-consumer semantics of a Redis queue (list) and give a job-queue use case.</li>
+  <li>Draw the LeetCode submission architecture end-to-end: browser → Express → queue → worker → Pub/Sub → WebSocket → browser.</li>
+  <li>Write a correct publisher, subscriber, producer, and worker using <code>ioredis</code> / <code>node-redis</code>.</li>
+  <li>Select the right primitive (Pub/Sub vs queue) given an architectural scenario and justify the choice.</li>
+  <li>Explain AOF and RDB persistence in Redis, and name the trade-offs of each.</li>
+  <li>Identify and correct the four most common Redis architecture mistakes.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>🔧 Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Mandatory</h4>
+    <ul>
+      <li>Node.js basics — async/await, Express, <code>npm init</code></li>
+      <li>Docker installed and runnable on your machine (<code>docker run hello-world</code> passes)</li>
+      <li>Understanding of HTTP request/response cycle</li>
+      <li>Basic terminal / CLI comfort</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful (not required)</h4>
+    <ul>
+      <li>Previous lecture on Advanced Backend Communication &amp; WebSockets</li>
+      <li>Familiarity with databases (Postgres / MongoDB) — analogies are drawn to these</li>
+      <li>TypeScript basics (examples use TS, but JS is functionally identical)</li>
+      <li>Concept of auto-scaling / EC2 machines</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="big-picture">
+<h2>🗺 Big Picture</h2>
+<p>Modern backend systems need to talk to each other in two fundamentally different ways:</p>
+<ol>
+  <li><strong>Fan-out broadcast</strong> — one event, many receivers, no durability required. Example: a worker finishes processing and must notify whichever WebSocket server happens to hold the user's connection.</li>
+  <li><strong>Work distribution</strong> — one job, exactly one consumer, processed exactly once, durable while waiting. Example: a code-submission job that must be executed by a sandboxed worker.</li>
+</ol>
+<p>Redis provides both primitives, running as a single in-memory process that any backend can connect to over TCP (default port 6379). Because data lives in RAM, reads and writes are orders of magnitude faster than Postgres or MongoDB (which flush to disk). The trade-off: RAM is limited and volatile — Redis addresses this via optional AOF and RDB persistence.</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  B["Browser"]
+  E["Express<br/>Primary Backend"]
+  Q["Redis Queue<br/>(LPUSH/BRPOP)"]
+  W1["Worker 1"]
+  W2["Worker 2"]
+  PS["Redis Pub/Sub<br/>Channel: user:{id}"]
+  WS1["WebSocket<br/>Server A"]
+  WS2["WebSocket<br/>Server B"]
+  B2["Browser<br/>(user tab)"]
+
+  B -- "POST /submit" --> E
+  E -- "LPUSH submissions" --> Q
+  Q -- "BRPOP (blocks)" --> W1
+  Q -- "BRPOP (blocks)" --> W2
+  W1 -. "PUBLISH user:1 result" .-> PS
+  W2 -. "PUBLISH user:2 result" .-> PS
+  PS -- "fan-out" --> WS1
+  PS -- "fan-out" --> WS2
+  WS1 -- "WebSocket push" --> B2
+</div>
+<figcaption>End-to-end LeetCode submission architecture: queue for work distribution, Pub/Sub for cross-server fan-out back to the browser.</figcaption>
+</figure>
+
+<div class="callout analogy">
+  <strong>Analogy — the two kinds of cafeteria:</strong><br/>
+  A <em>broadcasting cafeteria</em> plays an announcement over the PA; everyone currently in the room hears it, anyone who wasn't there misses it — that is Pub/Sub. A <em>deli counter cafeteria</em> hands out numbered tickets; each ticket is served by exactly one clerk in order — that is a Messaging Queue. Redis gives you both counters.
+</div>
+</section>
+
+<section id="dep-graph">
+<h2>🔗 Dependency Graph</h2>
+<p>Concept dependencies for this lecture — study in order if starting from scratch:</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["HTTP &amp; REST<br/>(request/response)"]
+  B["WebSockets<br/>(persistent connection)"]
+  C["Docker<br/>(running Redis locally)"]
+  D["RAM vs Disk<br/>(why in-memory is fast)"]
+  E["Redis: in-memory store<br/>(SET / GET / DEL)"]
+  F["Redis as a Cache<br/>(distributed caching)"]
+  G["Redis Persistence<br/>(AOF / RDB snapshots)"]
+  H["Redis as a Queue<br/>(LPUSH / BRPOP)"]
+  I["Redis Pub/Sub<br/>(PUBLISH / SUBSCRIBE)"]
+  J["Node.js Producer<br/>(Express + redis client)"]
+  K["Node.js Worker<br/>(BRPOP loop)"]
+  L["Node.js Publisher"]
+  M["Node.js Subscriber"]
+  N["Full LeetCode Architecture"]
+
+  A --> E
+  C --> E
+  D --> E
+  E --> F
+  E --> G
+  E --> H
+  E --> I
+  B --> I
+  H --> J
+  H --> K
+  I --> L
+  I --> M
+  J --> N
+  K --> N
+  L --> N
+  M --> N
+</div>
+<figcaption>Dependency graph — each node unlocks the ones it points to.</figcaption>
+</figure>
+</section>
+
+<section id="what-is-redis">
+<h2>⚡ What is Redis</h2>
+<article class="concept">
+<h3>Beginner Definition</h3>
+<p>Redis stands for <em>Remote Dictionary Server</em>. It is an open-source, <strong>in-memory key-value data store</strong>. Think of it as a super-fast whiteboard nailed to the wall of RAM — you can write a label ("key") and a value on the whiteboard, read it back instantly, and erase it. Everything is kept in the computer's RAM rather than on a spinning disk or SSD, which makes it dramatically faster than a traditional database.</p>
+<p>Redis is described in its own documentation as being usable as a database, cache, and message broker. In practice the vast majority of production usage is for <strong>caching</strong> and <strong>messaging</strong> (queues + Pub/Sub). Using it as a primary database is possible but unusual, and generally inadvisable without deep understanding of the trade-offs (see the "I've been using Redis wrong" video reference below).</p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — The RAM Whiteboard:</strong> A database (Postgres, MongoDB) is like a filing cabinet in a back room. Fetching data means walking to the cabinet, opening a drawer, finding the file. Redis is like a whiteboard right in front of you — you see the value the instant you look. The filing cabinet holds terabytes and survives a power cut; the whiteboard holds far less and is erased when the lights go out.
+</div>
+
+<h3>Why Redis Exists — the Problem It Solves</h3>
+<p>Before caching layers existed, every browser request that needed data hammered the primary database. For mostly-static data (e.g. a list of course tracks on a learning platform), if 1,000 users hit the homepage simultaneously, 1,000 identical queries hit Postgres. This is wasteful — the data has not changed in hours. Redis solves this by acting as a fast read-through cache between the application server and the database.</p>
+<p>A secondary problem is message brokering between backend services. HTTP (synchronous request-response) works fine when one service needs an immediate answer. But for fire-and-forget notifications, fan-out broadcasts, and backpressured work queues, you need an async intermediary — Redis fills this role.</p>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — The Receptionist:</strong> Imagine a company where every visitor (browser request) has to walk all the way to the CEO's office (database) to ask for the company brochure. Eventually the CEO can't get any work done. Redis is the receptionist in the lobby who keeps a stack of pre-printed brochures — most visitors never reach the CEO at all.
+</div>
+
+<h3>Starting Redis Locally with Docker</h3>
+<p>The instructor starts Redis via Docker, which avoids installing it natively on macOS or Windows:</p>
+<pre><code># Pull and start Redis; -p maps host port 6379 to container port 6379; -d runs it detached
+docker run --name my-redis -p 6379:6379 -d redis
+
+# Verify it is running
+docker ps
+
+# Open an interactive shell inside the container
+docker exec -it &lt;container_id&gt; /bin/bash
+
+# Inside the container, launch the Redis CLI
+redis-cli</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>docker run redis</code> — downloads the official Redis image if not cached, then starts it as a container process.</li>
+  <li><code>-p 6379:6379</code> — publishes the container's port 6379 to the same port on your host machine, so local Node.js processes can connect to <code>127.0.0.1:6379</code>.</li>
+  <li><code>-d</code> — detached mode; the container runs in the background, your terminal is returned immediately.</li>
+  <li><code>docker exec -it &lt;id&gt; /bin/bash</code> — enters a bash shell inside the running container. The Redis CLI is already installed inside.</li>
+  <li><code>redis-cli</code> — opens a prompt at <code>127.0.0.1:6379&gt;</code> where you can type Redis commands directly.</li>
+</ol>
+</details>
+
+<h3>Core Data Operations — SET / GET / DEL</h3>
+<pre><code># Store a simple string value
+SET user "john_doe"
+
+# Retrieve it
+GET user
+# → "john_doe"
+
+# Store a JSON-stringified object (Redis only stores strings natively)
+SET tracks '[{"title":"TypeScript"},{"title":"DSA"}]'
+
+# Retrieve
+GET tracks
+
+# Delete
+DEL tracks
+
+# Hash set — associate multiple fields with one key (like a mini object)
+HSET user:100 name "Jordan" email "jordan@example.com" age "25"
+
+# Hash get — fetch a single field
+HGET user:100 name
+# → "Jordan"</code></pre>
+<div class="callout">
+  <strong>Key insight:</strong> Redis keys are always strings. Values can be strings, lists, sets, sorted sets, hashes, or streams. For caching JSON, you <code>JSON.stringify</code> on write and <code>JSON.parse</code> on read in application code.
+</div>
+
+<h3>Redis as a Distributed Cache</h3>
+<p>A single Node.js process can cache data in a plain JavaScript variable (<code>const cache = {}</code>). This works fine for a single server. The moment you auto-scale to two backend servers, their in-memory caches diverge — server A might hold fresh data while server B still holds stale data. By externalising the cache to Redis, every backend server reads from and writes to the same source of truth.</p>
+<p>The canonical cache-update pattern when an admin writes new data:</p>
+<ol class="flow">
+  <li>Admin sends write request to Express backend.</li>
+  <li>Backend calls <code>DEL tracks</code> on Redis — invalidate the stale cache key first.</li>
+  <li>Only if Redis invalidation succeeds, write new data to Postgres.</li>
+  <li>On the next user read request, cache miss → fetch from Postgres → re-populate Redis.</li>
+</ol>
+<p>Why invalidate first, then write? If you write to Postgres first and the Redis update fails, users read stale data from Redis. Clearing Redis first means a temporary cache miss (one extra DB hit) instead of a data inconsistency.</p>
+
+<h3>Redis Persistence — AOF and RDB</h3>
+<p>Because data is in RAM, a Redis crash loses everything. Redis offers two persistence mechanisms that can be used independently or together:</p>
+<table>
+<thead>
+<tr><th>Mode</th><th>How it works</th><th>Recovery speed</th><th>Data loss window</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>RDB (Redis Database Backup)</strong></td><td>Point-in-time snapshot of the whole dataset saved to disk every N seconds if M keys changed (e.g. <code>save 900 1</code>)</td><td>Fast — restore from latest snapshot</td><td>Up to N seconds of writes</td></tr>
+<tr><td><strong>AOF (Append-Only File)</strong></td><td>Every write command is appended to a log file. On restart, replay the log from top to bottom.</td><td>Slower — replay every write</td><td>Near zero (last fsync)</td></tr>
+<tr><td><strong>AOF + RDB together</strong></td><td>Take periodic snapshot + keep AOF log since last snapshot. Replay snapshot then tail of AOF.</td><td>Medium</td><td>Near zero</td></tr>
+</tbody>
+</table>
+<div class="callout analogy">
+  <strong>Analogy 3 — Exchange Order Book:</strong> Backpack.exchange keeps its order book (all live buy/sell orders) entirely in RAM in a Rust process for maximum speed. If the process dies, the order book evaporates. They recover via: (a) RDB snapshot every N seconds capturing the full order-book state, and (b) a write-ahead queue of every order event since the last snapshot. On restart: load latest snapshot, replay queued events → order book restored. Redis uses the exact same two-track approach.
+</div>
+
+<h4>When to use each</h4>
+<ul>
+  <li><strong>Cache-only Redis</strong>: No persistence needed. If it crashes, the cache is just cold. The primary DB is the source of truth.</li>
+  <li><strong>Queue/Pub-Sub Redis with durability</strong>: Enable AOF so in-flight jobs are not lost if Redis restarts.</li>
+  <li><strong>Redis as primary store</strong>: Rare. Requires AOF + RDB and very careful operational setup.</li>
+</ul>
+
+<h3>Advantages and Limitations</h3>
+<table>
+<thead>
+<tr><th>Aspect</th><th>Detail</th></tr>
+</thead>
+<tbody>
+<tr><td>Speed</td><td>Sub-millisecond reads/writes; handles ~1 million ops/second on a single core</td></tr>
+<tr><td>Single-threaded</td><td>All commands execute serially — no lock contention, but also no CPU parallelism per instance</td></tr>
+<tr><td>Data size limit</td><td>Bounded by available RAM on the host machine</td></tr>
+<tr><td>Durability</td><td>Optional (AOF/RDB); if disabled, data is ephemeral</td></tr>
+<tr><td>Not a relational DB</td><td>No JOIN, no transactions across multiple keys (without Lua scripts), no schema enforcement</td></tr>
+<tr><td>Licensing note</td><td>As of 2024, Redis Ltd changed the license from BSD to SSPL for the server (controversy). Valkey is a community fork under BSD.</td></tr>
+</tbody>
+</table>
+</article>
+</section>
+
+<section id="why-backend-only">
+<h2>🛡 Why Backend Only</h2>
+<article class="concept">
+<h3>The Rule: Pub/Sub and Queues Live Between Backend Services</h3>
+<p>A very common beginner question is: "Can my React frontend publish directly to Redis Pub/Sub, or push directly to a Redis queue?" The answer is essentially never. The instructor states this clearly:</p>
+<blockquote style="border-left:4px solid var(--accent-2);padding:8px 16px;color:var(--muted);font-style:italic">
+  "PubSubs and Messaging Queues are almost always — maybe not even almost always, always — used for backend-to-backend communication. You will never have a browser publishing directly to a PubSub. Most probably unless I'm missing some very weird use case."
+</blockquote>
+
+<h3>Why the Browser Cannot Connect to Redis Directly</h3>
+<ol>
+  <li><strong>Protocol mismatch:</strong> Redis speaks a custom wire protocol (RESP — Redis Serialization Protocol) over TCP. Browsers only natively speak HTTP and WebSocket. There is no browser-native RESP client.</li>
+  <li><strong>Security:</strong> Exposing your Redis instance to the public internet means anyone can run arbitrary Redis commands — reading, deleting, or overwriting your cache and queues. Redis has very limited built-in auth/ACL compared to a properly firewalled API server.</li>
+  <li><strong>Architectural correctness:</strong> The browser is an untrusted, unauthenticated client. It should go through your API layer where you can validate JWTs, rate-limit, sanitise inputs, log requests, and enforce business rules.</li>
+</ol>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  subgraph Public["Public Internet"]
+    BR["Browser"]
+  end
+  subgraph Private["Private Network (VPC / Kubernetes cluster)"]
+    API["Express API<br/>or GraphQL Gateway"]
+    R["Redis<br/>(queue + pub/sub)"]
+    W["Worker Fleet"]
+  end
+
+  BR -- "HTTPS (HTTP/WS)" --> API
+  API -- "RESP over TCP" --> R
+  R -- "BRPOP / SUBSCRIBE" --> W
+  W -. "PUBLISH" .-> R
+  R -. "fan-out" .-> API
+  API -- "WebSocket push" --> BR
+</div>
+<figcaption>Correct topology: the browser never reaches Redis. API and workers are the only Redis clients.</figcaption>
+</figure>
+
+<div class="callout warn">
+  <strong>Why workers must not connect directly to browsers either:</strong> Workers are transient and protected. They come up and down frequently in auto-scaling clusters (Kubernetes pods, Lambda functions, EC2 spot instances). Their job is: pop a message, process it, push results to Redis Pub/Sub or a DB. Exposing them to browsers would require public IPs, load balancers, TLS — and they would die unpredictably, dropping browser connections. The WebSocket layer is a stable, long-lived service purpose-built for persistent browser connections.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — Postal Sorting Centre:</strong> You do not walk your letter directly to the delivery driver's van. You post it at a post box (API), it goes to the sorting centre (Redis), and delivery drivers (workers) pick up their routes from there. The browser is the person posting a letter; the workers are the drivers; Redis is the sorting centre. No one in this analogy expects the person posting to have a key to the depot.
+</div>
+</article>
+</section>
+
+<section id="pubsub">
+<h2>📡 Pub/Sub</h2>
+<article class="concept">
+<h3>What is Pub/Sub?</h3>
+<p>Pub/Sub stands for <strong>Publisher/Subscriber</strong>. It is a messaging pattern where:</p>
+<ul>
+  <li>A <strong>publisher</strong> sends (publishes) a message to a named <em>channel</em>, without knowing who (if anyone) is listening.</li>
+  <li>Any number of <strong>subscribers</strong> who have registered interest in that channel receive the message simultaneously.</li>
+  <li>Messages are <strong>fire-and-forget</strong>: if no subscriber is connected at the moment of publish, the message is silently dropped — there is no persistence, no retry, no queue.</li>
+</ul>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — Radio Broadcast:</strong> A radio station (publisher) broadcasts on FM 98.3 (channel). Every radio tuned to 98.3 (subscriber) hears the programme. If your radio is off, you miss it — there is no replay. Redis Pub/Sub is exactly this: only listeners tuned in right now receive the message.
+</div>
+
+<h3>Why Pub/Sub Exists — the Problem It Solves</h3>
+<p>In the LeetCode architecture, after a worker finishes processing a code submission, it needs to notify the correct user. The naive approach is direct HTTP: worker calls the WebSocket server. But there is a fleet of WebSocket servers, not one. The worker does not know which server the specific user is connected to. It would have to try them all, or maintain a directory, or use a centralised lookup — all of which add coupling and fragility.</p>
+<p>Pub/Sub breaks this coupling: the worker publishes to a channel named <code>user:42</code>. Every WebSocket server subscribes to every user channel that has an active connection. Whichever server holds the connection for user 42 receives the message and pushes it to the browser. Servers with no connection for user 42 simply ignore it.</p>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — Stadium PA System:</strong> A stadium announcer (worker) says "Will passenger John Doe please come to gate 5." Every gate agent (WebSocket server) hears the announcement. The one who can see John Doe in their zone acts on it. The announcer did not need to know which gate John was near.
+</div>
+
+<h3>Redis Pub/Sub Commands (CLI)</h3>
+<pre><code># --- Terminal 1: Subscribe to a channel ---
+SUBSCRIBE stock-prices
+# → Reading messages... (blocks until messages arrive)
+
+# --- Terminal 2: Publish a message ---
+PUBLISH stock-prices '{"ticker":"AAPL","price":182.50}'
+# → (integer) 1   ← number of subscribers that received it
+
+# Subscribe with a pattern (wildcard)
+PSUBSCRIBE user:*
+# Receives messages published to user:42, user:99, etc.</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>SUBSCRIBE channel</code> — blocks the connection. The client can no longer send other commands; it enters listen-only mode.</li>
+  <li><code>PUBLISH channel message</code> — sends the message immediately to all currently subscribed clients. Returns the count of subscribers that received it.</li>
+  <li>If that count is 0, no one was listening — the message is gone forever.</li>
+  <li><code>PSUBSCRIBE pattern</code> — subscribe using a glob pattern, useful for subscribing to a family of channels (e.g., all user channels).</li>
+</ol>
+</details>
+
+<h3>Real-World Example — Live Stock Price Fan-Out</h3>
+<p>Scenario: a financial data service receives a price tick for AAPL from an exchange feed. Fifty backend microservices (risk engines, UI servers, alert services) all need the same tick simultaneously.</p>
+<ol class="flow">
+  <li>Market data ingestor receives tick: <code>AAPL = $182.50</code></li>
+  <li>Ingestor publishes: <code>PUBLISH stock-prices '{"ticker":"AAPL","price":182.50}'</code></li>
+  <li>All 50 subscriber processes receive the message within microseconds.</li>
+  <li>Each processes the tick independently — risk engine updates margin calculations, UI server pushes to browser charts, alert service checks price thresholds.</li>
+</ol>
+<p>No subscriber has to poll. No subscriber depends on another. The publisher does not know or care how many are subscribed.</p>
+
+<h3>Sequence Diagram — Publish to Subscribers</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant W as Worker<br/>(publisher)
+  participant R as Redis<br/>Pub/Sub
+  participant WS1 as WebSocket<br/>Server A
+  participant WS2 as WebSocket<br/>Server B
+  participant BR as Browser<br/>(user 42)
+
+  Note over WS1,WS2: Both subscribed to channel "user:42"
+  W->>R: PUBLISH user:42 '{"status":"accepted"}'
+  R->>WS1: deliver message
+  R->>WS2: deliver message
+  Note over WS1: User 42 connected here
+  WS1->>BR: WebSocket push: "Your submission was accepted"
+  Note over WS2: No user 42 connection — ignores
+</div>
+<figcaption>Worker publishes once; both WebSocket servers receive; only the one holding the connection acts on it.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML companion (formal UML sequence)</summary>
+<pre style="background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px;color:#d7e0f5;font-size:.83rem">@startuml
+participant "Worker" as W
+participant "Redis Pub/Sub" as R
+participant "WebSocket Server A" as WS1
+participant "WebSocket Server B" as WS2
+participant "Browser (user 42)" as BR
+
+note over WS1,WS2: Both subscribe to channel user:42 on startup\n(any server that holds a connection subscribes)
+
+W -> R : PUBLISH user:42 '{"status":"accepted"}'
+activate R
+R -> WS1 : message delivery
+R -> WS2 : message delivery
+deactivate R
+activate WS1
+note right of WS1 : User 42 has active WS connection here
+WS1 -> BR : push "Submission accepted"
+deactivate WS1
+note right of WS2 : No connection for user 42 — silently discards
+@enduml</pre>
+<p class="muted">Render with PlantUML server or IDE plugin. The Mermaid sequence diagram above shows the same flow.</p>
+</details>
+
+<h3>Advantages and Limitations of Pub/Sub</h3>
+<table>
+<thead>
+<tr><th>Advantage</th><th>Limitation</th></tr>
+</thead>
+<tbody>
+<tr><td>Decouples publisher from subscribers completely</td><td>No persistence — missed if subscriber is offline</td></tr>
+<tr><td>Fan-out to N subscribers with a single publish</td><td>No acknowledgement — publisher cannot know if message was processed</td></tr>
+<tr><td>Extremely low latency</td><td>Cannot replay messages — no replay mechanism in Redis Pub/Sub</td></tr>
+<tr><td>Pattern subscriptions (<code>PSUBSCRIBE</code>) allow flexible routing</td><td>A subscribing connection is blocked for commands; needs a dedicated connection</td></tr>
+<tr><td>No persistent storage = low overhead</td><td>If Redis restarts mid-flight, all in-flight pub/sub messages vanish</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+  <strong>Critical failure mode:</strong> If you need guaranteed delivery (every message must be processed by at least one consumer, even if the consumer is temporarily offline), do NOT use Redis Pub/Sub. Use a queue (BRPOP) or graduate to Kafka with consumer groups and offset tracking.
+</div>
+</article>
+</section>
+
+<section id="queues">
+<h2>📬 Messaging Queues</h2>
+<article class="concept">
+<h3>What is a Messaging Queue?</h3>
+<p>A <strong>messaging queue</strong> is an ordered list (buffer) where producers push messages onto one end and consumers pop messages from the other end — one consumer per message. Redis implements queues natively using its list data structure. The key properties are:</p>
+<ul>
+  <li><strong>One consumer per message:</strong> When worker A pops a job, that exact job is removed from the queue — worker B cannot also pop the same job. Redis's atomic pop operation guarantees this.</li>
+  <li><strong>Durability while waiting:</strong> Jobs sit in the list until a worker picks them up. If all workers go down, jobs accumulate — they are not lost. When workers come back, they resume processing.</li>
+  <li><strong>Backpressure:</strong> The queue naturally limits how fast workers are fed work. If all workers are busy, the queue grows. This prevents workers from being overwhelmed.</li>
+  <li><strong>Decoupling:</strong> The Express backend (producer) does not need to know how many workers exist, where they are, or whether they are busy. It just pushes a job.</li>
+</ul>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — The Deli Ticket System:</strong> A busy deli gives each customer a numbered ticket. Customers (jobs) wait in order. Each counter clerk (worker) picks the next ticket when they're free. No two clerks serve the same ticket. If all clerks go home, the tickets still exist — when they return, they continue from where they left off. Redis LPUSH/BRPOP is this ticket system.
+</div>
+
+<h3>Why Queues for LeetCode — the Problem They Solve</h3>
+<p>Consider the naive approach: the Express backend spawns a child process to run user-submitted C++ code directly on its own machine. Problems:</p>
+<ol>
+  <li><strong>Security:</strong> The user can submit <code>while(1);</code> (infinite loop) and peg the CPU. Or submit <code>system("ls");</code> to explore the file system and potentially read <code>.env</code> files with database credentials.</li>
+  <li><strong>Resource contention:</strong> 20 concurrent submissions exhaust the CPU/memory of the primary backend, degrading or crashing it for all other users.</li>
+  <li><strong>Scaling:</strong> There is no easy way to auto-scale processing independent of the API server.</li>
+</ol>
+<p>The queue-based solution:</p>
+<ol class="flow">
+  <li>User submits code via <code>POST /submit</code>.</li>
+  <li>Express backend validates the request, stores a pending submission in Postgres, then pushes the job onto the Redis queue (<code>LPUSH submissions payload</code>).</li>
+  <li>Backend immediately responds: "Submission received." The user does not wait for execution.</li>
+  <li>Isolated worker machines (Docker containers / Kubernetes pods with no secrets, no internet access) <code>BRPOP</code>-block on the queue.</li>
+  <li>A worker pops the next job, runs the code in a sandboxed environment with a CPU timeout (if it runs longer than 1 second → TLE), stores the result in Postgres, and publishes to Redis Pub/Sub.</li>
+  <li>If the queue grows to 100 jobs, a Kubernetes HPA (Horizontal Pod Autoscaler) scales from 2 workers to 20.</li>
+</ol>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — Video Transcoding at YouTube:</strong> When you upload a 1080p video to YouTube, you cannot wait for YouTube to transcode it into 720p, 480p, 360p, and 144p before getting a response. The upload goes onto a transcoding job queue. Workers pick jobs asynchronously and churn through them. You see "Video is being processed." Meanwhile, YouTube's API server is free to handle other uploads. Same pattern, same Redis queue, different domain.
+</div>
+
+<h3>Redis Queue Commands (CLI)</h3>
+<pre><code># Push from the left side
+LPUSH submissions '{"problemId":1,"userId":42,"code":"...","lang":"python"}'
+
+# Also push more jobs
+LPUSH submissions '{"problemId":2,"userId":7,"code":"...","lang":"cpp"}'
+
+# Pop from the RIGHT (FIFO — first in, first out)
+RPOP submissions
+# → '{"problemId":1,...}'   ← the first job pushed (oldest)
+
+# Blocking pop — waits indefinitely (0 = no timeout) until a job appears
+BRPOP submissions 0
+# → 1) "submissions"   2) '{"problemId":1,...}'
+
+# Blocking pop with timeout (waits max 5 seconds, then returns nil)
+BRPOP submissions 5</code></pre>
+<div class="callout warn">
+  <strong>LPUSH + RPOP = queue (FIFO). LPUSH + LPOP = stack (LIFO).</strong><br/>
+  If you push from the left and pop from the left, you get the newest item — that is a stack. For a fair job queue you always push from one side and pop from the opposite side.
+</div>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>LPUSH key value</code> — prepends the value to the list at <code>key</code>. Creates the key if it does not exist. Returns the new list length.</li>
+  <li><code>RPOP key</code> — removes and returns the last element (rightmost, i.e. oldest). Returns <code>nil</code> if the list is empty.</li>
+  <li><code>BRPOP key timeout</code> — blocking pop. If the list is empty, the connection blocks (sleeps) until an element is pushed OR until the timeout (seconds) expires. Timeout 0 means wait forever. This is the right primitive for a worker that should idle when there is no work.</li>
+  <li>The blocking behaviour is key: workers consume zero CPU while waiting, unlike a polling loop that would burn CPU calling <code>RPOP</code> repeatedly.</li>
+  <li>Multiple workers can all block on <code>BRPOP</code> simultaneously. When a job arrives, Redis wakes exactly one worker — the one that has been waiting the longest (fair dispatch).</li>
+</ol>
+</details>
+
+<h3>Queue Architecture Diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  U1["User 1<br/>(submit code)"]
+  U2["User 2<br/>(submit code)"]
+  E["Express Backend<br/>LPUSH submissions"]
+  Q["Redis List<br/>submissions<br/>← [job3, job2, job1]"]
+  W1["Worker 1<br/>BRPOP (blocks)"]
+  W2["Worker 2<br/>BRPOP (blocks)"]
+  DB["Postgres<br/>(store result)"]
+  PS["Redis Pub/Sub<br/>(notify browser)"]
+
+  U1 -- "POST /submit" --> E
+  U2 -- "POST /submit" --> E
+  E --> Q
+  Q -- "job1 dispatched<br/>atomically" --> W1
+  Q -- "job2 dispatched<br/>atomically" --> W2
+  W1 --> DB
+  W1 -. "PUBLISH user:1" .-> PS
+  W2 --> DB
+  W2 -. "PUBLISH user:2" .-> PS
+</div>
+<figcaption>Two workers BRPOP-blocking on the same queue. Redis dispatches each job to exactly one worker atomically.</figcaption>
+</figure>
+
+<h3>Benefits of Queue-Based Architecture — Summary</h3>
+<table>
+<thead>
+<tr><th>Benefit</th><th>Explanation</th></tr>
+</thead>
+<tbody>
+<tr><td>Isolation</td><td>User code runs on a separate machine — cannot access primary backend secrets</td></tr>
+<tr><td>Backpressure / rate limiting</td><td>Queue depth naturally limits workers; prevents overload</td></tr>
+<tr><td>Durability</td><td>Jobs survive worker restarts; no work lost if workers scale to zero</td></tr>
+<tr><td>Auto-scaling hook</td><td>Monitor queue length; scale workers up/down automatically (Kubernetes HPA)</td></tr>
+<tr><td>Decoupling</td><td>Backend and workers evolve independently; different languages/runtimes possible</td></tr>
+<tr><td>Observability</td><td><code>LLEN submissions</code> tells you exactly how many jobs are pending at any moment</td></tr>
+</tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>Analogy 3 — Factory Conveyor Belt:</strong> BRPOP is a worker sleeping by a factory conveyor belt. The moment a part (job) appears on the belt, the worker wakes up, grabs it, processes it, and then goes back to sleep. No part is ever picked up by two workers simultaneously. The belt (queue) can hold an unlimited number of parts while workers are busy.
+</div>
+</article>
+</section>
+
+<section id="pubsub-vs-queue">
+<h2>⚖ Pub/Sub vs Queue</h2>
+<article class="concept">
+<h3>The Core Difference in One Sentence</h3>
+<p><strong>Pub/Sub</strong>: one message → all current subscribers (fan-out broadcast, ephemeral). <strong>Queue</strong>: one message → exactly one consumer (work distribution, durable until consumed).</p>
+
+<table>
+<thead>
+<tr><th>Property</th><th>Redis Pub/Sub</th><th>Redis Queue (List + BRPOP)</th></tr>
+</thead>
+<tbody>
+<tr><td>Delivery model</td><td>One-to-many (broadcast)</td><td>One-to-one (single consumer per message)</td></tr>
+<tr><td>Persistence</td><td>None — ephemeral; no subscriber = message lost</td><td>Durable until consumed; survives worker restarts</td></tr>
+<tr><td>Ordering</td><td>Best effort (network order)</td><td>FIFO guaranteed within a single list</td></tr>
+<tr><td>Acknowledgement</td><td>None</td><td>Implicit on pop (but no ack after processing — see mistakes)</td></tr>
+<tr><td>Replay</td><td>No</td><td>No (once popped, gone; use Kafka for replay)</td></tr>
+<tr><td>Consumer groups</td><td>Not natively supported in Pub/Sub</td><td>Multiple workers compete for the same queue naturally</td></tr>
+<tr><td>Typical use case</td><td>Real-time notifications, live price ticks, chat presence, cross-server event broadcast</td><td>Async job processing, video transcoding, code execution, email sending</td></tr>
+<tr><td>Redis primitive</td><td><code>PUBLISH</code> / <code>SUBSCRIBE</code></td><td><code>LPUSH</code> / <code>BRPOP</code> (list)</td></tr>
+<tr><td>Consumer must be online?</td><td>Yes — offline = misses message</td><td>No — jobs wait indefinitely</td></tr>
+</tbody>
+</table>
+
+<h3>When to Use Each</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Use Pub/Sub when</h4>
+    <ul>
+      <li>You need fan-out to multiple receivers simultaneously</li>
+      <li>Missing a message is acceptable (consumer may be offline)</li>
+      <li>The event is a notification, not a unit of work</li>
+      <li>Real-time and low latency are paramount</li>
+      <li>Example: worker tells N WebSocket servers "user 42 has a result"</li>
+      <li>Example: global lottery notification to all connected users</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Use a Queue when</h4>
+    <ul>
+      <li>Each job must be processed exactly once</li>
+      <li>Jobs must not be lost if workers are temporarily down</li>
+      <li>Work should be distributed across multiple workers</li>
+      <li>You want backpressure and auto-scaling based on queue depth</li>
+      <li>Example: LeetCode code submission execution</li>
+      <li>Example: YouTube video transcoding</li>
+    </ul>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>The LeetCode architecture uses BOTH:</strong> Queue for browser→worker (work must not be lost), Pub/Sub for worker→browser (notification to correct WebSocket server). They are complementary, not competing.
+</div>
+
+<h3>When to Graduate from Redis to Kafka</h3>
+<p>Redis queues and Pub/Sub cover the majority of backend messaging needs. Consider <a href="Kafka-Knowledge-Base.html">Apache Kafka</a> when:</p>
+<ul>
+  <li>You need <strong>replay</strong> — consumers can re-read old messages (Kafka retains a configurable history; Redis does not).</li>
+  <li>You need <strong>consumer groups with offset tracking</strong> — multiple independent services each processing every message (Kafka's model); Redis Pub/Sub does this only for live subscribers.</li>
+  <li>You have very <strong>high throughput</strong> (millions of messages/second) and need horizontal scaling of the broker itself.</li>
+  <li>You need <strong>exactly-once semantics</strong> across producer and consumer.</li>
+</ul>
+<p>For most startups and medium-scale systems, Redis is simpler, cheaper, and more than capable. Over-engineering to Kafka before you need it adds significant operational complexity.</p>
+</article>
+</section>
+
+<section id="nodejs-impl">
+<h2>🟢 Node.js Implementation</h2>
+<article class="concept">
+<h3>Setup</h3>
+<p>All examples use the official <code>redis</code> npm package (<code>node-redis</code>). The <code>ioredis</code> package is an alternative with slightly different async patterns but equivalent capability.</p>
+<pre><code># In the express-backend folder
+npm init -y
+npx tsc --init           # creates tsconfig.json
+# Edit tsconfig: rootDir → "./src", outDir → "./dist"
+npm install express redis
+npm install -D @types/express typescript
+
+# In the worker folder
+npm init -y
+npx tsc --init
+npm install redis
+npm install -D typescript</code></pre>
+
+<h3>Part 1 — Express Producer (Primary Backend)</h3>
+<p>The Express backend receives submission requests from browsers, writes a pending record to Postgres (omitted here for clarity), and pushes the job onto the Redis queue.</p>
+<pre><code>// express-backend/src/index.ts
+import express, { Request, Response } from "express";
+import { createClient } from "redis";
+
+const app = express();
+app.use(express.json());
+
+// Create and connect the Redis client
+const client = createClient();
+// If Redis is not on localhost, pass a URL:
+// const client = createClient({ url: "redis://your-host:6379" });
+
+// Wrap startup so we await client.connect() before listening
+async function startServer() {
+  await client.connect();          // connect to Redis before handling any requests
+  console.log("Connected to Redis");
+
+  app.post("/submit", async (req: Request, res: Response) =&gt; {
+    const { problemId, userId, code, language } = req.body;
+
+    // TODO: await prisma.submission.create({ data: { problemId, userId, status: "pending" } });
+
+    try {
+      // Enqueue the job — LPUSH from the left; worker will BRPOP from the right
+      await client.lPush(
+        "submissions",
+        JSON.stringify({ problemId, userId, code, language })
+      );
+      res.json({ message: "Submission received" });
+    } catch (err) {
+      console.error("Failed to enqueue submission:", err);
+      res.status(500).json({ message: "Submission failed — please retry" });
+    }
+  });
+
+  app.listen(3000, () =&gt; console.log("Express backend on port 3000"));
+}
+
+startServer();</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>createClient()</code> — creates a Redis client instance. Does not connect yet.</li>
+  <li><code>await client.connect()</code> — opens the TCP connection to Redis at <code>127.0.0.1:6379</code>. Wrapped in <code>startServer()</code> so the Express server only starts after Redis is available — prevents jobs being lost if the first request arrives before the connection is established.</li>
+  <li><code>lPush("submissions", JSON.stringify(payload))</code> — atomically prepends the serialised job to the <code>submissions</code> list in Redis. FIFO is maintained by pushing left and popping right.</li>
+  <li>The <code>try/catch</code> ensures the user gets an honest failure message if Redis is unreachable, rather than a silent success followed by a lost job.</li>
+  <li>The route <em>immediately</em> responds with "Submission received" — the browser does not wait for code execution. This is the asynchronous decoupling benefit.</li>
+</ol>
+</details>
+
+<h3>Part 2 — Worker (Consumer)</h3>
+<p>The worker runs in a loop forever, blocking on <code>BRPOP</code> until a job arrives, processing it, then blocking again. Multiple worker processes can run in parallel — each pops a different job atomically.</p>
+<pre><code>// worker/src/index.ts
+import { createClient } from "redis";
+
+const client = createClient();
+
+async function processSubmission(submission: string) {
+  // Parse the job payload
+  const { problemId, userId, code, language } = JSON.parse(submission);
+  console.log(`Processing: problemId=${problemId}, userId=${userId}, lang=${language}`);
+
+  // TODO: run the user's code in a Docker sandbox here (sandboxed exec)
+  // Simulate expensive execution with a 1-second delay
+  await new Promise&lt;void&gt;((resolve) =&gt; setTimeout(resolve, 1000));
+
+  // Determine result (real system would capture stdout/stderr + exit code)
+  const result = "accepted";
+  console.log(`Done: userId=${userId} -&gt; ${result}`);
+
+  // TODO: update Postgres: await prisma.submission.update({ where: { id }, data: { status: result } })
+  // TODO: publish to Pub/Sub so WebSocket server notifies the browser:
+  // await client.publish(`user:${userId}`, JSON.stringify({ status: result, problemId }));
+}
+
+async function main() {
+  await client.connect();
+  console.log("Worker connected to Redis, polling queue...");
+
+  while (true) {
+    // BRPOP blocks indefinitely (timeout=0) until a job appears
+    // Returns: [listName, value] or null on timeout
+    const response = await client.brPop("submissions", 0);
+
+    if (response) {
+      // response.element is the job payload string
+      await processSubmission(response.element);
+    }
+  }
+}
+
+main();</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>while (true)</code> — the worker loops forever. This is intentional: a worker's job is to continuously consume from the queue until the process is killed.</li>
+  <li><code>client.brPop("submissions", 0)</code> — blocking right-pop. Timeout 0 = wait forever. The Node.js event loop is not blocked while waiting; the connection simply holds open. Returns <code>{ key, element }</code> when a job arrives, or <code>null</code> on timeout.</li>
+  <li><code>await processSubmission(response.element)</code> — processes the job before looping back. This means this worker processes exactly one job at a time — the serial, one-at-a-time guarantee that makes the queue pattern safe for resource-intensive work.</li>
+  <li>Scaling is trivial: start N copies of this process. Each will <code>BRPOP</code>; Redis dispatches each job to exactly one worker.</li>
+  <li>The <code>TODO</code> comments mark where real LeetCode-like code would add Postgres updates and Pub/Sub publication.</li>
+</ol>
+</details>
+
+<h3>Part 3 — Pub/Sub Publisher</h3>
+<p>When the worker finishes and wants to notify the browser via a WebSocket fleet, it publishes to a Redis channel. Here is a standalone publisher for illustration:</p>
+<pre><code>// pubsub/publisher.ts
+import { createClient } from "redis";
+
+const publisher = createClient();
+
+async function main() {
+  await publisher.connect();
+
+  // Simulate publishing a stock price tick every second
+  setInterval(async () =&gt; {
+    const payload = JSON.stringify({ ticker: "AAPL", price: 182.50 + Math.random() });
+    const count = await publisher.publish("stock-prices", payload);
+    console.log(`Published to stock-prices: ${payload} | Received by ${count} subscriber(s)`);
+  }, 1000);
+}
+
+main();</code></pre>
+
+<h3>Part 4 — Pub/Sub Subscriber</h3>
+<p>A WebSocket server (or any backend service) subscribes to a channel. The connection enters subscribe mode and cannot issue other commands — a separate Redis client connection is needed for writes.</p>
+<pre><code>// pubsub/subscriber.ts
+import { createClient } from "redis";
+
+// IMPORTANT: use a SEPARATE client for subscribing
+// A subscribed connection cannot issue other Redis commands
+const subscriber = createClient();
+
+async function main() {
+  await subscriber.connect();
+
+  // Subscribe to the channel
+  await subscriber.subscribe("stock-prices", (message, channel) =&gt; {
+    const data = JSON.parse(message);
+    console.log(`[${channel}] Tick received: ${data.ticker} @ $${data.price.toFixed(2)}`);
+    // In a WebSocket server: send to all connected browser clients
+    // wss.clients.forEach(ws =&gt; ws.send(message));
+  });
+
+  console.log("Subscribed to stock-prices. Waiting for messages...");
+}
+
+main();</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>subscriber.subscribe(channel, callback)</code> — registers a handler for the channel. The client is now in subscribe mode: it cannot send <code>SET</code>, <code>GET</code>, etc. until it <code>unsubscribe</code>s.</li>
+  <li>The callback fires synchronously for every message received.</li>
+  <li>If you need to both subscribe AND issue other Redis commands from the same application, create two client instances: one for subscribing, one for everything else. This is the standard pattern.</li>
+  <li>Use <code>subscriber.pSubscribe("user:*", callback)</code> for pattern-based subscriptions (e.g. all user-specific channels).</li>
+</ol>
+</details>
+
+<h3>Complete Worker with Pub/Sub Notification</h3>
+<pre><code>// worker-full/src/index.ts
+import { createClient } from "redis";
+
+// Two clients: one for BRPOP (queue), one for PUBLISH (pub/sub)
+const queueClient = createClient();
+const pubClient = createClient();
+
+async function processSubmission(raw: string) {
+  const { problemId, userId, code, language } = JSON.parse(raw);
+  console.log(`Running: problemId=${problemId} for userId=${userId}`);
+
+  // Simulate sandboxed code execution
+  await new Promise&lt;void&gt;((resolve) =&gt; setTimeout(resolve, 1000));
+
+  const result = "accepted"; // or "wrong_answer" | "time_limit_exceeded"
+
+  // Notify via Pub/Sub — whichever WS server holds user's connection will pick this up
+  await pubClient.publish(
+    `user:${userId}`,
+    JSON.stringify({ problemId, status: result })
+  );
+  console.log(`Published result for userId=${userId}`);
+}
+
+async function main() {
+  await Promise.all([queueClient.connect(), pubClient.connect()]);
+  console.log("Worker ready");
+
+  while (true) {
+    const job = await queueClient.brPop("submissions", 0);
+    if (job) await processSubmission(job.element);
+  }
+}
+
+main();</code></pre>
+<div class="callout">
+  <strong>Two clients, not one:</strong> The queue client is used for <code>BRPOP</code>. The pub client is used for <code>PUBLISH</code>. Mixing them on a single connection is not possible once a client enters subscribe mode — but the same principle applies on the publish side for cleanliness.
+</div>
+</article>
+</section>
+
+<section id="mental-models">
+<h2>🧠 Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1 — "The Whiteboard in RAM"</h3>
+<p>Redis is a whiteboard hanging on the RAM wall of a server. Writing is instant (marker on whiteboard vs. filing a document). Reading is instant (glance at the whiteboard vs. finding a folder in a cabinet). But the whiteboard is erased when power goes off. Traditional databases (Postgres, MongoDB) are the filing cabinet — slower to access, but data survives reboots. <em>Use Redis for hot, fast-changing data you can afford to re-derive; use Postgres for the source of truth.</em></p>
+
+<h3>Mental Model 2 — "Two Kinds of Cafeteria"</h3>
+<p>A <strong>broadcast cafeteria</strong> uses a PA system: one announcement reaches everyone currently eating. Anyone who walked in after the announcement missed it — no replay. This is <strong>Pub/Sub</strong>. A <strong>deli counter cafeteria</strong> gives out numbered tickets: every ticket is served exactly once, in order, by whoever is free, and the ticket waits if all clerks are busy. This is a <strong>Messaging Queue</strong>. The LeetCode system needs both: a deli counter for code submissions (must not lose work) and a PA for delivery notifications (broadcast to all WebSocket servers).</p>
+
+<h3>Mental Model 3 — "The Conveyor Belt Worker"</h3>
+<p>A Redis worker running <code>BRPOP</code> in a loop is a factory worker sleeping next to a conveyor belt. When no parts (jobs) arrive, the worker sleeps — consuming zero CPU, zero network. The moment a part arrives (a job is LPUSH-ed), the worker wakes, grabs it, processes it, and sleeps again. Multiple workers can sleep by the same belt; when a part arrives, only one grabs it (atomic dispatch). Scaling is simply: add more sleeping workers.</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>⚠ Common Mistakes</h2>
+
+<article class="concept">
+<h4>Mistake 1 — Using Pub/Sub when you need durability</h4>
+<p><strong>Wrong:</strong> Using <code>PUBLISH</code> / <code>SUBSCRIBE</code> for code submission jobs, thinking it behaves like a queue.</p>
+<p><strong>Why it fails:</strong> Pub/Sub is fire-and-forget. If all workers are momentarily restarting (e.g., Kubernetes rolling update), published messages have zero subscribers. They are silently dropped. The user's submission is lost with no error and no retry.</p>
+<p><strong>Fix:</strong> Use <code>LPUSH</code> / <code>BRPOP</code> (a Redis list) for any work that must not be lost. Only use Pub/Sub for notifications where missing a message is acceptable.</p>
+
+<h4>Mistake 2 — Multiple workers double-processing without atomic pop</h4>
+<p><strong>Wrong:</strong> Building a "queue" by having each worker do <code>LRANGE submissions 0 0</code> (peek) then <code>LREM</code> (remove) in two separate commands.</p>
+<p><strong>Why it fails:</strong> Between the <code>LRANGE</code> peek and the <code>LREM</code> remove, another worker can also peek the same job and remove it. Both workers process the same job. This causes duplicate code execution — the user sees two results, billing systems double-charge, etc.</p>
+<p><strong>Fix:</strong> Use <code>RPOP</code> or <code>BRPOP</code> — both are atomic. A single atomic pop operation removes the element from the queue; no other worker can race on it.</p>
+
+<h4>Mistake 3 — Blocking the Node.js event loop in a worker</h4>
+<p><strong>Wrong:</strong> Calling a synchronous, CPU-intensive operation inside the worker loop without using async/await or worker threads.</p>
+<p><strong>Why it fails:</strong> Node.js is single-threaded. Running a tight synchronous loop or heavy computation blocks the event loop, preventing other async operations (including the <code>BRPOP</code> loop itself) from running.</p>
+<p><strong>Fix:</strong> Always <code>await</code> async operations. For truly CPU-bound work (e.g., executing user code), spawn a child process or use Kubernetes to run the code in an isolated container, not inside the Node.js worker process itself.</p>
+
+<h4>Mistake 4 — Treating Redis as the source of truth / primary database</h4>
+<p><strong>Wrong:</strong> Storing all user data, orders, and submissions only in Redis — no Postgres, no MongoDB.</p>
+<p><strong>Why it fails:</strong> Unless you explicitly enable AOF + RDB persistence AND survive the cache being cold after a restart, Redis data can be lost. Even with persistence, Redis is not designed for complex relational queries, transactions, or schema enforcement at scale.</p>
+<p><strong>Fix:</strong> Redis is a supplement, not a replacement. Store the canonical record in Postgres/MongoDB. Cache derived or volatile state in Redis. If Redis is lost, the source of truth is safe.</p>
+
+<h4>Mistake 5 — Using a single Redis client for both subscribing and other commands</h4>
+<p><strong>Wrong:</strong> After calling <code>client.subscribe()</code>, also calling <code>client.set()</code> or <code>client.lPush()</code> on the same client.</p>
+<p><strong>Why it fails:</strong> Once a Redis client enters subscribe mode, it can only issue <code>SUBSCRIBE</code>, <code>UNSUBSCRIBE</code>, <code>PSUBSCRIBE</code>, <code>PUNSUBSCRIBE</code>, <code>PING</code>, and <code>RESET</code>. Any other command throws a <code>ClientIsOfflineError</code> or similar.</p>
+<p><strong>Fix:</strong> Create two client instances — one dedicated to subscribing, one for all other commands. This is the standard pattern in production Node.js services.</p>
+</article>
+</section>
+
+<section id="confusions">
+<h2>❓ Beginner Confusions</h2>
+
+<article class="concept">
+<h4>Confusion 1 — "Isn't Redis just a cache? How can it be a queue?"</h4>
+<p>Redis is a versatile in-memory data structure server. Internally, a "queue" is just a Redis List (linked list) where you push from one end and pop from the other. The queue semantics are provided by your application convention (<code>LPUSH</code> to enqueue, <code>BRPOP</code> to dequeue). Redis does not call it a "queue" internally — it is a list. But the pattern is extremely common, well-documented, and battle-tested at scale.</p>
+
+<h4>Confusion 2 — "What is the difference between LPUSH and RPUSH?"</h4>
+<p><code>LPUSH</code> prepends to the head (left) of the list. <code>RPUSH</code> appends to the tail (right). For a FIFO queue: push from one side, pop from the other. If you do <code>LPUSH</code> + <code>RPOP</code>, the first item pushed is the first item popped. If you accidentally do <code>LPUSH</code> + <code>LPOP</code>, you have a stack (LIFO) — the most recently pushed item is popped first.</p>
+
+<h4>Confusion 3 — "Why does BRPOP take a timeout argument? What does 0 mean?"</h4>
+<p>The second argument to <code>BRPOP key timeout</code> is the maximum number of seconds to block before returning <code>nil</code>. A timeout of <code>0</code> means <em>block indefinitely</em> — do not return until an item arrives. In a production worker you use <code>0</code> because you want the worker to sleep and wait, not spin-poll. If you pass <code>5</code>, the call returns after 5 seconds if no item arrives (useful for health checks or graceful shutdown logic).</p>
+
+<h4>Confusion 4 — "Can a browser connect to Redis Pub/Sub directly to receive real-time events?"</h4>
+<p>No. Browsers speak HTTP/WebSocket; Redis speaks RESP (Redis Serialization Protocol) over raw TCP. There is no browser-native Redis client. The correct pattern: browser → WebSocket server (Node.js) → Redis Pub/Sub subscriber. The WebSocket server is the Redis subscriber; it forwards received pub/sub messages to connected browsers via WebSocket push.</p>
+
+<h4>Confusion 5 — "If Redis is in-memory, isn't it always lost on restart?"</h4>
+<p>Only if persistence is disabled. By default, Redis runs without persistence (pure in-memory, lost on restart). Enable RDB snapshots (<code>save 900 1</code> in redis.conf) for periodic saves to disk, or enable AOF (<code>appendonly yes</code>) for a write-ahead log of every command. With AOF enabled, Redis replays the log on startup and recovers its state. For cache-only deployments, persistence is often intentionally disabled — if Redis restarts, the cache is cold but the primary DB is untouched.</p>
+</article>
+</section>
+
+<section id="interview">
+<h2>🎤 Interview Questions</h2>
+<article class="concept">
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa"><p class="q">What is Redis and why would you use it instead of a database?</p><p class="a">Redis is an open-source, in-memory key-value data store. It is used instead of (or alongside) a traditional database when speed is critical — data in RAM is accessed in sub-millisecond time versus milliseconds for disk-backed databases. Common use cases: caching frequently-read data to reduce database load, implementing queues for async job processing, and Pub/Sub for real-time messaging between services. It is not a replacement for a primary database because data is volatile (lost on restart unless persistence is configured) and it lacks relational query capabilities.</p></div>
+
+<div class="qa"><p class="q">What does "in-memory" mean, and what is the trade-off?</p><p class="a">In-memory means data is stored in RAM rather than on disk. RAM is volatile — power off and data disappears. It is also limited in size (typically GBs, not TBs). The benefit is speed: RAM access is orders of magnitude faster than SSD access. Redis mitigates the volatility trade-off with optional AOF (append-only log) and RDB (snapshot) persistence.</p></div>
+
+<div class="qa"><p class="q">What is the difference between a message queue and Pub/Sub?</p><p class="a">A message queue delivers each message to exactly one consumer (work distribution — e.g. a job queue). A Pub/Sub system delivers each message to all current subscribers simultaneously (broadcast — e.g. event notification). A queue is durable: messages wait until consumed. Pub/Sub is ephemeral: messages not received by a current subscriber are lost.</p></div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa"><p class="q">How does BRPOP differ from RPOP, and when should you prefer it?</p><p class="a"><code>RPOP</code> returns immediately — if the list is empty it returns <code>nil</code>, and the caller must loop and retry (busy-wait). <code>BRPOP</code> blocks the connection until an element appears or the timeout expires. Workers should always use <code>BRPOP</code> with timeout 0 because busy-waiting burns CPU and floods Redis with empty-list queries. <code>BRPOP</code> is also fairer: when multiple workers block on the same list, Redis dispatches to the worker that has waited the longest.</p></div>
+
+<div class="qa"><p class="q">Why do you need a separate Redis client for subscribing and for issuing other commands?</p><p class="a">Once a Redis connection enters subscribe mode (after <code>SUBSCRIBE</code> or <code>PSUBSCRIBE</code>), it can only issue subscribe-related commands. Sending <code>SET</code>, <code>LPUSH</code>, or any other command will error. Therefore, production code uses two client instances: one dedicated subscribe connection that listens for messages, and one or more regular connections for all other operations.</p></div>
+
+<div class="qa"><p class="q">What are AOF and RDB persistence modes in Redis? When would you use each?</p><p class="a">RDB (Redis Database) takes point-in-time snapshots of the dataset and writes them to disk at configurable intervals (e.g. every 900 seconds if at least 1 key changed). Fast to restore, but risks losing writes since the last snapshot. AOF (Append-Only File) logs every write command. On restart, Redis replays the log to reconstruct state — near-zero data loss but slower to restore on large datasets. Use RDB for pure caches (low durability requirement, fast recovery). Use AOF for job queues or any data you cannot afford to lose. Use both together for maximum durability: load latest RDB snapshot, then replay the short AOF tail from after the snapshot.</p></div>
+
+<div class="qa"><p class="q">How would you implement a distributed cache with cache invalidation when data changes?</p><p class="a">Pattern: On read, check Redis first. On cache miss, fetch from DB, store in Redis with a TTL. On write, the safest approach is: (1) invalidate (delete) the Redis key, then (2) write to the primary DB. If only step 1 succeeds and step 2 fails, tell the user the request failed — the cache is cold but the DB is correct. Never update Redis first and DB second, because a failure between the two leaves Redis with data that doesn't match the DB.</p></div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa"><p class="q">What are the limitations of Redis Pub/Sub compared to Kafka, and when would you migrate?</p><p class="a">Redis Pub/Sub: no message persistence, no replay, no consumer groups with offset tracking, no guaranteed delivery to offline subscribers. Kafka adds: durable log retention (configurable history), consumer group offsets (multiple independent services each consuming all messages at their own pace), replay from any offset, exactly-once semantics, and horizontal broker scaling. Migrate to Kafka when: (1) you need message replay for auditing or re-processing, (2) multiple independent teams/services each need all events, (3) throughput exceeds what a single Redis instance can handle, or (4) you need strict ordering guarantees across partitions.</p></div>
+
+<div class="qa"><p class="q">How would you handle a job that fails mid-processing? (Redis queue does not have ACKs.)</p><p class="a">Redis lists have no acknowledgement protocol — once you <code>BRPOP</code> a job, it is gone regardless of whether you processed it successfully. Solutions: (1) Before starting the job, write it to a "processing" set (<code>SADD processing job_id</code>); on completion, remove it (<code>SREM</code>). A separate reaper process periodically scans for jobs stuck in processing for too long and re-enqueues them. (2) Use Redis Streams (<code>XADD</code> / <code>XREADGROUP</code> / <code>XACK</code>), which have native consumer-group acknowledgement semantics. (3) For critical workflows, use a proper message broker with ACK support (RabbitMQ, SQS, Kafka with consumer offset management).</p></div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa"><p class="q">Design the backend architecture for a LeetCode-like online judge at moderate scale (10,000 concurrent users, 500 submissions per minute).</p><p class="a">Primary backend: stateless Express / Node.js cluster behind a load balancer. On submission: (1) validate JWT, (2) write pending record to Postgres, (3) push job to Redis queue (<code>LPUSH</code> with JSON payload). Worker fleet: N Docker containers (Kubernetes pods) running the BRPOP loop. Each worker: pops job, spins up an ephemeral sandboxed Docker container with the user's code, enforces CPU + memory + time limits, captures result, updates Postgres, publishes to Redis Pub/Sub channel <code>user:{userId}</code>. WebSocket layer: persistent WebSocket servers subscribing to all active user channels via <code>PSUBSCRIBE user:*</code>. When a pub/sub message arrives, the server that holds the user's connection pushes the result. Scaling: monitor Redis queue length; Kubernetes HPA scales worker pods up when queue depth exceeds threshold, down when queue is small. Browser notification: fallback polling if user does not have an active WebSocket (reconnect on tab refocus).</p></div>
+
+<div class="qa"><p class="q">What are the failure modes in a queue-based system and how do you handle each?</p><p class="a">(1) Redis dies: in-flight jobs on the queue are lost (if AOF is off). Mitigation: enable AOF, use Redis Sentinel / Cluster for HA, write pending record to Postgres before enqueuing. (2) Worker crashes mid-job: job is already popped and lost. Mitigation: Redis Streams with XACK, or a separate "claimed jobs" set with timeout-based reclaim. (3) Worker cluster scales to zero: jobs accumulate in queue, processed when workers return — this is intentional and fine. (4) Redis queue grows unboundedly: signals workers cannot keep up. Mitigation: auto-scale workers, implement backpressure (reject new submissions when queue exceeds max depth). (5) Duplicate jobs: should not happen with atomic BRPOP, but can if a job is re-enqueued on failure. Mitigation: idempotent job IDs checked against Postgres before executing.</p></div>
+</article>
+</section>
+
+<section id="qna">
+<h2>💬 Live Q&amp;A</h2>
+<article class="concept">
+<h3>Theme: Queue Semantics</h3>
+<div class="qa"><p class="q">All workers are taking all the items in the queue — shouldn't only one worker take it?</p><p class="a">Yes, that is exactly how it works. <code>BRPOP</code> is an atomic operation at the Redis server. When two workers are both blocking on <code>BRPOP submissions 0</code> and one job arrives, Redis dispatches it to exactly one worker. The other worker remains blocked waiting for the next job. Redis makes this guarantee because the entire pop operation executes on a single-threaded server — no two clients can race on the same pop.</p></div>
+
+<div class="qa"><p class="q">What if all the workers are down? Do the submissions get lost?</p><p class="a">No. Jobs sit safely in the Redis list (<code>LPUSH</code> only adds; the list persists until <code>RPOP</code>/<code>BRPOP</code> removes items). If all workers are offline, the queue grows. As soon as workers come back up, they resume <code>BRPOP</code> and start consuming from where they left off. This is one of the key reliability benefits of the queue pattern over direct HTTP calls to workers.</p></div>
+
+<h3>Theme: Redis as a Database</h3>
+<div class="qa"><p class="q">Why not just use a HashMap in Node.js memory instead of Redis?</p><p class="a">A Node.js in-memory HashMap works for single-server deployments. It fails when you horizontally scale to multiple backend servers — each server has its own private memory. Server A might have a cached result that server B does not. Redis externalises the cache so all backend instances share the same data. Additionally, storing a large dataset in Node.js memory increases GC pressure and can exhaust the process heap. Redis is purpose-built for this and scales to millions of keys without affecting Node.js performance.</p></div>
+
+<div class="qa"><p class="q">If Redis goes down, doesn't the cache get lost?</p><p class="a">Yes — and that is acceptable for a cache. If Redis crashes, the next request to your API gets a cache miss, hits Postgres, and repopulates Redis. The user experiences a slightly slower response for that one request. Your data is safe because Postgres is the source of truth. Redis is disposable. This is fundamentally different from Redis holding your only copy of data — never do that without AOF persistence.</p></div>
+
+<h3>Theme: Pub/Sub Architecture</h3>
+<div class="qa"><p class="q">Why does the worker publish to a Pub/Sub instead of directly updating the WebSocket server?</p><p class="a">In production you have a fleet of WebSocket servers, not one. The worker does not know which WebSocket server holds the connection for a specific user. If it makes an HTTP call to WS Server 1 but the user is connected to WS Server 3, the notification is lost. By publishing to a Redis Pub/Sub channel (<code>user:42</code>), all WebSocket servers receive the message. Only the server holding the connection for user 42 has an active subscriber for that channel — it handles the push. Workers and WebSocket servers are fully decoupled.</p></div>
+
+<div class="qa"><p class="q">Can we implement the Redis queue push in a Next.js project?</p><p class="a">Yes, but only in a server-side context. In a Next.js API route (pages/api/...) or a Server Component / Route Handler (App Router), you can create a Redis client and call <code>lPush</code> just as you would in an Express handler. Never do this in a Client Component — that code runs in the browser, which cannot connect to Redis. The rule is: Redis is a server-only dependency.</p></div>
+
+<h3>Theme: Persistence and Recovery</h3>
+<div class="qa"><p class="q">What if the Redis queue dies before a snapshot was taken — are queued jobs lost?</p><p class="a">With RDB-only persistence, yes — jobs queued after the last snapshot are lost. With AOF enabled (<code>appendonly yes</code>), every <code>LPUSH</code> command is written to the append-only log before being acknowledged. On restart, Redis replays the log and recovers all enqueued jobs. For critical job queues (code submissions, payment processing), always enable AOF. For pure caches, RDB or no persistence is sufficient.</p></div>
+</article>
+</section>
+
+<section id="commands-tools">
+<h2>🛠 Commands &amp; Tools</h2>
+<article class="concept">
+<table>
+<thead>
+<tr><th>Command / Tool</th><th>Purpose</th><th>Syntax / Example</th><th>Notes / Common Errors</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>docker run redis</code></td>
+  <td>Start Redis in a container</td>
+  <td><code>docker run --name my-redis -p 6379:6379 -d redis</code></td>
+  <td>Error: port already allocated → another Redis is running. Fix: <code>docker stop &lt;old&gt;</code> or use a different host port.</td>
+</tr>
+<tr>
+  <td><code>docker exec</code></td>
+  <td>Open a shell inside the running container</td>
+  <td><code>docker exec -it &lt;container_id&gt; /bin/bash</code></td>
+  <td>Get container_id with <code>docker ps</code>. Then run <code>redis-cli</code> inside.</td>
+</tr>
+<tr>
+  <td><code>redis-cli</code></td>
+  <td>Interactive Redis command-line interface</td>
+  <td><code>redis-cli</code> (inside container) or <code>redis-cli -h host -p 6379</code></td>
+  <td>Prompt shows <code>127.0.0.1:6379&gt;</code>. Type <code>QUIT</code> to exit.</td>
+</tr>
+<tr>
+  <td><code>SET</code> / <code>GET</code> / <code>DEL</code></td>
+  <td>Basic key-value operations</td>
+  <td><code>SET key value</code> / <code>GET key</code> / <code>DEL key</code></td>
+  <td><code>SET key value EX 60</code> sets expiry of 60 s. <code>GET</code> returns <code>(nil)</code> if key absent.</td>
+</tr>
+<tr>
+  <td><code>HSET</code> / <code>HGET</code></td>
+  <td>Hash (object-like) storage</td>
+  <td><code>HSET user:1 name "Alice" age "30"</code><br/><code>HGET user:1 name</code></td>
+  <td>Returns integer count of new fields set. Existing fields are updated, not double-counted.</td>
+</tr>
+<tr>
+  <td><code>LPUSH</code></td>
+  <td>Push job onto left end of a queue list</td>
+  <td><code>LPUSH submissions '{"id":1}'</code></td>
+  <td>Returns new list length. Creates list if it does not exist.</td>
+</tr>
+<tr>
+  <td><code>RPOP</code></td>
+  <td>Non-blocking pop from right end of list</td>
+  <td><code>RPOP submissions</code></td>
+  <td>Returns <code>(nil)</code> if list empty. Use LPUSH+RPOP for FIFO queue.</td>
+</tr>
+<tr>
+  <td><code>BRPOP</code></td>
+  <td>Blocking pop — waits until an item arrives</td>
+  <td><code>BRPOP submissions 0</code> (0 = infinite wait)</td>
+  <td>Returns array <code>[listName, value]</code>. Timeout in seconds; 0 = block forever. Multiple workers can all block — Redis dispatches to exactly one.</td>
+</tr>
+<tr>
+  <td><code>LLEN</code></td>
+  <td>Queue depth — number of pending jobs</td>
+  <td><code>LLEN submissions</code></td>
+  <td>Use to drive Kubernetes HPA scaling rules.</td>
+</tr>
+<tr>
+  <td><code>PUBLISH</code></td>
+  <td>Publish a message to a channel</td>
+  <td><code>PUBLISH user:42 '{"status":"accepted"}'</code></td>
+  <td>Returns integer = number of current subscribers that received it. 0 means no one was listening.</td>
+</tr>
+<tr>
+  <td><code>SUBSCRIBE</code></td>
+  <td>Subscribe to a channel (blocking)</td>
+  <td><code>SUBSCRIBE user:42</code></td>
+  <td>Blocks the connection in listen-only mode. <code>CTRL+C</code> to exit. Can only run pub/sub commands on this connection.</td>
+</tr>
+<tr>
+  <td><code>PSUBSCRIBE</code></td>
+  <td>Pattern-based subscription</td>
+  <td><code>PSUBSCRIBE user:*</code></td>
+  <td>Receives messages from all channels matching the glob pattern.</td>
+</tr>
+<tr>
+  <td><code>CONFIG SET</code></td>
+  <td>Set Redis config at runtime</td>
+  <td><code>CONFIG SET appendonly yes</code></td>
+  <td>Enables AOF persistence without restart. Use <code>CONFIG REWRITE</code> to persist to redis.conf.</td>
+</tr>
+<tr>
+  <td><code>INFO</code></td>
+  <td>Diagnostics — memory, clients, stats</td>
+  <td><code>INFO memory</code> or <code>INFO all</code></td>
+  <td>Check <code>used_memory_human</code> and <code>connected_clients</code>.</td>
+</tr>
+</tbody>
+</table>
+
+<h3>npm packages</h3>
+<table>
+<thead>
+<tr><th>Package</th><th>Purpose</th><th>Install</th><th>Key difference</th></tr>
+</thead>
+<tbody>
+<tr><td><code>redis</code> (node-redis)</td><td>Official Node.js Redis client</td><td><code>npm install redis</code></td><td>Promise-based, modern; <code>createClient()</code> API</td></tr>
+<tr><td><code>ioredis</code></td><td>Alternative Redis client</td><td><code>npm install ioredis</code></td><td>Slightly different API; auto-reconnect; popular for cluster support</td></tr>
+</tbody>
+</table>
+</article>
+</section>
+
+<section id="action-items">
+<h2>✅ Action Items</h2>
+<article class="concept">
+<h3>Lab 1 — Start Redis and Explore via CLI</h3>
+<ol class="flow">
+  <li>Install Docker if not present. Run <code>docker run --name my-redis -p 6379:6379 -d redis</code>.</li>
+  <li>Connect: <code>docker exec -it my-redis redis-cli</code>.</li>
+  <li>Practice: <code>SET foo bar</code>, <code>GET foo</code>, <code>DEL foo</code>, <code>HSET user:1 name "Alice"</code>, <code>HGET user:1 name</code>.</li>
+  <li>Explore the queue: open two terminals. In terminal 1: <code>BRPOP jobs 0</code> (blocks). In terminal 2: <code>LPUSH jobs "hello"</code>. Observe terminal 1 unblocks.</li>
+</ol>
+
+<h3>Lab 2 — Pub/Sub Demo</h3>
+<ol class="flow">
+  <li>Open two terminals, both connected to <code>redis-cli</code>.</li>
+  <li>Terminal 1: <code>SUBSCRIBE stock-prices</code> (blocks).</li>
+  <li>Terminal 2: <code>PUBLISH stock-prices '{"ticker":"AAPL","price":182}'</code>.</li>
+  <li>Observe terminal 1 receives the message. Then stop the subscriber and publish again — observe the message is silently dropped (0 subscribers).</li>
+</ol>
+
+<h3>Lab 3 — Node.js Producer + Worker</h3>
+<ol class="flow">
+  <li>Create two folders: <code>express-backend</code> and <code>worker</code>. Follow the setup steps in the Node.js Implementation section.</li>
+  <li>Implement the Express producer (<code>/submit</code> route with <code>lPush</code>).</li>
+  <li>Implement the worker (<code>BRPOP</code> infinite loop with fake 1-second processing).</li>
+  <li>Start 2–4 worker processes: <code>node dist/index.js</code> (in separate terminals).</li>
+  <li>Send 5 requests from Postman or curl: <code>POST http://localhost:3000/submit</code> with body <code>{"problemId":1,"userId":42,"code":"x=1","language":"python"}</code>.</li>
+  <li>Observe jobs being distributed across workers — each job processed by exactly one worker.</li>
+</ol>
+
+<h3>Lab 4 — Full Architecture (Stretch)</h3>
+<ol class="flow">
+  <li>Add a Pub/Sub publisher inside the worker (after processing, publish to <code>user:{userId}</code>).</li>
+  <li>Write a standalone subscriber process that logs received messages.</li>
+  <li>Start 2 subscriber processes — observe both receive each published message.</li>
+  <li>Optionally: wire up a simple WebSocket server (ws package) that subscribes to Redis and pushes messages to connected browser clients.</li>
+</ol>
+</article>
+</section>
+
+<section id="revision">
+<h2>📝 Revision Notes</h2>
+<article class="concept">
+<h3>Core Definitions — Quick Recall</h3>
+<ul>
+  <li><strong>Redis</strong> — open-source in-memory key-value store; fast because data lives in RAM; used for cache, queue, Pub/Sub.</li>
+  <li><strong>Pub/Sub</strong> — publisher pushes to a channel; all current subscribers receive it; fire-and-forget (no persistence).</li>
+  <li><strong>Messaging Queue</strong> — producer LPUSH to a list; one consumer BRPOP atomically removes and gets each item; durable while waiting.</li>
+  <li><strong>BRPOP</strong> — blocking right-pop; waits until an item exists; timeout 0 = wait forever; exactly one worker gets each item.</li>
+  <li><strong>AOF</strong> — append-only file; logs every write; near-zero data loss on restart.</li>
+  <li><strong>RDB</strong> — Redis database snapshot; periodic point-in-time dump to disk; fast restore, possible data loss between snapshots.</li>
+</ul>
+
+<h3>When to Use What — Decision Rule</h3>
+<table>
+<thead>
+<tr><th>Scenario</th><th>Use</th></tr>
+</thead>
+<tbody>
+<tr><td>Cache database query results</td><td>Redis SET/GET with TTL</td></tr>
+<tr><td>Distribute expensive jobs across workers</td><td>Redis Queue (LPUSH / BRPOP)</td></tr>
+<tr><td>Broadcast result to all interested servers</td><td>Redis Pub/Sub (PUBLISH / SUBSCRIBE)</td></tr>
+<tr><td>Both distribute AND broadcast (LeetCode)</td><td>Queue for submissions, Pub/Sub for notifications</td></tr>
+<tr><td>Need replay / audit trail / consumer groups</td><td>Kafka (not Redis)</td></tr>
+</tbody>
+</table>
+</article>
+</section>
+
+<section id="cheatsheet">
+<h2>📄 Cheat Sheet</h2>
+<article class="concept">
+<h3>Part 1 — Key Concepts</h3>
+<table>
+<thead><tr><th>Concept</th><th>One-line definition</th><th>Key property</th></tr></thead>
+<tbody>
+<tr><td>Redis</td><td>In-memory key-value store</td><td>RAM speed; optional AOF/RDB persistence</td></tr>
+<tr><td>Pub/Sub</td><td>Broadcast to all current subscribers</td><td>Fire-and-forget; no persistence; ephemeral</td></tr>
+<tr><td>Queue (list)</td><td>FIFO buffer; one consumer per item</td><td>Durable until consumed; BRPOP blocks</td></tr>
+<tr><td>BRPOP</td><td>Blocking atomic dequeue</td><td>Exactly one worker; waits if queue empty</td></tr>
+<tr><td>AOF</td><td>Write-ahead log for every command</td><td>Near-zero data loss</td></tr>
+<tr><td>RDB</td><td>Periodic snapshot to disk</td><td>Fast restore; up to N seconds data loss</td></tr>
+</tbody>
+</table>
+
+<h3>Part 2 — Key Redis CLI Commands</h3>
+<pre><code>SET key value          # store a string
+GET key                # retrieve
+DEL key                # delete
+LPUSH list value       # enqueue (left push)
+BRPOP list 0           # dequeue blocking (infinite wait)
+RPOP list              # dequeue non-blocking
+LLEN list              # queue depth
+PUBLISH channel msg    # broadcast to subscribers
+SUBSCRIBE channel      # listen on channel (blocks connection)
+PSUBSCRIBE pattern     # pattern-based subscribe (e.g. user:*)
+HSET hash field value  # hash set (object field)
+HGET hash field        # hash get</code></pre>
+
+<h3>Part 3 — Key Node.js Patterns</h3>
+<pre><code>// Connect
+const client = createClient();
+await client.connect();
+
+// Cache (set with TTL)
+await client.set("key", JSON.stringify(data), { EX: 600 });
+const raw = await client.get("key");
+
+// Enqueue a job
+await client.lPush("submissions", JSON.stringify(job));
+
+// Worker loop
+while (true) {
+  const res = await client.brPop("submissions", 0);
+  if (res) await process(res.element);
+}
+
+// Publish
+await pubClient.publish("user:42", JSON.stringify(result));
+
+// Subscribe (dedicated client!)
+await subClient.subscribe("user:42", (msg) =&gt; handleMessage(msg));</code></pre>
+
+<h3>Part 4 — Key Definitions</h3>
+<table>
+<thead><tr><th>Term</th><th>Definition</th></tr></thead>
+<tbody>
+<tr><td>RESP</td><td>Redis Serialization Protocol — the binary wire format Redis uses over TCP</td></tr>
+<tr><td>Fire-and-forget</td><td>A message delivery where the publisher does not wait for confirmation and makes no guarantee of receipt</td></tr>
+<tr><td>Backpressure</td><td>The queue depth acting as a natural limit on how fast work is fed to consumers</td></tr>
+<tr><td>Distributed cache</td><td>A cache layer shared by multiple backend servers (vs. per-process in-memory cache)</td></tr>
+<tr><td>Atomic pop</td><td>A remove-and-return operation that executes as a single indivisible step on the Redis server, preventing two workers from getting the same item</td></tr>
+<tr><td>Fan-out</td><td>One message delivered to N receivers simultaneously (Pub/Sub model)</td></tr>
+</tbody>
+</table>
+</article>
+</section>
+
+<section id="8020">
+<h2>🎯 80/20 Priorities</h2>
+<article class="concept">
+<p>Ranked by impact-per-unit-of-learning — master these first:</p>
+
+<ol>
+  <li>
+    <strong>BRPOP semantics</strong> — The core of every queue-based system. Know that it is blocking, atomic, dispatches to exactly one worker, and waits 0 = forever. This single primitive powers job queues across LeetCode, YouTube transcoding, email sending, and image processing.
+  </li>
+  <li>
+    <strong>Pub/Sub vs Queue decision</strong> — The most common architectural decision you will face. If work must not be lost → queue. If notification to multiple receivers → Pub/Sub. LeetCode needs both: queue for submissions, Pub/Sub for cross-server notification.
+  </li>
+  <li>
+    <strong>Fire-and-forget nature of Pub/Sub</strong> — No persistence, no replay, missed if offline. Misunderstanding this causes silent data loss in production (using Pub/Sub for jobs instead of a queue is the #1 Redis architecture bug).
+  </li>
+  <li>
+    <strong>Docker run redis + redis-cli</strong> — You cannot learn Redis without running it. The setup is one command. Knowing your way around <code>redis-cli</code> (SET/GET/LPUSH/BRPOP/PUBLISH/SUBSCRIBE) gives you a scratch pad for every concept.
+  </li>
+  <li>
+    <strong>LPUSH + BRPOP = FIFO queue</strong> (vs LPUSH + LPOP = stack). This confusion trips up many beginners. Memorise: push left, pop right for a queue.
+  </li>
+  <li>
+    <strong>Two client instances for subscriber + regular commands</strong> — Once subscribed, a connection is read-only for pub/sub. Create a dedicated subscribe client and a separate client for writes. Missing this causes <code>ClientIsOfflineError</code> in production.
+  </li>
+  <li>
+    <strong>Redis is a supplement, not a primary database</strong> — Redis is fast because it is in RAM; it is volatile. Postgres / MongoDB is the source of truth. Redis holds derived, cached, or temporary state. Never your only copy.
+  </li>
+  <li>
+    <strong>AOF vs RDB</strong> — For interview and system design: AOF = write-ahead log, near-zero loss, slow rebuild; RDB = snapshot, fast restore, up-to-N-seconds loss. Use both for critical data, RDB-only for pure caches, neither for ephemeral data.
+  </li>
+</ol>
+
+<h3>Engineering Insights</h3>
+<div class="callout story">
+  <strong>Redis is single-threaded by design.</strong> All commands execute serially on a single thread. This eliminates lock contention and makes atomic operations like <code>BRPOP</code> possible without latching. The trade-off: a single Redis instance cannot use multiple CPU cores (Redis 6+ added threaded I/O for network but the command execution is still single-threaded). You scale horizontally via Redis Cluster or Sentinel, not by adding cores.
+</div>
+<div class="callout story">
+  <strong>Graduating from Redis Queue to Kafka.</strong> Redis queues are ideal for: simple work distribution, moderate throughput (&lt;100k msg/s), short retention. Kafka is warranted when: you need message replay (consumer processes the same events multiple times — analytics, audit, reprocessing), or you have many independent consumer groups each reading all messages at their own offset. See the <a href="Kafka-Knowledge-Base.html">Kafka Knowledge Base</a> for a full comparison.
+</div>
+<div class="callout story">
+  <strong>The LeetCode architecture scales to millions.</strong> The queue-based worker pattern (queue → worker fleet) is how LeetCode, HackerRank, Codeforces, and similar platforms handle code execution at scale. The same pattern underlies GitHub Actions (job queue → runner agents), CI/CD pipelines, and every cloud batch computing system. Mastering it is mastering a fundamental of distributed systems.
+</div>
+</article>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Redis, Pub/Sub &amp; Messaging Queues Knowledge Base &mdash; Dev Infrastructure Series &mdash; 2026</p>
+  <p class="muted">Code snippets are illustrative and not runtime-verified. Always test in a real environment before production use.</p>
+</footer>
+</body>
+</html>

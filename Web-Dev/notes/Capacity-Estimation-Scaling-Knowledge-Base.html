@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Capacity Estimation &amp; Scaling — Knowledge Base</title>
+<meta name="description" content="System Design KB: Capacity Estimation, Horizontal Scaling, Vertical Scaling, Load Balancers, and Auto-Scaling. Back-of-the-envelope math, worked examples, diagrams, mental models, and interview prep." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">System Design Knowledge Base &middot; Week 22 &middot; Scaling &amp; Estimation</div>
+  <h1>Capacity Estimation &amp; Scaling</h1>
+  <p class="sub">Why single servers fail under load, how to scale up vs. scale out, what a load balancer actually does, and how to estimate exactly how many machines you need — with worked math. Instructor: Sanket Singh.</p>
+  <div class="badges">
+    <span class="badge">Topic: System Design</span>
+    <span class="badge">Concepts: Vertical &amp; Horizontal Scaling</span>
+    <span class="badge">Concepts: Load Balancers</span>
+    <span class="badge">Concepts: Capacity Estimation</span>
+    <span class="badge">Date: June 2026</span>
+    <span class="badge">Reading time: ~45 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Map</a>
+  <h2>Core Concepts</h2>
+  <a href="#why-scaling">Why Scaling Matters</a>
+  <a href="#vertical-scaling">Vertical Scaling</a>
+  <a href="#horizontal-scaling">Horizontal Scaling</a>
+  <a href="#load-balancers">Load Balancers</a>
+  <a href="#capacity-estimation">Capacity Estimation</a>
+  <a href="#tie-to-autoscaling">Tie to Auto-Scaling</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Rules</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>&#128196; Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>Capacity Estimation</strong> and the two fundamental scaling strategies — <strong>Vertical Scaling</strong> (scale up) and <strong>Horizontal Scaling</strong> (scale out) — plus Load Balancers and the connection to Auto-Scaling Groups. It is derived from Week 22 of a system design bootcamp taught by Sanket Singh.</p>
+
+  <div class="callout">
+    <strong>What you will learn:</strong> Why a single server fails under load; why Node.js single-threaded nature forces a specific scaling strategy; how to correctly contrast vertical vs horizontal scaling; what a load balancer does; and how to perform back-of-the-envelope capacity math — a classic system-design interview skill.
+  </div>
+
+  <div class="callout warn">
+    <strong>No runtime verification:</strong> All code snippets in this KB are illustrative. They are syntactically correct and faithful to the lecture but were not compiled or executed in the build environment. Node.js cluster examples assume Node &ge;16; Rust examples require cargo.
+  </div>
+
+  <h3>Engineering Insights</h3>
+  <ul>
+    <li><strong>Node.js single-threaded reality:</strong> A Node.js process runs on exactly one CPU core regardless of how many cores the host machine has. Vertically scaling (adding more cores) gives near-zero benefit for CPU-bound Node workloads. For I/O-bound work (database calls, HTTP fetches) it is fine because those are offloaded asynchronously via the event loop.</li>
+    <li><strong>Cluster module vs worker threads:</strong> <code>cluster.fork()</code> spawns separate OS processes (each with its own PID); they do not share memory natively. Worker threads (Node &ge;12) spawn lighter in-process threads that <em>can</em> share memory via <code>SharedArrayBuffer</code>. For web servers the cluster module is still the conventional choice.</li>
+    <li><strong>The DB is usually the real bottleneck:</strong> Horizontal scaling of app servers is straightforward, but if all 10 servers hammer a single Postgres instance you have merely moved the bottleneck. Read replicas, connection pooling, and caching are the complements.</li>
+    <li><strong>Peak vs average traffic:</strong> Always estimate for peak (3&times;&ndash;5&times; average). Systems that are correctly sized for average will fail on every traffic spike.</li>
+    <li><strong>Statelessness is a prerequisite:</strong> Horizontal scaling only works cleanly when each server can handle any request. Session data stored in server memory breaks this — use a shared store (Redis, DB) instead.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="objectives">
+  <h2>&#127919; Learning Objectives</h2>
+  <ol class="flow">
+    <li>Explain why a growing user base forces you to scale, and what "scale" actually means for a server process.</li>
+    <li>Contrast vertical scaling (scale up) vs horizontal scaling (scale out) across 5 dimensions: ceiling, cost, fault tolerance, complexity, and statefulness requirements.</li>
+    <li>Describe what a load balancer does and name at least two routing algorithms (round-robin, least-connections).</li>
+    <li>Perform a back-of-the-envelope capacity estimation: from daily active users to peak RPS to number of servers needed.</li>
+    <li>Implement Node.js horizontal scaling using the <code>cluster</code> module (and understand <em>why</em> it avoids port conflicts).</li>
+    <li>Identify three types of scaling problems (stateless HTTP, stateful WebSocket, long-running compute) and the appropriate architecture for each.</li>
+    <li>Connect manual capacity estimation to cloud auto-scaling groups as the automation layer on top.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="prerequisites">
+  <h2>&#128218; Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Must Know</h4>
+      <ul>
+        <li>Basic Node.js / Express — <code>app.listen(port)</code>, route handlers</li>
+        <li>What a CPU core / process / thread is at a high level</li>
+        <li>What an EC2 instance is (or any cloud VM)</li>
+        <li>HTTP request/response cycle</li>
+        <li>The JavaScript event loop and async/await basics</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful But Optional</h4>
+      <ul>
+        <li>AWS Auto Scaling Groups (covered in the next lecture)</li>
+        <li>Redis / shared session stores</li>
+        <li>WebSockets and persistent connections</li>
+        <li>Rust/Go multi-threading (used as contrast in lecture)</li>
+        <li>Grafana / Prometheus monitoring</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="big-picture">
+  <h2>&#127758; Big Picture</h2>
+  <p>Every backend application starts as a single process on a single server. For small loads this is fine. As users grow, requests arrive faster than a single process can handle them. The system designer's job is to decide <em>how</em> to add capacity:</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Single server<br/>handles all users"] --> B{"Load increasing?"}
+  B -- "No" --> A
+  B -- "Yes" --> C{"Which axis?"}
+  C -- "Same server,<br/>bigger machine" --> D["Vertical Scaling<br/>(Scale Up)"]
+  C -- "More servers,<br/>load balancer" --> E["Horizontal Scaling<br/>(Scale Out)"]
+  D --> F["Ceiling reached?"]
+  F -- "Yes" --> E
+  E --> G["Auto-Scaling Groups<br/>automate this"]
+    </div>
+    <figcaption>The scaling decision tree — vertical first, then horizontal, then automate with ASGs.</figcaption>
+  </figure>
+
+  <p>This KB follows that decision tree from first principles: why does load grow, what limits one server, what vertical scaling gives you, when it stops helping, how horizontal scaling works, what a load balancer is, and how to estimate how many servers you actually need using a worked numeric example.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="dep-graph">
+  <h2>&#128279; Dependency Map</h2>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["User load<br/>(RPS)"] --> B["Single Server<br/>Limits"]
+  B --> C["Vertical Scaling"]
+  B --> D["Horizontal Scaling"]
+  D --> E["Load Balancer"]
+  D --> F["Stateless Servers"]
+  F --> G["Shared State<br/>(Redis / DB)"]
+  C --> H["Capacity Estimation<br/>(back-of-envelope)"]
+  D --> H
+  H --> I["Auto-Scaling<br/>Groups"]
+  I --> J["Auto-Scaling-Groups-<br/>Knowledge-Base.html"]
+    </div>
+    <figcaption>Concept dependency map — each arrow means "requires understanding of".</figcaption>
+  </figure>
+
+  <details>
+    <summary>PlantUML Component Diagram (formal)</summary>
+    <pre>
+@startuml
+package "Scaling Concepts" {
+  [User Load] --> [Single Server]
+  [Single Server] --> [Vertical Scaling]
+  [Single Server] --> [Horizontal Scaling]
+  [Horizontal Scaling] --> [Load Balancer]
+  [Horizontal Scaling] --> [Stateless Design]
+  [Stateless Design] --> [Shared State Store]
+  [Vertical Scaling] --> [Capacity Estimation]
+  [Horizontal Scaling] --> [Capacity Estimation]
+  [Capacity Estimation] --> [Auto Scaling Groups]
+}
+@enduml
+    </pre>
+    <p class="muted">The diagram above shows how understanding user load and single-server limits is the prerequisite for both vertical and horizontal scaling, capacity estimation flows from both, and ASGs are the automation layer on top.</p>
+  </details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="why-scaling">
+  <h2>&#9889; Why Scaling Matters</h2>
+
+  <article class="concept">
+    <h3>The Single-Server Ceiling</h3>
+    <p>Every application starts on one machine. In development you run <code>node index.js</code> on your laptop and a handful of friends access it. But a production system like Swiggy or YouTube has millions of concurrent users. A single server — no matter how well coded — has a hard ceiling on how many requests it can process per second. When incoming requests exceed that ceiling:</p>
+    <ul>
+      <li>The request queue fills up and users see timeouts.</li>
+      <li>Response latency climbs — what was 50 ms becomes 2 seconds.</li>
+      <li>At extreme overload the process crashes or the OS starts killing it.</li>
+    </ul>
+
+    <div class="callout analogy">
+      <strong>Analogy — the solo cashier:</strong> Imagine a supermarket with one cashier. Ten customers per hour is fine. During a weekend sale, 200 customers arrive simultaneously. The queue stretches out the door, customers abandon carts (timeouts), and eventually the cashier freezes under stress (server crash). You need more cashiers — but first you need to decide: make the existing cashier faster (vertical) or hire more cashiers (horizontal)?
+    </div>
+  </article>
+
+  <h3>Why Node.js Makes This Acute</h3>
+  <p>JavaScript was designed for browsers where one user is interacting with one tab. By design it is <strong>single-threaded</strong>: a Node.js process can only run on <em>one CPU core</em> at a time. This has important implications:</p>
+
+  <div class="callout warn">
+    <strong>Instructor demo:</strong> The instructor created an infinite <code>while(true) { ctr++; }</code> loop in <code>index.js</code> and ran it with <code>node index.js</code>. In <code>htop</code>, a single node process consumed 99.3% of exactly one core. The other 9 cores of a 10-core Mac stayed idle. No matter how many CPUs the host has, that single loop will never spread itself across cores automatically.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy — the single-lane tollbooth:</strong> A 10-lane highway narrows to one lane at the toll plaza. Adding more cars to the highway (more CPUs) does not help — traffic still backs up at the single lane. Node.js is that single toll lane. The highway is your multi-core CPU.
+  </div>
+
+  <h3>Contrast: Multi-Threaded Languages (Java, Go, Rust)</h3>
+  <p>Languages like Java, Go, and Rust can spawn threads and spread CPU-intensive work across all available cores. In Rust the instructor showed:</p>
+
+  <pre><code>// Rust: spawn 3 threads + main, each running an infinite loop
+fn main() {
+    for _ in 0..3 {
+        std::thread::spawn(|| {
+            let mut ctr: u64 = 0;
+            loop { ctr = ctr.wrapping_add(1); }
+        });
+    }
+    // main thread also loops
+    let mut ctr: u64 = 0;
+    loop { ctr = ctr.wrapping_add(1); }
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>for _ in 0..3</code> — iterate three times (i = 0, 1, 2).</li>
+      <li><code>std::thread::spawn</code> — launch a real OS thread on a separate core.</li>
+      <li>Each thread runs an infinite loop, keeping one core at 100%.</li>
+      <li>The main function also loops, consuming a fourth core.</li>
+      <li>Result in <code>htop</code>: 385% CPU — four cores fully occupied by one process.</li>
+    </ol>
+  </details>
+
+  <p>The key observation: a single Rust binary was able to use 385% CPU (roughly 4 cores). The equivalent Node.js process stays at ~100% (one core) no matter what.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — parallelising household chores:</strong> If you have three things to do — buy groceries, pick up medicine, go to the beach — you can do them sequentially yourself (single-threaded) or delegate each to a different person (multi-threaded). Go/Rust let you delegate. Node.js makes you do it alone.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="vertical-scaling">
+  <h2>&#11014; Vertical Scaling (Scale Up)</h2>
+
+  <article class="concept">
+    <h3>Definition</h3>
+    <p><strong>Vertical scaling</strong> means replacing your current server with a bigger, more powerful machine — more CPU cores, more RAM, faster storage — while keeping the number of servers at one. In AWS terms it means changing your EC2 instance type, for example from <code>t2.micro</code> (1 vCPU, 1 GB RAM) to <code>c5.4xlarge</code> (16 vCPUs, 32 GB RAM).</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — the upgrade truck:</strong> You are a delivery driver with a small van. As orders grow you upgrade to a bigger truck. The route is the same, the driver is the same — the vehicle is larger. That is vertical scaling. It has a limit: there is no infinitely large truck.
+  </div>
+
+  <h3>When Vertical Scaling Helps (and When It Does Not)</h3>
+
+  <table>
+    <thead>
+      <tr><th>Workload type</th><th>Does vertical scaling help?</th><th>Why</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Node.js CPU-bound loop</td><td>No</td><td>Single-threaded; extra cores are idle</td></tr>
+      <tr><td>Node.js memory-bound (large objects in heap)</td><td>Yes (RAM)</td><td>More RAM prevents OOM crashes</td></tr>
+      <tr><td>React build / TypeScript compile</td><td>Marginally yes</td><td>Some build tools use multiple cores briefly</td></tr>
+      <tr><td>Java / Go / Rust CPU-intensive service</td><td>Yes (CPU)</td><td>Multi-threaded — uses all added cores</td></tr>
+      <tr><td>Database server (Postgres, MySQL)</td><td>Yes</td><td>DB engines are multi-threaded; more CPU + RAM = more concurrent queries</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <strong>Instructor's real example:</strong> "A bunch of startups I worked at initially had a Node.js process and hoped that scaling the machine would perform better. It doesn't." — Sanket Singh. Moving a Node process from <code>t2.micro</code> to <code>c5.metal</code> ($4/hour ≈ $3,000/month) gave roughly 1.1× throughput improvement — nowhere near the 32× implied by 32× more CPUs.
+  </div>
+
+  <h3>Cost Reality Check</h3>
+  <div class="formula">
+    c5.metal ≈ $4/hr × 24 hr × 30 days = ~$2,880/month<br/>
+    c5.xlarge ≈ $0.17/hr × 24 × 30 = ~$122/month<br/>
+    Ratio in cost: 23× | Ratio in Node.js throughput for CPU work: ~1.1×
+  </div>
+
+  <h3>Advantages and Limitations of Vertical Scaling</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Advantages</h4>
+      <ul>
+        <li>Simple to implement — no code changes, just resize the VM.</li>
+        <li>No need for a load balancer or shared-state infrastructure.</li>
+        <li>Works well for multi-threaded workloads (databases, Java, Go, Rust backends).</li>
+        <li>Helps when RAM is the constraint.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Limitations</h4>
+      <ul>
+        <li><strong>Hard ceiling:</strong> the biggest available machine type puts an absolute cap on capacity.</li>
+        <li><strong>Single point of failure:</strong> one machine going down takes everything with it.</li>
+        <li><strong>Expensive at the top:</strong> price scales faster than performance for Node.js.</li>
+        <li><strong>Downtime during resize:</strong> changing EC2 instance type requires a stop/start cycle.</li>
+        <li><strong>Near useless for Node CPU-bound work</strong> — the core count does not help.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Node.js Cluster Module — Vertical Scaling Workaround</h3>
+  <p>Because Node.js cannot use multiple cores natively, the conventional way to extract vertical-scale benefit is to spawn one Node.js <em>process per core</em> using the built-in <strong>cluster module</strong>. Each child process gets its own CPU core. The cluster module handles port sharing so there are no conflicts.</p>
+
+  <pre><code>// cluster-server.ts — vertical scaling via process forking
+import cluster from 'cluster';
+import os from 'os';
+import express from 'express';
+
+const totalCPUs = os.cpus().length;   // e.g. 10 on a 10-core Mac
+const PORT = 3000;
+
+if (cluster.isPrimary) {
+  // Primary process: spawn one worker per CPU
+  console.log(`Primary PID ${process.pid} running on ${totalCPUs} CPUs`);
+  for (let i = 0; i &lt; totalCPUs; i++) {
+    cluster.fork();
+  }
+  // Respawn workers that crash
+  cluster.on('exit', (worker) =&gt; {
+    console.log(`Worker ${worker.process.pid} died — restarting`);
+    cluster.fork();
+  });
+} else {
+  // Worker process: run the actual Express server
+  const app = express();
+  console.log(`Worker PID ${process.pid} started`);
+
+  app.get('/api/:n', (req, res) =&gt; {
+    const n = Math.min(Number(req.params.n), 1e8); // cap at 100M
+    let count = 0;
+    for (let i = 0; i &lt; n; i++) count++;  // CPU-bound demo
+    res.json({ count, pid: process.pid });
+  });
+
+  app.listen(PORT, () =&gt; {
+    console.log(`Worker ${process.pid} listening on :${PORT}`);
+  });
+}</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>cluster.isPrimary</code> — true only for the process started by <code>node index.js</code>; false for all forked children.</li>
+      <li><code>cluster.fork()</code> — launches another instance of this same file as a child OS process. The child starts at the top of the file but <code>cluster.isPrimary</code> is now false so it falls into the else branch.</li>
+      <li>No port conflict: the cluster module gives all workers access to the same port via the primary process acting as a reverse proxy/router at the OS socket level.</li>
+      <li>Each child has its own PID — confirming they are separate OS processes, not threads.</li>
+      <li><code>cluster.on('exit', …)</code> — auto-restarts crashed workers (poor-man's health check). In production pm2 is used instead.</li>
+    </ol>
+  </details>
+
+  <div class="callout">
+    <strong>Expected output:</strong>
+    <pre><code>Primary PID 91287 running on 10 CPUs
+Worker PID 91288 started
+Worker PID 91289 started
+... (10 total workers)
+Worker PID 91296 listening on :3000</code></pre>
+    A request to <code>GET /api/1000</code> returns <code>{"count":1000,"pid":91289}</code>. Subsequent requests from different clients route to different PIDs confirming multiple processes handle load in parallel.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="horizontal-scaling">
+  <h2>&#8614; Horizontal Scaling (Scale Out)</h2>
+
+  <article class="concept">
+    <h3>Definition</h3>
+    <p><strong>Horizontal scaling</strong> means adding more servers of the same size rather than making one server bigger. Traffic is spread across all servers by a <strong>load balancer</strong>. Because you are adding machines side-by-side, it is called "scale out" or "scale horizontally".</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — more delivery vans:</strong> Instead of one giant super-truck, you deploy a fleet of identical standard vans. When orders spike you add vans; when demand drops you park some. Each van handles a subset of deliveries independently. That is horizontal scaling.
+  </div>
+
+  <h3>Vertical vs Horizontal — Side-by-Side Comparison</h3>
+  <table>
+    <thead>
+      <tr><th>Dimension</th><th>Vertical (Scale Up)</th><th>Horizontal (Scale Out)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Ceiling</td><td>Largest available VM type (~224 vCPU on AWS)</td><td>Virtually unlimited — add more servers</td></tr>
+      <tr><td>Cost curve</td><td>Superlinear — top-end VMs extremely expensive</td><td>Linear — each server costs the same</td></tr>
+      <tr><td>Fault tolerance</td><td>None — single point of failure</td><td>High — one server dies, others continue</td></tr>
+      <tr><td>Code changes</td><td>None (just resize VM)</td><td>Server must be stateless; need LB config</td></tr>
+      <tr><td>Statefulness</td><td>Sessions can live in memory</td><td>Sessions must go in shared store (Redis)</td></tr>
+      <tr><td>Good for Node.js</td><td>Barely (mostly RAM only)</td><td>Yes — each server is a Node process on its own core</td></tr>
+      <tr><td>Good for Java/Go/Rust</td><td>Yes — multi-threaded, uses all cores</td><td>Yes</td></tr>
+    </tbody>
+  </table>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  subgraph V["Vertical Scaling"]
+    S1["Small VM<br/>1 vCPU, 2 GB"] --> S2["Medium VM<br/>4 vCPU, 8 GB"] --> S3["Large VM<br/>16 vCPU, 64 GB"]
+  end
+  subgraph H["Horizontal Scaling"]
+    LB["Load Balancer"] --> A["Server 1<br/>2 vCPU"]
+    LB --> B["Server 2<br/>2 vCPU"]
+    LB --> C["Server 3<br/>2 vCPU"]
+    LB --> D["Server N<br/>2 vCPU"]
+  end
+    </div>
+    <figcaption>Vertical scaling grows one machine upward; horizontal scaling adds identical machines and routes traffic via a load balancer.</figcaption>
+  </figure>
+
+  <h3>Requirements for Horizontal Scaling</h3>
+  <ol>
+    <li><strong>Stateless servers</strong> — any request can go to any server. Session data must live in Redis or a DB, not in RAM.</li>
+    <li><strong>A load balancer</strong> — distributes incoming requests across the server pool.</li>
+    <li><strong>Shared persistent state</strong> — database, cache, file store accessible from all servers.</li>
+    <li><strong>Health checks</strong> — the LB needs to know when a server is down to stop routing to it.</li>
+  </ol>
+
+  <div class="callout warn">
+    <strong>The statefulness trap:</strong> A classic mistake is to start horizontal scaling while server-side sessions are stored in process memory (e.g. Express sessions with MemoryStore). User A logs in → request hits Server 1 → session stored in Server 1's RAM. Next request from User A hits Server 2 (different process) → no session found → logged out. Fix: use Redis or a DB-backed session store so all servers share the same session data.
+  </div>
+
+  <h3>Three Scaling Architectures the Instructor Covered</h3>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>1. Stateless HTTP API</h4>
+      <p>Standard e-commerce backend. Requests are short-lived (milliseconds). Any server can handle any request. Simply add servers + a load balancer. Auto-scale based on CPU usage or RPS.</p>
+    </div>
+    <div class="card">
+      <h4>2. Real-Time (WebSocket)</h4>
+      <p>Chess, live sports scores, chat. Each user holds a <em>persistent connection</em> to one server. A single Node.js process can handle ~10,000 open sockets. Scaling out requires graceful drain: when a server is removed, connected clients must reconnect to another server. Scale metric: active connections, not RPS.</p>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h4>3. Long-Running Compute (Video Transcoding / Replit)</h4>
+      <p>User uploads an MP4; conversion to 360p/720p/1080p takes 2 hours and pegs CPUs at 100%. Need a "warm pool" of dedicated machines ready to pick up jobs. Alternatively: push jobs to a queue (Kafka/SQS); worker machines consume from queue and auto-scale on queue depth. Not suitable if users expect instant access (Replit) — use warm pool + Kubernetes pods instead.</p>
+    </div>
+    <div class="card">
+      <h4>4. Burst Events (IPL / Cricket Matches)</h4>
+      <p>Traffic is near-zero for months then spikes to millions in minutes. A single cloud provider may lack enough bandwidth in a region. Architecture: pre-negotiate capacity with multiple CDN/cloud vendors; trigger scale-up 15 minutes before the event; monitor 99.9% SLA (≤30 min downtime/year). Hotstar reportedly uses AWS Auto-Scaling Groups for this.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="load-balancers">
+  <h2>&#9878; Load Balancers</h2>
+
+  <article class="concept">
+    <h3>Definition</h3>
+    <p>A <strong>load balancer</strong> is a machine (or managed service) that sits between the internet and your backend servers. It accepts all incoming requests and distributes them across the server pool. From the outside, clients talk to one IP address/hostname. Internally, requests are forwarded to whichever backend server the LB selects.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — restaurant host:</strong> You walk into a busy restaurant. The host greets you and seats you at a specific table (a specific waiter/server). You did not choose the table; the host chose it to balance the load across all waiters. The host also knows if a waiter called in sick (server down) and redirects new diners accordingly.
+  </div>
+
+  <h3>Load Balancer Request Flow</h3>
+
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  participant C as "Client (Browser)"
+  participant LB as "Load Balancer<br/>(e.g. AWS ALB)"
+  participant S1 as "Server 1<br/>:3000"
+  participant S2 as "Server 2<br/>:3000"
+  participant DB as "Shared DB<br/>(Postgres / Redis)"
+
+  C->>LB: GET /api/orders (HTTP)
+  Note over LB: Round-robin picks Server 2
+  LB->>S2: Forward request
+  S2->>DB: SELECT * FROM orders
+  DB-->>S2: rows
+  S2-->>LB: 200 OK + JSON
+  LB-->>C: 200 OK + JSON
+    </div>
+    <figcaption>A load balancer accepts a single request and forwards it to one of N backend servers, which query a shared database and return the response through the LB.</figcaption>
+  </figure>
+
+  <h3>Routing Algorithms</h3>
+  <table>
+    <thead>
+      <tr><th>Algorithm</th><th>How it works</th><th>Best for</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Round-robin</td><td>Requests go to servers in rotation: 1→2→3→1→2→3…</td><td>Homogeneous servers, uniform request cost</td></tr>
+      <tr><td>Least connections</td><td>Forward to server with fewest active connections</td><td>Requests of variable duration (websockets, file uploads)</td></tr>
+      <tr><td>IP hash</td><td>Hash client IP → always same server</td><td>Stateful apps (use sparingly — defeats purpose)</td></tr>
+      <tr><td>Random</td><td>Pick a server at random</td><td>Simple, effective at scale with many servers</td></tr>
+      <tr><td>Weighted round-robin</td><td>Bigger servers get a higher weight/proportion of traffic</td><td>Heterogeneous fleet</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout analogy">
+    <strong>Analogy — supermarket cashiers:</strong> A store manager directs customers to whichever checkout lane has the shortest queue (least connections). During the holiday rush more lanes are opened (scale out). If a cashier calls in sick the manager stops sending customers to that lane (health check).
+  </div>
+
+  <h3>Health Checks</h3>
+  <p>Load balancers periodically send a probe request (e.g. <code>GET /health</code>) to each backend. If a server fails to respond within the timeout, it is marked unhealthy and removed from rotation. When it recovers, it is added back. This is what makes horizontal scaling fault-tolerant.</p>
+
+  <h3>LB Sketch (nginx upstream config)</h3>
+  <pre><code># nginx.conf — simple upstream with 3 backend servers
+upstream backend_pool {
+    least_conn;                    # routing: least connections
+    server 10.0.1.11:3000;
+    server 10.0.1.12:3000;
+    server 10.0.1.13:3000;
+}
+
+server {
+    listen 80;
+    location / {
+        proxy_pass http://backend_pool;
+        proxy_set_header X-Real-IP $remote_addr;
+        health_check interval=10s;   # probe /health every 10 s
+    }
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>upstream backend_pool</code> — names the group of backend servers.</li>
+      <li><code>least_conn</code> — nginx routing algorithm: sends to server with fewest active connections.</li>
+      <li><code>server 10.0.1.11:3000</code> — a backend server at its private IP on port 3000.</li>
+      <li><code>proxy_pass</code> — forward the matched request to the pool.</li>
+      <li><code>X-Real-IP</code> — preserve client IP through the proxy so backends can log/rate-limit by real IP.</li>
+      <li><code>health_check</code> — removes a backend from rotation if it stops responding.</li>
+    </ol>
+  </details>
+
+  <h3>AWS Elastic Load Balancer (ALB) — Quick Reference</h3>
+  <div class="callout">
+    In practice you do not run nginx yourself. AWS provides the <strong>Application Load Balancer (ALB)</strong>: a fully managed L7 load balancer. You create a target group, register EC2 instances, set health check path (<code>/health</code>), and ALB handles the rest — TLS termination, sticky sessions, path-based routing, WebSocket support. An ALB is the entry point for AWS Auto Scaling Groups.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="capacity-estimation">
+  <h2>&#128290; Capacity Estimation</h2>
+
+  <article class="concept">
+    <h3>What Is Capacity Estimation?</h3>
+    <p><strong>Capacity estimation</strong> (also called "back-of-the-envelope calculation") is the practice of estimating how many servers, how much bandwidth, and how much storage a system needs — given some high-level traffic parameters — before building it (or before your system design interview). The goal is not a precise answer but an <em>order-of-magnitude correct</em> answer that guides provisioning decisions.</p>
+    <p>The instructor framed it this way: "A lot of times in a system design interview they will ask you: estimate the number of videos uploaded to YouTube every day. These become useful if you want to understand how to scale your system."</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — planning cashiers for a new store:</strong> Before opening a supermarket you do not know exactly how many customers will visit, but you can estimate: the neighbourhood has 50,000 people, your competitor sees 1,000 customers/day, each transaction takes 3 minutes, so you need (1,000 × 3 min) / (8 hr × 60 min) ≈ 6 cashiers. You plan for 8 to handle peak. That is capacity estimation.
+  </div>
+
+  <h3>Key Vocabulary</h3>
+  <table>
+    <thead>
+      <tr><th>Term</th><th>Meaning</th><th>Typical shorthand</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>DAU</td><td>Daily Active Users</td><td>1M DAU = one million users active per day</td></tr>
+      <tr><td>RPS / QPS</td><td>Requests Per Second / Queries Per Second</td><td>Server processes X requests every second</td></tr>
+      <tr><td>Throughput</td><td>Data transferred per second</td><td>MB/s or GB/s</td></tr>
+      <tr><td>Latency</td><td>Time to process one request end-to-end</td><td>ms or s</td></tr>
+      <tr><td>p99 latency</td><td>99th percentile latency (worst 1% of requests)</td><td>Typically 3–10× median</td></tr>
+      <tr><td>SLA</td><td>Service Level Agreement — uptime guarantee</td><td>99.9% = ≤8.7 hr downtime/year</td></tr>
+      <tr><td>Peak multiplier</td><td>Peak traffic / average traffic</td><td>Typically 2×–5×</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Canonical Numbers Every Engineer Should Know</h3>
+  <pre class="art">
+  Seconds per minute  :           60
+  Seconds per hour    :        3,600
+  Seconds per day     :       86,400  (~10^5)
+  Seconds per month   :    2,592,000  (~2.6 × 10^6)
+  Seconds per year    :   31,536,000  (~3.1 × 10^7)
+
+  1 KB  =  1,024 bytes   ≈  10^3 bytes
+  1 MB  =  1,048,576     ≈  10^6 bytes
+  1 GB  =  1,073,741,824 ≈  10^9 bytes
+  1 TB  =                ≈  10^12 bytes
+
+  Typical Node.js RPS (simple JSON)  :  500–5,000 req/s
+  Typical Node.js RPS (CPU-heavy)    :  10–100 req/s
+  Typical DB read (indexed, single)  :  1–5 ms
+  Typical Redis get                  :  0.1–1 ms
+  </pre>
+
+  <h3>The Estimation Formula Chain</h3>
+  <div class="formula">
+    Peak RPS = (DAU × requests_per_user_per_day) ÷ seconds_per_day × peak_multiplier<br/>
+    Servers needed = ceil( Peak RPS ÷ RPS_per_server )<br/>
+    Storage/day = writes_per_day × avg_object_size<br/>
+    Bandwidth = Peak RPS × avg_response_size_bytes
+  </div>
+
+  <h3>Worked Numeric Example — E-Commerce API</h3>
+  <p><em>Scenario: You are designing the backend for an e-commerce site similar to a mid-size Indian marketplace. Estimate how many Node.js servers you need.</em></p>
+
+  <pre class="art">
+┌───────────────────────────────────────────────────────────────┐
+│  GIVEN ASSUMPTIONS                                            │
+│  ─────────────────────────────────────────────────────────── │
+│  Daily Active Users (DAU)        : 5,000,000   (5 million)   │
+│  Requests per user per day       : 20          (browse+cart)  │
+│  Peak traffic multiplier         : 3×          (sale events)  │
+│  Node.js handles per server      : 500 req/s   (light JSON)   │
+│  Average response size           : 5 KB                       │
+│  Average product image stored    : 200 KB                     │
+│  New products added per day      : 10,000                     │
+└───────────────────────────────────────────────────────────────┘
+
+STEP 1 — Total requests per day
+  Total req/day = 5,000,000 DAU × 20 req/user
+               = 100,000,000  (100 million req/day)
+
+STEP 2 — Average RPS
+  Avg RPS = 100,000,000 ÷ 86,400 sec/day
+          ≈ 1,157 req/s   (~1,200 req/s)
+
+STEP 3 — Peak RPS  (3× multiplier for flash sales)
+  Peak RPS = 1,157 × 3
+           ≈ 3,472 req/s   (~3,500 req/s)
+
+STEP 4 — Servers needed (at 500 req/s each)
+  Servers = ceil(3,472 ÷ 500) = ceil(6.94) = 7 servers
+  Add 2 for redundancy → provision 9 servers
+
+STEP 5 — Bandwidth
+  Bandwidth = 3,472 req/s × 5 KB/req
+            = 17,360 KB/s  ≈ 17 MB/s outbound
+
+STEP 6 — Storage growth
+  Storage/day = 10,000 new products × 200 KB/image
+              = 2,000,000 KB/day = ~2 GB/day
+  Per year    = 2 GB × 365        = ~730 GB/year
+
+ANSWER: 9 Node.js servers (c5.large: 2 vCPU, 4 GB RAM each)
+        behind a single ALB, sharing one RDS Postgres instance.
+  </pre>
+
+  <div class="callout">
+    <strong>Interview tip:</strong> Interviewers do not expect exact numbers. They want to see the <em>method</em>: DAU → daily requests → average RPS → peak RPS → servers. Sanket: "The metric that comes up again and again in interviews is requests per second. Always convert DAU to RPS before answering how many servers you need."
+  </div>
+
+  <h3>Worked Numeric Example — YouTube Upload Volume</h3>
+  <p><em>Classic interview question: how many videos are uploaded to YouTube per day?</em></p>
+
+  <pre class="art">
+Assume:
+  YouTube MAU (Monthly Active Users): 2 billion
+  Daily active uploaders: 1% of MAU   = 20,000,000
+  Avg uploads per uploader per day   : 0.001
+     (i.e. 1 in 1,000 DAU uploads)   = 20,000 uploads/day
+
+Sanity check: YouTube publicly states ~500 hours of video uploaded
+every minute → 500 × 60 × 24 = 720,000 minutes/day.
+At avg video length 10 min = 72,000 videos/day.
+Our estimate (20,000) is in the same order of magnitude. ✓
+
+Storage:
+  Avg raw upload size: 500 MB (10-min 1080p)
+  Transcoded variants: × 3 quality levels × 1.2 overhead ≈ 1.8 GB
+  Storage/day = 72,000 videos × 1.8 GB ≈ 130 TB/day
+  </pre>
+
+  <h3>Worked Numeric Example — Real-Time Chat (WebSocket Scaling)</h3>
+  <pre class="art">
+  Concurrent users (peak): 1,000,000
+  Node.js max sockets/process: 10,000
+  Servers needed (WebSocket): 1,000,000 ÷ 10,000 = 100 servers
+
+  Message rate: 0.1 msg/user/s (casual chat)
+  = 100,000 msg/s total
+  Avg message size: 200 bytes
+  Bandwidth = 100,000 × 200 B = 20 MB/s inbound
+  </pre>
+
+  <h3>The SLA Constraint</h3>
+  <p>Capacity estimation is not just about normal load — it is about <em>what SLA are you promising and what peak can you handle?</em></p>
+  <table>
+    <thead>
+      <tr><th>SLA</th><th>Max downtime / year</th><th>Max downtime / month</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>99%</td><td>87.6 hours</td><td>7.2 hours</td></tr>
+      <tr><td>99.9% (three nines)</td><td>8.76 hours</td><td>43.8 minutes</td></tr>
+      <tr><td>99.99% (four nines)</td><td>52.6 minutes</td><td>4.4 minutes</td></tr>
+      <tr><td>99.999% (five nines)</td><td>5.26 minutes</td><td>26 seconds</td></tr>
+    </tbody>
+  </table>
+  <p>If your SLA is 99.9% and an IPL spike happens twice a year, your system must recover from a traffic spike within <em>roughly 15 minutes</em> to stay within budget. That means auto-scaling must detect the spike and provision new servers before the 15-minute mark — a hard requirement that flows directly from your capacity estimation.</p>
+
+  <div class="callout warn">
+    <strong>Peak vs average — the most common mistake:</strong> "If there are 10 million requests a day, that is 10M / 86,400 ≈ 116 req/s average. But during a flash sale at 10 AM you might see 5× that = 580 req/s. If you provision for average you fail on every spike. Always build for peak."
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="tie-to-autoscaling">
+  <h2>&#9881; Tie to Auto-Scaling</h2>
+
+  <article class="concept">
+    <h3>From Manual Estimates to Automated Scale-Out</h3>
+    <p>Capacity estimation gives you the answer to "how many servers do I need?" but that answer changes dynamically — more servers are needed at noon during a sale, fewer at 3 AM. <strong>Auto-Scaling Groups (ASGs)</strong> automate this: you define a policy like "keep average CPU below 60%" and the cloud provider adds or removes instances automatically.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — a restaurant manager on call:</strong> You have estimated 10 waiters for a normal dinner service. On Valentine's Day you know you will need 20. Rather than hiring 20 full-timers, you arrange with a staffing agency: "If the queue outside exceeds 10 people, call in 2 more waiters; if the queue drops below 3, send 2 home." The staffing agency is your Auto-Scaling Group.
+  </div>
+
+  <h3>The Manual Capacity → ASG Flow</h3>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Capacity Estimation<br/>Peak RPS = 3,500<br/>Servers needed = 9"] --> B["Provision initial fleet<br/>(9 EC2 instances)"]
+  B --> C["Monitoring collects metrics<br/>(RPS, CPU, active connections)"]
+  C --> D{"Threshold crossed?"}
+  D -- "CPU &gt; 60%" --> E["ASG: scale out<br/>+ 2 servers"]
+  D -- "CPU &lt; 20%" --> F["ASG: scale in<br/>- 2 servers (min=2)"]
+  D -- "Normal" --> C
+  E --> C
+  F --> C
+    </div>
+    <figcaption>The feedback loop: capacity estimation sets the baseline; ASG policies handle dynamic adjustment based on real-time metrics.</figcaption>
+  </figure>
+
+  <h3>Scaling Policies</h3>
+  <table>
+    <thead>
+      <tr><th>Policy type</th><th>Trigger</th><th>Good for</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Target tracking</td><td>"Keep CPU at 50%"</td><td>Most web apps — set-and-forget</td></tr>
+      <tr><td>Step scaling</td><td>CPU 60–80% → +2; 80–100% → +5</td><td>Workloads with steep spikes</td></tr>
+      <tr><td>Scheduled scaling</td><td>"Add 5 servers at 9:55 AM before 10 AM sale"</td><td>Predictable spikes (daily traffic patterns, IPL)</td></tr>
+      <tr><td>Queue-depth scaling</td><td>SQS / Kafka queue length &gt; threshold</td><td>Async workers (video transcoding)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The Aggregation Service Pattern</h3>
+  <p>Individual servers can report their load to a central aggregation service. That service computes the total/average and tells the ASG when to scale:</p>
+
+  <pre class="art">
+  [Server 1] ──┐
+  [Server 2] ──┤──▶ [Aggregation Service] ──▶ [AWS ASG API]
+  [Server 3] ──┤       (sum RPS, avg CPU)         scale-out / scale-in
+  [Server N] ──┘
+  </pre>
+
+  <p>Servers push metrics every 60 seconds (not on every request — that would be its own bottleneck). The aggregation service averages them and calls the ASG API if a threshold is crossed. "Even if this gets missed it is fine — you aggregate them; whenever a thousand requests come you let the aggregated service know."</p>
+
+  <h3>Link to Next Topic</h3>
+  <div class="callout">
+    The full implementation of AWS Auto-Scaling Groups — creating an ASG, attaching a launch template, configuring target tracking policies, and testing a scale-out event — is covered in <a href="Auto-Scaling-Groups-Knowledge-Base.html">Auto-Scaling-Groups-Knowledge-Base.html</a>.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mental-models">
+  <h2>&#129504; Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — The Throughput Ceiling</h3>
+    <p>Every server has a hard throughput ceiling: the maximum RPS it can sustain before latency climbs and errors spike. Think of it like a pipe with a fixed diameter. Water (requests) enters at one end. If you pump water in faster than the pipe can carry it, pressure builds, the pipe bursts (server crashes). Capacity estimation asks: "What diameter of pipe do I need, and how many pipes must I run in parallel?"</p>
+    <div class="callout analogy">
+      Vertical scaling = installing a bigger-diameter pipe. Horizontal scaling = installing more pipes in parallel. Load balancing = the manifold that distributes water across all pipes.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — The Single-Lane Highway (Thread Model)</h3>
+    <p>Imagine a 10-lane highway (10 CPU cores). Node.js uses only lane 1. Java/Go/Rust can use all 10 lanes. No matter how wide the highway, a single-lane traveller is bottlenecked by their lane. The cure: run multiple Node.js processes (one per lane) — which is exactly what <code>cluster.fork()</code> does. This maps directly to horizontal scaling within a single machine, and the same logic extends to multiple machines behind a load balancer.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — The Warm Pool vs the Queue</h3>
+    <p>For long-running jobs (video transcoding, Replit sessions) you face a choice between two patterns:</p>
+    <ul>
+      <li><strong>Warm pool:</strong> Keep N machines idle and ready. A job arrives → immediately assign a machine. Cost: you pay for idle capacity. Benefit: zero wait time for the user.</li>
+      <li><strong>Queue-based:</strong> Push jobs into a queue; workers consume at their own pace. Cost: users may wait. Benefit: optimal machine utilisation; scale out on queue depth.</li>
+    </ul>
+    <p>The right choice depends on the user experience contract: if the user cannot wait (Replit: "I need a terminal now"), use warm pool. If the user can wait (YouTube: "processing your video"), use a queue.</p>
+    <div class="callout analogy">
+      Warm pool = pre-cooked meals at a buffet: always ready, sometimes wasteful. Queue = made-to-order restaurant: efficient, but you might wait 20 minutes.
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mistakes">
+  <h2>&#9888; Common Mistakes</h2>
+
+  <ol>
+    <li>
+      <h3>Mistake 1 — Vertically Scaling a Node.js CPU-Bound Process</h3>
+      <p><strong>What people do:</strong> The app is slow under load, so they upgrade from <code>t2.micro</code> to <code>c5.4xlarge</code>, paying 40× more.</p>
+      <p><strong>Why it is wrong:</strong> Node.js is single-threaded. Adding CPU cores does not help CPU-bound work. The process still runs on one core. You are paying for 15 idle cores.</p>
+      <p><strong>Fix:</strong> For CPU-bound Node work, use <code>cluster.fork()</code> or Worker Threads to spread load across cores, OR switch to a multi-threaded language (Go/Rust/Java) for that service. For I/O-bound Node (most web APIs), the process already handles high concurrency — upgrade RAM if OOM errors occur, not CPU.</p>
+    </li>
+    <li>
+      <h3>Mistake 2 — Horizontally Scaling Stateful In-Memory Sessions</h3>
+      <p><strong>What people do:</strong> Scale to 3 servers. User logs in → session stored in Server 1's RAM. Next request hits Server 2 → "session not found" → user is logged out repeatedly.</p>
+      <p><strong>Why it is wrong:</strong> HTTP is stateless but in-memory sessions couple a user to one server. When load balancer round-robins across servers, sessions from other servers are invisible.</p>
+      <p><strong>Fix:</strong> Move sessions to a shared store (Redis with <code>connect-redis</code>, or a database). All servers read/write the same store. Alternatively: implement JWT (stateless tokens) so there is no server-side session at all.</p>
+    </li>
+    <li>
+      <h3>Mistake 3 — Ignoring the Database as the Real Bottleneck</h3>
+      <p><strong>What people do:</strong> Scale app servers from 2 to 20 to handle 10,000 RPS. DB starts timing out; RPS gains flatten.</p>
+      <p><strong>Why it is wrong:</strong> 20 app servers now send 20× as many queries to a single DB. The DB is now the bottleneck. App servers are idle waiting for the DB to respond.</p>
+      <p><strong>Fix:</strong> Add read replicas for reads; use connection pooling (PgBouncer); cache frequent queries in Redis; shard the database for write-heavy workloads.</p>
+    </li>
+    <li>
+      <h3>Mistake 4 — Provisioning for Average Load, Not Peak</h3>
+      <p><strong>What people do:</strong> Calculate average RPS (116 req/s), provision 2 servers at 100 req/s each, assume 2 is enough.</p>
+      <p><strong>Why it is wrong:</strong> Traffic is not uniform. A sale event, IPL match, or viral post can produce 5–10× average. Two servers designed for 200 req/s fail at 600 req/s, causing cascading timeouts and user churn.</p>
+      <p><strong>Fix:</strong> Always apply a peak multiplier (3×–5× for typical web apps). Design for the 99th percentile traffic day, not the median. Use auto-scaling to scale down during off-peak to recover cost.</p>
+    </li>
+    <li>
+      <h3>Mistake 5 — Forgetting Egress Bandwidth Costs</h3>
+      <p><strong>What people do:</strong> Estimate servers correctly but forget that sending data out costs money on AWS (~$0.09/GB outbound). A video platform serving 720p streams to 100,000 concurrent users can hit terabytes per hour.</p>
+      <p><strong>Why it is wrong:</strong> Bandwidth cost can dwarf compute cost for media-heavy applications.</p>
+      <p><strong>Fix:</strong> Include bandwidth in your capacity estimate. Use a CDN (CloudFront) to offload static/media delivery; CDN-to-origin transfer is cheaper than internet egress.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="confusions">
+  <h2>&#10067; Beginner Confusions</h2>
+
+  <div class="qa">
+    <p class="q">Q1: "If JavaScript is single-threaded, how does it handle async operations without blocking?"</p>
+    <p class="a">A: When Node.js hits an async operation (DB query, HTTP fetch), it hands it off to the underlying C++ runtime or the OS (libuv). The actual I/O happens on a separate system thread or via OS-level epoll/kqueue. Node's event loop then just waits for a "done" signal in the callback queue. Meanwhile the single JavaScript thread is free to process other requests. So async concurrency in Node is not parallel CPU execution — it is cooperative waiting. The JS thread itself never does two things at once; it just queues and delegates I/O.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q2: "Does cluster.fork() create threads or processes?"</p>
+    <p class="a">A: Separate OS <strong>processes</strong> — each has its own PID, its own V8 heap, and does not share memory with other workers. Worker threads (<code>new Worker()</code>) create lighter in-process threads that share the same heap (but not the main thread's execution context). Cluster is what you use for scaling an Express server; Worker Threads are for CPU-intensive computations within one server process.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q3: "Why does the browser keep sending requests to the same PID when I refresh?"</p>
+    <p class="a">A: This was observed in the lecture. The most likely reason: the browser keeps the TCP connection alive (HTTP/1.1 keep-alive or HTTP/2 connection). Cluster routes requests via the primary process, and a persistent connection may stay pinned to one worker. This is normal and not a bug — in production, users come from different IPs/devices and the cluster actually distributes load. The instructor observed it changed PIDs after ~10 seconds (connection idle timeout).</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q4: "Is vertical scaling always a waste for Node.js?"</p>
+    <p class="a">A: Not always. (a) More RAM helps if the process is leaking or caching large in-memory structures — upgrading from 1 GB to 4 GB RAM can prevent OOM crashes. (b) Some Node workloads use native addons (e.g. image processing with sharp, cryptography) that are multi-threaded C++ under the hood — these benefit from more cores. (c) Build processes (TypeScript compile, webpack) sometimes use multiple cores briefly. Verdict: vertical scaling mostly does not help for request-handling throughput in Node, but it can help for memory pressure.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q5: "Can I use Node.js for CPU-intensive tasks at all?"</p>
+    <p class="a">A: Yes, but you need to explicitly manage concurrency. Options: (a) <code>cluster</code> module — spawn one process per core, each independently handles a fraction of the work; (b) Worker Threads (<code>worker_threads</code>) — run CPU-heavy code in a thread pool inside one process; (c) Child processes + IPC — spawn a specialised native process (C++/Rust) and pipe results back. For purely CPU-bound work where every millisecond matters, switching to Go or Rust gives you a cleaner multi-threading model without these workarounds.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Q6: "What is the difference between horizontal scaling and load balancing?"</p>
+    <p class="a">A: Horizontal scaling is the <em>decision</em> to add more servers. Load balancing is the <em>mechanism</em> that makes those servers useful by distributing requests across them. You can technically horizontal-scale without a single LB (e.g. DNS round-robin), but in practice a load balancer is always used. Load balancing also provides health checking and fault tolerance — it is the prerequisite infrastructure that enables horizontal scaling to work correctly.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="interview">
+  <h2>&#127894; Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">What is the difference between vertical and horizontal scaling?</p>
+    <p class="a">Vertical scaling means making one server bigger (more CPU/RAM). Horizontal scaling means adding more servers of the same size and distributing load across them with a load balancer. Vertical has a ceiling and a single point of failure; horizontal is theoretically unlimited and fault-tolerant but requires stateless design.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Why is Node.js considered a poor fit for vertical scaling?</p>
+    <p class="a">Node.js runs on a single thread. Adding more CPU cores to the machine does not increase Node.js throughput because the process can only run on one core at a time. For CPU-bound work, extra cores sit idle. For I/O-bound work (most web APIs) Node.js concurrency is fine — but that is unrelated to the number of cores.</p>
+  </div>
+
+  <h3><span class="tag beg">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">How does Node.js cluster module work, and why does it avoid port conflicts?</p>
+    <p class="a">The primary process calls <code>cluster.fork()</code> N times, spawning N child processes. Each child starts the same file but <code>cluster.isPrimary</code> is false so they enter the else branch and run the Express server. The primary process acts as a socket distributor: it holds the actual bound port and forwards connections to workers via IPC (inter-process communication). Workers never directly bind to the port themselves — they receive pre-accepted connections from the primary.</p>
+  </div>
+  <div class="qa">
+    <p class="q">What is a load balancer and name two routing algorithms?</p>
+    <p class="a">A load balancer is a network component that accepts all incoming traffic and distributes it across a pool of backend servers. Two routing algorithms: (1) Round-robin — each request goes to the next server in rotation. (2) Least connections — route to the server with the fewest active connections, useful when requests have variable durations.</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">What is the statefulness problem with horizontal scaling and how do you solve it?</p>
+    <p class="a">When sessions are stored in server memory, a user's subsequent request may land on a different server that has no knowledge of their session. Solution: (a) Externalize sessions to Redis or a DB so every server reads from the same store. (b) Use JWT (stateless token) — the session is encoded in the token itself; no server-side state. (c) Use sticky sessions at the LB (pin a user to one server via cookie) — this is a band-aid that reduces horizontal scaling benefits and introduces single points of failure per user.</p>
+  </div>
+  <div class="qa">
+    <p class="q">How does horizontal scaling of WebSocket servers differ from HTTP servers?</p>
+    <p class="a">HTTP connections are ephemeral — request arrives, server responds, connection closes (or reuses briefly). Any server can handle any request. WebSocket connections are persistent — a client is connected to one server for the session duration. Scaling out means: (a) new connections can go to any server, but (b) when a server is drained or removed, existing connections must be gracefully migrated — the client reconnects to another server. This requires client-side reconnect logic, potentially a "connection draining" grace period, and shared presence/session state so the reconnected server knows the user's state.</p>
+  </div>
+
+  <h3><span class="tag tech">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Design the capacity plan for a social media feed API serving 50M DAU. How many servers do you need?</p>
+    <p class="a">
+      Approach: (1) 50M DAU × 30 req/user/day = 1.5B req/day. (2) Avg RPS = 1.5B / 86,400 ≈ 17,360 req/s. (3) Peak RPS (3× multiplier) ≈ 52,000 req/s. (4) Each Node.js server handles ~1,000 req/s for a feed endpoint (mostly Redis cache hits). (5) Servers needed = ceil(52,000/1,000) = 52 servers. Add 20% buffer = 63 servers. (6) But the database: 52 servers × some DB queries — likely need read replicas. (7) Cache the feed in Redis with 5-minute TTL to reduce DB load by 90%. Also specify: ALB in front, Auto-Scaling Group with target CPU tracking at 50%, minimum 10 servers, maximum 80.
+    </p>
+  </div>
+  <div class="qa">
+    <p class="q">How would you architect a video transcoding system that scales to 100,000 concurrent uploads?</p>
+    <p class="a">
+      (1) Upload lands on an ingestion server, which pushes a job message to a queue (SQS or Kafka) with S3 presigned URL of the raw file. (2) A fleet of transcoding workers (EC2 GPU/CPU instances) consume from the queue. Each worker picks up one job, downloads from S3, runs ffmpeg to produce 360p/720p/1080p variants, uploads variants back to S3. (3) Auto-scale the worker fleet on SQS queue depth (more jobs → more workers; queue drains → scale in). (4) Mark job complete in a database; notify user via webhook/email. (5) For hot-path scenarios (live streaming) use a warm pool to avoid queue delay. Quotas: each worker handles one video at a time; a 10-min 1080p takes ~20 min to transcode → worker capacity = 3 jobs/hour; for 100,000 uploads/hour you need ~33,000 workers at peak (use spot instances for cost).
+    </p>
+  </div>
+  <div class="qa">
+    <p class="q">Estimate capacity for a live cricket streaming service with 100 million concurrent viewers.</p>
+    <p class="a">
+      (1) Bandwidth: 100M viewers × 2 Mbps (720p HLS) = 200 Tbps. No single cloud region supports this; must use CDN. (2) Origin servers: CDN caches the HLS segments; only cache-miss requests hit origin (~1% of viewers = 1M requests at segment refresh every 4 seconds = 250,000 origin req/s). (3) Origin fleet: at 2,000 req/s/server = 125 origin servers. (4) Transcoding: one live stream → one transcoding pipeline (not per viewer). (5) Use scheduled scaling: pre-provision 30 minutes before match time. (6) Multi-CDN: split 200 Tbps across CloudFront, Akamai, Fastly to avoid any one provider's regional limit. Budget: CDN egress ≈ 200 Tbps × 3-hour match = 270 PB — roughly $13.5M at $0.05/GB (negotiated rate).
+    </p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="qna">
+  <h2>&#128172; Live Q&amp;A</h2>
+  <p class="muted">Questions asked during the live lecture, cleaned and grouped by theme.</p>
+
+  <h3>Theme 1 — Node.js Threading Model</h3>
+  <div class="qa">
+    <p class="q">Q: If JavaScript is single-threaded, how does it perform asynchronous tasks?</p>
+    <p class="a">A (Sanket): When Node.js hits <code>await db.user.findOne()</code>, it offloads that database call to the underlying C++ runtime (libuv / the OS). That I/O actually runs on a system thread or uses OS-level async I/O. The result is placed in the callback queue when done. The single JS thread processes other requests in the meantime, then picks up the DB response from the callback queue when the thread is free. So Node is concurrent for I/O but sequential for CPU work.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What are worker threads in Node.js?</p>
+    <p class="a">A: Worker threads (<code>worker_threads</code> module, Node &ge;12) let you run code in a separate thread inside the same process. They share a memory space (via <code>SharedArrayBuffer</code>) making data sharing cheaper than IPC in cluster. They are lighter than spawning a full OS process. A good pattern: use worker threads for CPU-heavy subroutines (image processing, crypto) without blocking the main event loop. The cluster module remains the standard for scaling HTTP server throughput.</p>
+  </div>
+
+  <h3>Theme 2 — Cluster Module Behaviour</h3>
+  <div class="qa">
+    <p class="q">Q: Why does sending requests from the same browser always hit the same PID?</p>
+    <p class="a">A: The browser keeps an HTTP persistent connection (keep-alive) alive to the server. The cluster primary, having handed off that socket to worker W, keeps routing keep-alive requests on that connection to W. After the connection idles out (~10–30 seconds) a new connection is established and may be routed to a different worker. From different clients (different devices, curl) requests spread across PIDs as expected. This is a browser TCP connection reuse artefact, not a cluster bug.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Does using cluster module mean we are using all CPU cores?</p>
+    <p class="a">A: Yes, if you fork as many workers as there are CPUs (<code>os.cpus().length</code>). Each worker is an OS process; the OS can schedule them on different cores. Observed in htop: with 3 infinite-loop workers the instructor saw 3 Node processes each at ~100% CPU. If the workers are idle (no requests), CPU sits at 0% for each. Running 10 workers on a 10-core machine lets your Node app approach full utilisation — but does not guarantee it since the OS schedules based on load.</p>
+  </div>
+
+  <h3>Theme 3 — Scaling Strategies</h3>
+  <div class="qa">
+    <p class="q">Q: If I split a computation into chunks across cores and one core goes down, do I lose the result?</p>
+    <p class="a">A: In a single-machine parallel computation you just restart the failed thread. In distributed systems (Hadoop MapReduce, Spark) each chunk is a task that can be re-submitted. For the use case of "find sum from 0 to 1 billion split into 10 threads", if thread 3 dies you re-run that chunk. Maintaining strict atomicity means you handle partial failures and re-runs — which is exactly what distributed compute frameworks are built for.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How many requests can a Node.js server handle per second?</p>
+    <p class="a">A: It depends on the work inside each request handler. A hello-world JSON endpoint: 20,000–50,000 req/s. A handler that does a database query (10 ms each) but is async: ~500–2,000 req/s concurrently (event loop handles other requests while waiting for DB). A handler with a CPU-bound loop (e.g. sum from 0 to 1M): maybe 10 req/s (serialised). Always benchmark your actual handlers with a tool like <code>autocannon</code>.</p>
+  </div>
+
+  <h3>Theme 4 — Real-World Scaling War Stories</h3>
+  <div class="qa">
+    <p class="q">Q: How does Hotstar handle 100M concurrent viewers during IPL?</p>
+    <p class="a">A (Sanket): "Surprisingly the answer was AWS Auto Scaling Groups. I thought they would have a very elegant cloud-native architecture but apparently not." They use ASGs to scale out the origin and transcoding layers, combined with multi-CDN (they have published blog posts about this). The key insight: a single CDN vendor does not have enough network capacity in India for that scale, so traffic is spread across multiple CDN providers simultaneously. The system pre-scales before match start and monitors 99.9% SLA.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="commands-tools">
+  <h2>&#128736; Commands &amp; Tools</h2>
+
+  <table>
+    <thead>
+      <tr><th>Tool</th><th>Purpose</th><th>Key Syntax</th><th>Example</th><th>Common Errors</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>node index.js</code></td>
+        <td>Run a Node.js file</td>
+        <td><code>node &lt;file&gt;</code></td>
+        <td><code>node index.js</code></td>
+        <td><code>EADDRINUSE</code> if another process owns the port</td>
+      </tr>
+      <tr>
+        <td><code>htop</code></td>
+        <td>Monitor CPU/memory per process in the terminal</td>
+        <td><code>htop</code></td>
+        <td><code>htop</code> — sort by CPU to find the hungry process</td>
+        <td>Not installed by default; <code>brew install htop</code> on Mac</td>
+      </tr>
+      <tr>
+        <td><code>autocannon</code></td>
+        <td>HTTP load testing from the terminal</td>
+        <td><code>autocannon -c &lt;connections&gt; -d &lt;seconds&gt; &lt;url&gt;</code></td>
+        <td><code>npx autocannon -c 100 -d 10 http://localhost:3000/api/1000</code></td>
+        <td>High RPS may saturate localhost loopback; test from a separate machine for realistic numbers</td>
+      </tr>
+      <tr>
+        <td><code>ab</code> (Apache Bench)</td>
+        <td>HTTP load testing — ships with macOS/Linux</td>
+        <td><code>ab -n &lt;total&gt; -c &lt;concurrent&gt; &lt;url&gt;</code></td>
+        <td><code>ab -n 10000 -c 200 http://localhost:3000/</code></td>
+        <td><code>apr_socket_recv: Connection refused</code> if server not running</td>
+      </tr>
+      <tr>
+        <td><code>wrk</code></td>
+        <td>HTTP benchmarking with Lua scripting support</td>
+        <td><code>wrk -t &lt;threads&gt; -c &lt;connections&gt; -d &lt;duration&gt; &lt;url&gt;</code></td>
+        <td><code>wrk -t4 -c200 -d30s http://localhost:3000/</code></td>
+        <td>Install: <code>brew install wrk</code></td>
+      </tr>
+      <tr>
+        <td><code>cargo run</code></td>
+        <td>Build and run a Rust project</td>
+        <td><code>cargo run</code></td>
+        <td><code>cargo init &amp;&amp; cargo run</code></td>
+        <td>Requires <code>cargo</code> installed (<code>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code>)</td>
+      </tr>
+      <tr>
+        <td><code>tsc -b</code></td>
+        <td>Compile TypeScript to JavaScript</td>
+        <td><code>tsc -b</code> (uses tsconfig.json)</td>
+        <td><code>npx tsc -b &amp;&amp; node dist/index.js</code></td>
+        <td><code>Cannot find module 'typescript'</code> → run <code>npm install typescript</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Load Test Walkthrough — Measuring Cluster Impact</h3>
+  <pre><code># 1. Start the cluster server
+node index.js
+
+# 2. In another terminal — baseline: single endpoint, 50 concurrent connections
+npx autocannon -c 50 -d 15 http://localhost:3000/api/1000
+
+# Expected: Req/Sec ~450 (most work on one process)
+
+# 3. Now test a lighter endpoint (verifies LB round-robin)
+npx autocannon -c 200 -d 15 http://localhost:3000/
+
+# Expected: Req/Sec ~3000-5000 (light JSON, distributed across 10 workers)
+
+# 4. Watch CPU distribution
+htop   # expect N node processes each at ~100% / N% of total CPU</code></pre>
+
+  <h3>AWS ALB Quick Setup (CLI)</h3>
+  <pre><code># Create a target group
+aws elbv2 create-target-group \
+  --name my-app-tg \
+  --protocol HTTP --port 3000 \
+  --vpc-id vpc-xxxxx \
+  --health-check-path /health \
+  --health-check-interval-seconds 30
+
+# Register instances
+aws elbv2 register-targets \
+  --target-group-arn arn:aws:elasticloadbalancing:... \
+  --targets Id=i-1111 Id=i-2222 Id=i-3333
+
+# Create ALB
+aws elbv2 create-load-balancer \
+  --name my-alb \
+  --subnets subnet-aaa subnet-bbb \
+  --security-groups sg-yyy</code></pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="action-items">
+  <h2>&#9989; Action Items</h2>
+
+  <ol class="flow">
+    <li>
+      <strong>Run the single-threaded demo:</strong> Create <code>index.js</code> with <code>let c=0; while(true){c++;}</code>. Run <code>node index.js</code> and open <code>htop</code>. Observe exactly one core at 100%. Then kill it and run 3 copies in 3 terminals — observe 3 cores at 100%. Internalise: Node.js does not auto-parallelise.
+    </li>
+    <li>
+      <strong>Build the cluster server:</strong> Copy the cluster-server code from the Vertical Scaling section. Run <code>npm install express &amp;&amp; npx tsc -b &amp;&amp; node dist/index.js</code>. Hit <code>http://localhost:3000/api/100000</code> from multiple browser tabs and observe different PIDs in the response. Confirm with <code>htop</code>.
+    </li>
+    <li>
+      <strong>Do a back-of-envelope estimate for your own project:</strong> Pick any app you are building. Fill in: DAU, requests/user/day, avg RPS, peak multiplier, RPS/server → compute servers needed. Include storage/day and bandwidth. Write it on paper or a whiteboard.
+    </li>
+    <li>
+      <strong>Load test with autocannon:</strong> Run <code>npx autocannon -c 100 -d 20 http://localhost:3000/api/1000</code> against the single-process server and then against the cluster server. Compare the Req/Sec output. The cluster version should be ~N× higher for CPU-bound endpoints.
+    </li>
+    <li>
+      <strong>Set up two Node.js instances behind nginx:</strong> Start two separate Node processes on ports 3001 and 3002 (not cluster — just two plain <code>node index.js</code> with different <code>PORT</code> env vars). Install nginx. Configure an <code>upstream</code> block with both servers and <code>proxy_pass</code>. Hit port 80 and observe load distribution via different PIDs in the JSON response.
+    </li>
+    <li>
+      <strong>Read the next KB:</strong> <a href="Auto-Scaling-Groups-Knowledge-Base.html">Auto-Scaling-Groups-Knowledge-Base.html</a> for the implementation of cloud-side auto-scaling that automates the capacity estimation work you did here.
+    </li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="revision">
+  <h2>&#128257; Revision Notes</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>5-Minute Recap</h4>
+      <ul>
+        <li>Node.js = single-threaded = one CPU core used regardless of machine size.</li>
+        <li>Vertical scaling = bigger machine. Helps Java/Go/Rust; near-useless for Node CPU-work.</li>
+        <li>Horizontal scaling = more machines + load balancer. Requires stateless design.</li>
+        <li>Load balancer = request router + health checker (round-robin or least-connections).</li>
+        <li>Capacity estimation = DAU → daily req → avg RPS → peak RPS (×3) → servers = ceil(peak/RPS_per_server).</li>
+        <li>Auto-scaling automates adding/removing servers based on CPU or RPS metrics.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Key Formulas to Memorise</h4>
+      <ul>
+        <li>Avg RPS = (DAU × req/user/day) ÷ 86,400</li>
+        <li>Peak RPS = Avg RPS × peak_multiplier (usually 3–5)</li>
+        <li>Servers = ceil(Peak RPS ÷ RPS_per_server)</li>
+        <li>Storage/day = writes/day × avg_object_size</li>
+        <li>Bandwidth = Peak RPS × avg_response_bytes</li>
+        <li>99.9% SLA = ≤8.76 hours downtime/year = ≤43.8 min/month</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Diagram: Full Architecture Flow</h3>
+  <pre class="art">
+  Internet
+      │
+      ▼
+┌──────────────┐
+│ Load Balancer│  ← health checks every 30s
+│  (AWS ALB)   │  ← round-robin / least-conn
+└──────┬───────┘
+       │
+  ┌────┴──────────────────────────┐
+  │                               │
+  ▼                               ▼
+┌────────────────┐       ┌────────────────┐
+│  Server 1       │  ...  │  Server N       │
+│  node index.js  │       │  node index.js  │
+│  PID 12345      │       │  PID 67890      │
+└────────┬────────┘       └────────┬────────┘
+         │                         │
+         └────────────┬────────────┘
+                      │
+              ┌───────┴────────┐
+              │ Shared State   │
+              │ Postgres + Redis│
+              └────────────────┘
+  </pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="cheatsheet">
+  <h2>&#128203; Cheat Sheet</h2>
+
+  <h3>Part 1 — Key Concepts</h3>
+  <table>
+    <thead><tr><th>Concept</th><th>One-line definition</th></tr></thead>
+    <tbody>
+      <tr><td>Vertical scaling</td><td>Bigger machine (more CPU/RAM); ceiling exists; SPOF</td></tr>
+      <tr><td>Horizontal scaling</td><td>More machines; need LB + stateless design; theoretically unlimited</td></tr>
+      <tr><td>Load balancer</td><td>Routes requests across server pool; provides health checking</td></tr>
+      <tr><td>Stateless server</td><td>Any request can go to any server; no session in memory</td></tr>
+      <tr><td>Cluster module</td><td>Node.js primitive to spawn one process per CPU core</td></tr>
+      <tr><td>Capacity estimation</td><td>Back-of-envelope math to determine required infrastructure</td></tr>
+      <tr><td>RPS / QPS</td><td>Requests per second — the primary throughput metric</td></tr>
+      <tr><td>SLA</td><td>Uptime guarantee (99.9% = &le;8.76 hr downtime/year)</td></tr>
+      <tr><td>Warm pool</td><td>Pre-provisioned idle machines ready to immediately take jobs</td></tr>
+      <tr><td>ASG</td><td>Auto-Scaling Group — cloud-managed server fleet that scales on policy</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Estimation Formulas</h3>
+  <div class="formula">
+    seconds_per_day = 86,400<br/>
+    avg_RPS = (DAU × req_per_user) ÷ 86,400<br/>
+    peak_RPS = avg_RPS × 3 (typical) or × 5 (conservative)<br/>
+    servers_needed = ⌈ peak_RPS ÷ RPS_per_server ⌉<br/>
+    bandwidth_MB_s = peak_RPS × avg_resp_KB ÷ 1024<br/>
+    storage_TB_year = writes_per_day × avg_obj_MB × 365 ÷ 1,000,000<br/>
+    99.9% downtime_budget_min/month = 43.8 min
+  </div>
+
+  <h3>Part 3 — Decision Table</h3>
+  <table>
+    <thead><tr><th>Situation</th><th>Recommended action</th></tr></thead>
+    <tbody>
+      <tr><td>Node.js high CPU, one machine</td><td>cluster.fork() × N cores (or switch language)</td></tr>
+      <tr><td>Node.js OOM crashes</td><td>Vertical scale (RAM only)</td></tr>
+      <tr><td>Need &gt;100 req/s from Node.js</td><td>Horizontal scale + load balancer</td></tr>
+      <tr><td>Sessions breaking across servers</td><td>Externalize to Redis / use JWT</td></tr>
+      <tr><td>DB timeouts after adding servers</td><td>Add read replicas + connection pooler (PgBouncer)</td></tr>
+      <tr><td>Long compute jobs (video transcode)</td><td>Queue + async workers + scale on queue depth</td></tr>
+      <tr><td>Real-time persistent connections</td><td>Scale metric: active connections not RPS; handle client reconnect on drain</td></tr>
+      <tr><td>Burst events (sports match)</td><td>Scheduled scaling pre-event + multi-CDN for bandwidth</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 4 — Vertical vs Horizontal at a Glance</h3>
+  <table>
+    <thead><tr><th></th><th>Vertical</th><th>Horizontal</th></tr></thead>
+    <tbody>
+      <tr><td>Also called</td><td>Scale up</td><td>Scale out</td></tr>
+      <tr><td>How</td><td>Bigger machine</td><td>More machines</td></tr>
+      <tr><td>Ceiling</td><td>Hardware limit</td><td>Virtually none</td></tr>
+      <tr><td>SPOF</td><td>Yes</td><td>No</td></tr>
+      <tr><td>Code changes</td><td>None</td><td>Stateless design required</td></tr>
+      <tr><td>Load balancer needed</td><td>No</td><td>Yes</td></tr>
+      <tr><td>Node.js benefit (CPU)</td><td>Near zero</td><td>Linear with server count</td></tr>
+      <tr><td>Good for</td><td>Databases, Java/Go/Rust</td><td>Everything at scale</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="8020">
+  <h2>&#128161; 80/20 Rules</h2>
+  <p>80% of the value from this lecture comes from understanding these 20% of ideas:</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span>
+      <strong>Peak RPS → servers formula.</strong> This single calculation is what 90% of capacity estimation questions boil down to. Memorise: <code>servers = ⌈(DAU × req/user ÷ 86400 × peak_mult) ÷ RPS_per_server⌉</code>. In an interview you will use this within 2 minutes of opening the question.
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>Node.js is single-threaded → cluster module for vertical, many servers for horizontal.</strong> Every follow-up question about Node.js scaling flows from this one fact. Interviewers love to probe this.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>Statelessness is the prerequisite for horizontal scaling.</strong> Sessions in memory break horizontal scaling. The fix (Redis / JWT) is always the same. Recognising this pattern in any question earns points.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong>The DB is usually the actual bottleneck.</strong> When asked "how do you scale this?" — after saying load balancer + more servers — always mention the database: read replicas, connection pooling, caching. Most candidates stop at app servers.
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>Seconds per day ≈ 86,400.</strong> This number is the denominator for every RPS calculation. Know it cold. Similarly: 99.9% SLA ≈ 43.8 min downtime/month.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>Peak vs average: always estimate for 3×–5× peak.</strong> Systems fail on spikes not averages. Provisioning for average is the most common real-world mistake.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>Three scaling architectures: stateless HTTP / WebSocket / long-running compute.</strong> These cover 95% of system design scenarios. Know which metric to scale on for each: RPS, active connections, and queue depth respectively.
+    </li>
+  </ol>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Capacity Estimation &amp; Scaling Knowledge Base &mdash; System Design Series &mdash; Week 22</p>
+  <p class="muted">Built from lecture transcript &middot; No runtime code verification &mdash; snippets are illustrative</p>
+</footer>
+</body>
+</html>

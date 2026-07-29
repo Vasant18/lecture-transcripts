@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Solana Token Program — Engineering Knowledge Base</title>
+<meta name="description" content="A complete, beginner-to-advanced learning resource for the Solana Token Program: clusters, RPC, the account model, mint accounts, associated token accounts (ATAs), rent, owners, PDAs, and the full token-creation workflow." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    startOnLoad: true,
+    theme: 'base',
+    securityLevel: 'loose',
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif',
+      fontSize: '15px',
+      primaryColor: '#e7ecff',
+      primaryTextColor: '#15203a',
+      primaryBorderColor: '#5566a8',
+      lineColor: '#46507a',
+      secondaryColor: '#dce6ff',
+      tertiaryColor: '#f3f5fc',
+      noteBkgColor: '#fff3d6',
+      noteTextColor: '#3a2f12',
+      noteBorderColor: '#caa84a',
+      actorBkg: '#e7ecff',
+      actorTextColor: '#15203a',
+      actorBorder: '#5566a8',
+      clusterBkg: '#eef1fb',
+      clusterBorder: '#9aa6c4'
+    }
+  });
+</script>
+<style>
+  :root{
+    --bg:#0f1320; --panel:#161c2e; --panel-2:#1d2540; --ink:#e8ecf5; --muted:#9aa6c4;
+    --accent:#7c5cff; --accent-2:#22d3a6; --warn:#ffb454; --danger:#ff6b81; --line:#2a3354;
+    --code-bg:#0b0f1a; --max:1100px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:linear-gradient(180deg,#0c1020,#0f1320 40%); color:var(--ink);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  a{color:var(--accent-2); text-decoration:none}
+  a:hover{text-decoration:underline}
+  header.hero{
+    padding:56px 24px 40px; text-align:center;
+    background:radial-gradient(1200px 400px at 50% -10%,rgba(124,92,255,.35),transparent 60%);
+    border-bottom:1px solid var(--line);
+  }
+  header.hero .eyebrow{letter-spacing:.25em; text-transform:uppercase; color:var(--accent-2); font-size:.75rem; font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem); margin:.3em 0 .2em; line-height:1.1}
+  header.hero p.sub{color:var(--muted); max-width:760px; margin:0 auto; font-size:1.05rem}
+  .badges{margin-top:18px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+  .badge{background:var(--panel-2); border:1px solid var(--line); color:var(--muted); padding:4px 12px; border-radius:999px; font-size:.8rem}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  .layout{display:grid; grid-template-columns:260px 1fr; gap:32px; align-items:start; max-width:1320px; margin:0 auto; padding:0 22px}
+  nav.toc{
+    position:sticky; top:0; max-height:100vh; overflow:auto; padding:28px 10px 60px;
+    border-right:1px solid var(--line); font-size:.9rem;
+  }
+  nav.toc h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.18em; color:var(--muted); margin:18px 8px 6px}
+  nav.toc a{display:block; color:var(--muted); padding:5px 10px; border-radius:8px; border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel); color:var(--ink); text-decoration:none; border-left-color:var(--accent)}
+  main{padding:34px 0 80px; min-width:0}
+  section{margin:0 0 46px; scroll-margin-top:18px}
+  section>h2{
+    font-size:1.7rem; margin:0 0 .5em; padding-bottom:.3em; border-bottom:2px solid var(--line);
+    display:flex; align-items:center; gap:.5em;
+  }
+  h3{font-size:1.25rem; margin:1.6em 0 .4em; color:#fff}
+  h4{font-size:1.02rem; margin:1.2em 0 .3em; color:var(--accent-2); text-transform:uppercase; letter-spacing:.04em}
+  p,li{color:var(--ink)}
+  .muted{color:var(--muted)}
+  article.concept{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px 24px; margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static; max-height:none; border-right:none; border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:14px 16px}
+  .callout{border-left:4px solid var(--accent); background:var(--panel-2); padding:12px 16px; border-radius:0 10px 10px 0; margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}
+  .callout.warn{border-left-color:var(--warn)}
+  .callout.danger{border-left-color:var(--danger)}
+  .callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; padding:2px 8px; border-radius:6px; margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15); color:var(--accent-2)}
+  .tag.tech{background:rgba(124,92,255,.18); color:#b9a6ff}
+  .tag.adv{background:rgba(255,107,129,.15); color:var(--danger)}
+  code{background:var(--code-bg); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-family:"SF Mono", "Fira Code",Consolas,monospace; font-size:.86em; color:#ffd9a0}
+  pre{background:var(--code-bg); border:1px solid var(--line); border-radius:12px; padding:16px; overflow:auto; font-family:"SF Mono","Fira Code",Consolas,monospace; font-size:.85rem; line-height:1.55}
+  pre code{background:none; border:none; padding:0; color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc; color:#111; text-align:center}
+  /* Force dark, readable text inside all rendered Mermaid diagrams.
+     NOTE: Mermaid wraps flowchart labels in <p>/<span> inside a <foreignObject>,
+     so the global `p,li{color:...}` rule would otherwise make node text invisible.
+     We override every label element (text, span, p, div) explicitly. */
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,
+  .mermaid span,.mermaid p,.mermaid div,
+  .mermaid foreignObject *{color:#15203a !important; fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,
+  .mermaid .cluster span,.mermaid .cluster p{color:#384672 !important}
+  table{width:100%; border-collapse:collapse; margin:14px 0; font-size:.92rem; overflow:hidden; border-radius:10px}
+  th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top}
+  th{background:var(--panel-2); color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:6px 14px; margin:12px 0}
+  details summary{cursor:pointer; font-weight:600; color:var(--accent-2); padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line); margin-bottom:10px}
+  figure{margin:18px 0; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px}
+  figcaption{color:var(--muted); font-size:.85rem; text-align:center; margin-top:8px; font-style:italic}
+  .qa{margin:10px 0}
+  .qa .q{font-weight:600}
+  .qa .a{color:var(--muted); margin:2px 0 0}
+  ol.flow{counter-reset:step; list-style:none; padding-left:0}
+  ol.flow>li{counter-increment:step; position:relative; padding:10px 0 10px 52px; border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step); position:absolute; left:0; top:8px; width:34px; height:34px; background:var(--accent); color:#fff; border-radius:50%; display:grid; place-items:center; font-weight:700}
+  .pill{display:inline-block; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:2px 9px; font-size:.8rem; margin:2px}
+  .rank{font-weight:800; color:var(--accent); margin-right:6px}
+  footer{border-top:1px solid var(--line); padding:30px 22px; text-align:center; color:var(--muted); font-size:.88rem}
+  .kbd{font-family:monospace; background:#000; border:1px solid var(--line); border-bottom-width:3px; border-radius:6px; padding:1px 7px; font-size:.82em}
+  hr.soft{border:none; border-top:1px dashed var(--line); margin:26px 0}
+  .lead{font-size:1.08rem}
+
+  
+  
+  /* KB-THEME START */
+  /* Nord Frost */
+  :root{--bg:#1f242c;--panel:#262d37;--panel-2:#2f3743;--ink:#e2e7ef;--muted:#9aa4b2;--accent:#81a8c4;--accent-2:#9ec291;--warn:#d6a96a;--danger:#d98a8a;--line:#39424f;--code-bg:#1a1f26;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1200px 420px at 50% -10%,rgba(129,168,196,.20),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(148,163,184,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#14181f}
+  /* KB-THEME END */
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Engineering Knowledge Base · Week 4</div>
+  <h1>The Solana Token Program</h1>
+  <p class="sub">From <em>“what is a cluster?”</em> to minting your own token on-chain — the complete mental model for how Solana stores data, how RPC works, and the exact lifecycle of a token through the Mint Account, Associated Token Accounts, and the three core programs.</p>
+  <div class="badges">
+    <span class="badge">Audience: beginners → junior engineers</span>
+    <span class="badge">Domain: Solana / Web3</span>
+    <span class="badge">Hands-on: SPL-Token CLI</span>
+    <span class="badge">Reading time: ~50 min</span>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc">
+    <h2>Foundations</h2>
+    <a href="#summary">Executive Summary</a>
+    <a href="#objectives">Learning Objectives</a>
+    <a href="#prereqs">Prerequisites</a>
+    <a href="#bigpicture">Big Picture</a>
+    <a href="#depgraph">Concept Dependency Graph</a>
+    <h2>Core Concepts</h2>
+    <a href="#cli">1 · CLI &amp; the PATH</a>
+    <a href="#clusters">2 · Clusters</a>
+    <a href="#rpc">3 · RPC vs Validators</a>
+    <a href="#airdrop">4 · Airdrops &amp; Faucets</a>
+    <a href="#datamodel">5 · Web2 vs Web3 Data</a>
+    <a href="#accounts">6 · Accounts &amp; Owners</a>
+    <a href="#rent">7 · Rent</a>
+    <a href="#mint">8 · The Mint Account</a>
+    <a href="#ata">9 · Associated Token Accounts</a>
+    <a href="#programs">10 · The Three Programs</a>
+    <a href="#authorities">11 · Mint / Freeze Authority</a>
+    <a href="#pda">12 · PDAs (intro)</a>
+    <h2>Putting It Together</h2>
+    <a href="#architecture">Architecture</a>
+    <a href="#workflows">Workflows</a>
+    <a href="#commands">Commands &amp; Tools</a>
+    <a href="#code">Code Walkthrough</a>
+    <a href="#mentalmodels">Mental Models</a>
+    <a href="#knowledgegraph">Knowledge Graph</a>
+    <a href="#insights">Engineering Insights</a>
+    <h2>Mastery</h2>
+    <a href="#interview">Interview Questions</a>
+    <a href="#liveqa">Live Lecture Q&amp;A</a>
+    <a href="#actions">Action Items &amp; Labs</a>
+    <a href="#revision">Revision Guide</a>
+    <a href="#cheatsheet">One-Page Cheat Sheet</a>
+    <a href="#pareto">80/20 Analysis</a>
+  </nav>
+
+  <main>
+
+  <!-- ================= EXECUTIVE SUMMARY ================= -->
+  <section id="summary">
+    <h2>Executive Summary</h2>
+    <p class="lead">The <strong>Token Program</strong> is the on-chain smart contract that defines what it means to <em>own a token</em> on Solana. Every fungible token you have ever seen on Solana — USDC, USDT, the TRUMP coin, a meme coin — exists because someone followed the exact recipe this program enforces.</p>
+    <div class="grid2">
+      <div class="card"><h4>What it is</h4><p>A standardized, audited program (smart contract), written by the Solana Foundation, that creates tokens and tracks balances. Combined with the <em>System Program</em> and the <em>Associated Token Account Program</em>, it is the backbone of all fungible value on Solana.</p></div>
+      <div class="card"><h4>Why it matters</h4><p>Tokens are the single most-used use case on Solana. If you understand the token program — accounts, owners, mints, ATAs, rent — you understand Solana’s entire data model, and almost every other program becomes “just a variation of this.”</p></div>
+      <div class="card"><h4>Who uses it</h4><p>Wallets (Phantom, Backpack), exchanges, stablecoin issuers (Circle/Tether), launchpads (pump.fun), DeFi protocols, and every developer issuing a custom token or points system.</p></div>
+      <div class="card"><h4>When &amp; what problem</h4><p>Used whenever value must be issued, held, or transferred on-chain. It solves the core blockchain problem: <em>how do thousands of independent machines agree on who owns how much of what</em>, without a central database.</p></div>
+    </div>
+    <div class="callout story">
+      <strong>The running story for this whole document:</strong> Donald Trump (well, his dev team) wants to launch a token, exactly like he did in January 2025. We are his engineers. Every concept below is a step on the road to <em>“Trump token is live on-chain.”</em>
+    </div>
+  </section>
+
+  <!-- ================= LEARNING OBJECTIVES ================= -->
+  <section id="objectives">
+    <h2>Learning Objectives</h2>
+    <p>After working through this document you should be able to:</p>
+    <ul>
+      <li>Explain the difference between <strong>mainnet, devnet, and testnet</strong> clusters and when to use each.</li>
+      <li>Describe what an <strong>RPC server</strong> is, how it differs from a <strong>validator</strong>, and why Solana uses <strong>JSON-RPC</strong> (always <code>POST</code>).</li>
+      <li>Contrast the <strong>Web2 data model</strong> (one big table) with Solana’s <strong>account model</strong> (data scattered across many accounts).</li>
+      <li>Define the three account categories — <strong>normal/wallet accounts, data accounts, and PDAs</strong> — and explain the concept of an account <strong>owner</strong>.</li>
+      <li>Explain <strong>rent / rent exemption</strong> and why storing data on Solana costs SOL.</li>
+      <li>Describe the structure of a <strong>Mint Account</strong> and an <strong>Associated Token Account (ATA)</strong> field by field.</li>
+      <li>Walk through the full <strong>token-creation lifecycle</strong>: create account → initialize mint → create ATA → mint-to.</li>
+      <li>Use the <strong>SPL-Token CLI</strong> to create a token, create an ATA, and mint supply to yourself on devnet.</li>
+      <li>Reason about <strong>mint authority vs freeze authority</strong> and the security/centralization tradeoffs they encode.</li>
+    </ul>
+  </section>
+
+  <!-- ================= PREREQUISITES ================= -->
+  <section id="prereqs">
+    <h2>Prerequisites</h2>
+    <p>You will move faster if you already know these. Beginner explanations included so no one is left behind.</p>
+    <table>
+      <thead><tr><th>Concept</th><th>Beginner explanation</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Public/Private key pairs</strong></td><td>A private key is a secret number; a public key is derived from it and shared openly. Whoever holds the private key can <em>sign</em> (prove authorship). Solana uses the <code>ED25519</code> curve, so the same private key always produces the same public key.</td></tr>
+        <tr><td><strong>HTTP requests (GET/POST)</strong></td><td>How programs talk to servers over the internet. <code>GET</code> usually reads, <code>POST</code> usually sends data. Solana’s RPC always uses <code>POST</code> (explained later).</td></tr>
+        <tr><td><strong>A database / CRUD</strong></td><td>Create, Read, Update, Delete. In Web2, an app’s data lives in a database (MySQL, Postgres, MongoDB). Understanding “one big table of balances” is the contrast Solana breaks.</td></tr>
+        <tr><td><strong>The terminal / CLI</strong></td><td>A text interface to run programs by typing commands. We use it because it is language-agnostic — no JavaScript needed to interact with the chain.</td></tr>
+        <tr><td><strong>The PATH variable</strong></td><td>An environment variable listing folders where the shell looks for executables, so you can type <code>solana-keygen</code> from anywhere instead of its full folder path.</td></tr>
+        <tr><td><strong>Consensus (light)</strong></td><td>All the machines agreeing a block is valid. &gt;60% agreement ≈ probably confirmed; &gt;90% ≈ consensus complete. Solana uses <em>Proof of Stake</em> (more stake → more influence), not Proof of Work.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ================= BIG PICTURE ================= -->
+  <section id="bigpicture">
+    <h2>Big Picture</h2>
+    <p>In Web2, your bank stores “Harkirat has ₹100” as a row in <em>its private</em> Postgres database. You trust the bank. In Web3, there is no single trusted database — instead, <strong>thousands of validators</strong> each keep a copy of a giant key→value store (a hash map) of <em>accounts</em>. Changing data means convincing the network, via a signed transaction, to update an account.</p>
+    <p>Solana’s answer to “how do we store a token balance?” is surprisingly different from a bank: instead of one big balance table, <strong>each user’s balance of each token lives in its own tiny account</strong>. This feels weird at first — and the lecturer admits Ethereum’s model is gentler — but it is the single most important idea to internalize.</p>
+    <h4>Why this technology exists</h4>
+    <p>Blockchains need a way to issue and move value that is (a) standardized so every wallet renders it the same way, (b) auditable so users can verify supply and authorities, and (c) parallelizable so Solana can process many transactions at once. The Token Program is that standard. You <em>could</em> write your own token program — but no wallet would adopt it, so it would be worthless. Adoption is the moat.</p>
+    <h4>Industry &amp; historical context</h4>
+    <p>The Solana Foundation wrote and audited the original token program. It is so central that an upgraded version — <strong>Token-2022</strong> — was later introduced through heavy community discussion. Today Solana even has multiple validator <em>clients</em> (Agave, Firedancer, a Go implementation) that must all agree before such changes ship — a sign of growing decentralization.</p>
+  </section>
+
+  <!-- ================= DEPENDENCY GRAPH ================= -->
+  <section id="depgraph">
+    <h2>Concept Dependency Graph</h2>
+    <p>Learn in roughly this order. Each concept unlocks the next.</p>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+    A["Keypairs (pub/priv)"] --> B["Clusters<br/>mainnet · devnet · testnet"]
+    B --> C["RPC servers<br/>(JSON-RPC)"]
+    C --> D["Airdrops / Faucets<br/>(get devnet SOL)"]
+    A --> E["Account model<br/>(big hash map)"]
+    E --> F["Owners<br/>(who can change an account)"]
+    F --> G["Rent / Rent exemption"]
+    E --> H["Mint Account<br/>(the token itself)"]
+    H --> I["Associated Token Account<br/>(your balance)"]
+    F --> J["PDAs<br/>(accounts with no private key)"]
+    I --> J
+    H --> K["Token Program +<br/>System Program + ATA Program"]
+    I --> K
+    K --> L["Create a token end-to-end"]
+    D --> L
+    G --> L
+      </pre>
+      <figcaption>Suggested learning order. The whole document funnels toward the “Create a token end-to-end” node.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- CORE CONCEPTS -->
+  <!-- ====================================================== -->
+
+  <!-- 1. CLI / PATH -->
+  <section id="cli">
+    <h2>1 · The CLI &amp; the PATH Variable</h2>
+    <article class="concept">
+      <h3>Concept: Why a command works from any folder</h3>
+      <span class="tag beg">Beginner</span>
+      <p>When you type <code>solana-keygen</code> in your terminal, the shell does not magically know where that program lives. It searches a list of folders stored in the <strong>PATH</strong> environment variable, top to bottom, until it finds a matching executable.</p>
+      <h4>Why it exists</h4>
+      <p>Before PATH, you would have to <code>cd</code> into the exact install folder every single time. PATH lets installers “register” their binary folder once so the command is callable everywhere.</p>
+      <div class="callout analogy"><strong>Analogy 1 — Contacts app:</strong> PATH is your phone’s contact list. You type a name (“Mom”); the phone looks it up and dials the real number (the binary). Without it, you’d memorize the full number every time.</div>
+      <div class="callout analogy"><strong>Analogy 2 — Office directory:</strong> PATH is the building’s staff directory. You ask for “Accounting”; reception checks the directory and points you to floor 3, room 12 (the executable’s folder).</div>
+      <h4>How it actually works</h4>
+      <p>The lecturer’s fix when Solana’s installer couldn’t auto-register was to prepend the Solana bin folder to the existing PATH:</p>
+      <pre><code># Take the existing PATH and add Solana's bin folder in front of it
+export PATH="/Users/you/.local/share/solana/install/active_release/bin:$PATH"
+
+# Inspect what's on your PATH (colon-separated list of folders)
+echo $PATH
+# e.g. /Users/you/.cargo/bin:/opt/homebrew/bin:/usr/bin ...</code></pre>
+      <p><code>$PATH</code> expands to the current list; the command rebuilds it as <em>“new folder</em> <code>:</code> <em>everything that was already there.”</em> Put this line in your shell profile (<code>.zshrc</code> / <code>.bashrc</code>) so it survives new terminals.</p>
+      <div class="callout warn"><strong>Common mistake:</strong> Forgetting the <code>:$PATH</code> suffix. <code>export PATH="/new/path"</code> <em>replaces</em> your entire PATH, and suddenly <code>ls</code>, <code>git</code>, everything “disappears.” Always append/prepend, never overwrite.</div>
+    </article>
+  </section>
+
+  <!-- 2. CLUSTERS -->
+  <section id="clusters">
+    <h2>2 · Clusters (mainnet · devnet · testnet)</h2>
+    <article class="concept">
+      <h3>Concept: A cluster is a swarm of validators running the same code</h3>
+      <span class="tag beg">Beginner</span>
+      <p>A <strong>cluster</strong> is simply a group of validator machines (often ~1000+) talking to each other and agreeing on the same ledger. Solana runs three independent clusters:</p>
+      <table>
+        <thead><tr><th>Cluster</th><th>Purpose</th><th>Stability</th><th>Free SOL?</th><th>Real value?</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Mainnet&nbsp;Beta</strong></td><td>Production. Real money lives here.</td><td>Highest</td><td>❌ No</td><td>✅ Yes — lose your keys, lose your funds</td></tr>
+          <tr><td><strong>Devnet</strong></td><td>Public playground for testing/deploying.</td><td>Medium</td><td>✅ Airdrop freely</td><td>❌ Worthless</td></tr>
+          <tr><td><strong>Testnet</strong></td><td>Least stable; rarely used in practice.</td><td>Lowest</td><td>✅ Airdrop</td><td>❌ Worthless</td></tr>
+        </tbody>
+      </table>
+      <h4>The key insight: one keypair, three balances</h4>
+      <p>Your <em>same</em> public/private key pair works across all three clusters (because <code>ED25519</code> always derives the same public key). When Phantom shows “0 SOL,” it isn’t that your money vanished — you’re just <em>looking at a different cluster’s view</em> of the same address. Switching network in the wallet only changes <em>which cluster you’re querying</em>, not your keys.</p>
+      <div class="callout analogy"><strong>Analogy 1 — Staging vs Production servers:</strong> Devnet is your staging environment; mainnet is production. Same codebase, same login, totally separate data. Breaking staging costs nothing.</div>
+      <div class="callout analogy"><strong>Analogy 2 — Monopoly money vs real cash:</strong> Devnet SOL is Monopoly money — print as much as you want, buy nothing real. Mainnet SOL is your actual wallet.</div>
+      <figure>
+        <pre class="mermaid">
+flowchart LR
+    K["Your single keypair<br/>(same pubkey everywhere)"]
+    K --> M["Mainnet cluster<br/>~1000 validators · REAL SOL"]
+    K --> D["Devnet cluster<br/>airdroppable · test SOL"]
+    K --> T["Testnet cluster<br/>least stable"]
+        </pre>
+        <figcaption>One identity, three independent worlds. Phantom just points its RPC URL at the cluster you select.</figcaption>
+      </figure>
+      <div class="callout warn"><strong>Beginner confusion:</strong> “My mainnet SOL disappeared when I switched to devnet!” No — you simply changed the lens. Switch back to production mode and it’s still there.</div>
+      <div class="callout danger"><strong>Reality check (from Q&amp;A):</strong> You cannot sell devnet SOL for real money. Supply is effectively infinite and constantly re-minted. The only “value” of running a devnet validator is <em>reputation</em> for later running a mainnet validator and attracting stake.</div>
+    </article>
+  </section>
+
+  <!-- 3. RPC -->
+  <section id="rpc">
+    <h2>3 · RPC Servers vs Validators (and JSON-RPC)</h2>
+    <article class="concept">
+      <h3>Concept: RPC = your gateway to talk to the blockchain</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p><strong>RPC</strong> = <em>Remote Procedure Call</em>. It’s a general computing idea (not Solana-specific): instead of building REST endpoints, you expose <em>functions</em> that a remote client can call as if they were local. You call <code>getAccountInfo(address)</code> from your browser, and it executes on a server far away.</p>
+      <h4>Why it exists / what came before</h4>
+      <p>With REST you’d hand-craft <code>GET /todos</code>, <code>POST /signup</code>, etc. RPC standards (gRPC, tRPC, GraphQL, JSON-RPC) say “just call functions.” Solana picked <strong>JSON-RPC</strong>. A crucial quirk: <em>every JSON-RPC call is an HTTP <code>POST</code></em> — even a read like <code>getBalance</code> — because the method and arguments travel in the request body. (Same reason GraphQL queries are POSTs.)</p>
+      <h4>RPC server ≠ Validator — the most-tested distinction</h4>
+      <table>
+        <thead><tr><th></th><th>Validator</th><th>RPC server / node</th></tr></thead>
+        <tbody>
+          <tr><td>Job</td><td>Secure the network: take part in <strong>consensus</strong>, build blocks, ensure no one rewrites history</td><td>A lightweight <strong>gateway</strong> so users can read state &amp; submit transactions</td></tr>
+          <tr><td>Consensus?</td><td>✅ Yes</td><td>❌ No</td></tr>
+          <tr><td>Cost to run</td><td>Very high (CPUs pinned at 100% catching up)</td><td>Lower — easier to spin up</td></tr>
+          <tr><td>Public port?</td><td>Usually closed (too busy validating)</td><td>Open (that’s its whole purpose)</td></tr>
+        </tbody>
+      </table>
+      <p>Validators rarely expose a public RPC port — they’re burning all their CPU on validation. So a whole <strong>business of RPC providers</strong> exists: Helius, QuickNode, Triton, Alchemy. Big apps like Phantom and Backpack <em>rent</em> RPCs rather than run their own.</p>
+      <div class="callout analogy"><strong>Analogy 1 — Bank vault vs teller:</strong> The <em>validator</em> is the vault (secure, busy, you never touch it directly). The <em>RPC server</em> is the teller window — your interface to ask “what’s my balance?” or “please process this.”</div>
+      <div class="callout analogy"><strong>Analogy 2 — Restaurant:</strong> You (customer) → waiter (RPC) → kitchen (validator). You never walk into the kitchen; the waiter relays orders and brings back results.</div>
+      <figure>
+        <pre class="mermaid">
+sequenceDiagram
+    actor User as Wallet (Phantom)
+    participant RPC as RPC Server (Helius)
+    participant V as Validator (consensus)
+    User->>RPC: POST getAccountInfo(address)  [JSON-RPC]
+    RPC->>V: ask for account state
+    V-->>RPC: account data (lamports, data, owner)
+    RPC-->>User: JSON response (balance/data)
+    Note over User,RPC: For a transaction, RPC forwards it to the<br/>leader validator of the current slot.
+        </pre>
+        <figcaption>A read flows user → RPC → validator → back. Writes (transactions) are routed to the slot’s leader.</figcaption>
+      </figure>
+      <h4>Why the free public RPC rate-limits you</h4>
+      <p><code>api.mainnet-beta.solana.com</code> is <em>not</em> a single server — it’s a <strong>load balancer</strong> in front of real validators/RPCs, holding all the rate-limit logic. Real validators behind it are secured by secret tokens (only the Solana team holds them), which is why you can’t bypass the limiter and hit a validator directly. RPCs are expensive to run, so free access is throttled to nudge serious apps toward renting one.</p>
+      <details>
+        <summary>PlantUML source — RPC vs Validator sequence</summary>
+        <pre><code>@startuml
+actor User
+participant "RPC Server" as RPC
+participant "Validator" as V
+User -> RPC : POST getAccountInfo (JSON-RPC)
+RPC -> V : query account state
+V --> RPC : lamports, data, owner
+RPC --> User : JSON response
+@enduml</code></pre>
+      </details>
+      <div class="callout warn"><strong>Beginner confusion:</strong> “Why is a <em>balance check</em> a POST, not a GET?” Because it’s JSON-RPC, not REST. The method name + params live in the POST body. JSON-RPC is always POST.</div>
+      <div class="callout"><strong>Pro tip (security):</strong> For a high-value transaction, query <em>multiple</em> independent RPC providers (Helius + Triton + QuickNode). If one was hacked or lagging, the disagreement protects you before you confirm.</div>
+    </article>
+  </section>
+
+  <!-- 4. AIRDROPS -->
+  <section id="airdrop">
+    <h2>4 · Airdrops &amp; Faucets</h2>
+    <article class="concept">
+      <h3>Concept: Free SOL for testing</h3>
+      <span class="tag beg">Beginner</span>
+      <p>An <strong>airdrop</strong> here just means “free SOL deposited into your account.” On devnet/testnet you can airdrop yourself SOL because it’s worthless test currency. A <strong>faucet</strong> (e.g. <code>faucet.solana.com</code>) is a website/endpoint that drips test SOL to any public key you paste in.</p>
+      <h4>Why you need it</h4>
+      <p>Every on-chain action costs SOL as <em>gas</em>. To create a token, create an ATA, or mint supply on devnet, you first need a little SOL. No SOL → transactions fail.</p>
+      <div class="callout"><strong>RPC method gotcha:</strong> The correct method is <code>requestAirdrop</code>, taking the <strong>public key</strong> and a <strong>u64 lamports</strong> amount — not a made-up “getDevnetSol”. Calling it with wrong params returns an error about expecting a <code>u64</code>.</div>
+      <pre><code># CLI airdrop on devnet
+solana config set --url https://api.devnet.solana.com
+solana airdrop 1            # request 1 SOL to your default keypair
+solana balance             # verify you received it</code></pre>
+      <div class="callout warn"><strong>Common pain point:</strong> Devnet faucets are flaky and heavily rate-limited (people farm them). If one faucet fails, try another, or retry later.</div>
+    </article>
+  </section>
+
+  <!-- 5. DATA MODEL -->
+  <section id="datamodel">
+    <h2>5 · Web2 vs Web3 Data Model</h2>
+    <article class="concept">
+      <h3>Concept: One big table vs many tiny accounts</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p>This is <em>the</em> conceptual leap of the whole lecture. In <strong>Web2</strong>, an app stores all balances in one growing table:</p>
+      <pre><code>-- Web2: Zara loyalty points (a single table, grows by rows)
+| user_id | points |
+|---------|--------|
+| 1 (Harkirat) | 1000 |
+| 2 (Raman)    |  300 |</code></pre>
+      <p>To read your points, your phone calls <code>api.zara.com</code> with your cookie; the backend reads the database and returns the number. <strong>Database</strong> = persists data; <strong>Backend</strong> = the code that fetches it. Classic CRUD.</p>
+      <p>In <strong>Web3 / Solana</strong>, the same data is <strong>scattered across many independent accounts</strong>. There is <em>no</em> single “USDC balances” table. Instead:</p>
+      <ul>
+        <li><strong>Harkirat’s USDC balance</strong> lives in <em>its own account</em> (an ATA) with its own public key.</li>
+        <li><strong>Harkirat’s USDT balance</strong> lives in <em>another</em> account.</li>
+        <li>Each token has exactly <strong>one Mint account</strong> + thousands of per-user ATAs.</li>
+      </ul>
+      <figure>
+        <pre class="mermaid">
+flowchart TB
+    subgraph Web2["WEB2 — one big table"]
+      DB[("balances table<br/>row per user")]
+    end
+    subgraph Web3["WEB3 (Solana) — many accounts"]
+      Mint["USDC Mint account<br/>(the token itself)"]
+      A1["ATA: Harkirat's USDC = 371"]
+      A2["ATA: Raman's USDC = 50"]
+      A3["ATA: Alice's USDC = 12"]
+      Mint -.-> A1
+      Mint -.-> A2
+      Mint -.-> A3
+    end
+        </pre>
+        <figcaption>Web2 grows one table downward; Solana spreads balances across one mint + N associated token accounts.</figcaption>
+      </figure>
+      <div class="callout analogy"><strong>Analogy — Lockers vs ledger:</strong> A bank keeps one master ledger (Web2). Solana gives <em>every person their own safety-deposit box</em> per token (Web3). Your USDC box and your USDT box are different boxes, each with its own key/address.</div>
+      <h4>“Does scattering data bloat the chain?” (great Q&amp;A)</h4>
+      <p>No. The <em>total</em> data is roughly the same whether stored in one giant account or many small ones — you still must record “who owns how much.” Splitting it across accounts doesn’t increase the byte count; it actually enables Solana’s parallel execution (transactions touching <em>different</em> writable accounts run simultaneously).</p>
+    </article>
+  </section>
+
+  <!-- 6. ACCOUNTS & OWNERS -->
+  <section id="accounts">
+    <h2>6 · The Account Model &amp; Owners</h2>
+    <article class="concept">
+      <h3>Concept: The blockchain is one giant hash map</h3>
+      <span class="tag tech">Technical</span><span class="tag adv">Advanced</span>
+      <p>At the validator level, the entire chain state is essentially a huge <strong>hash map / JavaScript object</strong> from <em>public key → account record</em>. Each account record holds:</p>
+      <table>
+        <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>lamports</code></td><td>How much SOL the account holds (1 SOL = 10⁹ lamports).</td></tr>
+          <tr><td><code>data</code></td><td>Raw bytes. Empty for plain wallets; ~82 bytes for a mint; ~165 bytes for an ATA.</td></tr>
+          <tr><td><code>owner</code></td><td><strong>The program</strong> allowed to modify this account’s data and debit its lamports.</td></tr>
+          <tr><td><code>executable</code></td><td>Whether this account is itself a program (true) or plain data (false).</td></tr>
+        </tbody>
+      </table>
+      <pre><code>// Conceptually:
+state = {
+  "9xQe...Wal": { lamports: 2_000_000, data: [],           owner: SystemProgram, executable: false },
+  "TrumpMint": { lamports: 1_461_600, data: [/*82 bytes*/], owner: TokenProgram,  executable: false },
+  "MyUSDC_ATA":{ lamports:   2_039_280, data:[/*165 bytes*/],owner: TokenProgram,  executable: false }
+}</code></pre>
+      <h4>Three kinds of accounts</h4>
+      <ol>
+        <li><strong>Normal / wallet accounts</strong> — your everyday wallet. Owner = <em>System Program</em>. Data field empty.</li>
+        <li><strong>Data accounts</strong> — store program data. Two sub-types:
+          <ul>
+            <li><strong>Normal data accounts</strong> — have a keypair (e.g. a freshly created <em>Mint</em>).</li>
+            <li><strong>PDAs (Program-Derived Addresses)</strong> — <em>no private key</em> (e.g. every ATA). Covered in §12.</li>
+          </ul>
+        </li>
+      </ol>
+      <h4>Owners — the concept that ties it all together</h4>
+      <p><strong>Only an account’s <em>owner program</em> can change its data or move its lamports.</strong> Your wallet’s owner is the System Program — that’s why only the System Program can debit SOL from you (when you sign). A Mint account’s owner is the <em>Token Program</em> — so only the Token Program logic can edit the mint’s fields.</p>
+      <div class="callout danger"><strong>Mind-bending consequence:</strong> After you create a Mint, its <em>private key becomes useless</em>. Once the account’s owner is set to the Token Program, the Token Program no longer checks that private key — the only way to change the mint is for the <em>mint authority</em> to sign a Token Program instruction. The lecturer recounts a brute-forced wallet holding $3,200 that <em>couldn’t be drained</em> because it had become a mint-style account owned by the Token Program — the private key signed, but the System Program no longer owned it.</div>
+      <figure>
+        <pre class="mermaid">
+flowchart TD
+    Q{"Who owns this account?"}
+    Q -->|System Program| W["Plain wallet<br/>System Program can move its SOL<br/>when YOU sign with the private key"]
+    Q -->|Token Program| M["Mint / ATA<br/>only Token Program logic edits data;<br/>mint authority must sign"]
+        </pre>
+        <figcaption>Ownership decides who is allowed to mutate an account. Signing the private key is necessary but not sufficient — the owner program’s rules apply.</figcaption>
+      </figure>
+    </article>
+  </section>
+
+  <!-- 7. RENT -->
+  <section id="rent">
+    <h2>7 · Rent &amp; Rent Exemption</h2>
+    <article class="concept">
+      <h3>Concept: Storage costs SOL</h3>
+      <span class="tag tech">Technical</span>
+      <p>Validators must keep every account in RAM, so storing data isn’t free. To keep an account alive you deposit enough SOL to be <strong>rent-exempt</strong> — a one-time amount proportional to the account’s byte size. Examples from the lecture:</p>
+      <table>
+        <thead><tr><th>Account</th><th>Size</th><th>Approx. rent-exempt SOL</th></tr></thead>
+        <tbody>
+          <tr><td>Mint account</td><td>82 bytes</td><td>~0.00146 SOL</td></tr>
+          <tr><td>Associated Token Account</td><td>165 bytes</td><td>~0.002 SOL</td></tr>
+        </tbody>
+      </table>
+      <h4>Why it scales the chain (the deep insight)</h4>
+      <p>Because SOL supply is finite and storing data <em>requires locking up SOL</em>, the total data that can ever exist on-chain is bounded. The math is done so that by the time everyone’s SOL is used for storage, validator RAM will have grown to handle it. Rent is the economic governor on state bloat.</p>
+      <h4>Reclaiming rent</h4>
+      <p>The rent is <em>refundable</em>. If you send away all your USDC, the ATA’s amount becomes 0 — a useless account. You can <strong>close</strong> it and reclaim the ~0.002 SOL. There are even sites (“claim-your-sol” style) that scan for your empty ATAs and close them to recover SOL.</p>
+      <div class="callout analogy"><strong>Analogy — Storage unit deposit:</strong> Renting a locker requires a refundable deposit sized to the locker. Empty it and hand back the key, you get the deposit back.</div>
+      <div class="callout warn"><strong>Common mistake / Q&amp;A:</strong> Sending someone a token can <em>fail</em> if <em>you</em> don’t have enough SOL — because if the recipient lacks an ATA, you must pay to create theirs. No SOL for ATA creation → the whole transfer fails.</div>
+    </article>
+  </section>
+
+  <!-- 8. MINT -->
+  <section id="mint">
+    <h2>8 · The Mint Account</h2>
+    <article class="concept">
+      <h3>Concept: A token <em>is</em> a Mint account</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p class="lead">Launching a token = creating one Mint account on-chain. Nothing more, nothing less.</p>
+      <p>The <strong>Mint</strong> is the “factory + identity card” for a token. It records who may print it, how many exist, and how divisible it is. For the TRUMP token, the Mint’s public key is literally the “contract address” pasted on the official website.</p>
+      <div class="callout analogy"><strong>Analogy 1 — The RBI mint:</strong> RBI owns the machine that prints ₹. The “USDC Mint” is the on-chain machine authorized to print USDC. The Mint account names who controls that machine.</div>
+      <div class="callout analogy"><strong>Analogy 2 — A company’s share registry:</strong> One official registry per company (mint) defines total shares, who can issue more, and par value; individual shareholders’ holdings are tracked separately (ATAs).</div>
+      <h4>Internal structure (~82 bytes)</h4>
+      <table>
+        <thead><tr><th>Field</th><th>Meaning</th><th>Trump token value</th></tr></thead>
+        <tbody>
+          <tr><td><code>mint_authority</code> (COption&lt;Pubkey&gt;)</td><td>Who can mint new supply. Optional — can be set to <code>null</code>.</td><td>Trump’s wallet → later set to <strong>null</strong> (supply capped)</td></tr>
+          <tr><td><code>supply</code> (u64)</td><td>Current total minted.</td><td>0 at creation</td></tr>
+          <tr><td><code>decimals</code> (u8)</td><td>Divisibility. SOL=9, USDC=6, INR-like=2.</td><td>e.g. 6</td></tr>
+          <tr><td><code>is_initialized</code> (bool)</td><td>False until the Token Program initializes it.</td><td>true after init</td></tr>
+          <tr><td><code>freeze_authority</code> (COption&lt;Pubkey&gt;)</td><td>Who (if anyone) can freeze holders’ accounts.</td><td><strong>null</strong> (decentralized)</td></tr>
+        </tbody>
+      </table>
+      <p><strong>On <code>COption</code>:</strong> a field that may be a Pubkey <em>or</em> null. Being optional costs 4 extra bytes (that’s why an ATA’s delegate field is 36, not 32 bytes).</p>
+      <h4>Decimals, concretely</h4>
+      <p>If SOL has 9 decimals, then <code>10⁹ lamports = 1 SOL</code>. Your token can choose 0–9 decimals. A balance is stored as an integer; <code>decimals</code> tells wallets where to put the decimal point (e.g. raw <code>58_870_000</code> with 6 decimals = <code>58.87</code>).</p>
+      <details>
+        <summary>PlantUML — Mint vs ATA class diagram</summary>
+        <pre><code>@startuml
+class Mint {
+  +mint_authority : COption<Pubkey>
+  +supply : u64
+  +decimals : u8
+  +is_initialized : bool
+  +freeze_authority : COption<Pubkey>
+}
+class AssociatedTokenAccount {
+  +mint : Pubkey
+  +owner : Pubkey
+  +amount : u64
+  +delegate : COption<Pubkey>
+  +state : AccountState
+  +delegated_amount : u64
+}
+Mint "1" --> "many" AssociatedTokenAccount : tracked by
+@enduml</code></pre>
+      </details>
+      <div class="callout warn"><strong>Beginner confusion:</strong> “Where’s the token’s <em>name</em> and logo?” Not in the Mint! Name/image are <strong>metadata</strong>, stored via a separate metadata mechanism (a later topic). At launch, Trump’s site literally just showed a contract address — no on-chain name yet.</div>
+    </article>
+  </section>
+
+  <!-- 9. ATA -->
+  <section id="ata">
+    <h2>9 · Associated Token Accounts (ATAs)</h2>
+    <article class="concept">
+      <h3>Concept: Your personal balance box for one token</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p>An <strong>Associated Token Account</strong> stores <em>how much of a specific token a specific user holds</em>. Rule of thumb: <strong>one ATA per (user, token) pair.</strong> Harkirat has exactly one USDC ATA, one USDT ATA, one TRUMP ATA — never two for the same token.</p>
+      <p>When Phantom shows your token list, it is reading all <em>your</em> ATAs and displaying each <code>amount</code>.</p>
+      <h4>Internal structure (165 bytes)</h4>
+      <table>
+        <thead><tr><th>Field</th><th>Bytes</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>mint</code> (Pubkey)</td><td>32</td><td>Which token this balance is for. (Every ATA stores its mint; the mint does <em>not</em> store its ATAs.)</td></tr>
+          <tr><td><code>owner</code> (Pubkey)</td><td>32</td><td>Which user owns this balance.</td></tr>
+          <tr><td><code>amount</code> (u64)</td><td>8</td><td>How many raw token units the user holds.</td></tr>
+          <tr><td><code>delegate</code> (COption&lt;Pubkey&gt;)</td><td>36</td><td>Optional account allowed to spend on your behalf (+4 bytes for optionality).</td></tr>
+          <tr><td><code>state</code></td><td>…</td><td>e.g. <em>Initialized</em> or <em>Frozen</em>.</td></tr>
+          <tr><td><code>delegated_amount</code> (u64)</td><td>8</td><td>How much the delegate may spend.</td></tr>
+          <tr><td colspan="3" class="muted">…plus other fields, summing to <strong>165 bytes</strong> total.</td></tr>
+        </tbody>
+      </table>
+      <h4>Delegation (the digital-ocean example)</h4>
+      <p><code>delegate</code> lets you authorize another account to spend up to <code>delegated_amount</code> from your ATA. The lecturer pays DigitalOcean by delegating, say, $300 of USDC; DigitalOcean can then pull up to $300. Rare on Solana, common on Ethereum, but supported.</p>
+      <h4>Freeze / state (the compliance example)</h4>
+      <p>If a token has a <code>freeze_authority</code> (USDC/USDT do), that authority can flip an ATA’s <code>state</code> to <em>Frozen</em>. Real use: a North-Korean hacker drains USDC from Jupiter → Jupiter tells Circle → Circle freezes that account. Trump token’s freeze authority is null, so no one can freeze it.</p>
+      <h4>ATAs have NO private key — they are PDAs</h4>
+      <p>An ATA’s address is <em>derived deterministically</em> from <code>(owner, token program, mint)</code>. That’s how Phantom <em>knows</em> where Harkirat’s USDC lives without being told — it recomputes the address. Because it’s a PDA, it has no private key, so the “what if someone steals the ATA’s key?” attack simply doesn’t apply.</p>
+      <div class="callout analogy"><strong>Analogy — PO box with a computed number:</strong> Your USDC PO-box number is <code>hash(you + USDC)</code>. Anyone can compute the box number, but only the Token Program (acting on your signed instruction) can open it. There is no physical key to lose.</div>
+      <div class="callout warn"><strong>Common mistake:</strong> Sending tokens to someone’s <em>ATA address</em> instead of their <em>wallet address</em>, or to a PDA. Funds can get stuck until/unless the owning program has logic to recover them — sometimes lost forever.</div>
+    </article>
+  </section>
+
+  <!-- 10. PROGRAMS -->
+  <section id="programs">
+    <h2>10 · The Three Programs You Interact With</h2>
+    <article class="concept">
+      <h3>Concept: A program is just a set of callable functions (instructions)</h3>
+      <span class="tag tech">Technical</span>
+      <p>Creating and using a token means calling instructions on three different on-chain programs:</p>
+      <table>
+        <thead><tr><th>Program</th><th>Responsibility</th><th>Key instructions used</th></tr></thead>
+        <tbody>
+          <tr><td><strong>System Program</strong></td><td>Built into the validator. Creates accounts, allocates byte space, transfers SOL, assigns an account’s owner.</td><td><code>createAccount</code>, transfer SOL</td></tr>
+          <tr><td><strong>Token Program</strong></td><td>Foundation-written, audited standard. Defines what a token is and tracks supply/balances.</td><td><code>initializeMint</code>, <code>mintTo</code>, <code>transfer</code></td></tr>
+          <tr><td><strong>Associated Token Account Program</strong></td><td>Deterministically creates a user’s ATA for a given mint.</td><td><code>createAssociatedTokenAccount</code></td></tr>
+        </tbody>
+      </table>
+      <div class="callout"><strong>Why standardization is everything:</strong> You <em>could</em> deploy your own token program — but wallets only recognize the Foundation’s Token Program. “Owning 1 USDT” literally means “the official Token Program’s logic says so.” No adoption → worthless.</div>
+      <figure>
+        <pre class="mermaid">
+flowchart LR
+    Dev["Trump's dev (signer)"]
+    SP["System Program<br/>createAccount(82 bytes)"]
+    TP["Token Program<br/>initializeMint / mintTo"]
+    ATAP["ATA Program<br/>createAssociatedTokenAccount"]
+    Dev --> SP --> Mint["Mint account<br/>(owner = Token Program)"]
+    Dev --> TP --> Mint
+    Dev --> ATAP --> ATA["My ATA<br/>(PDA, no privkey)"]
+    Dev --> TP -. mintTo .-> ATA
+        </pre>
+        <figcaption>Three programs, one goal. System creates the raw account; Token defines/mints; ATA program makes your balance box.</figcaption>
+      </figure>
+    </article>
+  </section>
+
+  <!-- 11. AUTHORITIES -->
+  <section id="authorities">
+    <h2>11 · Mint Authority &amp; Freeze Authority</h2>
+    <article class="concept">
+      <h3>Concept: Two switches that define a token’s politics</h3>
+      <span class="tag tech">Technical</span><span class="tag adv">Advanced</span>
+      <div class="grid2">
+        <div class="card"><h4>Mint Authority</h4><p>The public key allowed to create <em>more</em> supply via <code>mintTo</code>. Set it to a key → that key can inflate supply. Set it to <code>null</code> → supply is permanently capped and everyone can verify no more can ever be printed.</p></div>
+        <div class="card"><h4>Freeze Authority</h4><p>The public key allowed to <em>freeze</em> any holder’s ATA. Present → centralized control (compliance). <code>null</code> → no one can ever freeze your balance.</p></div>
+      </div>
+      <h4>Real tokens, real choices</h4>
+      <table>
+        <thead><tr><th>Token</th><th>Mint authority</th><th>Freeze authority</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td><strong>TRUMP</strong></td><td>null</td><td>null</td><td>Decentralized, supply capped — builds trust.</td></tr>
+          <tr><td><strong>USDC / USDT</strong></td><td>present</td><td>present</td><td>Backed by fiat: they mint when you wire dollars, burn on redemption, and must freeze accounts on government orders (their bank accounts depend on compliance).</td></tr>
+        </tbody>
+      </table>
+      <figure>
+        <pre class="mermaid">
+stateDiagram-v2
+    [*] --> Uninitialized
+    Uninitialized --> Initialized: System createAccount + Token initializeMint
+    Initialized --> Minting: mintTo (mint_authority signs)
+    Minting --> Minting: mint more supply
+    Minting --> Capped: set mint_authority = null
+    Capped --> [*]: supply permanently fixed
+        </pre>
+        <figcaption>Lifecycle of a mint. “Capped” is irreversible — null can’t be un-nulled.</figcaption>
+      </figure>
+      <div class="callout danger"><strong>Beginner fear, answered:</strong> “What if someone brute-forces the mint authority’s key and prints billions?” Practically impossible — finding it is as hard as finding Satoshi’s key (needs quantum-level luck). And for TRUMP it’s moot: mint authority is null. Even if a token <em>could</em> over-print, the market would yank liquidity and no one would buy — printing ≠ free money.</div>
+    </article>
+  </section>
+
+  <!-- 12. PDA -->
+  <section id="pda">
+    <h2>12 · PDAs — Program-Derived Addresses (Intro)</h2>
+    <article class="concept">
+      <h3>Concept: Accounts with an address but no private key</h3>
+      <span class="tag adv">Advanced</span>
+      <p>A <strong>PDA</strong> is an account whose address is <em>derived</em> (hashed) from a program ID plus some “seeds,” intentionally landing <em>off</em> the ED25519 curve so <strong>no private key exists</strong> for it. The owning program controls it directly via code.</p>
+      <p>Every <strong>ATA is a PDA</strong> (but not every PDA is an ATA — PDA is the more general concept). The ATA address is derived from <code>(owner, token program, mint)</code>, which guarantees:</p>
+      <ul>
+        <li><strong>Determinism:</strong> Phantom recomputes exactly where your USDC lives — no lookup table needed.</li>
+        <li><strong>Uniqueness:</strong> Only one ATA can exist per (user, mint) — you cannot create duplicates.</li>
+        <li><strong>Security:</strong> No private key → nothing to steal or brute-force.</li>
+      </ul>
+      <div class="callout analogy"><strong>Analogy — Auto-generated email alias:</strong> <code>you+netflix@gmail.com</code> is derived from your real address. You never set a separate password for it; the mail system routes it automatically. A PDA address is similarly computed, with no independent key.</div>
+      <div class="callout"><strong>Note from the lecturer:</strong> PDAs were intentionally deferred — full coverage (the “why off-curve” math and <code>findProgramAddress</code>) comes in a later session. For now: <em>ATAs are PDAs; PDAs have no private key.</em></div>
+    </article>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- ARCHITECTURE -->
+  <!-- ====================================================== -->
+  <section id="architecture">
+    <h2>Architecture Section</h2>
+    <h3>Components &amp; responsibilities</h3>
+    <table>
+      <thead><tr><th>Component</th><th>Responsibility</th><th>Lifecycle / state</th></tr></thead>
+      <tbody>
+        <tr><td>Validator cluster</td><td>Consensus, block production, holds the global account hash map.</td><td>Always running per cluster.</td></tr>
+        <tr><td>RPC layer (+ load balancer)</td><td>Gateway for reads &amp; transaction submission; rate-limits free access.</td><td>Stateless relay.</td></tr>
+        <tr><td>System Program</td><td>Create accounts, allocate space, assign owner, move SOL.</td><td>Built-in.</td></tr>
+        <tr><td>Token Program</td><td>Init mints, mint supply, transfer/burn/freeze.</td><td>Owner of all mints &amp; ATAs.</td></tr>
+        <tr><td>ATA Program</td><td>Derive &amp; create per-user token accounts.</td><td>Creates PDAs.</td></tr>
+        <tr><td>Mint account</td><td>Token identity: authority, supply, decimals.</td><td>Uninitialized → Initialized → (Capped).</td></tr>
+        <tr><td>ATA</td><td>Per-user balance for one token.</td><td>Initialized → Frozen? → Closed (rent reclaimed).</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Request flow — opening your wallet (a read)</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+    actor U as You
+    participant P as Phantom
+    participant R as RPC
+    participant V as Validator (hash map)
+    U->>P: open wallet
+    P->>P: derive each ATA address (owner, mint)
+    P->>R: POST getAccountInfo(ATA) [x N tokens]
+    R->>V: read account records
+    V-->>R: {amount, mint, decimals}
+    R-->>P: balances
+    P-->>U: render token list with UI amounts
+      </pre>
+      <figcaption>Phantom derives ATA addresses deterministically (because they’re PDAs), then reads each balance via RPC.</figcaption>
+    </figure>
+
+    <h3>Transfer flow — sending a token to a friend</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+    actor Me
+    participant P as Phantom
+    participant ATAP as ATA Program
+    participant TP as Token Program
+    Me->>P: send 5000 YES to friend
+    P->>P: does friend have a YES ATA?
+    alt friend has NO ATA
+        P->>ATAP: createAssociatedTokenAccount(friend, YES)  (Me pays rent in SOL)
+    end
+    P->>TP: transfer(myATA to friendATA, 5000)
+    TP->>TP: myATA.amount minus 5000, friendATA.amount plus 5000
+    TP-->>P: success
+      </pre>
+      <figcaption>Two instructions if the recipient lacks an ATA (create + transfer); one instruction if they already have it.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- WORKFLOWS -->
+  <!-- ====================================================== -->
+  <section id="workflows">
+    <h2>Workflow Section</h2>
+    <h3>Workflow A — Launching a brand-new token (the Trump recipe)</h3>
+    <ol class="flow">
+      <li><strong>Create the raw account.</strong> Call <code>System Program → createAccount</code>, depositing ~0.00146 SOL to reserve 82 bytes. Bytes are all zero; owner is set to the Token Program.</li>
+      <li><strong>Initialize the mint.</strong> Call <code>Token Program → initializeMint</code> with <code>decimals</code>, <code>mint_authority</code>, and optional <code>freeze_authority</code>. <code>is_initialized</code> → true, <code>supply</code> → 0.</li>
+      <li><strong>Create your ATA.</strong> Call <code>ATA Program → createAssociatedTokenAccount</code> for (you, mint). Balance starts at 0.</li>
+      <li><strong>Mint the initial supply.</strong> As mint authority, call <code>Token Program → mintTo</code>(yourATA, amount). <code>supply</code> rises; your ATA <code>amount</code> rises.</li>
+      <li><strong>(Optional) Cap supply.</strong> Set <code>mint_authority = null</code> so no more can ever be minted.</li>
+      <li><strong>Distribute.</strong> Hand out supply via a launchpad / distribution program (bonding curve, whitelist, unlocks). Publish the mint address as the “contract address.”</li>
+    </ol>
+    <div class="callout"><strong>Key nuance (from Part 4):</strong> Steps 1 &amp; 2 happen in the <em>same transaction</em>. Libraries like <code>@solana/web3.js</code> bundle <code>createAccount</code> + <code>initializeMint</code> together — that’s why <code>createMint()</code> issues two instructions at once. (Instructions vs transactions is its own future topic.)</div>
+
+    <h3>Workflow B — Receiving a token from a friend</h3>
+    <ol class="flow">
+      <li>Sender’s wallet checks: does the recipient already have an ATA for this mint?</li>
+      <li>If <strong>no</strong>: sender pays extra SOL to create the recipient’s ATA (ATA Program).</li>
+      <li>Sender calls <code>transfer</code> on the Token Program; balances update in both ATAs.</li>
+      <li>If the sender lacks SOL to fund ATA creation, the <strong>entire transfer fails</strong>.</li>
+    </ol>
+
+    <h3>Workflow C — Distribution &amp; launchpads (high level)</h3>
+    <p>Minting all supply to yourself then “fairly” distributing is a solved problem. Launchpads (e.g. pump.fun) run smart contracts with bonding curves: early buyers pay less and get more; price rises with demand. Allocations (team, VCs, influencers, open market) are often time-locked — e.g. TRUMP reserved ~30% with unlocks every few months. Transparency matters: investors read the on-chain distribution before buying.</p>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- COMMANDS -->
+  <!-- ====================================================== -->
+  <section id="commands">
+    <h2>Commands &amp; Tools Reference</h2>
+
+    <h3>solana-keygen</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Generate a local keypair (the private key is saved to disk; public key derived).</td></tr>
+      <tr><th>Syntax</th><td><code>solana-keygen new</code></td></tr>
+      <tr><th>Note</th><td>This only creates keys <em>locally</em> — the chain knows nothing until someone funds the account. A fresh address shows “account does not exist.”</td></tr>
+    </tbody></table>
+
+    <h3>solana config</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Point the CLI at a cluster.</td></tr>
+      <tr><th>Syntax</th><td><code>solana config set --url https://api.devnet.solana.com</code> · <code>solana config get</code></td></tr>
+      <tr><th>Common error</th><td>Trying to use a mainnet-only token (e.g. TRUMP) while configured for devnet → it “doesn’t exist” there. Switch clusters.</td></tr>
+    </tbody></table>
+
+    <h3>solana airdrop / balance</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Get &amp; check test SOL on devnet.</td></tr>
+      <tr><th>Syntax</th><td><code>solana airdrop 1</code> · <code>solana balance</code></td></tr>
+      <tr><th>Troubleshooting</th><td>Faucet rate-limited/flaky → retry or use <code>faucet.solana.com</code>. RPC method is <code>requestAirdrop(pubkey, lamports)</code>.</td></tr>
+    </tbody></table>
+
+    <h3>spl-token create-token</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Create a new mint (Workflow A, steps 1–2 in one go).</td></tr>
+      <tr><th>Syntax</th><td><code>spl-token create-token</code></td></tr>
+      <tr><th>Example output</th><td>Prints the new mint’s public key + decimals. Open it on <code>explorer.solana.com</code> — a nameless token with supply 0.</td></tr>
+    </tbody></table>
+
+    <h3>spl-token create-account</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Create an ATA for a mint.</td></tr>
+      <tr><th>Syntax</th><td><code>spl-token create-account &lt;MINT&gt;</code> (for yourself)</td></tr>
+      <tr><th>For a friend</th><td>The plain form needs a keypair, so it only makes <em>your</em> ATA. To fund someone else’s, use flags like <code>--fee-payer &lt;your-keypair&gt; &lt;MINT&gt; &lt;friend-pubkey&gt;</code> (see <code>--help</code>), or do it in JS.</td></tr>
+    </tbody></table>
+
+    <h3>spl-token mint &amp; supply</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Mint supply to an ATA / check supply.</td></tr>
+      <tr><th>Syntax</th><td><code>spl-token mint &lt;MINT&gt; &lt;AMOUNT&gt;</code> · <code>spl-token supply &lt;MINT&gt;</code></td></tr>
+      <tr><th>Result</th><td>Your ATA’s amount rises; the token now appears in Phantom (devnet) as an “unknown token” until metadata is added.</td></tr>
+    </tbody></table>
+
+    <h3>curl — raw JSON-RPC</h3>
+    <p>Everything wallets do is a POST under the hood. Inspecting the Trump mint’s owner/authorities:</p>
+    <pre><code>curl https://api.mainnet-beta.solana.com -X POST \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc":"2.0",
+    "id":1,
+    "method":"getAccountInfo",
+    "params":[
+      "&lt;TRUMP_MINT_ADDRESS&gt;",
+      { "encoding":"jsonParsed" }
+    ]
+  }'</code></pre>
+    <p>The response’s parsed data shows <code>owner = Token Program</code>, and (for TRUMP) <code>mintAuthority: null</code>, <code>freezeAuthority: null</code>. Ask for <code>jsonParsed</code> to get human-readable fields; ask for <code>base64</code>/<code>base58</code>/hex to see raw bytes. (On-chain it’s always just bytes — encodings are only how <em>you</em> view them.)</p>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- CODE WALKTHROUGH -->
+  <!-- ====================================================== -->
+  <section id="code">
+    <h2>Code Walkthrough — <code>createMint()</code></h2>
+    <p>The CLI is convenient, but here’s the equivalent in JavaScript/TypeScript using <code>@solana/spl-token</code>, which is what the lecturer showed to prove “the mint account’s owner is the Token Program from the very start.”</p>
+    <pre><code>import { createMint } from "@solana/spl-token";
+
+// What it does: creates an account AND initializes it as a mint, in ONE transaction.
+const mint = await createMint(
+  connection,        // RPC connection (e.g. devnet)
+  payer,             // who pays rent + fees (Signer)
+  mintAuthority,     // pubkey allowed to mint new supply
+  freezeAuthority,   // pubkey allowed to freeze, or null
+  6                  // decimals
+);</code></pre>
+    <table>
+      <thead><tr><th>Aspect</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td><strong>What it does</strong></td><td>Internally issues <em>two instructions</em>: <code>SystemProgram.createAccount</code> (reserve 82 bytes, fund rent) <em>then</em> <code>initializeMint</code> on the Token Program.</td></tr>
+        <tr><td><strong>Why it exists</strong></td><td>So you don’t hand-wire two raw instructions every time you create a token.</td></tr>
+        <tr><td><strong>Input</strong></td><td>Connection, payer, mint &amp; freeze authorities, decimals.</td></tr>
+        <tr><td><strong>Output</strong></td><td>The new mint’s <code>PublicKey</code> — your token’s “contract address.”</td></tr>
+        <tr><td><strong>The owner subtlety</strong></td><td>In <code>createAccount</code>, the final <code>programId</code> argument is set to the <strong>Token Program</strong>. So the new account is owned by the Token Program <em>from creation</em> — ownership does NOT “shift” later. That’s why the mint’s own private key is useless after creation.</td></tr>
+        <tr><td><strong>Edge cases</strong></td><td>Insufficient SOL for rent → fails. Wrong cluster → mint won’t be found. Re-initializing an existing mint → error.</td></tr>
+        <tr><td><strong>Production notes</strong></td><td>Confirm transactions on a reliable RPC; consider setting <code>freezeAuthority = null</code> for trust; cap supply by nulling mint authority post-launch.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><strong>Mental hook:</strong> “<code>createMint</code> = createAccount(owner = Token Program) + initializeMint.” Two instructions, one transaction, one resulting token.</div>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- MENTAL MODELS -->
+  <!-- ====================================================== -->
+  <section id="mentalmodels">
+    <h2>Mental Models</h2>
+    <div class="grid2">
+      <div class="card"><h4>“A token is an account, not a row.”</h4><p><strong>Why it works:</strong> reframes everything as accounts in a hash map. <strong>Simplifies:</strong> no hidden tables to imagine. <strong>Remember:</strong> 1 Mint + N ATAs.</p></div>
+      <div class="card"><h4>“The owner program is the landlord.”</h4><p><strong>Why:</strong> only the owner can change data/move lamports. <strong>Simplifies:</strong> explains why a private key can be useless. <strong>Remember:</strong> wallets → System Program; mints/ATAs → Token Program.</p></div>
+      <div class="card"><h4>“RPC is the teller; validator is the vault.”</h4><p><strong>Why:</strong> separates ‘talk to the network’ from ‘secure the network.’ <strong>Remember:</strong> you never touch the vault.</p></div>
+      <div class="card"><h4>“Same keys, different lens.”</h4><p><strong>Why:</strong> one keypair across clusters; switching network changes the view, not the money. <strong>Remember:</strong> devnet 0 SOL ≠ mainnet lost.</p></div>
+      <div class="card"><h4>“Rent is a refundable deposit on RAM.”</h4><p><strong>Why:</strong> storage isn’t free; SOL scarcity bounds total state. <strong>Remember:</strong> close empty ATAs → get SOL back.</p></div>
+      <div class="card"><h4>“PDA = address without a key.”</h4><p><strong>Why:</strong> deterministic + unstealable. <strong>Remember:</strong> every ATA is a PDA; Phantom recomputes it.</p></div>
+    </div>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- KNOWLEDGE GRAPH -->
+  <!-- ====================================================== -->
+  <section id="knowledgegraph">
+    <h2>Knowledge Graph</h2>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+    Cluster --> Validator
+    Cluster --> RPC
+    Validator --> Consensus
+    RPC --> JSONRPC["JSON-RPC (always POST)"]
+    Validator --> HashMap["Global account hash map"]
+    HashMap --> Account
+    Account --> Owner
+    Account --> Lamports
+    Account --> Data
+    Owner --> SystemProgram
+    Owner --> TokenProgram
+    Account --> Wallet["Wallet (normal)"]
+    Account --> DataAcct["Data account"]
+    DataAcct --> Mint
+    DataAcct --> PDA
+    PDA --> ATA
+    Mint --> MintAuthority
+    Mint --> FreezeAuthority
+    Mint --> Decimals
+    Mint --> Supply
+    TokenProgram --> Mint
+    TokenProgram --> ATA
+    ATAProgram["ATA Program"] --> ATA
+    SystemProgram --> Wallet
+    Account --> Rent
+    Rent --> RentExempt["Rent exemption (refundable)"]
+      </pre>
+      <figcaption>How every concept in this document connects. Trace any node back to “Account” and you’ll understand its role.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- ENGINEERING INSIGHTS -->
+  <!-- ====================================================== -->
+  <section id="insights">
+    <h2>Engineering Insights</h2>
+    <table>
+      <thead><tr><th>Dimension</th><th>Insight</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Scaling</strong></td><td>Spreading balances across accounts doesn’t increase total bytes and <em>enables parallelism</em>: the runtime executes non-overlapping (no shared <em>writable</em> account) transactions concurrently — up to one per core.</td></tr>
+        <tr><td><strong>Performance</strong></td><td>Validators pin CPUs at ~100%; that’s why they don’t serve public RPC. Reads are cheap; the bottleneck is consensus + execution.</td></tr>
+        <tr><td><strong>Security</strong></td><td>Brute-forcing keys is infeasible (Satoshi-level luck). ATAs being keyless PDAs removes an attack surface. Beware <strong>address-poisoning</strong>: attackers seed your history with look-alike addresses (matching first/last chars) hoping you copy-paste the wrong one.</td></tr>
+        <tr><td><strong>Reliability</strong></td><td>Different RPCs can momentarily disagree (lag or a hacked node). Cross-check across providers for critical transactions.</td></tr>
+        <tr><td><strong>Operational</strong></td><td>Always fund accounts before transfers; closing empty ATAs reclaims rent; pick decimals deliberately; null the mint authority to signal a capped supply.</td></tr>
+        <tr><td><strong>Governance</strong></td><td>Changing the token program is slow by design — multiple validator clients (Agave, Firedancer, a Go client) must all implement a change before it ships. Decentralization is friction, intentionally.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- INTERVIEW QUESTIONS -->
+  <!-- ====================================================== -->
+  <section id="interview">
+    <h2>Interview Questions (with answers)</h2>
+
+    <h3>Beginner</h3>
+    <div class="qa"><p class="q">Q: What is the difference between mainnet, devnet, and testnet?</p><p class="a">A: Three independent validator clusters running the same code. Mainnet = real value; devnet = public testing with free airdroppable SOL; testnet = least stable, rarely used. Same keypair works on all three.</p></div>
+    <div class="qa"><p class="q">Q: What is an airdrop/faucet?</p><p class="a">A: Free (test) SOL deposited to your address. A faucet is the service that sends it on devnet/testnet. Needed because every on-chain action costs SOL as gas.</p></div>
+    <div class="qa"><p class="q">Q: Why is a Solana balance check a POST request?</p><p class="a">A: Solana uses JSON-RPC, where the method and params are in the request body — so every call is POST, even reads.</p></div>
+
+    <h3>Intermediate</h3>
+    <div class="qa"><p class="q">Q: RPC server vs validator?</p><p class="a">A: A validator participates in consensus and builds blocks; an RPC server is a lightweight gateway for reads/transaction submission and doesn’t do consensus. Validators usually keep their RPC port closed because they’re CPU-bound.</p></div>
+    <div class="qa"><p class="q">Q: Mint account vs Associated Token Account?</p><p class="a">A: One Mint per token holds authority/supply/decimals (the token’s identity). One ATA per (user, token) holds that user’s balance. Mint = factory/ID card; ATA = personal balance box.</p></div>
+    <div class="qa"><p class="q">Q: What is rent exemption and how do you reclaim it?</p><p class="a">A: A refundable SOL deposit sized to an account’s bytes that keeps it alive in validator RAM. Close an empty account (e.g. a zero-balance ATA) to get the SOL back.</p></div>
+    <div class="qa"><p class="q">Q: Why does sending a token sometimes fail due to <em>your</em> low SOL?</p><p class="a">A: If the recipient has no ATA, you must pay to create it. No SOL for ATA creation → the transfer fails.</p></div>
+
+    <h3>Advanced</h3>
+    <div class="qa"><p class="q">Q: Why does a mint’s private key become useless after creation?</p><p class="a">A: <code>createAccount</code> assigns the new account’s owner to the Token Program. Only the owner program can mutate data/move lamports, and it checks the <em>mint authority</em> signature, not the account’s own keypair. So the original keypair can no longer change anything.</p></div>
+    <div class="qa"><p class="q">Q: Why don’t ATAs have private keys?</p><p class="a">A: They’re PDAs — addresses derived off-curve from (owner, token program, mint). No key exists; the Token Program controls them, giving determinism, uniqueness, and no stealable key.</p></div>
+    <div class="qa"><p class="q">Q: Mint authority vs freeze authority, with a real example?</p><p class="a">A: Mint authority can create supply (null = capped, e.g. TRUMP). Freeze authority can freeze a holder’s ATA (USDC/USDT have one for compliance; e.g. Circle freezing a hacker’s account).</p></div>
+
+    <h3>System Design</h3>
+    <div class="qa"><p class="q">Q: Design a token launch that’s fair and trustworthy.</p><p class="a">A: Create the mint with chosen decimals; mint initial supply; publish an on-chain distribution (team/VC/community %s) with time-locked unlocks via a distribution program; use a launchpad bonding curve for price discovery; null the mint authority to cap supply; consider null freeze authority for decentralization; publish the mint address publicly.</p></div>
+    <div class="qa"><p class="q">Q: How would you ensure a critical balance read is trustworthy?</p><p class="a">A: Query multiple independent RPC providers and require agreement before acting, guarding against a hacked/lagging node.</p></div>
+    <div class="qa"><p class="q">Q: Why does Solana’s account model help throughput?</p><p class="a">A: Per-user/per-token accounts let the scheduler run transactions that don’t share a writable account in parallel across cores.</p></div>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- LIVE LECTURE Q&A -->
+  <!-- ====================================================== -->
+  <section id="liveqa">
+    <h2>Live Lecture Q&amp;A</h2>
+    <p>These are the <em>actual</em> questions students asked during the live session, with the lecturer’s answers cleaned up and preserved. They’re the candid, “off-slide” clarifications that often matter most — grouped by theme. Click any question to expand.</p>
+
+    <h3>A · Clusters, RPC &amp; Networking</h3>
+    <details>
+      <summary>Can we make our own RPC servers?</summary>
+      <p>Yes. You can run your own validator <em>and</em> your own RPC server. Running a validator is much harder; running an RPC is easier. Spin up a machine (e.g. on AWS), run the code, point it at default Solana validator URLs, and you become part of the network.</p>
+    </details>
+    <details>
+      <summary>Why is a balance check a POST request and not a GET request?</summary>
+      <p>Because this isn’t REST — it’s <strong>JSON-RPC</strong>. In JSON-RPC you <em>always</em> send POST requests, even when you’re conceptually “getting” something (like <code>getAccountInfo</code>). The method name and arguments travel in the request body. (Same reason a GraphQL query is also a POST.)</p>
+    </details>
+    <details>
+      <summary>How do they overcome / enforce the rate limit on the mainnet RPC? Why can’t we bypass it?</summary>
+      <p><code>api.mainnet-beta.solana.com</code> isn’t a single RPC server — it’s a <strong>load balancer</strong> holding all the rate-limiting logic. You can’t reach a real validator directly because real validators/RPCs behind it are secured by secret tokens (like the token in a Helius RPC URL). Only the Solana team holds those tokens, so they throttle you at the load-balancer level.</p>
+    </details>
+    <details>
+      <summary>Since it’s a load balancer, does it pick the nearest validator?</summary>
+      <p>Yes and no. For <strong>reads</strong> (GET-style), it can route to any validator — often the nearest, or one it has a partnership with. For <strong>transactions</strong> (writes), it’s trickier: the transaction must reach the <em>leader</em> of a specific slot — the validator likely to build the next block — so routing is more deliberate.</p>
+    </details>
+    <details>
+      <summary>Can two providers return different balances?</summary>
+      <p>Mostly no, occasionally yes. A JSON-RPC server could be hacked and return bad data, or one validator simply hasn’t caught up to a recent transaction yet (more common on Ethereum/Bitcoin; rarer on Solana). For a critical transaction, query multiple independent RPCs (Helius + Triton + QuickNode) and only confirm if they agree.</p>
+    </details>
+    <details>
+      <summary>Why JSON-RPC instead of gRPC?</summary>
+      <p>It’s the Solana team’s choice. One concrete reason: <strong>gRPC doesn’t work well in browsers</strong>, whereas JSON-RPC does — and you often want to talk to an RPC directly from the browser. Note this is only the <em>user↔validator</em> protocol; it isn’t how validators talk to each other.</p>
+    </details>
+    <details>
+      <summary>How did you switch Phantom to devnet?</summary>
+      <p>Open the sidebar → <strong>Settings</strong> → <strong>Developer Settings</strong> → enable <strong>Testnet Mode</strong>. After that, Phantom hits the devnet/testnet RPC instead of mainnet for every chain.</p>
+    </details>
+    <details>
+      <summary>What does “talk to an RPC” actually mean?</summary>
+      <p>Sending it a request and receiving a response. The request might read something (a balance) or submit a transaction on-chain. That’s it — a remote procedure call.</p>
+    </details>
+
+    <h3>B · Devnet, Airdrops &amp; Validators</h3>
+    <details>
+      <summary>If everything is free on devnet, how does a devnet validator make money?</summary>
+      <p>They don’t make money directly. The benefit is <strong>reputation</strong>: running a devnet validator reliably for a long time signals you can run a mainnet validator, so people may delegate their stake to you later. Devnet SOL itself is effectively infinite (constantly re-minted), so it has no real market value.</p>
+    </details>
+    <details>
+      <summary>Can I sell the SOL I airdropped on devnet?</summary>
+      <p>No. If you could, everyone would just airdrop and sell — and there’d be no reason to do anything else. Devnet SOL is worthless test currency.</p>
+    </details>
+    <details>
+      <summary>Why do we need to airdrop in the first place?</summary>
+      <p>Because every on-chain action costs SOL as gas. To create the (test) Trump token on devnet — create the mint, create an ATA, mint supply — you need a little SOL first.</p>
+    </details>
+    <details>
+      <summary>Which RPC method gives me devnet SOL?</summary>
+      <p>It’s <code>requestAirdrop</code> (not a made-up “getDevnetSol”). It takes the <strong>public key</strong> and an amount as a <strong>u64</strong> (lamports). Wrong params → it complains it expected a u64.</p>
+    </details>
+    <details>
+      <summary>Does devnet have the same account types as mainnet?</summary>
+      <p>Yes — identical architecture: smart-contract accounts, data accounts, normal accounts. No difference.</p>
+    </details>
+
+    <h3>C · The Account Model, Rent &amp; Storage</h3>
+    <details>
+      <summary>Won’t storing data across so many accounts overload the chain? In Web2 we just scale the database.</summary>
+      <p>No. The <em>total</em> data is roughly the same whether you store it in one giant account or many small ones — you still must record “who owns how much.” Splitting it across accounts doesn’t make storage worse; if anything you might save a little by consolidating, but the spread enables parallel execution.</p>
+    </details>
+    <details>
+      <summary>What happens internally when two transactions touch the same account?</summary>
+      <p>When building a block, the runtime tries to execute transactions in parallel — up to one per core (e.g. 32 on a 32-core machine). It only parallelizes transactions with <strong>no overlap on writable accounts</strong>; conflicting ones are ordered to avoid concurrency issues.</p>
+    </details>
+    <details>
+      <summary>Where are all these accounts stored?</summary>
+      <p>Every validator holds one giant <strong>hash map</strong> (think a JavaScript object / Java HashMap) from public key → account record (<code>lamports</code>, <code>data</code>, <code>owner</code>, <code>executable</code>). Wallet data fields are usually empty; an ATA holds ~165 bytes, a mint ~82 bytes, structured per the owning program.</p>
+    </details>
+    <details>
+      <summary>How will Solana scale if everyone stores data on-chain?</summary>
+      <p>Storage requires locking up SOL (rent), and SOL supply is finite — so total on-chain state is <strong>bounded</strong>. The math is done so that by the time all SOL is used for storage, validator RAM will have grown enough to hold it. Rent is the economic governor on state bloat.</p>
+    </details>
+    <details>
+      <summary>If I create a fresh keypair, why does it sometimes show SOL / why “account does not exist”?</summary>
+      <p>A brand-new keypair has no SOL and the chain knows nothing about it — hence “account does not exist.” You must have someone send it SOL first. If a fresh key ever shows a balance, you got astronomically lucky (it won’t happen).</p>
+    </details>
+
+    <h3>D · Mint, ATA &amp; Token Mechanics</h3>
+    <details>
+      <summary>Is the mint connected to all its ATAs? Does the mint store all ATA data?</summary>
+      <p>No. Each <strong>ATA stores its mint address</strong>, but the <strong>mint does not store its ATAs</strong>. The mint only holds: mint authority, supply, decimals, is-initialized, freeze authority. That’s it.</p>
+    </details>
+    <details>
+      <summary>Can a user have multiple ATAs for the same token?</summary>
+      <p>No — one ATA per (user, mint). Harkirat has exactly one USDC ATA, one USDT ATA, etc. Uniqueness is enforced by how the ATA address is derived (it’s a PDA).</p>
+    </details>
+    <details>
+      <summary>Can we have different ATAs for different tokens?</summary>
+      <p>Yes — one ATA per token. One for USDT, one for USDC, one for Trump coin, and so on.</p>
+    </details>
+    <details>
+      <summary>Creating an ATA costs SOL. What if my wallet has zero/too little SOL?</summary>
+      <p>The transfer fails. If you send someone a token and they have no ATA, <em>you</em> must pay to create theirs. No SOL for that → Phantom warns you, and even if it tried, the transaction would fail.</p>
+    </details>
+    <details>
+      <summary>If the recipient already has an ATA, what happens?</summary>
+      <p>Only <strong>one</strong> instruction is called — <code>transfer</code> on the Token Program. You don’t touch the ATA program at all. (No ATA → two instructions: create-ATA + transfer.)</p>
+    </details>
+    <details>
+      <summary>How do I close an ATA and reclaim rent?</summary>
+      <p>Call the <strong>close-ATA</strong> instruction on the Associated Token (Account) Program, specifying where to forward the reclaimed rent. There are also sites that scan for your empty (zero-balance) ATAs and close them to return your SOL.</p>
+    </details>
+    <details>
+      <summary>When someone sends me SOL and my account isn’t on-chain yet, do I receive the full amount?</summary>
+      <p>It depends on the wallet. Most wallets debit the <em>sender</em> for the amount <em>plus</em> the rent, so you receive the full 1 SOL and the sender sees ~1.0001 SOL leave their account.</p>
+    </details>
+    <details>
+      <summary>Where’s the token’s name and logo stored?</summary>
+      <p>Not in the mint. Name/image are <strong>metadata</strong>, handled separately (a later topic). When Trump launched, his site initially showed only the mint/contract address — no on-chain name yet.</p>
+    </details>
+
+    <h3>E · Owners, PDAs &amp; Keys</h3>
+    <details>
+      <summary>The mint is a normal account owned by the Token Program — how can its data change if it’s not a PDA?</summary>
+      <p>Because <strong>whoever owns an account can change its state</strong> (and debit its SOL). The mint’s owner is the Token Program, so the Token Program has full authority to update it — that’s how the mint gets initialized and updated.</p>
+    </details>
+    <details>
+      <summary>When I create a mint via the System Program, isn’t the System Program the owner?</summary>
+      <p>No. In <code>createAccount</code>, the final <code>programId</code> argument is set to the <strong>Token Program</strong>, so the new account is owned by the Token Program <em>from creation</em>. Ownership does not “shift” afterward.</p>
+    </details>
+    <details>
+      <summary>So is the mint account’s private key useless?</summary>
+      <p>Yes, after creation. Once the owner is the Token Program, only the <em>mint authority</em> signing a Token Program instruction can change the mint — the account’s own keypair is never checked again. (Last cohort, a student brute-forced a key holding ~$3,200 but couldn’t move it, for exactly this reason.)</p>
+    </details>
+    <details>
+      <summary>What if the private keys of ATAs get hacked — could someone drain everyone’s tokens?</summary>
+      <p>No. ATAs are <strong>PDAs</strong>, and PDAs have <em>no private key</em> at all. There’s nothing to steal or brute-force. (Even mint accounts’ keys become irrelevant after creation, as above.)</p>
+    </details>
+    <details>
+      <summary>Could someone brute-force the mint authority’s private key and print billions?</summary>
+      <p>Practically impossible — as hard as finding Satoshi’s key. It’d take quantum-computing-level capability we don’t have. And for TRUMP it’s moot: the mint authority is set to null.</p>
+    </details>
+    <details>
+      <summary>Does “associated token account” mean “PDA”?</summary>
+      <p>Not exactly. <strong>ATAs are PDAs</strong>, but PDA is the more general concept — a whole category of keyless, program-derived accounts. Mints are normal accounts; ATAs are PDAs. (Full PDA coverage comes later.)</p>
+    </details>
+
+    <h3>F · Authorities, Distribution &amp; Real Tokens</h3>
+    <details>
+      <summary>Can we set the mint authority to null so no one can ever mint more?</summary>
+      <p>Yes. The <code>mint_authority</code> field is a <code>COption&lt;Pubkey&gt;</code> — optional. Set it to null and the supply is permanently capped; everyone can verify no more can be printed.</p>
+    </details>
+    <details>
+      <summary>If Trump decides to mint billions of tokens, does he get rich?</summary>
+      <p>First, TRUMP’s mint authority is null — he can’t. Even if he could, printing isn’t free money: the market would see the inflation, pull liquidity from AMMs, and no one would buy. Selling a token means someone must buy it; at scale, no buyers means no payout.</p>
+    </details>
+    <details>
+      <summary>Once we have a mint, how does distribution actually work? Who sells tokens to users for SOL?</summary>
+      <p>You introduce a separate <strong>token-distribution program</strong> / launchpad (e.g. pump.fun). It can use whitelists, bonding curves (early buyers pay less, get more), and time-locked unlocks. Example: TRUMP reserved ~30% for the team with unlocks every few months. You publish the split so buyers decide with full information.</p>
+    </details>
+    <details>
+      <summary>What are mint authority and freeze authority, concretely?</summary>
+      <p><strong>Mint authority</strong> can create more supply (for USDT, that’s Tether’s key — they mint when people wire dollars, burn on redemption). <strong>Freeze authority</strong> can freeze a holder’s ATA (USDC/USDT have one for government compliance; TRUMP’s is null, so it can’t be frozen).</p>
+    </details>
+    <details>
+      <summary>Can anyone create a token in the name of a famous person / the PM?</summary>
+      <p>Yes, technically. People create “Elon Musk” tokens all the time. But it only gains value if the real person endorses it — TRUMP took off because Trump himself tweeted the official contract address.</p>
+    </details>
+    <details>
+      <summary>Who updates the Token Program’s code?</summary>
+      <p>The Foundation wrote the first version; changes now go through heavy community discussion (that’s how Token-2022 arrived). With multiple validator clients (Agave, Firedancer, a Go client), a change only ships once all of them implement it — decentralization makes this deliberately slow.</p>
+    </details>
+    <details>
+      <summary>Where should I store token metadata for a launchpad — IPFS or S3?</summary>
+      <p>It doesn’t strictly matter. S3 works and is what most big tokens/NFT collections actually use, despite being centralized. IPFS is the decentralized option.</p>
+    </details>
+
+    <h3>G · Security, Money &amp; Meta</h3>
+    <details>
+      <summary>If my address looks similar to an important address, can I exploit that?</summary>
+      <p>That’s the <strong>address-poisoning</strong> attack vector: an attacker sends you tiny transactions from an address whose first/last few characters match a contact you trust, hoping you copy-paste the look-alike and send funds to them. Always verify the <em>full</em> address.</p>
+    </details>
+    <details>
+      <summary>How do Phantom and other wallets make money if they pay RPC fees?</summary>
+      <p>Mainly <strong>swap fees</strong>. When you swap one token for another inside the wallet, they take a small cut in the middle.</p>
+    </details>
+    <details>
+      <summary>What’s the benefit of running a validator on devnet as well as mainnet?</summary>
+      <p>Two things: a devnet validator is far less CPU-intensive, and it builds <strong>reputation</strong> — proving you can run one stably so people delegate stake to your mainnet validator later.</p>
+    </details>
+    <details>
+      <summary>Are there still jobs in Solana / crypto?</summary>
+      <p>Yes, but it’s a niche field. Within the right network the inbound demand is enough, though it may not be obvious to most recruiters or colleges.</p>
+    </details>
+    <div class="callout"><strong>Recurring meta-theme:</strong> the lecturer repeatedly polled the room (“86% understood?”) and admitted this is a <em>hard</em> checkpoint — the data model and the three-program dance are the toughest part. The advised cure: stop reading and actually run the SPL-Token CLI lab (see <a href="#actions">Action Items</a>).</div>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- ACTION ITEMS -->
+  <!-- ====================================================== -->
+  <section id="actions">
+    <h2>Action Items, Labs &amp; Projects</h2>
+    <h4>Warm-up tasks</h4>
+    <ul>
+      <li>Install the Solana CLI and fix your <code>PATH</code>; confirm <code>solana --version</code> works from any folder.</li>
+      <li>Create a keypair: <code>solana-keygen new</code>. Look it up on <code>explorer.solana.com</code> → “account does not exist.”</li>
+      <li>Set CLI to devnet and <code>solana airdrop 1</code>; verify with <code>solana balance</code>.</li>
+    </ul>
+    <h4>Core lab — mint your own token (the whole point)</h4>
+    <ol class="flow">
+      <li><code>spl-token create-token</code> → save the mint address; view it on explorer (supply 0).</li>
+      <li><code>spl-token supply &lt;MINT&gt;</code> → confirm 0.</li>
+      <li><code>spl-token create-account &lt;MINT&gt;</code> → your ATA.</li>
+      <li><code>spl-token mint &lt;MINT&gt; 100</code> → mint 100 to yourself.</li>
+      <li>Open the wallet on devnet → see 100 “unknown token,” and slightly less SOL (spent on rent).</li>
+    </ol>
+    <h4>Intermediate projects</h4>
+    <ul>
+      <li>Reproduce <code>createMint()</code> in TypeScript with <code>@solana/spl-token</code>; log the two inner instructions.</li>
+      <li>Write a script to find &amp; close your empty ATAs and reclaim rent.</li>
+      <li>Use <code>curl</code> to fetch a real mint (USDC) and print its mint/freeze authorities + decimals.</li>
+    </ul>
+    <h4>Advanced project</h4>
+    <ul>
+      <li>Build a mini <strong>token launch</strong>: create a mint, an ATA, mint supply, add metadata (name/image), then a simple distribution flow. (This is the classic end-of-module assignment.)</li>
+    </ul>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- REVISION GUIDE -->
+  <!-- ====================================================== -->
+  <section id="revision">
+    <h2>Revision Guide</h2>
+    <div class="grid2">
+      <div class="card"><h4>Key Concepts</h4><ul>
+        <li>Clusters: mainnet / devnet / testnet</li>
+        <li>RPC server vs validator; JSON-RPC = POST</li>
+        <li>Account model: hash map of pubkey → {lamports, data, owner, executable}</li>
+        <li>Owner = the only program that can mutate an account</li>
+        <li>Mint = token identity; ATA = per-user balance (a PDA)</li>
+        <li>Rent exemption (refundable); mint &amp; freeze authority</li>
+      </ul></div>
+      <div class="card"><h4>Key Commands</h4><ul>
+        <li><code>solana config set --url …</code></li>
+        <li><code>solana airdrop 1</code> · <code>solana balance</code></li>
+        <li><code>spl-token create-token</code></li>
+        <li><code>spl-token create-account &lt;MINT&gt;</code></li>
+        <li><code>spl-token mint &lt;MINT&gt; &lt;AMT&gt;</code> · <code>spl-token supply &lt;MINT&gt;</code></li>
+        <li><code>curl … getAccountInfo</code> (JSON-RPC)</li>
+      </ul></div>
+      <div class="card"><h4>Key Definitions</h4><ul>
+        <li><strong>Lamport:</strong> 10⁻⁹ SOL</li>
+        <li><strong>Mint authority:</strong> can create supply</li>
+        <li><strong>Freeze authority:</strong> can freeze ATAs</li>
+        <li><strong>PDA:</strong> derived address, no private key</li>
+        <li><strong>ATA:</strong> the standard PDA balance box per (user, mint)</li>
+        <li><strong>COption:</strong> optional field (+4 bytes)</li>
+      </ul></div>
+      <div class="card"><h4>Key Diagrams to redraw</h4><ul>
+        <li>3 programs → Mint + ATA</li>
+        <li>Mint lifecycle state diagram</li>
+        <li>Transfer sequence (create ATA? → transfer)</li>
+        <li>Web2 table vs Web3 accounts</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- CHEAT SHEET -->
+  <!-- ====================================================== -->
+  <section id="cheatsheet">
+    <h2>One-Page Cheat Sheet</h2>
+    <div class="card">
+      <p><strong>Token = 1 Mint account + N Associated Token Accounts.</strong></p>
+      <p><strong>3 programs:</strong> System (create account, move SOL) · Token (initMint, mintTo, transfer) · ATA (create balance box).</p>
+      <p><strong>Owner rule:</strong> only the owner program mutates an account. Wallets → System Program; Mints/ATAs → Token Program. ⇒ a mint’s own private key is useless after creation.</p>
+      <p><strong>Create a token:</strong> createAccount(82B, owner=TokenProgram) → initializeMint(decimals, mintAuth, freezeAuth) → createATA → mintTo. (Steps 1–2 = one transaction.)</p>
+      <p><strong>ATA:</strong> 165 bytes {mint 32, owner 32, amount 8, delegate 36, state, delegated_amount 8}. It’s a <em>PDA</em> → no private key, deterministically derived from (owner, mint).</p>
+      <p><strong>Mint:</strong> 82 bytes {mint_authority, supply, decimals, is_initialized, freeze_authority}. Null mint authority = capped supply. TRUMP: both authorities null. USDC/USDT: both present.</p>
+      <p><strong>Clusters:</strong> mainnet (real) · devnet (free airdrops) · testnet (unstable). Same keypair everywhere.</p>
+      <p><strong>RPC:</strong> gateway to validators; JSON-RPC ⇒ always POST. Public endpoint = rate-limited load balancer. Validators do consensus; RPCs don’t.</p>
+      <p><strong>Rent:</strong> refundable deposit ∝ bytes. Close empty ATAs to reclaim SOL. No SOL ⇒ can’t create ATA ⇒ transfer fails.</p>
+      <p><strong>Encodings (base58/base64/hex) are just views — on-chain it’s always bytes.</strong></p>
+    </div>
+  </section>
+
+  <!-- ====================================================== -->
+  <!-- 80/20 -->
+  <!-- ====================================================== -->
+  <section id="pareto">
+    <h2>80/20 Analysis</h2>
+    <p>If you only have limited time, master these — they unlock ~80% of understanding and dominate interviews.</p>
+    <table>
+      <thead><tr><th>Rank</th><th>Topic</th><th>Why it’s highest-ROI</th><th>Interview likely?</th></tr></thead>
+      <tbody>
+        <tr><td><span class="rank">1</span></td><td>Account model + <strong>Owners</strong></td><td>Everything else (mint, ATA, PDA, rent) is a corollary. The “owner controls the account” idea is the master key.</td><td>★★★★★</td></tr>
+        <tr><td><span class="rank">2</span></td><td>Mint vs ATA (1 + N)</td><td>The defining structure of tokens on Solana; explains wallet balances directly.</td><td>★★★★★</td></tr>
+        <tr><td><span class="rank">3</span></td><td>Token-creation lifecycle</td><td>The practical skill — and a complete story tying all programs together.</td><td>★★★★☆</td></tr>
+        <tr><td><span class="rank">4</span></td><td>RPC vs validator + JSON-RPC=POST</td><td>Frequent, crisp interview question; clarifies how you “talk to” the chain.</td><td>★★★★☆</td></tr>
+        <tr><td><span class="rank">5</span></td><td>Mint &amp; freeze authority</td><td>Connects code to real tokens (TRUMP vs USDC) and tokenomics/trust.</td><td>★★★☆☆</td></tr>
+        <tr><td><span class="rank">6</span></td><td>Rent / rent exemption</td><td>Explains failures (“not enough SOL”) and the scaling argument.</td><td>★★★☆☆</td></tr>
+        <tr><td><span class="rank">7</span></td><td>PDAs (ATAs are PDAs)</td><td>Deep topic; for now the headline (“no private key, derived”) is enough.</td><td>★★★☆☆</td></tr>
+        <tr><td><span class="rank">8</span></td><td>Clusters &amp; airdrops</td><td>Operationally essential but conceptually light.</td><td>★★☆☆☆</td></tr>
+      </tbody>
+    </table>
+    <p class="muted"><strong>Most practical:</strong> the SPL-Token CLI lab. <strong>Highest conceptual leverage:</strong> Owners + the account model. Nail those two and the rest falls into place.</p>
+  </section>
+
+  </main>
+</div>
+
+<footer>
+  <p>Generated from 4 lecture transcript parts — <em>Week 4: The Token Program</em> — following the “Transcript → Engineering Knowledge Base Generator” spec.</p>
+  <p>Diagrams render via Mermaid (loaded from CDN). PlantUML sources are included in collapsible blocks. The page is fully readable as static HTML even offline (diagram source remains visible).</p>
+</footer>
+
+</body>
+</html>

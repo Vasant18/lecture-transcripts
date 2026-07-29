@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RLVR &amp; Reasoning Models — Knowledge Base</title>
+<meta name="description" content="RLVR (Reinforcement Learning from Verifiable Rewards) and Reasoning Models: how o1/DeepSeek-R1 style chain-of-thought reasoning models are trained, GRPO algorithm, verifiable reward design, and the new frontier of AI reasoning." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 15 &middot; RLVR &amp; Reasoning Models</div>
+  <h1>RLVR &amp; Reasoning Models</h1>
+  <p class="sub">How reinforcement learning from verifiable rewards created the reasoning model era — from chain-of-thought trajectories to the GRPO algorithm behind DeepSeek-R1. Covers the complete RLVR pipeline, reward design, test-time compute, and what you can build today.</p>
+  <div class="badges">
+    <span class="badge">Topic: RLVR &amp; Reasoning Models</span>
+    <span class="badge">Lecture: Week 15 — 25 Apr 2026</span>
+    <span class="badge">Technique: RLVR / GRPO / Chain-of-Thought</span>
+    <span class="badge">Models: o1 / DeepSeek-R1 style</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Big Picture</h2>
+  <a href="#big-picture">The Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#reasoning-models">Reasoning Models</a>
+  <a href="#rlvr">RLVR</a>
+  <a href="#chain-of-thought">Chain-of-Thought &amp; RL</a>
+  <a href="#grpo">GRPO Algorithm</a>
+  <a href="#verifiable-environments">Verifiable Environments</a>
+  <a href="#what-you-can-do">What You Can Do With It</a>
+  <h2>Synthesis</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Assessment</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>RLVR — Reinforcement Learning from Verifiable Rewards</strong>, the training paradigm behind modern reasoning models such as OpenAI o1 and DeepSeek-R1. It explains why and how these models "think before they answer", how the GRPO algorithm eliminates the need for a value model, and what kinds of tasks can be trained with verifiable rewards today.</p>
+
+  <div class="callout">
+    <strong>Code note:</strong> All Python/code snippets in this knowledge base are illustrative and have not been executed. They are correct to the best of the author's knowledge but should be treated as pedagogical references, not production-ready code. No Python or GPU runtime was available during KB construction.
+  </div>
+
+  <h3>What this KB teaches</h3>
+  <ul>
+    <li>The historical context: how reasoning models (o1 / R1) emerged from the September 2024 AI inflection point.</li>
+    <li>What RLVR is, why it is different from RLHF, and why verifiability unlocks reasoning.</li>
+    <li>Chain-of-thought (CoT) generation and how RL rewards correct reasoning trajectories.</li>
+    <li>The GRPO algorithm — Group Relative Policy Optimization — and its relative-advantage insight.</li>
+    <li>How to design verifiable reward environments for math, code, and format tasks.</li>
+    <li>Practical applications, current limitations, and industry direction.</li>
+  </ul>
+
+  <h3>Key Terms at a Glance</h3>
+  <table>
+    <thead><tr><th>Term</th><th>One-line definition</th></tr></thead>
+    <tbody>
+      <tr><td>RLVR</td><td>Reinforcement Learning from Verifiable Rewards — use a deterministic checker instead of a learned reward model</td></tr>
+      <tr><td>Chain-of-Thought (CoT)</td><td>Intermediate reasoning steps the model generates before producing a final answer</td></tr>
+      <tr><td>Test-time compute / scaling</td><td>Spending more GPU / tokens at inference time to let the model reason longer before answering</td></tr>
+      <tr><td>GRPO</td><td>Group Relative Policy Optimization — sample a group of responses, score each, compute relative advantage, update policy</td></tr>
+      <tr><td>Verifiable reward</td><td>A reward signal computed deterministically by a program (math checker, code test runner, regex)</td></tr>
+      <tr><td>Reference model</td><td>The frozen base model used for KL-penalty anchoring in RL fine-tuning</td></tr>
+      <tr><td>KL penalty</td><td>Kullback-Leibler divergence penalty that prevents the policy from drifting too far from the reference model</td></tr>
+      <tr><td>Sampling efficiency</td><td>How few tries a model needs to find the correct answer; RL primarily improves this</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this knowledge base you should be able to:</p>
+  <ol class="flow">
+    <li><strong>Explain what a reasoning model is</strong> and articulate how it differs from a standard instruction-tuned LLM (System 1 vs System 2 thinking analogy).</li>
+    <li><strong>Define RLVR</strong> and contrast it with RLHF — specifically why verifiable rewards are more reliable and harder to game than a learned reward model.</li>
+    <li><strong>Describe the chain-of-thought training loop</strong> — how RL reinforces CoT trajectories that reach correct answers and thereby teaches the model to reason better.</li>
+    <li><strong>Explain GRPO step-by-step</strong> — sample group, score with verifier, compute normalised advantage, policy update with KL penalty, without a separate value model.</li>
+    <li><strong>Identify which tasks are suitable for RLVR</strong> (math, code, structured formats) and which are not (open-ended creative or subjective tasks).</li>
+    <li><strong>Outline the DeepSeek R1 training pipeline</strong> — cold-start SFT → GRPO RL → rejection sampling → RLHF polish — and understand what R1-Zero showed about emergent reasoning.</li>
+    <li><strong>Sketch a verifiable reward function</strong> in Python for a math or code task.</li>
+    <li><strong>Discuss the sampling-efficiency debate</strong> and what it implies about whether RL teaches new knowledge or just retrieves existing knowledge more reliably.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Required</h3>
+      <ul>
+        <li><strong>RL fundamentals</strong> — policy, reward, trajectory, advantage, PPO. Covered in <a href="Fine-Tuning-Part-3-Knowledge-Base.html">Fine-Tuning Part 3 (RLHF/DPO)</a>.</li>
+        <li><strong>RLHF</strong> — reward model training, preference data, KL penalty concept.</li>
+        <li><strong>LLM basics</strong> — token generation, autoregressive decoding, temperature/sampling. See <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a>.</li>
+        <li><strong>Fine-tuning types</strong> — SFT (supervised fine-tuning), DPO, and when each is used.</li>
+        <li><strong>Python + HuggingFace / TRL</strong> — basic trainer API pattern.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Helpful but not required</h3>
+      <ul>
+        <li>Reading the <a href="https://arxiv.org/abs/2501.12599" target="_blank">DeepSeek-R1 paper</a> — relatively readable, minimal heavy math outside of the GRPO section.</li>
+        <li>Familiarity with PPO math — it makes GRPO easier to understand by contrast, but the KB explains both.</li>
+        <li>Basic probability / statistics — mean, standard deviation, relative normalisation.</li>
+        <li>Some exposure to RL environments (gym, custom environments) — see <a href="RL-Environments-for-LLMs-Knowledge-Base.html">RL Environments for LLMs</a>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout analogy">
+    <strong>Where this fits in the curriculum:</strong> RLVR sits at the intersection of reinforcement learning and large language model training. It is the "next step" after you understand standard SFT and RLHF, and it is the foundation for building RL environments for LLMs.
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>The Big Picture</h2>
+  <p class="lead">September 2024 was a turning point in AI. OpenAI released o1, a model that scored 83% on AIME (an elite mathematics competition) — versus GPT-4o's 15%. The jump was enormous. But equally important, OpenAI revealed almost nothing about how they did it. Then in January 2025, DeepSeek released R1, an open-source model that matched o1's performance, and — crucially — published the full recipe. That recipe is RLVR with GRPO.</p>
+
+  <h3>Before September 2024: The Scaling Law Era</h3>
+  <p>For the years leading up to 2024, AI progress followed a simple equation: more data + bigger model + more compute = better model. This is the essence of <strong>scaling laws</strong>. Every major lab was on the same treadmill — GPT-3, GPT-4, Claude 3, Gemini — all architecturally similar transformer models, distinguished mainly by dataset size and compute budget. When you submitted a prompt, the model started generating tokens immediately, one by one. There was no "thinking time".</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — System 1 vs System 2 thinking:</strong> Psychologist Daniel Kahneman's framework distinguishes two modes of human thought. <em>System 1</em> is fast, automatic, intuitive — answering "What is 2+2?" or "What is the capital of France?" with no effort. <em>System 2</em> is slow, deliberate, analytical — working through a maths proof, debugging code, or planning a complex strategy. Pre-2024 LLMs were pure System 1: they output the next token based on pattern-matching with no internal deliberation. Reasoning models introduce System 2 for LLMs.
+  </div>
+
+  <h3>The New Scaling Axis: Test-Time Compute</h3>
+  <p>The breakthrough insight of o1 was <strong>test-time compute scaling</strong> — giving the model additional GPU cycles <em>at inference time</em> so it can generate and evaluate chains of thought before committing to a final answer. Previously, training time was where all the compute went; inference was just a single forward pass per token. Test-time scaling added a new dimension: the harder the question, the more reasoning tokens the model generates, and the better its answer.</p>
+
+  <div class="callout warn">
+    <strong>The cost trade-off:</strong> Reasoning models are significantly slower and more expensive per query than standard models because they generate many additional "thinking tokens" before the answer. The advice from the lecture: use reasoning models only when the task genuinely requires multi-step reasoning (hard coding problems, complex maths, planning). For "What is the capital of India?" a fast, non-reasoning model is better.
+  </div>
+
+  <h3>DeepSeek R1: The Open Recipe</h3>
+  <p>OpenAI kept their training method secret. Four months later, DeepSeek — a Chinese AI lab — published the full training pipeline for R1, an open-source model with comparable performance. The key contributions of the DeepSeek-R1 paper were:</p>
+  <ol>
+    <li><strong>The algorithm</strong>: GRPO (Group Relative Policy Optimization), which the DeepSeek team had actually developed in an earlier paper (DeepSeek-Math).</li>
+    <li><strong>The reward design</strong>: Extremely simple verifiable rewards — answer correctness (binary) and format compliance (regex) — were enough to produce strong reasoning behaviour.</li>
+    <li><strong>R1-Zero experiment</strong>: Training RL directly on a base model (no SFT) proved that reasoning could <em>emerge</em> from RL alone, including a famous "aha moment" where the model spontaneously learned to re-evaluate its own intermediate steps.</li>
+    <li><strong>The full R1 pipeline</strong>: Cold-start SFT → GRPO RL → rejection sampling → RLHF polish, which produced the production-quality model.</li>
+  </ol>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Pre-2024<br/>Standard LLMs"] --> B["Scaling Laws<br/>(more data, bigger model)"]
+  B --> C["GPT-4 / Claude 3<br/>Fast, no reasoning"]
+  C --> D["Sep 2024: OpenAI o1<br/>First reasoning model"]
+  D --> E["Test-time compute<br/>scaling axis"]
+  E --> F["Jan 2025: DeepSeek R1<br/>Open recipe published"]
+  F --> G["RLVR + GRPO<br/>Era begins"]
+    </div>
+    <figcaption>Timeline of the reasoning model era — from scaling-law dominance to the RLVR paradigm.</figcaption>
+  </figure>
+
+  <h3>Why This Matters for Engineers</h3>
+  <p>The release of DeepSeek-R1 democratised reasoning model training. The full technique is now public, the required models are open (DeepSeek, Qwen), and the TRL library provides a <code>GRPOTrainer</code> that wraps the algorithm. What remains hard is building high-quality <strong>verifiable reward environments</strong> — and that is exactly where current industry demand is concentrated. YC's most recent batch includes numerous startups building RL environments for specific domains. Prime Labs and similar organisations offer bounties (USD 200–1000) for each new verifiable benchmark environment. The lecture instructor described this as "the obvious thing that is currently working in what companies want".</p>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>The concepts in this knowledge base build on each other. Read in order if any prerequisite is unfamiliar.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["LLM Basics<br/>(Transformers Part 1)"] --> B["Autoregressive<br/>Decoding / Sampling"]
+  B --> C["Supervised Fine-Tuning<br/>(SFT)"]
+  C --> D["RLHF — Reward Model<br/>+ PPO (Fine-Tuning Part 3)"]
+  D --> E["RLVR — Verifiable<br/>Reward (this KB)"]
+  E --> F["GRPO Algorithm"]
+  E --> G["Chain-of-Thought<br/>Training Loop"]
+  F --> H["Reasoning Models<br/>(o1 / DeepSeek-R1)"]
+  G --> H
+  H --> I["RL Environments<br/>for LLMs (next KB)"]
+  H --> J["Agents + Tool Use<br/>(From APIs to Agents)"]
+    </div>
+    <figcaption>Concept dependency graph — arrows show "requires understanding of". This KB covers the shaded middle layer.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Concept</th><th>Requires</th><th>Covered here?</th></tr></thead>
+    <tbody>
+      <tr><td>Verifiable reward</td><td>RL reward concept</td><td>Yes — Section RLVR</td></tr>
+      <tr><td>Chain-of-thought RL loop</td><td>Autoregressive decoding, SFT</td><td>Yes — Section CoT</td></tr>
+      <tr><td>GRPO</td><td>PPO (high level), advantage concept</td><td>Yes — Section GRPO</td></tr>
+      <tr><td>Test-time scaling</td><td>Inference basics</td><td>Yes — Section Reasoning Models</td></tr>
+      <tr><td>RL environments</td><td>RLVR concept</td><td>Introduced here; deep-dive in <a href="RL-Environments-for-LLMs-Knowledge-Base.html">RL Environments KB</a></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="reasoning-models">
+  <h2>Reasoning Models</h2>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>A <strong>reasoning model</strong> is a language model that generates a chain of intermediate thoughts — called a chain-of-thought (CoT) — before producing a final answer. The "thinking" is usually enclosed in special tags (e.g. <code>&lt;think&gt;...&lt;/think&gt;</code>) and may or may not be shown to the user. The model has been specifically trained (via RLVR) to reward CoT trajectories that lead to correct final answers.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — Showing your working on a maths test:</strong> In school, you were often required to show your working, not just the answer. A reasoning model does the same: it writes out intermediate steps on "scratch paper" (the think tags), and only then commits to a final answer. This structured intermediate generation allows it to catch and correct errors mid-stream — much like a student who writes out a calculation, spots a mistake on line 3, and fixes it before writing the final answer on the last line.
+    </div>
+  </article>
+
+  <h3>Why Reasoning Models Emerged</h3>
+  <p>Standard LLMs, however large, face a fundamental limitation: they generate each token based only on the context in their context window and their training data. For simple questions (capital cities, basic arithmetic) this works fine. For hard multi-step problems (competition mathematics, complex debugging, long-horizon planning) the model needs to hold many intermediate sub-results in mind simultaneously. A single forward pass is not enough — the model benefits from explicitly writing down those intermediate results as tokens, which then feed back into its context for the next step.</p>
+
+  <p>The engineering solution is to train the model to <em>use its own output window as working memory</em> — to write a scratchpad of intermediate thoughts before the final answer. RL is the mechanism that makes this work: reward signals go to the <em>entire trajectory</em> (thinking tokens + final answer), not just the final answer token.</p>
+
+  <h3>Test-Time Compute Scaling</h3>
+  <p>The concept that made reasoning models possible at scale is <strong>test-time compute scaling</strong>. The key insight: before reasoning models, all the intelligence budget was spent at training time (data, GPU hours, model size). At inference, the model did a single pass per token — essentially "free". Test-time scaling says: let the model spend more tokens thinking before answering. The more reasoning tokens it generates, the better its answer on hard problems. This is a new, independent scaling axis on top of the classic "bigger model / more data" axis.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — Exam time allocation:</strong> Imagine two students with identical knowledge. Student A reads each question and immediately writes the first answer that comes to mind (System 1). Student B reads each question, draws diagrams, works through sub-problems, checks their answer, and only then writes the final answer (System 2). For easy questions, Student A is faster and roughly as accurate. For hard questions, Student B consistently outperforms — because they allocated more thinking time per question. Test-time compute scaling is giving Student B more time in the exam.
+  </div>
+
+  <h3>What Companies Hid — and Then Revealed</h3>
+  <p>When OpenAI released o1 in September 2024, they made a deliberate product decision to hide the raw chain-of-thought. Their fear: if competitors could see the raw reasoning traces, they might reverse-engineer the training procedure. Instead, o1 showed a simplified, cleaned-up summary of its reasoning. OpenAI confirmed only two things publicly: (1) they used reinforcement learning, and (2) the model generated long chains of thought. The algorithm, the reward design, the training data — all undisclosed.</p>
+
+  <p>DeepSeek's R1 paper, released January 2025, filled the gap entirely. Since then, nearly every major open reasoning model (Qwen, Kimi, and others) uses a variation of the same recipe.</p>
+
+  <h3>The DeepSeek R1 Pipeline in Brief</h3>
+  <p>DeepSeek released two variants to illustrate different points:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>R1-Zero (Science Experiment)</h4>
+      <p>Base model → GRPO RL directly (no SFT). Proved that reasoning can <em>emerge</em> from RL alone. Famous for the "aha moment" — at approximately step 8000, the model spontaneously began self-correcting mid-reasoning. Problems: mixed Chinese/English output, sometimes broken formatting, not production-ready.</p>
+    </div>
+    <div class="card">
+      <h4>R1 (Production Model)</h4>
+      <p>Base model → Cold-start SFT (few thousand examples) → GRPO RL → Rejection sampling (filter quality, add general capability data) → Final RLHF polish. Solved R1-Zero's formatting/language issues. Production-ready, released open-source.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>The aha moment:</strong> During R1-Zero training, researchers observed the model generating reasoning like: "Wait, wait. I think I have a mistake here. Let me reconsider..." before correcting itself and reaching the right answer. This emergent self-reflection behaviour was not explicitly trained — it appeared because the RL reward signal (correct final answer) implicitly incentivised the model to re-evaluate whenever it was heading toward a wrong answer. The researchers took this as evidence that RL can produce genuinely novel reasoning behaviours, not just retrieve pre-memorised patterns.
+  </div>
+
+  <h3>Performance Jump: AIME Benchmark</h3>
+  <table>
+    <thead><tr><th>Model</th><th>Type</th><th>AIME 2024 score</th></tr></thead>
+    <tbody>
+      <tr><td>GPT-4o</td><td>Standard LLM</td><td>~15%</td></tr>
+      <tr><td>OpenAI o1</td><td>Reasoning model</td><td>~83%</td></tr>
+      <tr><td>DeepSeek-R1</td><td>Reasoning model (open)</td><td>~79% (competitive with o1)</td></tr>
+    </tbody>
+  </table>
+  <p>AIME is the American Invitational Mathematics Examination, a competition mathematics benchmark. The jump from 15% to 83% — on the same underlying model capability, just with reasoning training — illustrates the power of the technique.</p>
+</section>
+
+<section id="rlvr">
+  <h2>RLVR — Reinforcement Learning from Verifiable Rewards</h2>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p><strong>RLVR</strong> (Reinforcement Learning from Verifiable Rewards) is a variant of RL fine-tuning for language models where the reward signal comes from a <em>deterministic program</em> that checks whether the model's output is objectively correct — rather than from a learned reward model trained on human preferences.</p>
+    <p>The verifier is typically a simple Python function: check if the answer matches the ground truth, run the code against test cases, or use a regex to check format compliance. The reward is binary or near-binary: <strong>correct (1) or wrong (0)</strong>.</p>
+  </article>
+
+  <h3>Why RLHF Reward Models Are Fragile</h3>
+  <p>In RLHF (see <a href="Fine-Tuning-Part-3-Knowledge-Base.html">Fine-Tuning Part 3</a>), a reward model is trained on human preference data to predict "which response is better?" This works well for subjective preferences (writing style, tone, helpfulness) but has a critical vulnerability: <strong>reward hacking</strong>. The policy model learns to exploit weaknesses in the reward model — generating responses that <em>look</em> good to the reward model without actually being better. This happens because the reward model is an imperfect approximation of human judgment, trained on limited data.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — Grading a maths test with an answer key vs. an essay judge:</strong> Imagine two ways to grade student work. The first: compare their final numerical answer to a printed answer key. Right or wrong — unambiguous, objective, impossible to game. The second: have a human judge score an essay. The student can write in a flowery, impressive-sounding style that wows the judge — even if the underlying argument is weak. A clever student might learn to "look good" rather than "be correct". RLVR is the first approach; RLHF is the second. RLVR is only possible when there exists an answer key — an objective ground truth.
+  </div>
+
+  <h3>The Core Idea: Verifiability</h3>
+  <p>The central question of RLVR is: <strong>Can you verify the reward deterministically?</strong> For some tasks, the answer is yes:</p>
+  <ul>
+    <li><strong>Mathematics</strong>: The final numerical answer is either correct or not. Write a function that extracts the answer from the model's output and compares it to the ground truth.</li>
+    <li><strong>Code</strong>: Run the code against a test suite. Pass = reward. Fail = no reward.</li>
+    <li><strong>Structured formats</strong>: Check for required tags, valid JSON, valid XML — all deterministic with regex or a parser.</li>
+    <li><strong>Logic puzzles / games</strong>: A game engine can evaluate whether a move or solution is valid.</li>
+    <li><strong>Benchmarks</strong>: MMLU, HumanEval, and similar benchmarks have clear correct/wrong answers and can serve as RL environments.</li>
+  </ul>
+
+  <p>For other tasks, RLVR does not apply:</p>
+  <ul>
+    <li><strong>Creative writing</strong>: There is no objective "correct" poem. Any verifier would just be another learned model — which brings you back to RLHF territory.</li>
+    <li><strong>Open-ended conversation</strong>: Multiple valid responses exist; no binary signal available.</li>
+    <li><strong>Subjective preference tasks</strong>: Style, tone, helpfulness — inherently human-judged.</li>
+  </ul>
+
+  <div class="callout analogy">
+    <strong>Analogy — A chess engine vs. a creative writing tutor:</strong> A chess engine can tell you immediately and with certainty whether a move is legal, whether a position is a checkmate, and (approximately) whether a move is tactically sound. No human judgment required. A creative writing tutor, however, can only offer subjective opinion on whether a story is compelling. RLVR is the chess engine. RLHF is the creative writing tutor. Use whichever matches your task.
+  </div>
+
+  <h3>RLVR vs RLHF: Comparison Table</h3>
+  <table>
+    <thead>
+      <tr><th>Property</th><th>RLHF</th><th>RLVR</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Reward source</td><td>Learned reward model (trained on human preferences)</td><td>Deterministic verifier program</td></tr>
+      <tr><td>Reward type</td><td>Continuous (e.g. 0.0–1.0, float)</td><td>Binary or near-binary (0 or 1)</td></tr>
+      <tr><td>Reward hackable?</td><td>Yes — policy can exploit reward model weaknesses</td><td>Much harder — verifier checks objective correctness</td></tr>
+      <tr><td>Requires human data?</td><td>Yes — preference labels to train reward model</td><td>No — only ground-truth answers (QA pairs)</td></tr>
+      <tr><td>Scalable?</td><td>Limited by human annotation budget</td><td>Highly scalable — generate infinite (problem, answer) pairs automatically</td></tr>
+      <tr><td>Applicable to</td><td>Any task where humans can express preferences</td><td>Only tasks with objectively verifiable answers</td></tr>
+      <tr><td>Cost</td><td>High (reward model training + inference overhead)</td><td>Low (a Python function call)</td></tr>
+      <tr><td>Used by</td><td>ChatGPT, Claude (for alignment/helpfulness)</td><td>o1, DeepSeek-R1 (for reasoning capability)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The DeepSeek R1 Reward Functions</h3>
+  <p>One of the most striking findings of the R1 paper is how simple the reward functions were. DeepSeek used just two:</p>
+  <ol>
+    <li><strong>Accuracy reward</strong>: Did the model get the final answer correct? For math problems, extract the answer from the <code>&lt;answer&gt;</code> tags and compare to the ground truth. Binary: +1 if correct, 0 if wrong.</li>
+    <li><strong>Format reward</strong>: Does the model's output contain <code>&lt;think&gt;&lt;/think&gt;</code> thinking tags and <code>&lt;answer&gt;&lt;/answer&gt;</code> answer tags in the correct structure? Small positive reward (+0.1) if yes.</li>
+  </ol>
+
+  <p>Notice the asymmetry: the correctness reward dominates (the main training signal). The format reward is a small nudge — a gentle "good job" for following the expected structure. The model does not receive a large reward for formatting correctly; it receives a large reward for being <em>right</em>. These two trivial reward functions, applied with GRPO for thousands of steps, produced performance matching o1 on mathematics benchmarks.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — The sticker vs. the grade:</strong> In primary school, a teacher might give a small gold star for neat handwriting and a large grade for the correct answer. The gold star (format reward) encourages good habits. The grade (accuracy reward) drives real learning. If you only gave gold stars for neat writing but no grade for correctness, students would learn to write neatly but not to solve problems. The R1 reward design is the correct balance.
+  </div>
+
+  <h3>The Sampling Efficiency Debate</h3>
+  <p>A key open research question: does RLVR teach the model <em>new knowledge</em>, or does it only improve <em>sampling efficiency</em> — helping the model find its existing knowledge faster?</p>
+
+  <p>The sampling efficiency argument: if you give a base model enough tries (say, 256 attempts on the same question), it will eventually generate the correct answer at least once. An RL-trained model achieves the same result in far fewer tries — perhaps 1 or 2. Under this view, RL does not add new capabilities; it makes existing capabilities more reliably accessible.</p>
+
+  <p>The opposing view: the RL training produces genuinely new behaviours (like the aha moment self-correction) that the base model never produces, regardless of how many tries you give it.</p>
+
+  <div class="callout warn">
+    <strong>Current consensus (soft):</strong> RL primarily improves sampling efficiency, but there is evidence it can also produce new emergent behaviours that go beyond what the base model can do at any sample count. The debate is active and unresolved. The important practical point is that even pure sampling efficiency improvement is enormously valuable — it means the model is reliably right with one try, rather than right occasionally among many tries.
+  </div>
+</section>
+
+<section id="chain-of-thought">
+  <h2>Chain-of-Thought &amp; Why RL Helps</h2>
+
+  <article class="concept">
+    <h3>What Is a Chain of Thought?</h3>
+    <p>A <strong>chain of thought</strong> is a sequence of intermediate reasoning steps that a language model generates as text before producing a final answer. Instead of:</p>
+    <pre><code>Question: If a train travels 120 miles in 2 hours, what is its speed?
+Answer: 60 mph</code></pre>
+    <p>A reasoning model generates:</p>
+    <pre><code>Question: If a train travels 120 miles in 2 hours, what is its speed?
+&lt;think&gt;
+  The formula for speed is distance divided by time.
+  Distance = 120 miles, Time = 2 hours.
+  Speed = 120 / 2 = 60 miles per hour.
+&lt;/think&gt;
+&lt;answer&gt;60 mph&lt;/answer&gt;</code></pre>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — Working memory externalised:</strong> Human working memory holds only about 7±2 items at once. When solving complex problems, skilled people write notes, draw diagrams, and make lists — they externalise their working memory onto paper. Chain-of-thought tokens serve the same function for a language model: they allow the model to "write things down" (into the context window) so those intermediate results are available for subsequent reasoning steps. The model's context window is its scratch paper.
+  </div>
+
+  <h3>Why Plain Prompting Is Not Enough</h3>
+  <p>Before reasoning model training, people discovered that simply adding "Let's think step by step" to a prompt improved LLM performance significantly (zero-shot chain-of-thought prompting, Kojima et al. 2022). This works because it nudges the model to generate intermediate steps using patterns seen during training. However, this approach is fragile:</p>
+  <ul>
+    <li>The model was not specifically trained to reason well; it is mimicking reasoning patterns from training data.</li>
+    <li>There is no mechanism to reward reasoning that leads to correct answers over reasoning that sounds plausible but is wrong.</li>
+    <li>The model cannot learn from mistakes made during generation.</li>
+  </ul>
+  <p>RLVR with CoT solves this: the model is explicitly trained, via reward signals, to generate reasoning chains that produce correct final answers.</p>
+
+  <h3>The CoT Training Loop</h3>
+  <p>The RLVR training loop with chain-of-thought works as follows. Note that the entire sequence — thinking tokens + answer tokens — is the <strong>trajectory</strong> that RL optimises:</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Prompt: Math problem"] --> B["Policy model generates<br/>G different CoT trajectories"]
+  B --> C["Each trajectory:<br/>&lt;think&gt;...&lt;/think&gt;&lt;answer&gt;X&lt;/answer&gt;"]
+  C --> D["Verifier checks each answer<br/>against ground truth"]
+  D --> E["Rewards assigned:<br/>r1, r2, ..., rG"]
+  E --> F["GRPO: compute relative advantage<br/>Ai = (ri - mean) / std"]
+  F --> G["Policy update:<br/>push toward above-average trajectories"]
+  G -. "Next iteration" .-> A
+    </div>
+    <figcaption>The RLVR + CoT training loop. Each forward pass samples a group of full trajectories (thinking + answer). The verifier scores each; GRPO updates the policy toward better-than-average reasoning paths.</figcaption>
+  </figure>
+
+  <h3>RL Rewards the Entire Trajectory, Not Just the Answer</h3>
+  <p>A subtle but important point: in RLVR with CoT, the reward is assigned to the <em>final answer</em> (correct or not), but the gradient flows back through <em>all the reasoning tokens</em>. This means the model learns not just to produce the right answer, but to produce the kind of reasoning that <em>leads to</em> the right answer. Over many training steps, it learns that longer, more careful reasoning on hard problems increases the chance of a positive reward.</p>
+
+  <div class="callout">
+    <strong>Insight — Rewarding the students whose working led to right answers:</strong> Imagine a classroom where 30 students write out their working for a maths problem. The teacher marks only the final answer. But the learning signal propagates backward: students whose working process led them to the right answer will be reinforced (good grade). Those who wrote flawed working and got the wrong answer will be discouraged. Over many homework assignments, students collectively learn better working strategies — not because the working was directly graded, but because it affected the final answer. This is exactly what RLVR does to CoT reasoning.
+  </div>
+
+  <h3>Test-Time Compute: The Scaling Behaviour</h3>
+  <p>One of the empirically observed properties of reasoning models is that giving them more "think tokens" (letting them generate a longer CoT) improves accuracy on hard problems. This is the test-time compute scaling law in action. The relationship is roughly:</p>
+
+  <pre class="art">
+  Hard problems:
+    Low think-tokens  → moderate accuracy
+    High think-tokens → high accuracy
+
+  Easy problems:
+    Think-tokens have little marginal value
+    → overhead without benefit
+  </pre>
+
+  <p>This means intelligent routing — using a reasoning model only when the question is genuinely hard — is an important engineering concern. The lecture explicitly flagged: for simple questions, use a fast non-reasoning model. Reserve reasoning models for tasks that require multi-step deliberation.</p>
+</section>
+
+<section id="grpo">
+  <h2>GRPO — The Algorithm</h2>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p><strong>GRPO</strong> (Group Relative Policy Optimization) is the RL algorithm used to train DeepSeek-R1 and most current open reasoning models. Its key innovation over PPO is eliminating the separate value/critic model by estimating the advantage from a <em>group of sampled responses</em> to the same prompt. Instead of asking "how good is this response compared to what we expected?", GRPO asks "how good is this response compared to other responses the model generated for the same question?"</p>
+  </article>
+
+  <h3>PPO Recap and Its Problem</h3>
+  <p>PPO (Proximal Policy Optimization) — the algorithm behind RLHF — works by updating a policy (the LLM) in the direction of responses that have higher reward than expected. The "expected" reward comes from a <strong>value model</strong>: a separate neural network that predicts the expected future reward from any given state. The value model is essential for computing the advantage (how much better the actual reward was vs. what was expected). The problem: the value model is another model of similar size to the policy model. For a 7B parameter policy, the value model requires ~60 GB of GPU memory on top of the policy model. Training and storing it is expensive. GRPO's core question: can we estimate advantage without a value model?</p>
+
+  <h3>The GRPO Insight: Sample a Group</h3>
+  <p>GRPO's answer: yes, if we generate a <strong>group of G responses</strong> to the same prompt, we can compute the mean and standard deviation of their rewards, and use that to normalise each response's reward into an advantage. The intuition is:</p>
+
+  <ul>
+    <li>Generate G responses (e.g. G=8) to a single prompt.</li>
+    <li>Score each with the verifier: r₁, r₂, ..., r₈.</li>
+    <li>Compute mean(r) and std(r) across the group.</li>
+    <li>Normalised advantage for response i: <code>Aᵢ = (rᵢ − mean(r)) / std(r)</code></li>
+    <li>Responses with above-average reward get positive advantage (policy should produce more of these).</li>
+    <li>Responses with below-average reward get negative advantage (policy should produce fewer of these).</li>
+  </ul>
+
+  <pre class="art">
+  Prompt: "Solve: 2x + 3 = 11"
+
+  Group of 8 responses generated by policy:
+  ┌──────────────────────────────────┬────────┬──────────────┐
+  │ Response                         │ Reward │  Advantage   │
+  ├──────────────────────────────────┼────────┼──────────────┤
+  │ R1: &lt;think&gt;2x=8, x=4&lt;/think&gt;    │   1.0  │  +1.1  (↑)  │
+  │ R2: &lt;think&gt;2x=8, x=4&lt;/think&gt;    │   1.0  │  +1.1  (↑)  │
+  │ R3: &lt;think&gt;x=4&lt;/think&gt;          │   1.1  │  +1.2  (↑)  │ ← fmt bonus
+  │ R4: Wrong answer (x=3)           │   0.0  │  -0.8  (↓)  │
+  │ R5: Wrong answer (x=5)           │   0.0  │  -0.8  (↓)  │
+  │ R6: Wrong answer + no tags       │   0.0  │  -0.8  (↓)  │
+  │ R7: &lt;think&gt;2x=8, x=4&lt;/think&gt;    │   1.0  │  +1.1  (↑)  │
+  │ R8: Correct, partial format      │   0.1  │  -0.5  (↓)  │
+  └──────────────────────────────────┴────────┴──────────────┘
+  mean(r) ≈ 0.525,  std(r) ≈ 0.45
+
+  Policy is pushed toward R1/R2/R3/R7 trajectories.
+  Policy is pushed away from R4/R5/R6/R8 trajectories.
+  </pre>
+
+  <div class="callout analogy">
+    <strong>Analogy — Grading on a curve:</strong> In university courses graded on a curve, your grade depends not on an absolute standard but on how you performed relative to your classmates. Scoring above the class average gives you a good grade; scoring below gives you a poor grade. GRPO grades each reasoning attempt on a curve within the group of attempts for the same question. Above-average attempts get reinforced; below-average ones get penalised.
+  </div>
+
+  <h3>The GRPO Objective Formula</h3>
+  <p>The GRPO objective (simplified notation) is:</p>
+
+  <div class="formula">
+    J(θ) = (1/G) · Σᵢ [ min( ratio(i) · Aᵢ, clip(ratio(i), 1-ε, 1+ε) · Aᵢ ) ] − β · KL(π_θ ‖ π_ref)
+  </div>
+
+  <p>Breaking it down term by term:</p>
+  <table>
+    <thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>G</code></td><td>Group size — number of responses sampled per prompt (e.g. 8)</td></tr>
+      <tr><td><code>Σᵢ</code></td><td>Sum over all G responses in the group</td></tr>
+      <tr><td><code>ratio(i)</code></td><td>π_θ(response_i) / π_old(response_i) — how much the current policy has changed vs. the previous one for this response</td></tr>
+      <tr><td><code>Aᵢ</code></td><td>Normalised advantage for response i: (rᵢ − mean(r)) / std(r)</td></tr>
+      <tr><td><code>clip(·, 1-ε, 1+ε)</code></td><td>PPO-style clipping that prevents the policy from changing too drastically in a single update</td></tr>
+      <tr><td><code>min(·, ·)</code></td><td>Conservative update: take the smaller of the two (prevents over-optimistic updates)</td></tr>
+      <tr><td><code>β · KL(π_θ ‖ π_ref)</code></td><td>KL divergence penalty — prevents the policy from drifting too far from the reference (base) model</td></tr>
+    </tbody>
+  </table>
+
+  <details>
+    <summary>Why the KL penalty matters</summary>
+    <p>The KL penalty (β · KL(π_θ ‖ π_ref)) acts as an anchor. Without it, the policy can "collapse" — specialising so heavily on the RL task that it forgets how to do anything else. For example, a model trained purely to maximise math accuracy without a KL penalty might eventually only produce math-like outputs even when asked an unrelated question. The KL penalty keeps the model's output distribution close to the reference (base) model's distribution, preserving general capabilities while allowing the policy to improve on the RL task. Users of Gemini may have noticed occasional repetitive/looping outputs — these are symptoms of insufficient KL anchoring in certain conditions.</p>
+  </details>
+
+  <h3>GRPO vs PPO: Key Differences</h3>
+  <table>
+    <thead><tr><th>Property</th><th>PPO (used in RLHF)</th><th>GRPO (used in RLVR)</th></tr></thead>
+    <tbody>
+      <tr><td>Value model required?</td><td>Yes — separate model same size as policy</td><td>No — advantage estimated from group statistics</td></tr>
+      <tr><td>Responses per update step</td><td>One response per prompt</td><td>G responses per prompt (group)</td></tr>
+      <tr><td>Advantage computation</td><td>value_model(state) − reward</td><td>(rᵢ − mean(group_rewards)) / std(group_rewards)</td></tr>
+      <tr><td>Memory footprint</td><td>2× model size (policy + value)</td><td>1× model size (policy only) + small reference model</td></tr>
+      <tr><td>Parallel training</td><td>Sequential: update then next prompt</td><td>Groups can be processed in parallel</td></tr>
+      <tr><td>Works with</td><td>Any differentiable reward</td><td>Best with verifiable/binary rewards (RLVR)</td></tr>
+      <tr><td>Hyperparameters</td><td>More (value model LR, GAE λ, etc.)</td><td>Fewer (group size G, ε, β)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The "Group Relative" Name Decoded</h3>
+  <ul>
+    <li><strong>Group</strong>: G responses are sampled for each prompt, forming a group to compare against each other.</li>
+    <li><strong>Relative</strong>: Each response's advantage is computed <em>relative to</em> other responses in the group (not relative to an absolute baseline from a value model).</li>
+    <li><strong>Policy Optimization</strong>: Standard RL objective — update the policy to maximise expected reward.</li>
+  </ul>
+
+  <h3>Effect of Group Size G</h3>
+  <p>The choice of group size G is an important hyperparameter. If G is too small (e.g. G=2), the advantage estimates are noisy — with only two responses, the "mean and standard deviation" are unreliable. If both responses get the same reward (both correct or both wrong), the normalised advantage is undefined (std = 0). Larger G gives more stable advantage estimates but requires more compute per update step. Typical values in practice range from 4 to 16.</p>
+
+  <div class="callout warn">
+    <strong>Failure mode with small G:</strong> If G=2 and both responses are wrong (both reward = 0), then mean = 0, std = 0, advantage is undefined (0/0). The policy receives no gradient signal. The model stagnates. This is why small models (like the 135M parameter example in the lecture hands-on) often fail RLVR training — they cannot generate any correct responses in their group, so all rewards are zero, all advantages are zero, and the model never learns.
+  </div>
+
+  <details>
+    <summary>PlantUML: GRPO Training Step — Formal Sequence Diagram</summary>
+    <pre><code>@startuml
+title GRPO Training Step
+
+actor "Training Loop" as T
+participant "Policy Model\n(π_θ)" as P
+participant "Verifier\n(reward fn)" as V
+participant "GRPO Update\n(optimizer)" as O
+participant "Reference Model\n(π_ref, frozen)" as R
+
+T -&gt; P: Prompt q
+activate P
+P -&gt; P: Sample G responses\n{o1, o2, ..., oG}
+deactivate P
+
+loop for each response oi
+  P -&gt; V: (q, oi)
+  V --&gt; P: ri (0 or 1)
+end
+
+P -&gt; P: Compute mean(r), std(r)\nCompute Ai = (ri - mean) / std
+
+P -&gt; R: KL(π_θ || π_ref) for each oi
+R --&gt; P: KL penalty values
+
+P -&gt; O: Objective J = mean(clip(ratio*A)) - beta*KL
+O -&gt; P: Gradient update (θ ← θ + lr*∇J)
+@enduml</code></pre>
+    <p><em>PlantUML sequence diagram — a formal rendering of one GRPO training step. Use a PlantUML renderer to visualise. The Mermaid flowchart above shows the same loop in a more visual form.</em></p>
+  </details>
+</section>
+
+<section id="verifiable-environments">
+  <h2>Building Verifiable RL Environments</h2>
+
+  <p>An RL environment for language models is the combination of: (1) a dataset of prompts/problems, (2) a verifier function that scores model outputs, and (3) a training loop (e.g. GRPO) that updates the model based on those scores. Building good verifiable environments is the current frontier of AI engineering — and the source of significant commercial opportunity.</p>
+
+  <h3>Anatomy of a Verifiable RL Environment</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Components</h4>
+      <ul>
+        <li><strong>Problem distribution</strong>: A dataset or generator producing prompts with known correct answers (e.g. GSM8K, HumanEval, logic puzzles, game states).</li>
+        <li><strong>Response generator</strong>: The policy model, called to produce G responses per prompt.</li>
+        <li><strong>Verifier / reward function</strong>: A Python function that takes (prompt, response) and returns a scalar reward.</li>
+        <li><strong>RL trainer</strong>: GRPO (or similar) that updates the model based on rewards.</li>
+        <li><strong>Reference model</strong>: A frozen copy of the starting model for KL penalty computation.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Reward function design principles</h4>
+      <ul>
+        <li><strong>Deterministic</strong>: Same input always gives same reward.</li>
+        <li><strong>Fast</strong>: Called thousands of times per training step; it must be cheap.</li>
+        <li><strong>Non-gameable</strong>: Hard for the model to produce a high-reward output that is not actually correct.</li>
+        <li><strong>Signal-dense enough</strong>: At least some prompts should receive non-zero rewards, otherwise the gradient signal is always zero and the model cannot learn.</li>
+        <li><strong>Calibrated weights</strong>: If using multiple rewards (correctness + format), correctness should dominate.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Example Verifier Functions</h3>
+
+  <h4>Math Answer Verifier</h4>
+  <pre><code>import re
+
+def extract_answer(text: str) -&gt; str | None:
+    """Extract answer from &lt;answer&gt;...&lt;/answer&gt; tags."""
+    match = re.search(r'&lt;answer&gt;\s*(.*?)\s*&lt;/answer&gt;', text, re.DOTALL)
+    return match.group(1).strip() if match else None
+
+def correctness_reward(response: str, ground_truth: str) -&gt; float:
+    """Binary reward: 1.0 if extracted answer matches ground truth, else 0.0."""
+    answer = extract_answer(response)
+    if answer is None:
+        return 0.0                      # no answer tag found
+    # Normalise both to handle slight formatting differences
+    return 1.0 if answer.strip() == ground_truth.strip() else 0.0
+
+def format_reward(response: str) -&gt; float:
+    """Small reward for correct think/answer tag structure."""
+    has_think = bool(re.search(r'&lt;think&gt;.*?&lt;/think&gt;', response, re.DOTALL))
+    has_answer = bool(re.search(r'&lt;answer&gt;.*?&lt;/answer&gt;', response, re.DOTALL))
+    return 0.1 if (has_think and has_answer) else 0.0
+
+def combined_reward(response: str, ground_truth: str) -&gt; float:
+    """Total reward for a response: correctness dominates."""
+    return correctness_reward(response, ground_truth) + format_reward(response)</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>extract_answer</code>: Uses a non-greedy regex to find text between <code>&lt;answer&gt;</code> tags. Returns <code>None</code> if the model didn't produce a properly formatted answer.</li>
+      <li><code>correctness_reward</code>: Calls <code>extract_answer</code>. If no answer found, reward is 0. If found, compares stripped strings. Binary output: 1.0 or 0.0.</li>
+      <li><code>format_reward</code>: Checks for both required tag pairs. Returns 0.1 (small nudge) only if both are present. This is 10× smaller than the correctness reward, matching DeepSeek's design.</li>
+      <li><code>combined_reward</code>: Sums both. Maximum possible reward = 1.1 (correct answer + correct format). Minimum = 0.0.</li>
+    </ol>
+  </details>
+
+  <h4>Code Test Runner Verifier</h4>
+  <pre><code>import subprocess, textwrap
+
+def code_reward(response: str, test_cases: list[dict]) -&gt; float:
+    """
+    Reward for code generation: fraction of test cases passed.
+    test_cases: [{"input": "...", "expected_output": "..."}, ...]
+    """
+    code_match = re.search(r'```python\n(.*?)```', response, re.DOTALL)
+    if not code_match:
+        return 0.0                          # no code block found
+
+    code = code_match.group(1)
+    passed = 0
+
+    for tc in test_cases:
+        try:
+            # Write code + test driver to temp file and run in subprocess
+            full_code = textwrap.dedent(f"""
+{code}
+
+# Test runner
+import sys
+result = solve({tc['input']})
+print(result)
+""")
+            proc = subprocess.run(
+                ['python', '-c', full_code],
+                capture_output=True, text=True, timeout=5  # 5-second timeout
+            )
+            actual = proc.stdout.strip()
+            if actual == str(tc['expected_output']).strip():
+                passed += 1
+        except (subprocess.TimeoutExpired, Exception):
+            pass                            # timeout or crash = 0 reward for this case
+
+    return passed / len(test_cases)         # fraction of test cases passed</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>Extracts Python code block from the model's response using a markdown code fence regex.</li>
+      <li>For each test case, constructs a minimal script that calls the model's function with the given input and prints the result.</li>
+      <li>Runs the script in a subprocess with a 5-second timeout (prevents infinite loops from blocking training).</li>
+      <li>Compares actual output to expected output. Increments <code>passed</code> on match.</li>
+      <li>Returns a continuous reward in [0.0, 1.0] — the fraction of test cases passed. This is richer than a binary reward for code tasks.</li>
+    </ol>
+  </details>
+
+  <h3>Where Verifiable Environments Currently Exist</h3>
+  <table>
+    <thead><tr><th>Domain</th><th>Verifier type</th><th>Example datasets</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Mathematics</td><td>Answer comparison (string/numeric)</td><td>GSM8K, MATH, AIME, AMC</td><td>Most mature RLVR domain</td></tr>
+      <tr><td>Code generation</td><td>Test case runner (subprocess)</td><td>HumanEval, MBPP, LiveCodeBench</td><td>Requires sandboxed execution</td></tr>
+      <tr><td>Logic / reasoning</td><td>Rule-based validator</td><td>ARC, BIG-Bench</td><td>Good for symbolic reasoning</td></tr>
+      <tr><td>Format compliance</td><td>Regex / parser</td><td>Custom instruction-following</td><td>Used as auxiliary reward</td></tr>
+      <tr><td>Games / simulations</td><td>Game engine</td><td>Chess, Go, custom environments</td><td>RL for robotics is similar</td></tr>
+      <tr><td>Benchmarks (MMLU etc.)</td><td>Multiple-choice checker</td><td>MMLU, HellaSwag, WinoGrande</td><td>Binary: correct choice selected</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Industry opportunity:</strong> The lecture highlighted that Prime Labs and similar organisations actively pay engineers $200–$1000 per completed RL environment for established benchmarks. YC batch startups are building RL environments as their primary product. The bottleneck is not the RL algorithm (GRPO is public) — it is building high-quality verifiable environments for new domains. This is where the engineering work is. See <a href="RL-Environments-for-LLMs-Knowledge-Base.html">RL Environments for LLMs</a> for a deep dive.
+  </div>
+</section>
+
+<section id="what-you-can-do">
+  <h2>What You Can Do With It</h2>
+
+  <h3>Applications of RLVR + Reasoning Today</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Mathematical Reasoning</h4>
+      <p>Train a model to reliably solve maths competition problems, algebraic equations, calculus, or domain-specific quantitative problems. The verifier simply checks the numerical answer. GSM8K and MATH datasets are standard starting points. The 1.5B Qwen model trained with GRPO on GSM8K shows meaningful improvement over the base model.</p>
+    </div>
+    <div class="card">
+      <h4>Code Generation</h4>
+      <p>Use test-case-passing as the reward signal. The model learns to write code that passes unit tests, not just code that looks syntactically plausible. This is more reliable than SFT on code, which can produce code that looks correct but fails edge cases.</p>
+    </div>
+    <div class="card">
+      <h4>Structured Output Compliance</h4>
+      <p>Train models to reliably output valid JSON, XML, or domain-specific structured formats. Regex/parser-based reward functions are trivial to write. Useful for production pipelines that depend on parseable model output.</p>
+    </div>
+    <div class="card">
+      <h4>Tool Use / Agent Reasoning</h4>
+      <p>Build environments where the model can invoke tools (search, calculator, code interpreter) and receives reward based on whether the tool call + final answer is correct. Connects directly to <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a>.</p>
+    </div>
+    <div class="card">
+      <h4>Safety and Alignment</h4>
+      <p>Format rewards and refusal rewards can be made verifiable: does the model refuse to answer harmful requests (verifiable by a classifier)? Does it follow constitutional rules (verifiable by rule-checking)? RLVR for safety is an active research area.</p>
+    </div>
+    <div class="card">
+      <h4>Domain-Specific Reasoning</h4>
+      <p>Any domain with an objective evaluation function: scientific simulations, medical diagnosis given a known disease (educational datasets), legal question answering with ground-truth answers, financial calculations. The pattern is always: problem + ground truth + verifier function.</p>
+    </div>
+  </div>
+
+  <h3>Connecting to the Fine-Tuning Landscape</h3>
+  <p>RLVR is one of several fine-tuning approaches, each suited to different goals:</p>
+  <table>
+    <thead><tr><th>Method</th><th>When to use</th><th>Reward source</th></tr></thead>
+    <tbody>
+      <tr><td>SFT</td><td>Teaching a specific format, style, or task from examples</td><td>None (supervised)</td></tr>
+      <tr><td>DPO</td><td>Aligning to human preferences without RL training complexity</td><td>Human preference pairs (implicit)</td></tr>
+      <tr><td>RLHF (PPO)</td><td>Aligning to complex, subjective human preferences</td><td>Learned reward model</td></tr>
+      <tr><td>RLVR (GRPO)</td><td>Teaching reasoning, code, maths — any objectively verifiable task</td><td>Deterministic verifier</td></tr>
+    </tbody>
+  </table>
+  <p>In practice, modern pipelines combine these: SFT for cold start → RLVR for capability improvement → RLHF for production polish (the R1 pipeline). See <a href="Fine-Tuning-Part-3-Knowledge-Base.html">Fine-Tuning Part 3</a> for the full fine-tuning taxonomy.</p>
+
+  <h3>What Doesn't Work (Current Limits)</h3>
+  <ul>
+    <li><strong>Small models</strong>: The hands-on demo in the lecture showed a 135M parameter model failing completely — all rewards were zero, so no gradient signal, no learning. The practical minimum is approximately 1.5B parameters for RLVR reasoning tasks.</li>
+    <li><strong>Tasks without ground truth</strong>: RLVR cannot help where there is no objective correct answer. Creative writing, open-ended conversation, nuanced style — these require RLHF.</li>
+    <li><strong>No KL penalty → model collapse</strong>: Without a KL anchor to the reference model, the policy can collapse into degenerate behaviour (repetitive outputs, extreme specialisation). Always include KL regularisation.</li>
+    <li><strong>Reward hacking (even in RLVR)</strong>: A sufficiently clever policy can find edge cases in the verifier. For example, a code verifier that only checks exact string output can be gamed by a model that hard-codes expected outputs for test cases. Robust verifiers need adversarial test sets.</li>
+  </ul>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1: The Scratch Paper Model</h3>
+    <p><strong>Core idea:</strong> Chain-of-thought tokens are the model's scratch paper. A language model's context window is its only working memory. When it generates thinking tokens, it is writing intermediate results onto that scratch paper — making them available for subsequent computation. The value of reasoning training is that it teaches the model to <em>use</em> that scratch paper productively, rather than ignoring it or writing irrelevant content.</p>
+    <p><strong>When to apply it:</strong> When asked "why do reasoning models use more tokens?" or "what does chain-of-thought actually do computationally?" — the scratch paper analogy explains both: more tokens = more working memory = better multi-step reasoning.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2: The Objective Answer Key</h3>
+    <p><strong>Core idea:</strong> RLVR only works where an objective answer key exists. Before building an RLVR system, ask: "Can I write a Python function that takes a model response and returns a scalar reward without any human judgment?" If yes → RLVR is applicable. If no → you need RLHF or another approach. This mental model clarifies the domain of RLVR immediately and helps avoid trying to apply it to tasks it cannot handle.</p>
+    <p><strong>When to apply it:</strong> Any time you are evaluating whether a task is suitable for RLVR. Walk through: is the answer binary or near-binary? Is there a ground truth? Can I automate the check? If all three yes, RLVR applies.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3: The Exam Group</h3>
+    <p><strong>Core idea:</strong> GRPO's group sampling is like giving every student in a class the same exam question and grading on a curve. Each student's grade depends on how they did <em>relative to the class</em>, not against an external standard. Students scoring above average get good grades (positive advantage, policy reinforced). Students scoring below average get poor grades (negative advantage, policy discouraged). The "class" is the group of G responses. The "grade" is the normalised advantage. Over many exam sessions, the class as a whole improves — not because any single student was given the absolute answer, but because relative feedback consistently pushed everyone toward better strategies.</p>
+    <p><strong>When to apply it:</strong> When explaining GRPO to someone who finds the formula intimidating — the group grading on a curve analogy makes the intuition immediate and memorable.</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <ol>
+    <li>
+      <h3>Using a learned reward model for tasks that are verifiable</h3>
+      <p><strong>Wrong:</strong> Training a reward model on math question preferences, then using it to score math answers in RL.</p>
+      <p><strong>Why it fails:</strong> A learned reward model introduces approximation error and is susceptible to reward hacking. The policy learns to produce responses that score highly with the reward model but are not actually correct. And training the reward model itself requires preference data collection — expensive and slow.</p>
+      <p><strong>Fix:</strong> For any task with an objective correct answer (math, code, structured format, logic), use a deterministic verifier function instead. Reserve learned reward models for genuinely subjective tasks.</p>
+    </li>
+    <li>
+      <h3>Only rewarding the final answer token, not the full trajectory</h3>
+      <p><strong>Wrong:</strong> Assigning the reward only to the <code>&lt;answer&gt;</code> token and not propagating gradients through the thinking tokens.</p>
+      <p><strong>Why it fails:</strong> If thinking tokens receive no gradient signal, the model learns to produce the right final answer by any means — including skipping reasoning entirely or producing junk in the think tags. The whole point of CoT training is to reward reasoning <em>trajectories</em> that lead to correct answers, so the reward signal must propagate through the entire sequence.</p>
+      <p><strong>Fix:</strong> Assign the reward to the full trajectory and allow gradients to flow back through all generated tokens, including thinking tokens. This is how TRL's GRPOTrainer works by default.</p>
+    </li>
+    <li>
+      <h3>No KL penalty / reference model anchor → model collapse</h3>
+      <p><strong>Wrong:</strong> Training with pure reward maximisation, no KL divergence term against the reference model.</p>
+      <p><strong>Why it fails:</strong> Without the KL anchor, the policy drifts into degenerate behaviour: it may collapse to a narrow distribution that scores well on the reward function but produces repetitive, incoherent, or broken output on anything outside the training distribution. This is the same problem as "mode collapse" in GANs.</p>
+      <p><strong>Fix:</strong> Always include a KL penalty term (β · KL(π_θ ‖ π_ref)). The β hyperparameter controls the trade-off: higher β = policy stays closer to base model (safer, less capable improvement); lower β = policy can change more (more capability, higher collapse risk). Tune β carefully.</p>
+    </li>
+    <li>
+      <h3>Assuming RLVR works for subjective / creative tasks</h3>
+      <p><strong>Wrong:</strong> "I'll use RLVR to make my model better at writing creative stories, because I can train a classifier to judge story quality."</p>
+      <p><strong>Why it fails:</strong> If you train a classifier to judge story quality, you have just re-invented RLHF — your "verifier" is another learned model. RLVR's advantage comes specifically from the verifier being a <em>deterministic program</em> that does not itself require training. For subjective tasks, there is no deterministic ground truth, so any verifier is either a human (expensive, not scalable) or another model (which introduces all of RLHF's limitations). The correct approach for subjective quality is DPO or RLHF.</p>
+      <p><strong>Fix:</strong> Before applying RLVR to a new task, confirm there is a deterministic, ground-truth-based verifier that can be written as a simple function. If the verifier requires a model or human judgment, use RLHF/DPO instead.</p>
+    </li>
+    <li>
+      <h3>Training on a model too small to produce any correct responses</h3>
+      <p><strong>Wrong:</strong> Applying GRPO to a 135M parameter model on GSM8K reasoning tasks.</p>
+      <p><strong>Why it fails:</strong> If the model is so small that it never generates a correct answer in a group of G responses, all rewards are zero, all advantages are zero, and the gradient signal is zero. The model cannot learn because there is nothing to reinforce. This is exactly what happened in the lecture hands-on demo — reward stayed at zero throughout training.</p>
+      <p><strong>Fix:</strong> Use a model large enough that it can occasionally produce correct responses even before RLVR training. For reasoning tasks, the practical minimum is approximately 1.5B parameters (Qwen-1.5B is a common starting point). Alternatively, start with SFT on gold-standard reasoning examples to "warm start" the model before applying RL.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Confusion 1: RLVR vs RLHF — aren't they both RL?</h4>
+      <p><strong>Surface similarity:</strong> Both RLVR and RLHF use reinforcement learning to fine-tune an LLM.</p>
+      <p><strong>Key difference:</strong> The reward source. RLHF uses a <em>learned reward model</em> trained on human preference pairs — a neural network that approximates human judgment. RLVR uses a <em>deterministic verifier function</em> — a Python function that checks objective correctness. RLHF works for any task where humans can express preferences. RLVR works only for tasks with objective ground truth. The practical consequence: RLHF is more broadly applicable but more expensive, slower, and vulnerable to reward hacking. RLVR is cheaper, faster, and more reliable for the narrower class of verifiable tasks.</p>
+    </div>
+    <div class="card">
+      <h4>Confusion 2: Reward model vs verifiable reward</h4>
+      <p><strong>Wrong mental model:</strong> "A verifiable reward is a type of reward model."</p>
+      <p><strong>Correct distinction:</strong> A <em>reward model</em> is a neural network trained to score responses. It is itself a learned model with parameters, trained on data, and imperfect. A <em>verifiable reward</em> is a deterministic program — no parameters, no training, no error. It checks facts: did the answer match? Did the tests pass? The verifiable reward does not "model" anything; it computes an objective fact. The two are not the same category of thing at all.</p>
+    </div>
+    <div class="card">
+      <h4>Confusion 3: GRPO vs PPO — what actually changed?</h4>
+      <p><strong>Wrong summary:</strong> "GRPO is just PPO with a different reward."</p>
+      <p><strong>What actually changed:</strong> The fundamental change in GRPO is the <em>elimination of the value/critic model</em>. In PPO, a separate neural network (the value model, same size as the policy) estimates the expected return from each state to compute advantages. GRPO replaces this with a statistical estimate from a group of sampled responses: advantage = (reward − group_mean) / group_std. This halves (roughly) the memory and compute required. Everything else — the clipping, the KL penalty, the policy ratio — is the same structure as PPO.</p>
+    </div>
+    <div class="card">
+      <h4>Confusion 4: Is a reasoning model just a better base model?</h4>
+      <p><strong>Wrong assumption:</strong> "Reasoning models are smarter because they have more parameters or better training data."</p>
+      <p><strong>Reality:</strong> A reasoning model is typically the <em>same base model</em> after RLVR training. DeepSeek-R1 starts from the same DeepSeek-V3 base as the non-reasoning variants. The improved performance comes from the training procedure (RLVR with GRPO), which teaches the model to generate and use chain-of-thought. The underlying model capability does not change — what changes is the model's learned <em>behaviour</em> at inference time: it now generates thinking tokens that improve its final answer. This is why RLVR is described as improving "sampling efficiency" — the knowledge was always there; the reasoning training makes it accessible more reliably.</p>
+    </div>
+    <div class="card">
+      <h4>Confusion 5: Is the model "really thinking"?</h4>
+      <p><strong>The question:</strong> When a reasoning model generates <code>&lt;think&gt;</code> tokens, is it "really thinking" or just producing plausible-looking text?</p>
+      <p><strong>The nuanced answer:</strong> The chain-of-thought is both functional and structural simultaneously. It is functional in the sense that the intermediate tokens genuinely improve the final answer — removing the think tokens and re-prompting produces worse results. It is structural in the sense that those tokens are generated by the same autoregressive mechanism as all other tokens. Whether this constitutes "thinking" in a philosophical sense is unanswered. The engineering answer is: the CoT tokens serve a functional role as working memory, and they were reinforced by RL because they led to better answers. That is sufficient for practical purposes.</p>
+    </div>
+    <div class="card">
+      <h4>Confusion 6: Why did OpenAI hide the chain-of-thought?</h4>
+      <p><strong>Common assumption:</strong> "They hid the CoT because it was proprietary technology."</p>
+      <p><strong>The actual reason stated by OpenAI:</strong> They feared that showing the raw CoT would allow competitors to see the "reasoning patterns" the model learned and reverse-engineer the training procedure. They showed a simplified, summarised version of the reasoning instead. In practice, DeepSeek's paper showed that the training procedure (GRPO + RLVR) was the key, not the specific CoT patterns — so the fear of reverse-engineering may have been overstated. Now most companies show at least partial CoT.</p>
+    </div>
+  </div>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3>Beginner</h3>
+  <div class="qa"><p class="q">What is a reasoning model? How does it differ from a standard LLM?</p><p class="a">A reasoning model generates a chain-of-thought — a sequence of intermediate reasoning steps — before producing a final answer. A standard LLM starts outputting its final answer immediately from the first token. The reasoning model has been specifically trained (via RLVR) to generate productive intermediate thinking. It is slower and more expensive per query but significantly more accurate on complex multi-step tasks like maths and code.</p></div>
+  <div class="qa"><p class="q">What is RLVR? Give an example of a verifiable reward.</p><p class="a">RLVR is Reinforcement Learning from Verifiable Rewards — fine-tuning an LLM with RL where the reward comes from a deterministic program (not a learned reward model). Example: for a math question, extract the model's answer from its output and compare to the stored ground-truth answer. Correct = reward 1.0, wrong = reward 0.0. No human judgment, no learned model needed.</p></div>
+  <div class="qa"><p class="q">What is test-time compute scaling?</p><p class="a">Allocating additional GPU resources at inference time to allow the model to generate more reasoning tokens before its final answer. Pre-2024 LLMs used near-zero inference compute beyond a single forward pass per token. Reasoning models use many additional tokens for chain-of-thought generation — and more thinking tokens generally improves accuracy on hard problems. This is a new scaling axis alongside model size and training data size.</p></div>
+
+  <h3>Intermediate</h3>
+  <div class="qa"><p class="q">What is GRPO and what problem does it solve compared to PPO?</p><p class="a">GRPO (Group Relative Policy Optimization) eliminates the need for a separate value/critic model by estimating the advantage from a group of G sampled responses. For each prompt, G responses are generated, scored by the verifier, and the normalised advantage for each is (rᵢ − mean(r)) / std(r). PPO requires a value model (same size as the policy) to estimate expected returns; GRPO replaces this with cheap statistical computation over the group. Result: GRPO roughly halves memory requirements and reduces hyperparameter complexity.</p></div>
+  <div class="qa"><p class="q">Why does RLVR work better than RLHF for math/code tasks?</p><p class="a">RLHF uses a learned reward model which is an imperfect approximation of human judgment — it can be "hacked" by the policy, which learns to produce responses that score highly with the reward model without being genuinely better. RLVR uses a deterministic verifier: the math answer is either correct or wrong, the code either passes the tests or not. This binary, objective signal cannot be gamed, is much faster to compute, and scales without human annotation. The trade-off is that RLVR only applies to tasks with objective ground truth.</p></div>
+  <div class="qa"><p class="q">Explain the sampling efficiency debate about RLVR.</p><p class="a">Team A argues RLVR only improves sampling efficiency: if you give a base model 256 attempts at the same question, it will eventually produce the correct answer. An RL-trained model gets the correct answer in far fewer attempts. Under this view, RL does not create new knowledge — it makes existing knowledge more reliably accessible. Team B argues RL produces genuinely new behaviours (like the R1-Zero aha moment) not achievable with any number of base model attempts. Both views have supporting evidence; the debate is unresolved. The practical point: improved sampling efficiency alone is very valuable — it means reliable single-attempt correctness.</p></div>
+
+  <h3>Advanced</h3>
+  <div class="qa"><p class="q">What is the role of the KL penalty in GRPO training and what happens without it?</p><p class="a">The KL penalty (β · KL(π_θ ‖ π_ref)) regularises the policy update by penalising the policy for diverging from the reference (base) model's output distribution. Without it, the policy can undergo reward hacking or mode collapse — specialising so heavily on the RL task distribution that it loses general language capabilities (generating repetitive outputs, failing on out-of-distribution inputs). The KL term acts as an anchor: it allows capability improvement on the RL task while preserving general model behaviour. β is a hyperparameter controlling this trade-off: high β = conservative, low β = aggressive learning.</p></div>
+  <div class="qa"><p class="q">Why does a small model (135M parameters) fail RLVR training, and how would you fix it?</p><p class="a">A model too small to occasionally generate correct responses within a group of G will have all rewards = 0, all normalised advantages = 0, and all gradients = 0. The model cannot learn because there is no positive signal to reinforce. Fix: (1) Use a larger model (1.5B+ parameters). (2) Use cold-start SFT on gold-standard reasoning examples to teach the model to follow the required format and occasionally produce correct answers, before applying RL. (3) Use simpler training tasks where the model has some pre-existing capability. (4) Increase group size G to improve the chance of at least one correct response per group.</p></div>
+
+  <h3>System Design</h3>
+  <div class="qa"><p class="q">Design a verifiable reward environment for training a code-generation model to fix bugs in Python code.</p><p class="a">Problem distribution: collect real Python bugs with known fixes from GitHub (e.g. Python issue tracker, public PRs). For each bug, store: (prompt = buggy code + description of bug, ground truth = fixed code). Verifier: apply the proposed fix to the buggy file, run the project's test suite in a Docker sandbox (timeout: 30 seconds), count passing tests. Reward: fraction of tests passing (continuous reward in [0,1]). Reference reward: number of tests the original buggy code passes (so the model must strictly improve). Additional reward: −0.1 if the "fix" makes no change or deletes tests. KL penalty against the base model. Run GRPO with G=8, group size large enough that some responses improve the test count. Watch for reward hacking: model deleting tests or adding trivially-passing assertions. Require the model to not modify test files.</p></div>
+  <div class="qa"><p class="q">How would you deploy a reasoning model efficiently in production for a customer-facing chatbot?</p><p class="a">Key considerations: (1) Routing — classify incoming queries by complexity; use a fast non-reasoning model for simple queries, a reasoning model only for complex ones. (2) Think-token budget — cap the maximum number of thinking tokens to control latency and cost; research shows diminishing returns above a threshold per query type. (3) Caching — identical queries can reuse cached reasoning traces. (4) Streaming — stream the final answer tokens (after think tags) while suppressing the think tags for UX. (5) Monitoring — track per-query think token counts, latency, and user satisfaction to tune the routing threshold. (6) Model size — consider distilling the reasoning model into a smaller model using rejection sampling (as DeepSeek did with R1-Distill variants) for better latency/cost without losing much quality on common query types.</p></div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p class="muted">Questions from the live lecture session, cleaned and grouped by theme.</p>
+
+  <h3>Theme: What RLVR Is and When to Use It</h3>
+  <div class="qa"><p class="q">What is RLVR in simple words and how is it different from RLHF?</p><p class="a">RLVR = Reinforcement Learning from Verifiable Rewards. Instead of using a trained neural network to score the model's output (RLHF), you write a Python function that checks if the answer is objectively correct. For math, that means checking the final number. For code, it means running tests. RLHF uses human-like judgment (subjective, slow, gameable). RLVR uses a fact-check function (objective, instant, hard to game). You can use RLVR only when there's a ground truth; for creative or preference tasks, you still need RLHF.</p></div>
+  <div class="qa"><p class="q">Can RLVR be used for AI robotics?</p><p class="a">Yes — RL for robotics is actually one of the oldest and most mature RL applications. A robot either picks up the object correctly or it doesn't. That is a verifiable reward (the sensor can confirm the task was completed). Robotics RL is in many ways more advanced than LLM RL and was the original motivation for much of the PPO/GRPO family of algorithms.</p></div>
+
+  <h3>Theme: Reasoning Models and the o1 / R1 History</h3>
+  <div class="qa"><p class="q">What was the "aha moment" that everyone talked about?</p><p class="a">During R1-Zero training (base model + GRPO only, no SFT), DeepSeek researchers observed that around training step 8000, the model began spontaneously generating text like "Wait, wait. I think I have a mistake here. Let me reconsider..." — re-evaluating its own intermediate reasoning and correcting itself before the final answer. This self-correction behaviour was not explicitly trained; it emerged from the reward signal (correct final answer = high reward) because self-correcting mid-stream led to more correct answers. The researchers and the broader community found this striking as evidence of emergent reasoning, not just pattern matching.</p></div>
+  <div class="qa"><p class="q">Why did OpenAI hide the chain of thought output in o1?</p><p class="a">OpenAI stated the reason was competitive: they feared showing the raw reasoning traces would allow competitors to reverse-engineer their training procedure. Instead, they showed a cleaned-up, summarised version of the reasoning. In retrospect, this may not have helped much — DeepSeek independently derived a comparable method. Most companies now show at least partial chain-of-thought to users as it improves UX and trust.</p></div>
+
+  <h3>Theme: GRPO and the Algorithm</h3>
+  <div class="qa"><p class="q">Does GRPO have a reward model separately?</p><p class="a">No. This is one of its key features. GRPO uses verifiable rewards (simple Python functions) directly, with no learned reward model. The reward signal is the output of the verifier function. This is exactly why RLVR + GRPO work so well together: both avoid the complexity and cost of a separate learned model for scoring.</p></div>
+  <div class="qa"><p class="q">What happens if the group size G is very small, like 2 or 3?</p><p class="a">With a small group, the mean and standard deviation of the group rewards become very noisy estimates. If G=2 and both responses are equally correct or incorrect, the standard deviation is zero and the normalised advantage is undefined. The training signal becomes very noisy or disappears entirely. The practical consequence: the policy update is unreliable and training is slow or stalls. You need a large enough group (typically 6–16) to get stable advantage estimates that provide a useful gradient signal.</p></div>
+
+  <h3>Theme: Career and Industry</h3>
+  <div class="qa"><p class="q">What are companies looking for in RL / reasoning model roles? What does the interview look like?</p><p class="a">According to the lecture instructor (who worked at a lab on the RL pipeline): early-stage startup interviews typically start with a CV review call, then a take-home project (allowed to use AI tools) where you implement something related to the role. You are expected to explain all the code you produced — why you chose that architecture, what the components do, system-level design choices. Final round is usually a culture fit with the founder/CEO. The actual coding is less important than the understanding. Key concepts to know deeply: SFT, RLHF, RLVR, GRPO, the DeepSeek-R1 pipeline, and how to build verifiable reward environments.</p></div>
+</section>
+
+<section id="code-reference">
+  <h2>Code Reference</h2>
+
+  <p class="muted">All code is illustrative — pedagogical and not executed. Requires PyTorch, TRL, and a HuggingFace-compatible model. See Executive Summary code note.</p>
+
+  <h3>1. Full GRPO Training Loop with TRL GRPOTrainer</h3>
+  <pre><code>"""
+GRPO Training with TRL — Illustrative RLVR setup for math reasoning.
+Requires: pip install trl transformers datasets torch
+"""
+import re
+from datasets import load_dataset
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from trl import GRPOConfig, GRPOTrainer
+
+# ── 1. Load model and tokenizer ──────────────────────────────────────────
+MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"  # Minimum ~1.5B for reasoning tasks
+tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype="auto")
+
+# ── 2. Load dataset (GSM8K — grade school math with ground truth) ─────────
+dataset = load_dataset("openai/gsm8k", "main", split="train")
+
+def format_prompt(example: dict) -&gt; dict:
+    """Format dataset example into instruction prompt with CoT format guidance."""
+    return {
+        "prompt": (
+            "Solve the following problem. Show your reasoning inside &lt;think&gt; tags, "
+            "then provide the final answer inside &lt;answer&gt; tags.\n\n"
+            f"Problem: {example['question']}"
+        ),
+        "ground_truth": example["answer"].split("####")[-1].strip()  # GSM8K stores answer after ####
+    }
+
+dataset = dataset.map(format_prompt)
+
+# ── 3. Reward functions (verifiable — no learned model) ────────────────────
+def extract_answer(text: str) -&gt; str | None:
+    """Pull out the value inside &lt;answer&gt;...&lt;/answer&gt; tags."""
+    m = re.search(r"&lt;answer&gt;\s*(.*?)\s*&lt;/answer&gt;", text, re.DOTALL)
+    return m.group(1).strip() if m else None
+
+def correctness_reward_fn(responses: list[str], ground_truths: list[str]) -&gt; list[float]:
+    """
+    Batch reward function for GRPO.
+    Returns list of rewards, one per (response, ground_truth) pair.
+    """
+    rewards = []
+    for resp, gt in zip(responses, ground_truths):
+        answer = extract_answer(resp)
+        if answer is None:
+            rewards.append(0.0)                  # No answer tag → no reward
+        elif answer == gt:
+            rewards.append(1.0)                  # Correct → full reward
+        else:
+            rewards.append(0.0)                  # Wrong answer → no reward
+    return rewards
+
+def format_reward_fn(responses: list[str], **kwargs) -&gt; list[float]:
+    """Small reward for correct think/answer tag structure."""
+    rewards = []
+    for resp in responses:
+        has_think = bool(re.search(r"&lt;think&gt;.*?&lt;/think&gt;", resp, re.DOTALL))
+        has_answer = bool(re.search(r"&lt;answer&gt;.*?&lt;/answer&gt;", resp, re.DOTALL))
+        rewards.append(0.1 if (has_think and has_answer) else 0.0)
+    return rewards
+
+def combined_reward_fn(responses: list[str], ground_truths: list[str]) -&gt; list[float]:
+    """Sum correctness and format rewards — correctness dominates (10:1 ratio)."""
+    corr = correctness_reward_fn(responses, ground_truths)
+    fmt  = format_reward_fn(responses)
+    return [c + f for c, f in zip(corr, fmt)]
+
+# ── 4. Configure GRPO training ─────────────────────────────────────────────
+config = GRPOConfig(
+    num_train_epochs=3,
+    per_device_train_batch_size=1,       # 1 prompt per GPU step
+    num_generations=8,                   # G = 8 — group size (responses per prompt)
+    max_new_tokens=512,                  # Max thinking + answer tokens
+    learning_rate=5e-6,
+    kl_coef=0.04,                        # β — KL penalty coefficient
+    output_dir="./grpo_math_model",
+    logging_steps=10,
+)
+
+# ── 5. Initialise trainer and train ────────────────────────────────────────
+trainer = GRPOTrainer(
+    model=model,
+    args=config,
+    train_dataset=dataset,
+    reward_funcs=[combined_reward_fn],   # Pass reward functions directly
+    processing_class=tokenizer,
+)
+
+trainer.train()
+trainer.save_model("./grpo_math_model_final")
+print("Training complete. Model saved.")</code></pre>
+
+  <details>
+    <summary>Walkthrough — line by line</summary>
+    <ol>
+      <li><strong>Model loading</strong>: Use Qwen2.5-1.5B-Instruct minimum. Smaller models (135M) never generate correct answers in a group, so reward is always zero and training stalls — the lecture's demo failure.</li>
+      <li><strong>Dataset formatting</strong>: GSM8K stores answers as "... #### 42" — extract the part after "####" as the ground truth string. The prompt instructs the model to use <code>&lt;think&gt;</code> and <code>&lt;answer&gt;</code> tags.</li>
+      <li><strong>correctness_reward_fn</strong>: Takes a batch of responses and ground truths. Extracts the answer from <code>&lt;answer&gt;</code> tags; returns 1.0 for exact match, 0.0 otherwise. Note: production versions normalise numeric answers (handle "42.0" == "42") but simple string match is shown here for clarity.</li>
+      <li><strong>format_reward_fn</strong>: Returns 0.1 if both tag pairs are present. Small signal, does not dominate correctness.</li>
+      <li><strong>GRPOConfig — key fields</strong>: <code>num_generations=8</code> sets group size G. <code>kl_coef=0.04</code> is β. <code>max_new_tokens=512</code> caps reasoning length. <code>learning_rate=5e-6</code> is conservative for RL stability.</li>
+      <li><strong>GRPOTrainer</strong>: TRL's trainer handles group sampling, scoring, advantage computation, and policy update internally. You provide the reward function; it does the rest.</li>
+    </ol>
+  </details>
+
+  <h3>2. Manual GRPO Advantage Computation (Didactic)</h3>
+  <pre><code>"""
+Manual GRPO advantage computation — illustrative only.
+Shows the normalisation step that replaces the PPO value model.
+"""
+import statistics
+
+def compute_grpo_advantages(rewards: list[float]) -&gt; list[float]:
+    """
+    Given a list of G rewards for one prompt's group, compute
+    normalised advantages using mean/std normalisation.
+    """
+    if len(rewards) &lt; 2:
+        raise ValueError("Group size must be &gt;= 2 for advantage computation.")
+
+    mean_r = statistics.mean(rewards)
+    std_r  = statistics.stdev(rewards)
+
+    if std_r &lt; 1e-8:                         # All rewards equal → no signal
+        return [0.0] * len(rewards)
+
+    return [(r - mean_r) / std_r for r in rewards]
+
+# ── Example ────────────────────────────────────────────────────────────────
+group_rewards = [1.0, 1.0, 0.0, 1.1, 0.0, 0.0, 1.0, 0.1]  # G=8 rewards
+advantages    = compute_grpo_advantages(group_rewards)
+
+for i, (r, a) in enumerate(zip(group_rewards, advantages)):
+    sign = "↑ reinforce" if a &gt; 0 else ("↓ punish" if a &lt; 0 else "→ neutral")
+    print(f"Response {i+1}: reward={r:.2f}, advantage={a:+.3f}  {sign}")
+
+# Expected output (approx):
+# Response 1: reward=1.00, advantage=+0.811  ↑ reinforce
+# Response 2: reward=1.00, advantage=+0.811  ↑ reinforce
+# Response 3: reward=0.00, advantage=-0.883  ↓ punish
+# Response 4: reward=1.10, advantage=+0.958  ↑ reinforce   (highest reward → highest advantage)
+# Response 5: reward=0.00, advantage=-0.883  ↓ punish
+# Response 6: reward=0.00, advantage=-0.883  ↓ punish
+# Response 7: reward=1.00, advantage=+0.811  ↑ reinforce
+# Response 8: reward=0.10, advantage=-0.739  ↓ punish   (partial format, below avg)</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>compute_grpo_advantages</code>: Takes a list of G rewards and returns normalised advantages. Mean and std are computed across the group only (not globally). This is the core operation that eliminates the value model.</li>
+      <li>The <code>std_r &lt; 1e-8</code> check handles the degenerate case where all rewards are equal — no relative signal, return zero advantages. This is what happens when a model is too small: all rewards are 0, std is 0, no gradient.</li>
+      <li>Positive advantages (above-mean rewards) → the policy is updated to increase the probability of generating this type of response.</li>
+      <li>Negative advantages (below-mean rewards) → the policy is updated to decrease the probability. Response 4 (reward=1.1, highest) gets the highest advantage and is most strongly reinforced.</li>
+    </ol>
+  </details>
+
+  <h3>3. Minimal Verifiable Reward for Structured Output</h3>
+  <pre><code>"""
+Verifiable reward for JSON output compliance.
+Use case: train a model to reliably output valid JSON with required fields.
+"""
+import json
+
+REQUIRED_FIELDS = {"name", "age", "city"}
+
+def json_format_reward(response: str) -&gt; float:
+    """
+    Reward for valid JSON with required fields.
+    Returns:
+      1.0 if valid JSON with all required fields present
+      0.5 if valid JSON but missing some required fields
+      0.0 if not valid JSON at all
+    """
+    # Try to extract JSON block from model response
+    json_match = re.search(r'```json\s*(.*?)```', response, re.DOTALL)
+    if json_match:
+        json_str = json_match.group(1).strip()
+    else:
+        # Try parsing the entire response as JSON
+        json_str = response.strip()
+
+    try:
+        parsed = json.loads(json_str)                    # Raises ValueError if invalid JSON
+        present_fields = set(parsed.keys()) &amp; REQUIRED_FIELDS
+        completeness = len(present_fields) / len(REQUIRED_FIELDS)
+        return completeness                              # 0.33, 0.67, or 1.0
+    except (json.JSONDecodeError, AttributeError):
+        return 0.0                                       # Invalid JSON → zero reward</code></pre>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+
+  <p>Concrete tasks to consolidate your understanding and build practical skills with RLVR and reasoning models.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Implement a verifiable reward function for a math dataset.</strong>
+      Download the GSM8K dataset (<code>datasets.load_dataset("openai/gsm8k", "main")</code>). Write a Python function that takes a model response (string) and a ground truth answer (string), extracts the answer from <code>&lt;answer&gt;</code> tags, and returns 1.0 for correct and 0.0 for incorrect. Test it on 5–10 sample responses you write by hand (including cases where the answer is wrong, missing tags, or extra whitespace). Verify it handles edge cases correctly.
+    </li>
+    <li>
+      <strong>Sketch the GRPO training loop on paper.</strong>
+      Without looking at notes, draw the full loop: prompt → sample G responses → score each with verifier → compute mean/std → compute advantages → policy update → KL penalty → repeat. Label each arrow with the object being passed. Then annotate which steps require GPU compute and which are cheap Python operations. This forces you to know the algorithm structure, not just recognise it.
+    </li>
+    <li>
+      <strong>Run the TRL GRPOTrainer on a 1.5B model.</strong>
+      Use Qwen2.5-1.5B-Instruct, GSM8K, and the reward function from Action Item 1. Train for at least 100 steps. Monitor: (a) mean reward per step — does it increase? (b) mean think-token length — does it grow as the model learns to reason more? (c) fraction of correct answers in the group — does it improve? If reward stays at zero throughout, debug: check that the model can generate the correct format at all (temperature may need adjusting), check the reward function for bugs.
+    </li>
+    <li>
+      <strong>Design a new verifiable environment.</strong>
+      Choose a domain outside math (e.g. Python debugging, SQL query generation, unit conversion, date arithmetic). Write: (a) a description of the problem distribution, (b) an example prompt and ground truth, (c) a Python verifier function. Estimate how often a 1.5B base model would get it right without any training (this determines whether RL can learn from the signal).
+    </li>
+    <li>
+      <strong>Read the DeepSeek-R1 paper's key sections.</strong>
+      Focus on: Section 2.1 (Group Relative Policy Optimization — the math), Section 2.3 (R1-Zero experiment), Section 3 (R1 full pipeline). Note which sections you can follow after this knowledge base and which require additional maths background. The paper is intentionally written accessibly for a technical audience.
+    </li>
+    <li>
+      <strong>Explore Prime Labs' open-source RL environment examples.</strong>
+      The lecture referenced Prime Labs as a leading organisation building RL environments for LLMs. Locate their GitHub repositories, pick one environment implementation, and read the reward function. Identify: what is being verified, how the reward is computed, and what the dataset looks like. Estimate whether you could write a similar environment for a domain you know well.
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+
+  <h3>The 5-Minute Review</h3>
+  <ul>
+    <li>RLVR = RL where reward is a deterministic verifier (not a learned reward model). Works for math, code, format. Not for creative/subjective tasks.</li>
+    <li>Chain-of-thought = the model's scratch paper. RL rewards full trajectories (thinking + answer), not just the final token.</li>
+    <li>Test-time compute scaling = let the model generate more thinking tokens before answering. More thinking → better answers on hard problems (up to a limit).</li>
+    <li>GRPO = sample G responses per prompt → score each → normalised advantage = (rᵢ − mean) / std → policy update. No value model needed.</li>
+    <li>KL penalty keeps the policy near the reference model. Without it → collapse.</li>
+    <li>DeepSeek R1 = cold-start SFT → GRPO RLVR → rejection sampling → RLHF polish. Open-sourced in Jan 2025.</li>
+    <li>Two tiny rewards powered R1: correctness reward (binary) + format reward (small). Correctness dominates 10:1.</li>
+  </ul>
+
+  <h3>Connections to Other KBs</h3>
+  <table>
+    <thead><tr><th>Connection</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>RLHF, DPO, SFT — the full fine-tuning taxonomy</td><td><a href="Fine-Tuning-Part-3-Knowledge-Base.html">Fine-Tuning Part 3</a></td></tr>
+      <tr><td>Building RL environments for LLMs (hands-on)</td><td><a href="RL-Environments-for-LLMs-Knowledge-Base.html">RL Environments for LLMs</a></td></tr>
+      <tr><td>Agents and tool use — reasoning applied to autonomous action</td><td><a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a></td></tr>
+      <tr><td>Transformer architecture — the base model that RLVR trains on</td><td><a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1 — Key Concepts</h4>
+      <ul>
+        <li><strong>Reasoning model</strong>: LLM that generates chain-of-thought before final answer. Trained via RLVR.</li>
+        <li><strong>Chain-of-thought (CoT)</strong>: Intermediate reasoning tokens in <code>&lt;think&gt;</code> tags — the model's scratch paper.</li>
+        <li><strong>Test-time compute scaling</strong>: More reasoning tokens at inference = better accuracy on hard problems.</li>
+        <li><strong>RLVR</strong>: RL with deterministic verifier reward. No learned reward model needed.</li>
+        <li><strong>GRPO</strong>: RL algorithm that eliminates value model via group-based advantage estimation.</li>
+        <li><strong>Verifiable reward</strong>: A Python function that objectively checks correctness. Binary or near-binary.</li>
+        <li><strong>R1-Zero</strong>: Base model + GRPO only. Emergent reasoning (aha moment) at ~8000 steps.</li>
+        <li><strong>Sampling efficiency</strong>: RL reduces the number of tries needed to find the correct answer.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Part 2 — Key Formulas</h4>
+      <p><strong>GRPO normalised advantage:</strong></p>
+      <div class="formula">Aᵢ = (rᵢ − mean(r₁..rG)) / std(r₁..rG)</div>
+      <p><strong>GRPO objective (simplified):</strong></p>
+      <div class="formula">J(θ) = (1/G) · Σᵢ min(ratio·Aᵢ, clip(ratio, 1±ε)·Aᵢ) − β·KL(π_θ ‖ π_ref)</div>
+      <p><strong>Policy ratio:</strong></p>
+      <div class="formula">ratio(i) = π_θ(responseᵢ | prompt) / π_old(responseᵢ | prompt)</div>
+      <p><strong>KL penalty:</strong></p>
+      <div class="formula">KL(π_θ ‖ π_ref) = Σ π_θ(x) · log(π_θ(x) / π_ref(x))</div>
+      <p><strong>Combined reward (R1 style):</strong></p>
+      <div class="formula">r_total = r_correctness (0 or 1) + r_format (0 or 0.1)</div>
+    </div>
+    <div class="card">
+      <h4>Part 3 — Key Code / APIs</h4>
+      <pre><code># TRL GRPO minimal config
+from trl import GRPOConfig, GRPOTrainer
+
+config = GRPOConfig(
+    num_generations=8,        # Group size G
+    kl_coef=0.04,             # Beta
+    max_new_tokens=512,
+    learning_rate=5e-6,
+)
+trainer = GRPOTrainer(
+    model=model,
+    args=config,
+    train_dataset=ds,
+    reward_funcs=[my_reward_fn],
+)
+trainer.train()</code></pre>
+      <pre><code># Advantage computation
+mean_r = sum(rewards) / len(rewards)
+std_r  = statistics.stdev(rewards)
+adv_i  = (r_i - mean_r) / std_r</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 4 — Key Definitions</h4>
+      <table>
+        <tbody>
+          <tr><td><strong>RLVR</strong></td><td>RL from Verifiable Rewards — deterministic reward function instead of learned reward model</td></tr>
+          <tr><td><strong>GRPO</strong></td><td>Group Relative Policy Optimization — PPO without value model, advantage from group stats</td></tr>
+          <tr><td><strong>CoT</strong></td><td>Chain-of-Thought — intermediate reasoning tokens before final answer</td></tr>
+          <tr><td><strong>Group size G</strong></td><td>Number of responses sampled per prompt in GRPO; typical values 4–16</td></tr>
+          <tr><td><strong>KL penalty</strong></td><td>Term preventing policy from drifting too far from reference model; prevents collapse</td></tr>
+          <tr><td><strong>Reference model</strong></td><td>Frozen copy of base model; anchor for KL penalty</td></tr>
+          <tr><td><strong>Sampling efficiency</strong></td><td>RL trains model to find correct answer in fewer attempts than base model</td></tr>
+          <tr><td><strong>Test-time scaling</strong></td><td>Allocating more compute (tokens) at inference time to improve accuracy on hard problems</td></tr>
+          <tr><td><strong>R1-Zero</strong></td><td>DeepSeek experiment: base model + GRPO only (no SFT), proving emergent reasoning</td></tr>
+          <tr><td><strong>Aha moment</strong></td><td>R1-Zero's emergent self-correction behaviour — model rewrites its own reasoning mid-stream</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="8020">
+  <h2>80/20 Ranked</h2>
+  <p>If you only have time to learn part of this material, prioritise in this order. The top items give you 80% of the understanding with ~20% of the effort.</p>
+
+  <ol>
+    <li>
+      <span class="rank">#1</span>
+      <strong>What RLVR is and when it applies.</strong> The single most important concept: RLVR = RL with a deterministic verifier. Applies to math, code, structured outputs. Does NOT apply to creative/subjective tasks. This distinction alone covers most interview questions and practical decisions.
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>GRPO's core insight: no value model.</strong> GRPO generates G responses per prompt, scores each, and normalises advantages as (rᵢ − mean) / std. This eliminates the value/critic model required by PPO, halving memory cost and simplifying the algorithm. Every open reasoning model today uses a variant of this.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>Chain-of-thought as working memory.</strong> The model generates reasoning tokens before the answer. RL rewards the entire trajectory, not just the final token. This is why reasoning training works: CoT tokens serve as externalised working memory for multi-step problems.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong>The DeepSeek R1 pipeline.</strong> Cold-start SFT → GRPO RLVR → rejection sampling → RLHF. Two simple rewards (correctness + format) were sufficient. R1-Zero (no SFT) showed emergent reasoning. R1 (full pipeline) is the production model. This pipeline is now the standard recipe.
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>KL penalty = anti-collapse anchor.</strong> Always include. β · KL(π_θ ‖ π_ref) keeps the policy near the base model distribution. Without it, the model collapses into degenerate behaviour. This is why GRPO has three models: policy, reference (frozen), and the verifier function.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>Why small models fail RLVR.</strong> If the model never generates a correct response in a group, all rewards = 0, all advantages = 0, no gradient. Minimum ~1.5B parameters for reasoning tasks. Alternative fix: cold-start SFT before RL.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>Test-time compute scaling.</strong> New scaling axis: allocate more inference tokens for harder problems. This is why reasoning models are slower/more expensive. Practical implication: route easy queries to fast non-reasoning models; use reasoning models only when the task justifies the cost.
+    </li>
+    <li>
+      <span class="rank">#8</span>
+      <strong>The sampling efficiency debate.</strong> RL may only improve sampling efficiency (fewer tries to find an existing answer), not raw capability (new knowledge). Important for understanding the limits of RLVR and what it can/cannot teach a model.
+    </li>
+    <li>
+      <span class="rank">#9</span>
+      <strong>Industry landscape: RL environments.</strong> Current biggest demand: building verifiable reward environments for new domains. Companies pay $200–$1000 per completed environment. The algorithm (GRPO) is easy; the hard part is the environment design and reward engineering.
+    </li>
+    <li>
+      <span class="rank">#10</span>
+      <strong>Engineering insights on reward design.</strong> Correctness reward should dominate (large). Format reward should be small (nudge, not driver). Multiple rewards must be carefully weighted or the model will optimise the easy one instead of the hard one.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights</h3>
+  <div class="callout">
+    <strong>Test-time compute routing:</strong> In production, a query router that classifies "is this question hard?" before deciding which model to use is a significant cost optimisation. Even a simple classifier (fast, cheap) can save 80% of reasoning model calls by routing easy questions to standard models. This is an active area of MLOps engineering.
+  </div>
+  <div class="callout analogy">
+    <strong>Reward design is the craft:</strong> Anyone can run GRPOTrainer — it is a few lines of TRL code. The actual engineering challenge is: designing a reward function that (a) captures what you actually want, (b) is not gameable, (c) provides a non-zero signal to at least some responses so the model can start learning. Reward engineering is the discipline, and it mirrors the difficulty of writing good unit tests — it requires deep domain knowledge to know what "correct" actually means.
+  </div>
+  <div class="callout warn">
+    <strong>Where verifiable rewards currently exist:</strong> Math (GSM8K, MATH, AIME), code (HumanEval, MBPP), structured format (JSON/XML regex), logic/games (game engines, constraint checkers), benchmarks (MMLU, ARC as multiple choice). Anywhere else — you are likely building something new, which is exactly where the commercial opportunity is.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>RLVR &amp; Reasoning Models Knowledge Base &mdash; Week 15, AI/ML Lecture Series &mdash; 25 Apr 2026</p>
+  <p>Cross-links: <a href="Fine-Tuning-Part-3-Knowledge-Base.html">Fine-Tuning Part 3 (RLHF/DPO)</a> &middot; <a href="RL-Environments-for-LLMs-Knowledge-Base.html">RL Environments for LLMs</a> &middot; <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> &middot; <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Neural Networks from Scratch — Knowledge Base</title>
+<meta name="description" content="Neural Networks from Scratch: concept-centric KB covering what a neuron computes, activation functions, forward pass, why early NNs failed, loss and learning, and building from scratch in numpy/PyTorch." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 2 &middot; Neural Networks from Scratch</div>
+  <h1>Neural Networks from Scratch</h1>
+  <p class="sub">Neurons, weights, activations, the forward pass, why early nets failed, loss and learning &mdash; built up from first principles in plain maths, numpy, and PyTorch. Concept-centric. Intuition first.</p>
+  <div class="badges">
+    <span class="badge">Week 2 &mdash; AI &amp; ML Lecture Series</span>
+    <span class="badge">Language: Python (numpy + PyTorch)</span>
+    <span class="badge">Math: Unicode + term-by-term</span>
+    <span class="badge">Note: code is illustrative, not runtime-verified</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Orientation</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-a-nn">What Is a Neural Network?</a>
+  <a href="#single-neuron">A Single Neuron</a>
+  <a href="#activation-functions">Activation Functions</a>
+  <a href="#forward-pass">The Forward Pass</a>
+  <a href="#why-earlier-failed">Why Earlier Methods Failed</a>
+  <a href="#loss-and-learning">Loss &amp; the Idea of Learning</a>
+  <a href="#build-from-scratch">Build It from Scratch</a>
+  <h2>Understanding</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Assessment</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>&#128220; Executive Summary</h2>
+<p class="lead">This knowledge base covers the foundational architecture of neural networks — from a single neuron's arithmetic to a full forward pass — built up from first principles. The lecture starts with the intuition ("circles connected across layers") and drills all the way down to a working numpy implementation.</p>
+<div class="callout">
+  <strong>Scope:</strong> Week 2 of the AI &amp; ML lecture series. Backpropagation mechanics (the calculus) and full training loops are covered in <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a>; tensor operations are in <a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch</a>. The MLP block inside a transformer is exactly the architecture built here — see <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a>.
+</div>
+<div class="callout warn">
+  <strong>Code note:</strong> All Python / numpy / PyTorch snippets are illustrative and have <em>not</em> been runtime-verified on this build machine. They are correct by construction and careful manual review; treat them as reference implementations, not copy-paste-ready scripts.
+</div>
+<h3>Seven things you will understand after this KB</h3>
+<ol>
+  <li>What a neural network looks like structurally: input layer → hidden layer(s) → output layer.</li>
+  <li>What a single neuron computes: <code>z = Σ wᵢxᵢ + b</code>, then an activation function.</li>
+  <li>Why non-linearity (activation functions) is essential — without it, any depth collapses to one linear function.</li>
+  <li>How data flows in a forward pass (matrix multiplication layer by layer).</li>
+  <li>Why the first wave of neural networks stalled (no activations, no data, no compute, vanishing gradients).</li>
+  <li>What a loss function measures and why minimising it is "learning".</li>
+  <li>How to implement a forward pass in numpy and the equivalent in PyTorch <code>nn.Module</code>.</li>
+</ol>
+</section>
+
+<section id="objectives">
+<h2>&#127919; Learning Objectives</h2>
+<p>By the end of this KB you should be able to:</p>
+<ul>
+  <li>Draw and label a multi-layer neural network (input, hidden, output; neurons; weights; biases; activation).</li>
+  <li>Write the neuron equation from memory: <em>z = Σ wᵢxᵢ + b</em>, and explain every symbol term-by-term.</li>
+  <li>Explain the linearity-collapse problem with a 2-layer example and state how activation functions fix it.</li>
+  <li>State the formulas for sigmoid, tanh, and ReLU; say when each is preferred and why.</li>
+  <li>Trace a concrete forward pass through a tiny 2-input network, computing <em>z</em> and activations by hand.</li>
+  <li>Name four reasons the first neural-network wave failed and four reasons the second wave succeeded.</li>
+  <li>Implement a one-hidden-layer forward pass in numpy, and recognise the equivalent <code>nn.Linear</code> + <code>nn.Sigmoid</code> pattern in PyTorch.</li>
+  <li>Define loss, MSE, and gradient descent at intuition level and link them to the training loop in the sibling KB.</li>
+</ul>
+</section>
+
+<section id="prerequisites">
+<h2>&#128218; Prerequisites</h2>
+<p>This KB assumes the following background. If any item is unfamiliar, consult the linked resources first.</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Concepts (from previous KB)</h4>
+    <ul>
+      <li>What machine learning is: pattern-finding in data. Covered in <a href="AI-ML-Intro-Knowledge-Base.html">AI/ML Intro KB</a>.</li>
+      <li>The predict → measure error → adjust loop.</li>
+      <li>Why models need labelled training data.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Math / Programming</h4>
+    <ul>
+      <li>Basic algebra: multiplication, summation (Σ), what a function is.</li>
+      <li>Idea of a 2D array / matrix (you don't need to know full linear algebra).</li>
+      <li>Python syntax at a reading level (you'll read code, not be asked to write from scratch).</li>
+    </ul>
+  </div>
+</div>
+<div class="callout analogy">
+  <strong>No calculus required for this KB.</strong> Backpropagation's calculus (chain rule, partial derivatives) is deferred to <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a>. This KB builds only the forward direction.
+</div>
+</section>
+
+<section id="big-picture">
+<h2>&#127758; Big Picture</h2>
+<p class="lead">A neural network is a stack of very simple mathematical functions (neurons) arranged in layers. Each layer transforms its input into a new representation; the final layer produces a prediction. "Learning" means adjusting the numbers inside those functions (the weights and biases) until the predictions match the correct answers.</p>
+
+<h3>The 30-second tour</h3>
+<div class="callout analogy">
+  <strong>Assembly-line analogy:</strong> Imagine a factory where raw materials (input data) travel along a conveyor belt. At each station (layer), a worker (neuron) does a small transformation. By the final station, the raw materials have become a finished product (prediction). Each worker has a set of knobs (weights) they can turn to adjust how much they contribute. The factory learns the right knob settings by watching how close its products are to a target and correcting the knobs that caused the biggest errors.
+</div>
+
+<figure>
+  <div class="mermaid">
+flowchart LR
+  I1["x&#8321;"] --> H1["h&#8321;"]
+  I1 --> H2["h&#8322;"]
+  I1 --> H3["h&#8323;"]
+  I2["x&#8322;"] --> H1
+  I2 --> H2
+  I2 --> H3
+  H1 --> O1["&#375;&#770; (output)"]
+  H2 --> O1
+  H3 --> O1
+  subgraph IL ["Input Layer"]
+    I1
+    I2
+  end
+  subgraph HL ["Hidden Layer"]
+    H1
+    H2
+    H3
+  end
+  subgraph OL ["Output Layer"]
+    O1
+  end
+  </div>
+  <figcaption>Figure 1 — A tiny neural network: 2 inputs, 3 hidden neurons, 1 output. Every connection carries a learnable weight. The hidden layer holds most of the network's capacity.</figcaption>
+</figure>
+
+<h3>Key vocabulary at a glance</h3>
+<table>
+  <thead><tr><th>Term</th><th>Plain English</th><th>Symbol</th></tr></thead>
+  <tbody>
+    <tr><td>Neuron / Parameter</td><td>Smallest computational unit; a mathematical function, not a biological cell</td><td>circle in diagram</td></tr>
+    <tr><td>Weight</td><td>How much importance the neuron gives to one input; the learnable knob</td><td>w</td></tr>
+    <tr><td>Bias</td><td>A default offset, shifts the decision boundary; also learnable</td><td>b</td></tr>
+    <tr><td>Layer</td><td>A vertical stack of neurons that all see the same set of inputs</td><td>—</td></tr>
+    <tr><td>Input layer</td><td>First layer; receives raw data (house size, pixel value, …)</td><td>x</td></tr>
+    <tr><td>Hidden layer</td><td>Middle layers; extract abstract features; where most neurons live</td><td>h</td></tr>
+    <tr><td>Output layer</td><td>Final layer; produces the prediction</td><td>ŷ</td></tr>
+    <tr><td>Activation function</td><td>Non-linear gate applied after the weighted sum; prevents layer collapse</td><td>σ, ReLU, …</td></tr>
+    <tr><td>Forward pass</td><td>Data flowing input → hidden → output to produce a prediction</td><td>—</td></tr>
+    <tr><td>Loss</td><td>A single number measuring how wrong the prediction is</td><td>L</td></tr>
+    <tr><td>Backpropagation</td><td>Algorithm that traces blame for the loss back through each layer</td><td>—</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="dep-graph">
+<h2>&#128279; Dependency Graph</h2>
+<p>The concepts in this KB build on each other in a strict order. Understanding each node enables the next.</p>
+<figure>
+  <div class="mermaid">
+flowchart TD
+  A["Neuron = weighted sum + bias + activation"] --> B["Activation functions<br/>(why non-linearity)"]
+  B --> C["Forward pass<br/>(layer-by-layer matmul)"]
+  A --> D["Loss function<br/>(how wrong are we)"]
+  C --> D
+  D --> E["Backpropagation (intuition)<br/>see Training KB"]
+  E --> F["Gradient descent + learning rate<br/>see Training KB"]
+  G["Why early NNs failed<br/>(context)"] --> B
+  G --> F
+  </div>
+  <figcaption>Figure 2 — Concept dependency graph. Grey-out nodes (Backprop, Gradient Descent) are introduced at intuition level here and fully developed in the sibling KB.</figcaption>
+</figure>
+<p>Cross-links to other KBs in this series:</p>
+<ul>
+  <li><a href="AI-ML-Intro-Knowledge-Base.html">AI/ML Intro</a> — the predict/adjust loop, history of AI, what ML is.</li>
+  <li><a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch</a> — tensor shapes, autograd, <code>torch.Tensor</code>.</li>
+  <li><a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a> — backprop calculus, gradient descent, learning rate, epochs.</li>
+  <li><a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a> — the MLP sub-block inside a transformer is exactly a 2-layer neural network of the kind built here.</li>
+</ul>
+</section>
+
+<section id="what-is-a-nn">
+<h2>&#129504; What Is a Neural Network?</h2>
+<article class="concept">
+<h3>Definition — intuition first</h3>
+<p>A neural network is a collection of small mathematical functions called <strong>neurons</strong>, organised into ordered groups called <strong>layers</strong>. Data enters at the first (input) layer, passes through one or more intermediate (hidden) layers that progressively transform it, and exits at the final (output) layer as a prediction.</p>
+<div class="callout analogy">
+  <strong>Analogy 1 — the office building:</strong> Think of each floor as a layer. On the ground floor (input layer) the raw data (a house's square footage) arrives as a package. Staff on every floor above (hidden layers) open the package, extract what matters, add their own notes, and pass it up. By the top floor (output layer) the package has been distilled into a single answer: the predicted price.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — assembly line:</strong> Each station adds one transformation. The final station produces the finished good. No single station makes the product; it is the sequence that matters.
+</div>
+<div class="callout">
+  <strong>Lecturer quote (cleaned):</strong> "These circle things are called neurons or parameters. When you hear that ChatGPT has a trillion parameters — these are the parameters we are talking about."
+</div>
+</article>
+
+<h3>Layer anatomy</h3>
+<p>Every neural network has at least three kinds of layer:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Input layer</h4>
+    <p>Receives the raw feature vector. No computation happens here — it just distributes the values to the first hidden layer. Its width equals the number of features: house size → 1 input; an MNIST digit → 784 inputs (28 × 28 pixels).</p>
+  </div>
+  <div class="card">
+    <h4>Hidden layer(s)</h4>
+    <p>The "thinking" layers. There can be one (shallow) or hundreds (deep). Each neuron in a hidden layer sees <em>all</em> outputs from the previous layer (fully-connected / dense). As the lecturer said: "Most of the neural network architecture is made up of these different hidden layers."</p>
+  </div>
+</div>
+<div class="card" style="margin-top:12px">
+  <h4>Output layer</h4>
+  <p>Produces the final prediction. Its width matches the task: one output for regression (a price), two for binary classification, C outputs for C-class softmax. The output layer's activation function depends on the task: sigmoid for binary, softmax for multi-class, none (linear) for regression.</p>
+</div>
+
+<h3>How many parameters does a network have?</h3>
+<p>In the lecture example — 2 inputs → 4 hidden → 1 output — the lecturer counts 17 parameters:</p>
+<pre class="art">
+  Input ─── W[2×4] ─── Hidden ─── W[4×1] ─── Output
+  2×4 = 8 weights   4×1 = 4 weights
+  + 4 hidden biases + 1 output bias
+  = 12 weights + 5 biases = 17 total
+</pre>
+<p>Each <strong>weight</strong> is one learnable number on one connection. Each <strong>bias</strong> is one offset per neuron. That is all a "parameter" is: a number stored inside the model that backpropagation can adjust.</p>
+
+<figure>
+  <div class="mermaid">
+flowchart LR
+  subgraph INPUT ["Input Layer (2 neurons)"]
+    X1["x&#8321;<br/>house sqft"]
+    X2["x&#8322;<br/>bedrooms"]
+  end
+  subgraph HIDDEN ["Hidden Layer (4 neurons)"]
+    H1["h&#8321;"]
+    H2["h&#8322;"]
+    H3["h&#8323;"]
+    H4["h&#8324;"]
+  end
+  subgraph OUTPUT ["Output Layer (1 neuron)"]
+    Y["&#375;&#770;<br/>predicted price"]
+  end
+  X1 --> H1
+  X1 --> H2
+  X1 --> H3
+  X1 --> H4
+  X2 --> H1
+  X2 --> H2
+  X2 --> H3
+  X2 --> H4
+  H1 --> Y
+  H2 --> Y
+  H3 --> Y
+  H4 --> Y
+  </div>
+  <figcaption>Figure 3 — The lecture's working example: 2-input → 4-hidden → 1-output fully-connected network. Every arrow carries one learnable weight. Hidden neurons also each have a bias (+1 node omitted for clarity).</figcaption>
+</figure>
+
+<details>
+  <summary>PlantUML companion diagram — neural network class structure</summary>
+  <pre><code>@startuml
+package "Neural Network" {
+  class InputLayer {
+    + neurons : int = 2
+    + forward(x: Vector) : Vector
+  }
+  class HiddenLayer {
+    + neurons : int = 4
+    + weights : Matrix[2,4]
+    + biases : Vector[4]
+    + activation : Sigmoid
+    + forward(x: Vector) : Vector
+  }
+  class OutputLayer {
+    + neurons : int = 1
+    + weights : Matrix[4,1]
+    + biases : Vector[1]
+    + activation : Sigmoid
+    + forward(x: Vector) : float
+  }
+  InputLayer -right-&gt; HiddenLayer : feeds
+  HiddenLayer -right-&gt; OutputLayer : feeds
+}
+@enduml</code></pre>
+  <p><em>The Mermaid flowchart above shows the same structure visually.</em></p>
+</details>
+
+<h3>Why "neural"?</h3>
+<p>The name is borrowed from biology — a biological neuron receives signals from many dendrites, integrates them, and fires when the total exceeds a threshold. The artificial neuron is a mathematical approximation of this: weighted inputs summed, passed through a threshold-like activation. The analogy is loose; what matters is the math, not the biology.</p>
+<div class="callout warn">
+  <strong>Common confusion:</strong> People often imagine artificial neurons are sophisticated brain cells. They are not. As the lecturer put it: "Do not connect it with the biological neuron. It is basically a very simple mathematical function that does three things." Those three things are: take inputs, multiply by weights (sum), apply activation.
+</div>
+</section>
+
+<section id="single-neuron">
+<h2>&#9711; A Single Neuron</h2>
+<article class="concept">
+<h3>What a single neuron computes</h3>
+<p>A neuron takes <em>n</em> numeric inputs, multiplies each by a corresponding weight, adds a bias, and produces one output number. Then that number is passed through an activation function (covered in the next section).</p>
+
+<div class="formula">
+  z = w&#8321;x&#8321; + w&#8322;x&#8322; + &#8230; + w&#88345;x&#8345; + b = &#931; w&#7522;x&#7522; + b
+</div>
+
+<h4>Term-by-term explanation</h4>
+<table>
+  <thead><tr><th>Symbol</th><th>Name</th><th>Meaning</th><th>Who controls it</th></tr></thead>
+  <tbody>
+    <tr><td>x&#7522;</td><td>Input i</td><td>One feature of the data — e.g., house size in square feet</td><td>Fixed — comes from the dataset</td></tr>
+    <tr><td>w&#7522;</td><td>Weight i</td><td>How much importance to give input i; starts random, then learned</td><td>Backpropagation adjusts this</td></tr>
+    <tr><td>b</td><td>Bias</td><td>A default offset; shifts the output up or down independent of inputs</td><td>Backpropagation adjusts this</td></tr>
+    <tr><td>&#931;</td><td>Summation</td><td>Add up all w&#7522;x&#7522; products</td><td>Fixed arithmetic</td></tr>
+    <tr><td>z</td><td>Pre-activation (logit)</td><td>The raw output before the activation function is applied</td><td>Result of above</td></tr>
+    <tr><td>a = &#963;(z)</td><td>Activation</td><td>The neuron's final output after passing z through the activation function</td><td>Fixed function (chosen by designer)</td></tr>
+  </tbody>
+</table>
+</article>
+
+<h3>Intuition for weights</h3>
+<div class="callout analogy">
+  <strong>Analogy — volume knobs:</strong> Imagine a mixing board with one knob per input. A weight of 0.9 says "turn this input way up" (it matters a lot). A weight of 0.05 says "barely audible" (nearly ignore it). A negative weight says "this input works against the output." The bias is an always-on background signal.
+</div>
+<div class="callout analogy">
+  <strong>Analogy — importance score:</strong> The lecturer described it exactly this way: "Weights are basically an importance score. If it is close to 1, I have to pay a lot of attention to this input. If it is close to 0, I can basically ignore it."
+</div>
+
+<h3>Tiny numeric dry-run</h3>
+<p>Suppose a neuron has 3 inputs and we are predicting house price. Values chosen to be easy to follow:</p>
+
+<pre class="art">
+  Inputs:   x&#8321; = 1000 (sqft),  x&#8322; = 3 (bedrooms),  x&#8323; = 10 (age in years)
+  Weights:  w&#8321; = 0.2,          w&#8322; = 5.0,           w&#8323; = -1.5
+  Bias:     b  = 10
+
+  Step 1 — multiply and collect:
+    w&#8321;x&#8321; =  0.2 × 1000 = 200
+    w&#8322;x&#8322; =  5.0 ×    3 =  15
+    w&#8323;x&#8323; = -1.5 ×   10 = -15
+
+  Step 2 — sum:
+    z = 200 + 15 + (-15) + 10 = 210
+
+  Step 3 — activation (sigmoid, covered next section):
+    a = &#963;(210) &#8776; 1.0  (sigmoid saturates near 1 for large z)
+
+  Interpretation: the neuron "fires strongly" (output &#8776; 1) for this house.
+</pre>
+<p>This is the full computation of one neuron for one sample. In a real network, hundreds of neurons do this in parallel and pass their outputs as inputs to the next layer.</p>
+
+<h3>The bias: why it matters</h3>
+<p>Without a bias, every neuron's output line passes through the origin (z = 0 when all x = 0). The bias allows the decision boundary to shift, giving the network much more flexibility. It is analogous to the y-intercept in y = mx + c. Forgetting the bias is a common beginner mistake that quietly cripples expressivity.</p>
+<div class="callout warn">
+  <strong>Misconception alert:</strong> Some beginners think the bias is unimportant and skip it. In practice, removing bias forces every neuron's activation to be 0 when all inputs are 0, which makes it much harder to learn many real-world functions.
+</div>
+
+<h3>Neuron in code (numpy, illustrative)</h3>
+<details>
+  <summary>Python — single neuron forward</summary>
+  <pre><code>import numpy as np
+
+# Single neuron with 3 inputs
+x = np.array([1000.0, 3.0, 10.0])   # inputs: sqft, bedrooms, age
+w = np.array([0.2,    5.0, -1.5])   # learnable weights (random initially)
+b = 10.0                             # learnable bias
+
+# Weighted sum (the dot product computes sum of w_i * x_i efficiently)
+z = np.dot(w, x) + b                 # z = 200 + 15 - 15 + 10 = 210
+
+# Activation function (sigmoid; covered in next section)
+a = 1.0 / (1.0 + np.exp(-z))        # a &lt;- sigmoid(z)
+
+print(f"z = {z}, a = {a:.4f}")      # z = 210, a &#8776; 1.0000</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>np.dot(w, x)</code> computes the dot product — equivalent to looping <code>sum(w[i]*x[i] for i in range(3))</code>, but vectorised.</li>
+      <li>Adding <code>b</code> gives the pre-activation value <code>z</code>.</li>
+      <li>The sigmoid formula squashes <code>z</code> to the range (0, 1). For z = 210 the result is essentially 1.</li>
+      <li>In a full layer, <code>x</code> would be a batch matrix <code>[batch_size, n_inputs]</code> and <code>w</code> a weight matrix <code>[n_inputs, n_outputs]</code>; <code>np.dot</code> handles both shapes.</li>
+    </ol>
+  </details>
+</details>
+</section>
+
+<section id="activation-functions">
+<h2>&#9889; Activation Functions</h2>
+<article class="concept">
+<h3>The linearity problem — why we need non-linearity</h3>
+<p>Without an activation function, every layer just performs a linear transformation (weighted sum + bias). When you stack two linear layers, the combined operation is itself linear:</p>
+
+<pre class="art">
+  Layer 1 output:  y  = w&#8321;·x + b&#8321;
+  Layer 2 output:  z  = w&#8322;·y + b&#8322;
+                      = w&#8322;·(w&#8321;·x + b&#8321;) + b&#8322;
+                      = (w&#8322;w&#8321;)·x + (w&#8322;b&#8321; + b&#8322;)
+                      = w'·x + b'   ← still just one linear function!
+
+  Result: two layers with no activation = one layer.
+  N layers with no activation = one layer.
+  No matter how deep — the whole network collapses to y = Wx + b.
+</pre>
+
+<div class="callout danger">
+  <strong>The linearity collapse:</strong> If you have 1000 layers with no activation functions, the entire network is mathematically equivalent to a single linear regression. All that compute is wasted. The network cannot learn anything a simple line cannot express.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — straight-line separator:</strong> The lecturer posed it visually: imagine a scatter plot of red and blue dots arranged in an XOR pattern (red at (0,0) and (1,1), blue at (0,1) and (1,0)). Can you separate them with a single straight line? No. Can you separate them with a curved, bent line? Yes. Activation functions are what allow the network to "bend" the decision boundary.
+</div>
+</article>
+
+<h3>What an activation function does</h3>
+<p>An activation function is a non-linear function applied element-wise to the pre-activation value <em>z</em>. It breaks linearity — ensuring that, even after combining layers, the final mapping can represent complex curves and boundaries. The lecturer put it: "Activation function adds bends — it basically adds non-linearity, preventing layers from collapsing into each other."</p>
+
+<h3>The three canonical activation functions</h3>
+
+<h4>1. Sigmoid &#963;(x)</h4>
+<div class="formula">
+  &#963;(x) = 1 / (1 + e&#8315;&#805;)
+</div>
+<ul>
+  <li><strong>Output range:</strong> (0, 1)</li>
+  <li><strong>Shape:</strong> S-curve — flat near 0 for large negative x, flat near 1 for large positive x, steep slope at x = 0.</li>
+  <li><strong>Use case:</strong> Binary classification output (probability). Historically used everywhere; now mostly reserved for output layers.</li>
+  <li><strong>Problem:</strong> Saturates — for large |x| the gradient is nearly 0, causing vanishing gradients in deep networks. This was a key reason the first wave of neural nets failed.</li>
+</ul>
+<pre class="art">
+  x:       -5    -2    0    2    5
+  &#963;(x):  0.007  0.12  0.5  0.88  0.993
+
+  Shape:  ___/&#8253;&#8254;&#8254;&#8254;\___  (S-curve, saturates at 0 and 1)
+</pre>
+
+<h4>2. tanh(x)</h4>
+<div class="formula">
+  tanh(x) = (e&#805; &#8722; e&#8315;&#805;) / (e&#805; + e&#8315;&#805;)
+</div>
+<ul>
+  <li><strong>Output range:</strong> (-1, 1)</li>
+  <li><strong>Advantage over sigmoid:</strong> Zero-centred output means gradients are more balanced; training is often more stable.</li>
+  <li><strong>Still saturates</strong> for large |x|; same vanishing-gradient risk in deep nets.</li>
+</ul>
+<pre class="art">
+  x:        -5    -2    0    2    5
+  tanh(x): -1.0  -0.96  0  0.96  1.0
+
+  Shape:  ___/&#8254;&#8254;&#8254;\___  (similar S-curve but centred at 0)
+</pre>
+
+<h4>3. ReLU — Rectified Linear Unit</h4>
+<div class="formula">
+  ReLU(x) = max(0, x)
+</div>
+<ul>
+  <li><strong>Output range:</strong> [0, ∞)</li>
+  <li><strong>The breakthrough activation:</strong> For negative inputs, output is 0. For positive inputs, output = input unchanged. Incredibly simple, computationally cheap, and (crucially) does not saturate for positive x, so gradients flow freely.</li>
+  <li><strong>Modern default:</strong> Used in hidden layers of almost every modern deep network.</li>
+  <li><strong>Problem:</strong> "Dying ReLU" — if a neuron's output is always 0, its gradient is always 0 and it never updates. Variants (Leaky ReLU, ELU, GELU) address this.</li>
+</ul>
+<pre class="art">
+  x:        -5   -2    0    2    5
+  ReLU(x):   0    0    0    2    5
+
+  Shape:   _____/  (flat at 0 for negatives, then linear slope)
+</pre>
+
+<h3>Comparison table</h3>
+<table>
+  <thead><tr><th>Function</th><th>Range</th><th>Gradient vanish?</th><th>Zero-centred?</th><th>When to use</th></tr></thead>
+  <tbody>
+    <tr><td>Sigmoid</td><td>(0,1)</td><td>Yes, for large |x|</td><td>No</td><td>Binary output layer</td></tr>
+    <tr><td>tanh</td><td>(-1,1)</td><td>Yes, for large |x|</td><td>Yes</td><td>Hidden layers in small nets</td></tr>
+    <tr><td>ReLU</td><td>[0,∞)</td><td>No (positive side)</td><td>No</td><td>Hidden layers, default choice</td></tr>
+    <tr><td>Leaky ReLU</td><td>(-∞,∞)</td><td>No</td><td>No</td><td>When dying ReLU is a concern</td></tr>
+  </tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>ReLU intuition:</strong> Think of ReLU as a one-way valve. Negative signals are blocked (0). Positive signals flow through unchanged. The network learns to use positive activations to "pass a signal" and near-zero to "block it." This clean binary behaviour is why ReLU is so effective.
+</div>
+<div class="callout analogy">
+  <strong>Why ReLU changed everything:</strong> The lecturer: "This single activation function was able to give us a breakthrough — for negative numbers, zero it out; for positive numbers, pass through." Before ReLU (circa 2010), sigmoid everywhere caused gradients to vanish in deep networks. ReLU allowed training of networks 10+ layers deep, unlocking deep learning.
+</div>
+
+<h3>How activation functions solve the linearity problem</h3>
+<p>When you sandwich an activation function between layers, each layer's output is now non-linear in its inputs. Combining non-linear functions produces richer function classes — the network can approximate any continuous function given enough neurons (Universal Approximation Theorem). The bent lines can now separate the red and blue points.</p>
+
+<details>
+  <summary>Python — plotting all three activations (illustrative)</summary>
+  <pre><code>import numpy as np
+
+x = np.linspace(-5, 5, 100)   # 100 evenly spaced points from -5 to 5
+
+# Sigmoid
+sigmoid = 1 / (1 + np.exp(-x))
+
+# Tanh
+tanh = np.tanh(x)
+
+# ReLU
+relu = np.maximum(0, x)
+
+# Key values to verify:
+# sigmoid(0) = 0.5, sigmoid(2) &#8776; 0.88, sigmoid(-2) &#8776; 0.12
+# tanh(0) = 0,     tanh(2) &#8776; 0.96
+# relu(-2) = 0,    relu(2) = 2.0
+print(f"sigmoid(0) = {1/(1+np.exp(0)):.3f}")   # 0.500
+print(f"relu(-2) = {max(0,-2)}")                 # 0
+print(f"relu(2) = {max(0, 2)}")                  # 2</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>np.exp(-x)</code> computes e raised to the power of each element of <code>-x</code> simultaneously.</li>
+      <li>For sigmoid: adding 1 and dividing performs the full formula element-wise.</li>
+      <li><code>np.maximum(0, x)</code> for ReLU: returns element-wise max(0, x) — the cleanest ReLU in numpy.</li>
+      <li>No explicit loop needed; numpy broadcasts the operation across all 100 x-values at once.</li>
+    </ol>
+  </details>
+</details>
+</section>
+
+<section id="forward-pass">
+<h2>&#9654; The Forward Pass</h2>
+<article class="concept">
+<h3>Definition</h3>
+<p>The <strong>forward pass</strong> is the process of feeding input data through the network — layer by layer — to produce a prediction. No learning happens here; it is pure computation. For each layer, the computation is: multiply inputs by weights (matrix multiply), add biases, apply activation function. The output of one layer becomes the input of the next.</p>
+</article>
+
+<h3>Layer-by-layer formula</h3>
+<p>For a network with one hidden layer:</p>
+<div class="formula">
+  Hidden pre-activation:   z&#698; = W&#698;·x + b&#698;     W&#698; &#8712; &#8477;[n_in, n_hidden]<br/>
+  Hidden activation:       a&#698; = &#963;(z&#698;)           a&#698; &#8712; &#8477;[n_hidden]<br/>
+  Output pre-activation:   z&#176; = W&#176;·a&#698; + b&#176;   W&#176; &#8712; &#8477;[n_hidden, n_out]<br/>
+  Output activation:       &#375;&#770;  = &#963;(z&#176;)           &#375;&#770;  &#8712; &#8477;[n_out]
+</div>
+
+<h3>Shape walkthrough</h3>
+<p>Shapes are the most common source of bugs. Always track dimensions through the network:</p>
+<pre class="art">
+  Network: 2 inputs → 4 hidden → 1 output
+  Batch size B = 1 (single sample; generalize to B for batched)
+
+  x:    [1, 2]     shape: [B=1, n_in=2]
+  W&#698;:  [2, 4]     shape: [n_in=2, n_hidden=4]   — each of 4 hidden neurons has 2 weights
+  b&#698;:  [4]        shape: [n_hidden=4]
+  z&#698;:  x @ W&#698; + b&#698;
+        [1,2] @ [2,4] = [1,4]   +   [4]  =  [1,4]
+  a&#698;:  &#963;([1,4]) = [1,4]       (sigmoid applied element-wise)
+
+  W&#176;:  [4, 1]     shape: [n_hidden=4, n_out=1]
+  b&#176;:  [1]        shape: [n_out=1]
+  z&#176;:  a&#698; @ W&#176; + b&#176;
+        [1,4] @ [4,1] = [1,1]   +   [1]  =  [1,1]
+  &#375;&#770;:   &#963;([1,1]) = [1,1]       (scalar prediction for this sample)
+</pre>
+<p>The key insight: the <strong>inner dimensions must match</strong> for the matrix multiply. [B, n_in] × [n_in, n_hidden] → [B, n_hidden]. A shape mismatch here is the single most common bug when building neural networks.</p>
+
+<h3>Worked numeric forward pass (complete, by hand)</h3>
+<p>2 inputs, 2 hidden neurons, 1 output. Small weights chosen for clarity.</p>
+<pre class="art">
+  Input:   x = [0.5, 0.3]
+
+  Hidden layer weights and biases (random init):
+    W&#698; = [[0.2, 0.4],      (row i = weights from input i to all hidden)
+            [0.8, -0.1]]
+    b&#698; = [0.1, -0.2]
+
+  Step 1 — compute z&#698; = x @ W&#698; + b&#698;:
+    z&#698;[0] = 0.5×0.2 + 0.3×0.8 + 0.1 = 0.10 + 0.24 + 0.10 = 0.44
+    z&#698;[1] = 0.5×0.4 + 0.3×(-0.1) + (-0.2) = 0.20 - 0.03 - 0.20 = -0.03
+
+  Step 2 — apply sigmoid activation:
+    a&#698;[0] = &#963;(0.44)  = 1/(1+e&#8315;&#8304;&#46;&#8308;&#8308;)  &#8776; 0.608
+    a&#698;[1] = &#963;(-0.03) = 1/(1+e&#8304;&#46;&#8304;&#179;) &#8776; 0.493
+
+  Output layer weights and bias:
+    W&#176; = [[0.6],      (2 inputs from hidden, 1 output)
+            [-0.3]]
+    b&#176; = [0.05]
+
+  Step 3 — compute z&#176; = a&#698; @ W&#176; + b&#176;:
+    z&#176; = 0.608×0.6 + 0.493×(-0.3) + 0.05
+        = 0.365 - 0.148 + 0.05
+        = 0.267
+
+  Step 4 — apply sigmoid:
+    &#375;&#770; = &#963;(0.267) = 1/(1+e&#8315;&#8304;&#46;&#178;&#8310;&#8311;) &#8776; 0.566
+
+  Prediction: 0.566  (for a binary task: closer to 1 → class 1, closer to 0 → class 0)
+</pre>
+
+<figure>
+  <div class="mermaid">
+flowchart LR
+  X["Input x&#8321;=0.5, x&#8322;=0.3"] --> ZH["z&#698; = W&#698;&#183;x + b&#698;<br/>= [0.44, -0.03]"]
+  ZH --> AH["a&#698; = &#963;(z&#698;)<br/>= [0.608, 0.493]"]
+  AH --> ZO["z&#176; = W&#176;&#183;a&#698; + b&#176;<br/>= 0.267"]
+  ZO --> YHAT["&#375;&#770; = &#963;(z&#176;) = 0.566"]
+  </div>
+  <figcaption>Figure 4 — Data flow through the worked forward pass. Each box represents the computation of one layer: matrix multiply, add bias, apply activation.</figcaption>
+</figure>
+
+<h3>Forward pass in code</h3>
+
+<details>
+  <summary>numpy — forward pass (illustrative)</summary>
+  <pre><code>import numpy as np
+
+def sigmoid(z):
+    return 1.0 / (1.0 + np.exp(-z))   # element-wise sigmoid
+
+# --- Architecture parameters (normally random-initialized) ---
+# Input size: 2, Hidden size: 2, Output size: 1
+W_h = np.array([[0.2, 0.4],           # shape [n_in=2, n_hidden=2]
+                 [0.8, -0.1]])
+b_h = np.array([0.1, -0.2])           # shape [n_hidden=2]
+
+W_o = np.array([[0.6],                # shape [n_hidden=2, n_out=1]
+                 [-0.3]])
+b_o = np.array([0.05])                # shape [n_out=1]
+
+# --- Forward pass ---
+x = np.array([[0.5, 0.3]])            # shape [B=1, n_in=2]   (batch of 1)
+
+# Layer 1: input -&gt; hidden
+z_h = x @ W_h + b_h                  # [1,2] @ [2,2] + [2] = [1,2]
+a_h = sigmoid(z_h)                   # element-wise activation, shape [1,2]
+
+# Layer 2: hidden -&gt; output
+z_o = a_h @ W_o + b_o                # [1,2] @ [2,1] + [1] = [1,1]
+y_hat = sigmoid(z_o)                 # final prediction, shape [1,1]
+
+print("Hidden activations:", a_h)    # [[0.608, 0.493]]
+print("Prediction y_hat: ", y_hat)   # [[0.566]]</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>x @ W_h</code> is the matrix multiply: each row of x (one sample) is dot-producted against each column of W_h (one hidden neuron's weights). Result shape [1,2].</li>
+      <li>Broadcasting adds <code>b_h</code> (shape [2]) to every row of the [1,2] result.</li>
+      <li><code>sigmoid</code> is applied element-wise — every pre-activation gets squashed to (0,1).</li>
+      <li>Layer 2 repeats the same pattern; the hidden activations are now the "inputs".</li>
+      <li>For a batch of B samples: x is [B, 2] and all shapes scale automatically via numpy broadcasting.</li>
+    </ol>
+  </details>
+</details>
+
+<details>
+  <summary>PyTorch nn.Module — equivalent clean implementation</summary>
+  <pre><code>import torch
+import torch.nn as nn
+
+class TinyNet(nn.Module):
+    def __init__(self, n_in: int, n_hidden: int, n_out: int):
+        super().__init__()
+        # nn.Linear stores W and b and does z = x @ W.T + b internally
+        self.hidden = nn.Linear(n_in, n_hidden)     # W: [n_hidden, n_in]
+        self.output = nn.Linear(n_hidden, n_out)    # W: [n_out, n_hidden]
+        self.act    = nn.Sigmoid()
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        # x shape: [B, n_in]
+        z_h = self.hidden(x)        # [B, n_hidden]
+        a_h = self.act(z_h)         # [B, n_hidden]
+        z_o = self.output(a_h)      # [B, n_out]
+        y_hat = self.act(z_o)       # [B, n_out]
+        return y_hat
+
+model = TinyNet(n_in=2, n_hidden=4, n_out=1)
+x = torch.tensor([[0.5, 0.3]])     # [1, 2]
+y_hat = model(x)                   # calls forward() automatically
+print(y_hat)                       # tensor with shape [1, 1]</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>nn.Linear(n_in, n_hidden)</code> creates a layer that stores W (shape [n_hidden, n_in]) and b (shape [n_hidden]) as learnable <code>nn.Parameter</code> objects.</li>
+      <li>Calling <code>self.hidden(x)</code> computes <code>x @ W.T + b</code> — note PyTorch stores W transposed compared to our numpy convention.</li>
+      <li><code>nn.Sigmoid()</code> is the activation module. Alternatively you can use <code>torch.sigmoid(z_h)</code> directly as a functional call.</li>
+      <li>Defining <code>forward(self, x)</code> is all you need; calling <code>model(x)</code> invokes it through PyTorch's <code>__call__</code> which also fires any registered hooks.</li>
+      <li>For training, you would wrap this in an optimizer loop (see <a href="Training-Your-First-Model-Knowledge-Base.html">Training KB</a>).</li>
+    </ol>
+  </details>
+</details>
+</section>
+
+<section id="why-earlier-failed">
+<h2>&#128262; Why Earlier Methods Failed</h2>
+<p class="lead">Neural networks were invented in the 1950s–60s. They then "didn't work out" and caused two major "AI winters" (1970s and 1980s–1990s) when funding dried up. Understanding why they failed explains why every component we've discussed is non-negotiable.</p>
+
+<div class="callout story">
+  <strong>Lecturer context:</strong> "Why did people first try neural networks, and why didn't they work out? These activation functions were the actual thing — because of this particular thing not being available, not being discovered at that time — just with the addition of this simple thing, machine learning skyrocketed."
+</div>
+
+<h3>The four root causes</h3>
+
+<article class="concept">
+<h3>1. No good activation functions</h3>
+<p>The early perceptrons used step functions (output 0 or 1) or no activation at all. As shown in the linearity-collapse proof, this meant stacking layers was useless — you always collapsed back to a single linear function. The network could not learn XOR, let alone anything complex. The XOR problem (which the lecture codes up) famously "killed AI" in the Minsky &amp; Papert era (1969).</p>
+<p>The fix came in two stages: sigmoid (1980s) allowed smooth gradients but vanished in deep nets. ReLU (circa 2010, Nair &amp; Hinton popularised it) solved the deep-network training problem.</p>
+</article>
+
+<article class="concept">
+<h3>2. Vanishing gradients</h3>
+<p>Even with sigmoid, deep networks (many hidden layers) suffered from vanishing gradients. Backpropagation multiplies gradients through each layer; sigmoid's gradient is at most 0.25, so with 10 layers the gradient shrinks by 0.25¹⁰ ≈ 0.000001. The early layers learn almost nothing — the weights barely change. The network effectively becomes shallow.</p>
+<p>ReLU's gradient is 1 for positive inputs (does not shrink), making gradients flow freely through many layers. Combined with careful initialisation, this is why deep networks finally trained.</p>
+<pre class="art">
+  Sigmoid gradient peak: &#963;'(x) = &#963;(x)(1-&#963;(x)) &#8804; 0.25
+  After 10 layers: 0.25&#185;&#8304; &#8776; 0.0000001  ← gradient essentially zero
+  After 10 layers with ReLU: 1&#185;&#8304; = 1          ← gradient preserved
+</pre>
+</article>
+
+<article class="concept">
+<h3>3. No training data at scale</h3>
+<p>Neural networks are data-hungry. A network with millions of parameters needs millions of labelled examples to generalise. Before the internet, no such datasets existed. ImageNet (2009, 1.2M labelled images) and the web-scraped text corpora of the 2010s fundamentally changed what was possible.</p>
+<p>The house-price example in the lecture has just 3 training points — that is enough to learn a line, but not a complex function. Modern LLMs train on hundreds of billions of tokens.</p>
+</article>
+
+<article class="concept">
+<h3>4. No compute (hardware)</h3>
+<p>Training a network with millions of parameters requires billions of floating-point operations per forward + backward pass, iterated thousands of times. 1970s CPUs were orders of magnitude too slow. GPUs (originally for graphics) turned out to be ideal for the massively-parallel matrix multiplications that dominate NN training — a coincidence that transformed the field. The combination of NVIDIA CUDA (2007) + large datasets + ReLU produced the deep-learning explosion.</p>
+</article>
+
+<h3>What changed — the four ingredients of the modern era</h3>
+<table>
+  <thead><tr><th>Problem (then)</th><th>Solution (now)</th><th>Key year / milestone</th></tr></thead>
+  <tbody>
+    <tr><td>No useful activations</td><td>ReLU (and variants)</td><td>~2010 — Nair &amp; Hinton; AlexNet 2012</td></tr>
+    <tr><td>Vanishing gradients</td><td>ReLU + better initialisation (He/Glorot) + BatchNorm + Residual connections</td><td>2010–2015</td></tr>
+    <tr><td>No data</td><td>ImageNet, Common Crawl, internet-scale corpora</td><td>2009+</td></tr>
+    <tr><td>No compute</td><td>GPUs, TPUs, distributed training</td><td>2007 (CUDA), 2016+ (TPUs)</td></tr>
+  </tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>Analogy — a race car without fuel:</strong> Early neural networks had the right shape (the architecture was sound) but were missing the fuel (data), a working engine (activation function), and a road to drive on (compute). Fixing any one alone was not enough — all four had to come together.
+</div>
+</section>
+
+<section id="loss-and-learning">
+<h2>&#127919; Loss &amp; the Idea of Learning</h2>
+<p class="lead">Learning in a neural network is nothing more than a search problem: find the weight values that make the loss as small as possible. Everything else — backpropagation, gradient descent, learning rate — is machinery for navigating that search efficiently.</p>
+
+<h3>What is loss?</h3>
+<p>Loss (also called cost or error) is a single scalar number that measures how wrong the network's predictions are across the training data. The lower the loss, the better the model. When loss reaches (near) zero, the model has learned.</p>
+<div class="callout analogy">
+  <strong>Analogy — teacher feedback:</strong> The lecturer used this exact analogy: "Teacher asked me 2+2. I said 5. Teacher said you are wrong — the real answer is 4. That feedback is the loss. The loss tells me I am off by 1. Next time I guess 4, the error is 0, and the teacher says 'correct'." The model keeps guessing and adjusting until the teacher gives it a 0 every time.
+</div>
+
+<h3>Mean Squared Error (MSE)</h3>
+<p>The lecture's example loss function. For a single sample:</p>
+<div class="formula">
+  MSE = (y&#778; &#8722; y)² / N
+</div>
+<p>Where <em>ŷ</em> is the prediction, <em>y</em> is the true value, and N is the number of samples (the mean averages over all training examples).</p>
+<p><strong>Why squared?</strong> Two reasons: (1) squaring makes all errors positive (a prediction of 350K vs a target of 400K gives a positive error of 2500M, not -50K); (2) larger errors are penalised more heavily (error of 100K contributes 10,000M to loss vs error of 10K contributing 100M).</p>
+<pre class="art">
+  Example:
+    True price   y  = 400K
+    Prediction   &#375;&#770;  = 350K
+    Error            = 350 - 400 = -50 (K)
+    Squared error    = (-50)² = 2500 (K²)  ← always positive
+
+  On correct prediction:
+    &#375;&#770; = 400K
+    Error = 0
+    Squared error = 0  ← signal that learning is complete
+</pre>
+
+<h3>The loss landscape</h3>
+<p>If you imagine varying every weight in the network and plotting the resulting loss, you get a high-dimensional surface called the <strong>loss landscape</strong>. The network starts somewhere on this surface (random weights = random loss) and the goal is to roll downhill to the minimum. The landscape has valleys (good minima) and hills (bad, high-loss regions).</p>
+<div class="callout analogy">
+  <strong>Hiking analogy:</strong> You are dropped blindfolded onto a hilly landscape. Your goal is to reach the lowest valley. You can only feel the slope under your feet (gradient). At each step, you move in the direction of steepest descent. That is gradient descent.
+</div>
+
+<h3>Gradient descent and learning rate</h3>
+<p>Backpropagation (detailed in <a href="Training-Your-First-Model-Knowledge-Base.html">Training KB</a>) tells us the <em>direction</em> of steepest descent for each weight. The <strong>learning rate</strong> (η) controls how big a step we take in that direction.</p>
+<div class="formula">
+  w&#7522; &#8592; w&#7522; &#8722; &#951; · &#8706;L/&#8706;w&#7522;
+</div>
+<table>
+  <thead><tr><th>Learning rate</th><th>Effect</th><th>Problem</th></tr></thead>
+  <tbody>
+    <tr><td>Too large (e.g. 0.9)</td><td>Takes big steps down the slope</td><td>Overshoots the valley, bounces around, never converges</td></tr>
+    <tr><td>Too small (e.g. 0.0001)</td><td>Takes tiny careful steps</td><td>Reaches minimum eventually but takes millions of iterations</td></tr>
+    <tr><td>Just right (e.g. 0.01)</td><td>Reasonable steps</td><td>Reaches minimum efficiently</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Analogy — pace of descent:</strong> Learning rate is like stride length while hiking downhill. Giant strides risk overstepping and landing on the other side of the valley (or worse, climbing back up). Tiny mincing steps will get you there, but take all day. The art is finding a stride that is confident but not reckless.
+</div>
+
+<h3>Backpropagation — intuition only</h3>
+<p>Once we have a loss value, we need to know which weights to adjust and by how much. Backpropagation answers this by flowing the loss <em>backwards</em> through the network, computing how much each weight contributed to the error.</p>
+<div class="callout analogy">
+  <strong>CEO analogy (from the lecture):</strong> "Imagine a big organisation. Something went wrong — profits are down. The CEO asks the deputy CEO. The deputy CEO asks the 10 managers. Each manager asks their 10 employees. The employees report back up the chain. The CEO finds out: employee #3 was responsible. The CEO adjusts employee #3. Same thing: the loss flows back through the network, layer by layer, and finds which weights are most responsible for the error. Those weights get adjusted."
+</div>
+<p>The mathematical machinery (chain rule, partial derivatives) is covered fully in <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model KB</a>. For now, just hold the intuition: <em>forward pass = prediction, backward pass = blame assignment, weight update = correction.</em></p>
+
+<details>
+  <summary>Python — MSE loss and a simple weight update step (illustrative)</summary>
+  <pre><code>import numpy as np
+
+# Suppose our forward pass gave us these predictions and we have true labels
+y_pred = np.array([0.35, 0.80, 0.60, 0.90])   # model predictions
+y_true = np.array([0.0,  1.0,  1.0,  0.0])    # true labels (binary)
+
+# MSE loss
+errors = y_pred - y_true                        # element-wise difference
+mse = np.mean(errors ** 2)                     # mean squared error
+print(f"MSE loss: {mse:.4f}")                  # e.g., 0.4025
+
+# The loss landscape: we want to drive mse toward 0.
+# Backpropagation (not shown) would compute d_loss/d_weight for each weight.
+# A simplified pseudo-update for one weight w, given its gradient dL_dw:
+learning_rate = 0.01
+w = 0.5                   # some weight value
+dL_dw = 0.2              # gradient (computed by backprop)
+w_new = w - learning_rate * dL_dw    # gradient descent step
+print(f"w: {w} -&gt; {w_new}")          # w: 0.5 -&gt; 0.498</code></pre>
+</details>
+</section>
+
+<section id="build-from-scratch">
+<h2>&#128296; Build It from Scratch</h2>
+<p class="lead">The lecture builds a neural network in two stages: first in plain numpy to show every operation explicitly, then in PyTorch to show the production-quality equivalent. The problem is XOR: given two binary inputs, predict whether they are different (1) or the same (0).</p>
+
+<h3>The XOR problem — why it matters</h3>
+<p>XOR is linearly unseparable: no single straight line can divide the output-0 and output-1 cases. It requires at least one hidden layer with a non-linear activation. In 1969, Minsky &amp; Papert proved a single-layer perceptron cannot solve XOR; this single paper helped trigger the first AI winter. When we build a two-layer network with sigmoid and it learns XOR, we are directly replicating the fix that restarted AI.</p>
+<pre class="art">
+  XOR truth table:
+    Input (x&#8321;, x&#8322;)  |  Output y
+    (0, 0)            |    0
+    (0, 1)            |    1
+    (1, 0)            |    1
+    (1, 1)            |    0
+
+  Cannot be separated by a line —
+  needs a bent decision boundary — needs non-linearity.
+</pre>
+
+<h3>Full numpy implementation (forward pass + training loop)</h3>
+
+<details>
+  <summary>numpy XOR network — complete illustrative implementation</summary>
+  <pre><code>import numpy as np
+
+np.random.seed(42)   # for reproducibility
+
+# ─── Dataset ─────────────────────────────────────────────────────────────────
+X = np.array([[0, 0],    # shape [4, 2]
+              [0, 1],
+              [1, 0],
+              [1, 1]])
+
+y = np.array([[0],       # shape [4, 1]
+              [1],
+              [1],
+              [0]])
+
+# ─── Architecture ─────────────────────────────────────────────────────────────
+input_size  = 2
+hidden_size = 4
+output_size = 1
+
+# Random weight initialisation (small values near zero)
+W_h = np.random.randn(input_size, hidden_size) * 0.1   # [2, 4]
+b_h = np.zeros((1, hidden_size))                        # [1, 4]
+W_o = np.random.randn(hidden_size, output_size) * 0.1  # [4, 1]
+b_o = np.zeros((1, output_size))                        # [1, 1]
+
+# ─── Activation functions ─────────────────────────────────────────────────────
+def sigmoid(z):
+    return 1.0 / (1.0 + np.exp(-z))
+
+def sigmoid_deriv(a):
+    return a * (1.0 - a)   # derivative of sigmoid in terms of its output
+
+# ─── Forward pass ─────────────────────────────────────────────────────────────
+def forward(X):
+    # Layer 1: input -&gt; hidden
+    z_h = X @ W_h + b_h          # [B,2] @ [2,4] + [1,4] = [B,4]
+    a_h = sigmoid(z_h)           # [B,4]
+    # Layer 2: hidden -&gt; output
+    z_o = a_h @ W_o + b_o        # [B,4] @ [4,1] + [1,1] = [B,1]
+    a_o = sigmoid(z_o)           # [B,1]
+    return a_h, a_o              # return hidden activations too (needed for backprop)
+
+# ─── Loss: Mean Squared Error ─────────────────────────────────────────────────
+def mse_loss(y_pred, y_true):
+    return np.mean((y_pred - y_true) ** 2)
+
+# ─── Training loop ────────────────────────────────────────────────────────────
+# NOTE: backprop details explained in Training-Your-First-Model-Knowledge-Base.html
+learning_rate = 2.0
+iterations    = 10_000
+
+for i in range(iterations):
+    # Forward pass
+    a_h, a_o = forward(X)
+    loss = mse_loss(a_o, y)
+
+    # Backward pass (simplified; see Training KB for full derivation)
+    d_out   = (a_o - y) * sigmoid_deriv(a_o)       # output layer delta  [4,1]
+    dW_o    = a_h.T @ d_out                          # [4,1]
+    db_o    = np.sum(d_out, axis=0, keepdims=True)   # [1,1]
+
+    d_hid   = (d_out @ W_o.T) * sigmoid_deriv(a_h)  # hidden layer delta [4,4]
+    dW_h    = X.T @ d_hid                            # [2,4]
+    db_h    = np.sum(d_hid, axis=0, keepdims=True)   # [1,4]
+
+    # Weight update (gradient descent)
+    W_o -= learning_rate * dW_o
+    b_o -= learning_rate * db_o
+    W_h -= learning_rate * dW_h
+    b_h -= learning_rate * db_h
+
+    if i % 2000 == 0:
+        print(f"Iteration {i:5d}  Loss: {loss:.4f}")
+
+# ─── Final predictions ────────────────────────────────────────────────────────
+_, predictions = forward(X)
+print("\nFinal predictions (threshold at 0.5):")
+for xi, pi in zip(X, predictions):
+    label = 1 if pi[0] &gt; 0.5 else 0
+    print(f"  Input {xi} → raw={pi[0]:.3f} → predicted={label}")</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><strong>Dataset:</strong> All 4 possible XOR inputs stored as a [4,2] matrix. Labels are [4,1].</li>
+      <li><strong>Weight initialisation:</strong> Small random values (× 0.1) prevent the network starting in a saturated region where gradients are near-zero. All-zero initialisation would cause all neurons to compute identically (symmetry problem — see Common Mistakes).</li>
+      <li><strong>Forward pass:</strong> Two matrix multiplications (one per layer), each followed by sigmoid. <code>X @ W_h</code> handles all 4 samples in one vectorised operation.</li>
+      <li><strong>Loss:</strong> MSE over the 4 predictions. As training progresses this should approach ~0.</li>
+      <li><strong>Backward pass:</strong> Computes gradients via chain rule. <code>d_out</code> is the output layer's error signal. <code>d_hid</code> propagates that signal back through the output weights. Detailed derivation in Training KB.</li>
+      <li><strong>Learning rate 2.0:</strong> Unusually large; works because XOR is a simple problem and the gradients are small due to sigmoid. For real problems, start at 0.01.</li>
+      <li><strong>After 10K iterations</strong> the loss should be &lt; 0.01 and all four predictions should round to the correct XOR value.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>PyTorch equivalent — same network, modern API</h3>
+
+<details>
+  <summary>PyTorch XOR network with training loop</summary>
+  <pre><code>import torch
+import torch.nn as nn
+
+# ─── Dataset ─────────────────────────────────────────────────────────────────
+X = torch.tensor([[0,0],[0,1],[1,0],[1,1]], dtype=torch.float32)  # [4,2]
+y = torch.tensor([[0],[1],[1],[0]],          dtype=torch.float32)  # [4,1]
+
+# ─── Model ────────────────────────────────────────────────────────────────────
+class XORNet(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc1 = nn.Linear(2, 4)    # input -&gt; hidden; W:[4,2], b:[4]
+        self.fc2 = nn.Linear(4, 1)    # hidden -&gt; output; W:[1,4], b:[1]
+        self.act = nn.Sigmoid()
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        h = self.act(self.fc1(x))     # [B,2] -&gt; [B,4]
+        o = self.act(self.fc2(h))     # [B,4] -&gt; [B,1]
+        return o
+
+model = XORNet()
+
+# ─── Training ─────────────────────────────────────────────────────────────────
+optimizer = torch.optim.SGD(model.parameters(), lr=2.0)   # stochastic gradient descent
+criterion = nn.MSELoss()                                   # mean squared error
+
+for i in range(10_000):
+    optimizer.zero_grad()         # clear gradients from previous step
+    y_hat = model(X)              # forward pass
+    loss  = criterion(y_hat, y)  # compute loss
+    loss.backward()               # backward pass — PyTorch computes all gradients
+    optimizer.step()              # update weights
+
+    if i % 2000 == 0:
+        print(f"Iteration {i:5d}  Loss: {loss.item():.4f}")
+
+# ─── Evaluate ────────────────────────────────────────────────────────────────
+with torch.no_grad():                        # disable gradient tracking for inference
+    preds = model(X)
+    labels = (preds &gt; 0.5).int()
+    print("\nPredictions:", labels.T)        # should be [[0,1,1,0]]</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>nn.Linear(2, 4)</code> creates the first fully-connected layer. It stores weight matrix W of shape [4, 2] (PyTorch convention: [out_features, in_features]) and bias b of shape [4]. Calling <code>self.fc1(x)</code> computes <code>x @ W.T + b</code>.</li>
+      <li><code>nn.Sigmoid()</code> is the activation module — equivalent to applying <code>torch.sigmoid</code> element-wise.</li>
+      <li><code>optimizer.zero_grad()</code> clears accumulated gradients. This must be called at the start of each iteration; otherwise gradients accumulate across steps (a common mistake).</li>
+      <li><code>loss.backward()</code> is PyTorch's automatic differentiation. It walks the computation graph backwards and computes d_loss/d_weight for every learnable parameter. This replaces all the hand-coded backprop in the numpy version.</li>
+      <li><code>optimizer.step()</code> applies the gradient descent update: <code>w = w - lr * grad</code> for every parameter.</li>
+      <li><code>torch.no_grad()</code> context manager disables autograd during inference — saves memory and computation.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>numpy vs PyTorch — side by side</h3>
+<table>
+  <thead><tr><th>Step</th><th>numpy (manual)</th><th>PyTorch (automatic)</th></tr></thead>
+  <tbody>
+    <tr><td>Define layers</td><td>Manually create W, b arrays</td><td><code>nn.Linear</code> handles W, b as <code>nn.Parameter</code></td></tr>
+    <tr><td>Forward pass</td><td><code>X @ W + b</code> then <code>sigmoid()</code></td><td><code>self.fc1(x)</code> then <code>self.act()</code></td></tr>
+    <tr><td>Compute loss</td><td><code>np.mean((pred-true)**2)</code></td><td><code>nn.MSELoss()(pred, true)</code></td></tr>
+    <tr><td>Backward pass</td><td>Hand-coded derivatives</td><td><code>loss.backward()</code> — automatic</td></tr>
+    <tr><td>Weight update</td><td><code>W -= lr * dW</code></td><td><code>optimizer.step()</code></td></tr>
+    <tr><td>Learning</td><td>Explicit; educational</td><td>Implicit; production-ready</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="mental-models">
+<h2>&#129504; Mental Models</h2>
+
+<h3>Mental Model 1 — The Compression Machine</h3>
+<p>Think of a neural network as a machine that <em>compresses the complexity of the input</em> into a useful representation. Raw data (e.g. 784 pixel values of a handwritten digit) is too high-dimensional to reason about directly. Each hidden layer learns to extract a progressively more abstract and compact representation: pixels → edges → curves → digit parts → digit identity. By the time data reaches the output layer, it has been distilled into exactly what we need for the task. This "progressive compression into abstraction" is the core of representation learning.</p>
+<div class="callout analogy">
+  <strong>Application:</strong> When GPT reads text, it does the same thing at vastly larger scale — tokens are compressed into contextual representations that capture meaning, then those representations are used to predict the next token.
+</div>
+
+<h3>Mental Model 2 — The Adjustable Function Approximator</h3>
+<p>A neural network with enough neurons and layers can approximate any continuous function (Universal Approximation Theorem). The weights and biases are the "knobs" that tune the shape of this function. Before training the function is random (random knobs). After training, the knobs are set so the function maps inputs to correct outputs. Every aspect of training — loss functions, backpropagation, optimisers — is just machinery for finding the right knob settings efficiently.</p>
+<div class="callout analogy">
+  <strong>When to use this model:</strong> Useful for reasoning about why neural networks are powerful (they can fit anything) and also dangerous (they can fit noise). The distinction between fitting the real signal vs memorising noise is the problem of overfitting — covered in Training KB.
+</div>
+
+<h3>Mental Model 3 — The Hierarchical Blame Chain</h3>
+<p>When the network makes a wrong prediction, the loss value is the signal that "something is wrong." The question is: which weights are responsible? Backpropagation is a hierarchical blame-chain algorithm: the output layer is asked first; it reports which hidden neurons most influenced its error; those hidden neurons report back further. The gradient at each weight is its "blame score" — how much would the loss change if this weight changed slightly? Weights with high blame scores get updated more aggressively.</p>
+<div class="callout analogy">
+  <strong>Intuition for learning rate:</strong> The learning rate controls how much you adjust each weight based on its blame score. Too aggressive (high lr) and you overcorrect — swinging past the optimum and possibly breaking things that were already correct.
+</div>
+</section>
+
+<section id="mistakes">
+<h2>&#9888; Common Mistakes</h2>
+
+<ol class="flow">
+<li>
+  <h4>No activation function — the network is just linear regression</h4>
+  <p><strong>What happens:</strong> You build a multi-layer network without any activation functions. It trains, loss decreases a little, but then plateaus. The network can never solve any non-linear problem (like XOR).</p>
+  <p><strong>Why:</strong> Without activation functions, all layers collapse into a single linear transformation as proven in the linearity section. Adding more layers does nothing useful.</p>
+  <p><strong>Fix:</strong> Add a non-linear activation (ReLU for hidden layers, sigmoid/softmax for output) after every layer except the last (if doing regression).</p>
+</li>
+<li>
+  <h4>Wrong weight-matrix shape — matmul dimension mismatch</h4>
+  <p><strong>What happens:</strong> You try to run the forward pass and get a <code>ValueError: shapes (4,2) and (3,4) not aligned</code>.</p>
+  <p><strong>Why:</strong> Matrix multiplication <code>A @ B</code> requires the number of columns of A to equal the number of rows of B. Typical mistake: transposing W the wrong way, or confusing [in, out] vs [out, in] convention between numpy and PyTorch.</p>
+  <p><strong>Fix:</strong> Always print shapes at every step during debugging. Convention: numpy typically uses <code>W [n_in, n_out]</code>, PyTorch's <code>nn.Linear</code> stores <code>W [n_out, n_in]</code> but handles the transpose internally. Stick to one convention and verify.</p>
+</li>
+<li>
+  <h4>Initialising all weights to zero — symmetry prevents learning</h4>
+  <p><strong>What happens:</strong> The network trains, but all neurons in each hidden layer converge to identical values and the network barely learns.</p>
+  <p><strong>Why:</strong> If all weights in a layer start at zero, all neurons receive identical gradients (the gradient of the loss is the same for every neuron) and they all update identically. The whole layer acts as one neuron, no matter how many you added. This is called the "symmetry problem."</p>
+  <p><strong>Fix:</strong> Initialise weights randomly (e.g. <code>np.random.randn(...) * 0.01</code> or PyTorch's default Kaiming/He initialisation for ReLU). Biases can safely start at zero.</p>
+</li>
+<li>
+  <h4>Forgetting to zero gradients in PyTorch</h4>
+  <p><strong>What happens:</strong> Loss decreases oddly, learning is unstable, or the network diverges.</p>
+  <p><strong>Why:</strong> PyTorch accumulates gradients by default — each call to <code>loss.backward()</code> adds to the existing gradients rather than replacing them. Without <code>optimizer.zero_grad()</code> at the start of each step, gradients from previous batches contaminate the current update.</p>
+  <p><strong>Fix:</strong> Always call <code>optimizer.zero_grad()</code> before the forward pass in every training iteration. This is the single most common PyTorch bug for beginners.</p>
+</li>
+<li>
+  <h4>Using sigmoid everywhere in deep networks — vanishing gradients</h4>
+  <p><strong>What happens:</strong> You build a deep network (5+ layers) with sigmoid activations everywhere. The network trains very slowly; early layers barely change.</p>
+  <p><strong>Why:</strong> Sigmoid's maximum gradient is 0.25. In backpropagation, gradients are multiplied through every layer. With 10 sigmoid layers: 0.25¹⁰ ≈ 10⁻⁶. The early layers receive effectively zero gradient and stop learning.</p>
+  <p><strong>Fix:</strong> Use ReLU (or its variants: Leaky ReLU, ELU, GELU) in hidden layers. Reserve sigmoid for binary output layers and tanh where zero-centred activations are helpful.</p>
+</li>
+</ol>
+</section>
+
+<section id="confusions">
+<h2>&#10067; Beginner Confusions</h2>
+
+<div class="grid2">
+<div class="card">
+  <h4>Confusion 1: "Neuron" vs "Layer"</h4>
+  <p>A <strong>neuron</strong> is a single unit that performs <code>z = Σwᵢxᵢ + b</code> and applies an activation. A <strong>layer</strong> is a group of neurons that all operate on the same input simultaneously. When you call <code>nn.Linear(2, 4)</code>, that is one layer with 4 neurons, each processing the same 2-dimensional input. The outputs of all 4 neurons are stacked into the layer's 4-dimensional output vector.</p>
+</div>
+<div class="card">
+  <h4>Confusion 2: "Weight" vs "Bias"</h4>
+  <p>A <strong>weight</strong> scales an input: it says "how much should I care about this particular input feature?" A <strong>bias</strong> shifts the output: it is the neuron's default output before seeing any input. Think of a weight as a multiplier and a bias as an offset. Both are learnable. Without bias, every neuron's output is forced to 0 when all inputs are 0, dramatically reducing expressivity.</p>
+</div>
+<div class="card">
+  <h4>Confusion 3: Why does non-linearity enable complex functions?</h4>
+  <p>A linear function maps a straight line to a straight line — composing two straight-line functions just gives another straight line. Non-linearity "bends" the line. Composing many bent functions can approximate arbitrarily complex curves and surfaces. In 2D: a straight line can only cut a plane in half; a bent boundary can cut out any arbitrary shape. That's why activation functions are essential for anything more complex than linear regression.</p>
+</div>
+<div class="card">
+  <h4>Confusion 4: "Forward pass" vs "Backward pass"</h4>
+  <p>The <strong>forward pass</strong> produces a prediction by flowing data input → output through the network. It is read-only: no weights change. The <strong>backward pass</strong> computes how much each weight contributed to the error (via backpropagation) and updates them. Training alternates: forward (compute prediction) → loss (measure error) → backward (assign blame) → update (correct weights). During inference (after training), you only run the forward pass.</p>
+</div>
+<div class="card">
+  <h4>Confusion 5: Are neural network "neurons" like brain neurons?</h4>
+  <p>Loosely inspired by biology but fundamentally different. A biological neuron fires an electrochemical pulse when summed input exceeds a threshold; it is an analogue event, temporally dynamic, and connected to ~10,000 others. An artificial neuron is a simple algebraic function applied to a vector. The analogy is historical and motivational, not literal. Do not reason about neural networks using brain biology.</p>
+</div>
+<div class="card">
+  <h4>Confusion 6: "Parameters" vs "Hyperparameters"</h4>
+  <p><strong>Parameters</strong> (weights and biases) are learned by the network during training via backpropagation. You never set them manually. <strong>Hyperparameters</strong> are design choices you make before training: number of layers, number of neurons per layer, activation function, learning rate, number of training iterations. Hyperparameters control how training happens; parameters are what training produces.</p>
+</div>
+</div>
+</section>
+
+<section id="interview">
+<h2>&#127891; Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa"><p class="q">Q1. What does a single neuron compute?</p><p class="a">A neuron computes a weighted sum of its inputs plus a bias (<em>z = Σwᵢxᵢ + b</em>), then applies an activation function to produce its output. The weights are learnable scalars that control how much each input influences the neuron; the bias is a learnable offset.</p></div>
+<div class="qa"><p class="q">Q2. What is the forward pass?</p><p class="a">The forward pass is the computation of a prediction by passing input data through the network from input layer to output layer. Each layer computes its pre-activation (z = W·x + b) and applies an activation function. No weights are updated during the forward pass.</p></div>
+<div class="qa"><p class="q">Q3. What is a loss function? Give an example.</p><p class="a">A loss function measures how wrong the model's predictions are. A common example is Mean Squared Error (MSE): MSE = mean((ŷ - y)²). The goal of training is to minimise this scalar value. A loss of 0 means perfect predictions.</p></div>
+<div class="qa"><p class="q">Q4. What is the difference between a weight and a bias?</p><p class="a">A weight multiplies an input feature, scaling its contribution. A bias is an additive offset independent of the input. Both are learnable parameters. The weight controls sensitivity to an input; the bias shifts the activation threshold so the neuron can fire even when all inputs are zero.</p></div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa"><p class="q">Q5. Why do we need activation functions? What happens without them?</p><p class="a">Without activation functions, stacking multiple layers is mathematically equivalent to a single linear layer — the network can only represent linear functions. Proof: layer2(layer1(x)) = W₂(W₁x+b₁)+b₂ = (W₂W₁)x + (W₂b₁+b₂), which is still linear. Activation functions introduce non-linearity, allowing the network to represent arbitrarily complex functions and separate non-linearly-separable classes.</p></div>
+<div class="qa"><p class="q">Q6. Compare sigmoid, tanh, and ReLU. When do you use each?</p><p class="a">Sigmoid outputs (0,1) — used for binary classification output layers. Tanh outputs (-1,1) — zero-centred, historically used in hidden layers. ReLU outputs max(0,x) — does not saturate for positive inputs, no vanishing gradient problem, computationally cheap. Default choice for hidden layers in modern networks. Both sigmoid and tanh saturate and can cause vanishing gradients in deep networks.</p></div>
+<div class="qa"><p class="q">Q7. What is the symmetry (all-zeros) initialisation problem?</p><p class="a">If all weights in a layer are initialised to zero, every neuron computes the same output and receives the same gradient during backpropagation. All neurons update identically and the layer effectively acts as a single neuron regardless of its width. The fix is random initialisation, which breaks the symmetry.</p></div>
+<div class="qa"><p class="q">Q8. What is backpropagation at an intuition level?</p><p class="a">Backpropagation flows the loss signal backwards through the network to compute each weight's contribution to the error (its gradient). It uses the chain rule of calculus: the gradient of the loss with respect to a weight in an early layer is computed by multiplying the gradients of all the operations between that weight and the final loss. High-gradient weights get larger updates.</p></div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa"><p class="q">Q9. What causes vanishing gradients and how is it addressed?</p><p class="a">In deep networks using sigmoid or tanh, gradients are multiplied by the activation's derivative at each layer during backpropagation. Sigmoid's derivative peaks at 0.25; after 10 layers the gradient is ~0.25¹⁰ ≈ 10⁻⁶. Solutions: (1) ReLU — derivative is 1 for positive inputs; (2) Residual connections (ResNet) — add shortcuts that allow gradients to flow directly without shrinking; (3) Batch Normalisation — normalises layer inputs, keeping activations in the gradient-flow regime; (4) Careful weight initialisation (He, Glorot).</p></div>
+<div class="qa"><p class="q">Q10. Why is the XOR problem historically significant?</p><p class="a">Minsky &amp; Papert (1969) proved a single-layer perceptron cannot solve XOR because XOR is not linearly separable. This effectively killed interest in neural networks for a decade. The fix was a two-layer network with non-linear activations — exactly what the "linearity collapse" analysis predicts. XOR became the canonical benchmark that distinguished shallow linear models from deep non-linear models.</p></div>
+
+<h3><span class="tag tech">System Design</span></h3>
+<div class="qa"><p class="q">Q11. You need to choose between a wider network (more neurons per layer) and a deeper network (more layers). What are the trade-offs?</p><p class="a">Width adds more neurons per layer — each learns a different linear feature; good for capturing many features at the same abstraction level. Depth adds more layers — each layer refines the previous level's representation, enabling hierarchical abstraction (edges → shapes → objects). In practice: (1) depth is more parameter-efficient for complex tasks; (2) deeper networks are harder to train (vanishing gradients, instability); (3) modern best practice is to use depth with residual connections, batch norm, and careful init rather than extreme width.</p></div>
+<div class="qa"><p class="q">Q12. A client says their neural network trains but then loses accuracy suddenly mid-training. What might cause this?</p><p class="a">Common causes: (1) Learning rate too high — loss oscillates or explodes because gradient steps overshoot the minimum; fix: reduce lr or use a scheduler; (2) Exploding gradients — weight updates become very large in deep networks; fix: gradient clipping, careful init, batch norm; (3) Not zeroing gradients (PyTorch) — gradients accumulate causing incorrect updates; (4) Data pipeline issue — batches contain noise or corrupted samples; (5) Learning rate warmup not used — starting with too high a lr can disrupt the very early training steps.</p></div>
+</section>
+
+<section id="qna">
+<h2>&#128172; Live Q&amp;A</h2>
+<p class="muted">Questions asked by students during the lecture, cleaned and grouped by theme.</p>
+
+<h3>Theme: Understanding neurons and parameters</h3>
+<div class="qa"><p class="q">Q: When we say ChatGPT has a trillion parameters, are those the same as neurons?</p><p class="a">Yes — in practice "parameter" and the learnable numbers inside neurons mean the same thing. Each weight and each bias is one parameter. A neuron with N inputs has N weights + 1 bias = N+1 parameters. In GPT-4, the "trillion parameters" are all the W and b values across all layers — not all of them are in "neurons" in the strict sense (there are also embedding tables, attention projection matrices, etc.) but they are all learnable numbers.</p></div>
+<div class="qa"><p class="q">Q: How do we have 17 parameters in the 2-input, 4-hidden, 1-output network?</p><p class="a">2 inputs × 4 hidden neurons = 8 weights (input→hidden connections). 4 hidden neurons × 1 output neuron = 4 weights (hidden→output connections). Plus biases: 4 (one per hidden neuron) + 1 (output neuron) = 5 biases. Total: 8 + 4 + 5 = 17. Input neurons have no biases because they just pass data through without computation.</p></div>
+
+<h3>Theme: Activation functions</h3>
+<div class="qa"><p class="q">Q: What exactly does sigmoid look like — can you give numbers?</p><p class="a">Sigmoid σ(x) = 1/(1+e⁻ˣ). At x=0: σ(0)=0.5 (exactly midpoint). At x=2: σ(2)≈0.88. At x=-2: σ(-2)≈0.12. It saturates: at x=5, σ(5)≈0.993; at x=-5, σ(-5)≈0.007. The S-curve is steep near 0 and flat at the extremes. The flatness at extremes is exactly what causes vanishing gradients.</p></div>
+<div class="qa"><p class="q">Q: Can we use ReLU for the output layer?</p><p class="a">Only for regression with non-negative targets. ReLU's unbounded positive output is fine if you want to predict house prices (always positive). For binary classification use sigmoid (outputs 0–1 = probability). For multi-class use softmax. For regression with arbitrary values use a linear output (no activation). Using ReLU on the output layer in a classification problem is a mistake — the output would not be a probability.</p></div>
+
+<h3>Theme: Learning and training</h3>
+<div class="qa"><p class="q">Q: What is np.random.seed for?</p><p class="a">It sets the starting point (seed) of numpy's random number generator. With the same seed, the same random numbers are generated every time the code runs. This is important for reproducibility — if two people run the same training code with the same seed, they see identical initial weights and identical training dynamics. Without a seed, results vary each run due to different random weight initialisations.</p></div>
+<div class="qa"><p class="q">Q: What's a learning rate of 2 — isn't that too high?</p><p class="a">For the XOR problem with MSE loss and sigmoid activations, learning rate 2 works because the gradients are naturally small (sigmoid's max derivative is 0.25, and this is a tiny 4-sample dataset). For larger, more complex problems, a learning rate of 2 would typically cause the loss to explode or oscillate. Start with 0.01 for real problems and tune from there.</p></div>
+<div class="qa"><p class="q">Q: What is an iteration vs an epoch?</p><p class="a">An <strong>iteration</strong> is one forward+backward+update pass on one batch of data. An <strong>epoch</strong> is one full pass through the entire training dataset. If you have 10,000 samples and a batch size of 100, one epoch = 100 iterations. The lecture's 10,000 iterations with a batch of 4 (the whole XOR dataset) = 10,000 epochs. The distinction matters when your dataset is larger than one batch.</p></div>
+</section>
+
+<section id="code-reference">
+<h2>&#128187; Code Reference</h2>
+<p class="muted">All snippets are illustrative and not runtime-verified. They are correct by construction and careful review.</p>
+
+<h3>numpy — core operations</h3>
+<table>
+  <thead><tr><th>Operation</th><th>Code</th><th>Shape note</th></tr></thead>
+  <tbody>
+    <tr><td>Weighted sum (one neuron)</td><td><code>z = np.dot(w, x) + b</code></td><td>w:[n], x:[n] → z: scalar</td></tr>
+    <tr><td>Layer forward (batch)</td><td><code>z = X @ W + b</code></td><td>X:[B,n_in], W:[n_in,n_out] → [B,n_out]</td></tr>
+    <tr><td>Sigmoid activation</td><td><code>a = 1/(1+np.exp(-z))</code></td><td>element-wise</td></tr>
+    <tr><td>ReLU activation</td><td><code>a = np.maximum(0, z)</code></td><td>element-wise</td></tr>
+    <tr><td>MSE loss</td><td><code>L = np.mean((y_pred - y_true)**2)</code></td><td>scalar</td></tr>
+    <tr><td>Random weight init</td><td><code>W = np.random.randn(n_in,n_out)*0.01</code></td><td>small values near 0</td></tr>
+  </tbody>
+</table>
+
+<h3>PyTorch — key APIs</h3>
+<table>
+  <thead><tr><th>What</th><th>PyTorch API</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Fully-connected layer</td><td><code>nn.Linear(n_in, n_out)</code></td><td>Stores W:[n_out,n_in], b:[n_out]</td></tr>
+    <tr><td>Sigmoid activation</td><td><code>nn.Sigmoid()</code> or <code>torch.sigmoid(z)</code></td><td>Functional vs module</td></tr>
+    <tr><td>ReLU activation</td><td><code>nn.ReLU()</code> or <code>torch.relu(z)</code></td><td>Default for hidden layers</td></tr>
+    <tr><td>MSE loss</td><td><code>nn.MSELoss()(pred, true)</code></td><td>Matches numpy formula</td></tr>
+    <tr><td>Backward pass</td><td><code>loss.backward()</code></td><td>Computes all gradients automatically</td></tr>
+    <tr><td>Zero gradients</td><td><code>optimizer.zero_grad()</code></td><td>Must call before every backward</td></tr>
+    <tr><td>Weight update</td><td><code>optimizer.step()</code></td><td>Applies w -= lr * grad</td></tr>
+    <tr><td>Inference mode</td><td><code>with torch.no_grad(): ...</code></td><td>Disables gradient tracking</td></tr>
+    <tr><td>Count parameters</td><td><code>sum(p.numel() for p in model.parameters())</code></td><td>numel = number of elements</td></tr>
+  </tbody>
+</table>
+
+<h3>Architecture quick reference</h3>
+<details>
+  <summary>Minimal PyTorch MLP template</summary>
+  <pre><code>import torch.nn as nn
+
+class MLP(nn.Module):
+    def __init__(self, layer_sizes: list[int]):
+        """
+        layer_sizes: e.g. [784, 256, 128, 10] for MNIST
+        Creates len(layer_sizes)-1 Linear layers with ReLU between them
+        and no activation on the final output (for logits / regression).
+        """
+        super().__init__()
+        layers = []
+        for i in range(len(layer_sizes) - 1):
+            layers.append(nn.Linear(layer_sizes[i], layer_sizes[i+1]))
+            if i &lt; len(layer_sizes) - 2:        # not the last layer
+                layers.append(nn.ReLU())
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, x):
+        return self.net(x)
+
+# Usage:
+model = MLP([2, 4, 1])           # 2-input, 4-hidden, 1-output (matches lecture)
+# model = MLP([784, 256, 128, 10])  # MNIST classifier</code></pre>
+</details>
+</section>
+
+<section id="action-items">
+<h2>&#9989; Action Items</h2>
+<p>Concrete experiments to solidify understanding. Do these in order.</p>
+<ol class="flow">
+  <li>
+    <strong>Hand-trace a forward pass.</strong> Using the 2-input → 2-hidden → 1-output toy example from the Forward Pass section, pick random weights and compute z and a for each layer by hand (calculator allowed). Verify your numbers match the worked example.
+  </li>
+  <li>
+    <strong>Implement a single neuron in numpy.</strong> Write the 3-input neuron from the Single Neuron section: set x, w, b; compute z = np.dot(w,x)+b; apply sigmoid. Print z and a. No libraries other than numpy.
+  </li>
+  <li>
+    <strong>Prove the linearity collapse.</strong> Build a numpy network with 2 linear layers and NO activation. Manually multiply out W₂·W₁ and show it equals a single weight matrix. Then add sigmoid and verify the outputs are different.
+  </li>
+  <li>
+    <strong>Train the XOR network from scratch.</strong> Copy the numpy training loop from the Build from Scratch section into a notebook. Run it. Plot loss vs iteration. Verify the final predictions round to [0,1,1,0].
+  </li>
+  <li>
+    <strong>Replicate in PyTorch.</strong> Copy the PyTorch XOR network. Run it. Compare: does it reach the same final loss as the numpy version? Try changing the learning rate to 0.001 (very slow) and 10.0 (should diverge). Observe the loss curves.
+  </li>
+  <li>
+    <strong>Count parameters.</strong> For a network [784, 256, 128, 10], calculate the parameter count manually (weights + biases per layer). Then verify with <code>sum(p.numel() for p in model.parameters())</code> in PyTorch.
+  </li>
+  <li>
+    <strong>Read the next KB.</strong> The training loop's backpropagation and gradient descent are fully developed in <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a>. The numpy backward pass here is a preview; the calculus derivation is there.
+  </li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>&#128260; Revision Notes</h2>
+<h3>One-sentence summaries of each concept</h3>
+<ul>
+  <li><strong>Neural network:</strong> Neurons in layers; input → hidden(s) → output; data flows forward, blame flows backward.</li>
+  <li><strong>Neuron:</strong> Computes z = Σwᵢxᵢ + b, applies activation, outputs a scalar.</li>
+  <li><strong>Weight:</strong> Learnable scalar on one connection; encodes how much to care about one input.</li>
+  <li><strong>Bias:</strong> Learnable offset; shifts the activation threshold.</li>
+  <li><strong>Activation function:</strong> Non-linear function applied after weighted sum; prevents layer collapse.</li>
+  <li><strong>Sigmoid:</strong> Squashes to (0,1); vanishes for large |x|; use for binary output.</li>
+  <li><strong>ReLU:</strong> max(0,x); does not vanish for positive x; default hidden-layer activation.</li>
+  <li><strong>Forward pass:</strong> Prediction by flowing data input→output; no weight update.</li>
+  <li><strong>Loss:</strong> Scalar measuring prediction error; goal of training is to minimise it.</li>
+  <li><strong>MSE:</strong> mean((ŷ - y)²); always positive; penalises large errors more.</li>
+  <li><strong>Backpropagation:</strong> Algorithm that flows loss backwards to compute each weight's gradient.</li>
+  <li><strong>Gradient descent:</strong> Update each weight proportional to its gradient: w ← w - η·∂L/∂w.</li>
+  <li><strong>Learning rate η:</strong> Step size; too high → oscillates; too low → very slow.</li>
+  <li><strong>Why early NNs failed:</strong> No activations, vanishing gradients, no data, no compute.</li>
+</ul>
+
+<h3>Flash-card questions (self-test)</h3>
+<div class="grid2">
+  <div class="card"><p><strong>What does z = Σwᵢxᵢ + b compute?</strong></p><p class="muted">The neuron's pre-activation value (weighted sum + bias) before the activation function.</p></div>
+  <div class="card"><p><strong>Two-layer network with NO activation: what does it simplify to?</strong></p><p class="muted">A single linear layer: z = (W₂W₁)x + (W₂b₁+b₂) = W'x + b'.</p></div>
+  <div class="card"><p><strong>Why is all-zeros weight init bad?</strong></p><p class="muted">All neurons receive identical gradients and update identically — symmetry means the whole layer acts as one neuron.</p></div>
+  <div class="card"><p><strong>What is the maximum gradient of sigmoid?</strong></p><p class="muted">0.25 (at x=0). This causes vanishing gradients in deep sigmoid networks.</p></div>
+</div>
+</section>
+
+<section id="cheatsheet">
+<h2>&#128203; Cheat Sheet</h2>
+
+<h3>Part 1 — Key Concepts</h3>
+<table>
+  <thead><tr><th>Concept</th><th>One-line definition</th></tr></thead>
+  <tbody>
+    <tr><td>Neuron</td><td>Mathematical function: z = Σwᵢxᵢ + b, then apply activation</td></tr>
+    <tr><td>Weight w</td><td>Learnable scalar; importance of one input to one neuron</td></tr>
+    <tr><td>Bias b</td><td>Learnable offset; default signal regardless of inputs</td></tr>
+    <tr><td>Layer</td><td>Group of neurons seeing the same inputs</td></tr>
+    <tr><td>Hidden layer</td><td>Middle layers; most neurons live here; extract abstract features</td></tr>
+    <tr><td>Activation function</td><td>Non-linear function applied after weighted sum; prevents layer collapse</td></tr>
+    <tr><td>Forward pass</td><td>Data flowing input→output to produce a prediction (read-only)</td></tr>
+    <tr><td>Loss</td><td>Scalar measuring prediction error; minimise to learn</td></tr>
+    <tr><td>Backpropagation</td><td>Algorithm tracing blame for loss back through the network</td></tr>
+    <tr><td>Gradient descent</td><td>Optimisation: update w proportional to its gradient</td></tr>
+    <tr><td>Learning rate</td><td>Step size in gradient descent; too high → diverges, too low → slow</td></tr>
+    <tr><td>Hyperparameter</td><td>Design choice set by the practitioner (lr, layers, neurons, activation)</td></tr>
+  </tbody>
+</table>
+
+<h3>Part 2 — Key Formulas</h3>
+<table>
+  <thead><tr><th>Formula</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>z = Σwᵢxᵢ + b</td><td>Neuron pre-activation (weighted sum + bias)</td></tr>
+    <tr><td>a = σ(z)</td><td>Neuron output after activation</td></tr>
+    <tr><td>σ(x) = 1/(1+e⁻ˣ)</td><td>Sigmoid: squashes to (0,1)</td></tr>
+    <tr><td>ReLU(x) = max(0,x)</td><td>ReLU: zero for negatives, linear for positives</td></tr>
+    <tr><td>z = X @ W + b</td><td>Layer forward pass (matrix form; X:[B,in], W:[in,out])</td></tr>
+    <tr><td>MSE = mean((ŷ-y)²)</td><td>Mean squared error loss</td></tr>
+    <tr><td>w ← w - η·∂L/∂w</td><td>Gradient descent weight update</td></tr>
+    <tr><td>σ'(x) = σ(x)(1-σ(x)) ≤ 0.25</td><td>Sigmoid gradient — peaks at 0.25; cause of vanishing gradients</td></tr>
+  </tbody>
+</table>
+
+<h3>Part 3 — Key Code</h3>
+<pre><code># numpy: one forward pass
+z_h = X @ W_h + b_h;  a_h = 1/(1+np.exp(-z_h))
+z_o = a_h @ W_o + b_o; y_hat = 1/(1+np.exp(-z_o))
+loss = np.mean((y_hat - y)**2)
+
+# PyTorch: minimal training loop skeleton
+optimizer.zero_grad()   # 1. clear old gradients
+y_hat = model(X)        # 2. forward pass
+loss = criterion(y_hat, y)  # 3. compute loss
+loss.backward()         # 4. backward pass (autograd)
+optimizer.step()        # 5. update weights</code></pre>
+
+<h3>Part 4 — Key Definitions</h3>
+<div class="grid2">
+  <div class="card"><strong>Parameter:</strong> Any learnable number (weight or bias) stored inside a model and adjusted by backpropagation.</div>
+  <div class="card"><strong>Non-linearity:</strong> Any function that is not of the form f(x)=ax+b. Essential for neural networks to model complex patterns.</div>
+  <div class="card"><strong>Vanishing gradient:</strong> When gradients shrink to near-zero as they propagate through deep layers (common with sigmoid/tanh), causing early layers to stop learning.</div>
+  <div class="card"><strong>Loss landscape:</strong> A high-dimensional surface plotting the loss as a function of all weights. Training = descending to the minimum.</div>
+  <div class="card"><strong>XOR problem:</strong> Canonical non-linearly-separable classification problem; proved the need for multi-layer networks with activations.</div>
+  <div class="card"><strong>Symmetry breaking:</strong> Random weight initialisation ensures neurons start different and learn different features; essential for training.</div>
+</div>
+</section>
+
+<section id="8020">
+<h2>&#9889; 80/20 Priorities</h2>
+<p class="lead">20% of the concepts here produce 80% of your understanding. Master these first.</p>
+
+<ol class="flow">
+  <li>
+    <span class="rank">#1</span><strong>The neuron equation: z = Σwᵢxᵢ + b, then activation.</strong>
+    <p>This is the single most important formula in deep learning. Everything — transformers, CNNs, diffusion models — is built from variations of this. Know it forward and backward, know every term, and know how to trace it numerically.</p>
+  </li>
+  <li>
+    <span class="rank">#2</span><strong>Why activation functions exist (the linearity collapse argument).</strong>
+    <p>Without non-linearity, depth is useless. The proof is simple and elegant. Understanding it gives you the conceptual foundation for why ReLU, transformer FFN blocks, and all modern architecture choices exist.</p>
+  </li>
+  <li>
+    <span class="rank">#3</span><strong>The forward pass as matrix multiply + activation.</strong>
+    <p>z = X @ W + b is the loop over all neurons done efficiently. Understanding shapes ([B, n_in] × [n_in, n_out] → [B, n_out]) prevents the most common bugs and lets you read any architecture's code immediately.</p>
+  </li>
+  <li>
+    <span class="rank">#4</span><strong>Loss as the learning signal: minimise loss = learn.</strong>
+    <p>MSE (and later cross-entropy) is the feedback that drives all learning. Understanding what loss measures and why you want it near zero is the conceptual bridge between "forward pass" and "training".</p>
+  </li>
+  <li>
+    <span class="rank">#5</span><strong>ReLU as the practical default hidden-layer activation.</strong>
+    <p>Sigmoid vanishes deep; ReLU does not. Knowing this one fact saves you from the mistake that stalled AI for a decade, and explains the choices in every modern architecture paper.</p>
+  </li>
+  <li>
+    <span class="rank">#6</span><strong>The four reasons early NNs failed (and what fixed them).</strong>
+    <p>Activations, data, compute, initialisation. Each failure mode maps to a technique you need to know: ReLU, dataset curation, GPU training, He/Glorot init. Historical context makes the design choices intuitive.</p>
+  </li>
+  <li>
+    <span class="rank">#7</span><strong>PyTorch training loop boilerplate: zero_grad → forward → loss → backward → step.</strong>
+    <p>This 5-line pattern appears in every real PyTorch project. Knowing it by heart lets you read and write any training script without looking things up.</p>
+  </li>
+</ol>
+
+<h3>Engineering insights for practitioners</h3>
+<ul>
+  <li><strong>Depth vs width:</strong> Deeper networks (more layers) are generally more parameter-efficient for complex tasks; wider networks (more neurons per layer) capture more features at one abstraction level. Start with moderate depth (3–5 layers) and moderate width (128–256) for tabular problems.</li>
+  <li><strong>Initialisation matters more than you think:</strong> He initialisation (for ReLU) scales weights by √(2/n_in). Glorot/Xavier (for sigmoid/tanh) scales by √(2/(n_in+n_out)). Wrong init → slow training or divergence, independently of everything else.</li>
+  <li><strong>Batch normalisation is the modern fix for all the internal covariate shift problems</strong> that made deep sigmoid training hard. It is not required for small networks but is standard in ResNets, transformers, etc.</li>
+  <li><strong>The MLP block in a transformer</strong> is exactly the 2-layer non-linear network built here. It appears twice per transformer layer (after self-attention), with GELU instead of ReLU and a 4× expansion in width. Understanding this KB means you understand the FFN component of GPT.</li>
+</ul>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Neural Networks from Scratch &mdash; AI/ML Lecture Series Week 2 &middot; Knowledge Base generated from lecture transcript &middot; Code snippets are illustrative (not runtime-verified)</p>
+  <p>Cross-links: <a href="AI-ML-Intro-Knowledge-Base.html">AI/ML Intro</a> &middot; <a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch</a> &middot; <a href="Training-Your-First-Model-Knowledge-Base.html">Training Your First Model</a> &middot; <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a></p>
+</footer>
+</body>
+</html>

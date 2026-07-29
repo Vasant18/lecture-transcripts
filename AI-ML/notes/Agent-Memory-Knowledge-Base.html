@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Memory for LLM Agents — Knowledge Base</title>
+<meta name="description" content="Memory for LLM Agents: short-term vs long-term memory, memory vs RAG, memory tools (Mem0, Letta, Zep, SuperMemory), the hard problems of memory, and building a memory layer in Python." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 18 &middot; Agent Memory</div>
+  <h1>Memory for LLM Agents</h1>
+  <p class="sub">Why stateless LLMs need memory, short-term vs long-term memory, memory vs RAG, dedicated memory frameworks (Mem0, Letta, Zep, SuperMemory), the hard problems of remembering, and building a minimal memory layer in Python.</p>
+  <div class="badges">
+    <span class="badge">Topic: Agent Memory</span>
+    <span class="badge">Date: 16 May 2026</span>
+    <span class="badge">Prerequisite: RAG &amp; Agents</span>
+    <span class="badge">Reading time: ~70 min</span>
+    <span class="badge">Note: code blocks are illustrative, not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#why-memory">Why Memory / The Problem</a>
+  <a href="#memory-vs-rag">Memory vs RAG</a>
+  <a href="#short-vs-long-term">Short-term vs Long-term</a>
+  <a href="#memory-tools">Memory Tools &amp; Frameworks</a>
+  <a href="#where-memory-is-hard">Where Memory Is Hard</a>
+  <a href="#building-memory">Building Memory (Pattern)</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">LLMs are stateless by design — every API call starts with a blank slate. For agents that work across multiple sessions (a multi-day coding project, a long-running assistant) that statefulness is fatal: the agent cannot recall what framework you chose yesterday, what mistakes you made last week, or what your preferences are. <strong>Memory</strong> is the set of engineering patterns and tools that give agents continuity across time.</p>
+  <p>This knowledge base covers the full arc taught in Week 18 of the AI/ML course (16 May 2026): why memory is needed, how it differs from RAG, the human memory taxonomy (episodic / semantic / procedural, short-term vs long-term), how real production systems (Claude Code, Codex, Mem0, Letta, Zep, SuperMemory) solve it, the hard unsolved problems, and how to build a minimal memory layer yourself.</p>
+  <div class="callout warn">
+    <strong>Note on code snippets.</strong> All Python code blocks in this KB are illustrative. They were not executed on the build machine — no Python runtime, vector library, or LLM SDK is available at build time. Read them as reference implementations; test before deploying.
+  </div>
+  <h3>Key Takeaways</h3>
+  <ul>
+    <li>Memory ≠ RAG. RAG retrieves from a <em>static</em> external corpus; memory tracks the agent's own <em>evolving</em> conversation state over time.</li>
+    <li>The simplest working memory is a <code>.md</code> file — which is exactly what Claude Code, Codex, and Hermes agent use in production.</li>
+    <li>Three design philosophies: LLM manages its own memory (Letta), separate sidecar system extracts facts (Mem0), graph with relationships (SuperMemory).</li>
+    <li>Memory is hard because of: size caps, semantic miss, temporal staleness, deduplication/contradiction, portability, retrieval budget.</li>
+    <li>Current memory benchmarks are mostly retrieval benchmarks in disguise — an open research problem.</li>
+    <li>Voice agents make memory brutally constrained: the entire memory round-trip budget is ~100 ms inside a 500–800 ms total call window.</li>
+  </ul>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this KB you will be able to:</p>
+  <ol class="flow">
+    <li>Explain precisely why LLMs are stateless and what problem that creates for long-running agents.</li>
+    <li>Distinguish memory from RAG with a concrete example (the PyTorch → JAX → PyTorch scenario).</li>
+    <li>Map the three types of human long-term memory (episodic, semantic, procedural) onto agent memory design.</li>
+    <li>Describe how Claude Code and Codex implement memory using markdown files and a side LLM call.</li>
+    <li>Compare Letta, Mem0, and SuperMemory on design philosophy, trade-offs, and when to use each.</li>
+    <li>Enumerate the hard problems of memory: size caps, semantic miss, temporal staleness, deduplication, cost, and forgetting.</li>
+    <li>Build a minimal store/retrieve memory layer in Python using vector search.</li>
+    <li>Explain why current memory benchmarks are largely retrieval benchmarks and sketch a better evaluation (the no-replay setup).</li>
+    <li>Understand why voice agents make memory especially hard (latency budget) and describe mitigation strategies.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Required</h4>
+      <ul>
+        <li><strong>LLM Agents basics</strong> — what an agent is, the tool-call loop, system prompts. See <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents KB</a>.</li>
+        <li><strong>RAG fundamentals</strong> — embeddings, vector databases, similarity search. See <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1 KB</a> and <a href="RAG-Part-2-Knowledge-Base.html">RAG Part 2 KB</a>.</li>
+        <li><strong>Python basics</strong> — functions, classes, dictionaries, list comprehensions.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but not required</h4>
+      <ul>
+        <li>Familiarity with vector stores (Chroma, Pinecone, Weaviate).</li>
+        <li>Knowledge of OpenAI / Anthropic SDK basics.</li>
+        <li>Basic graph-database concepts (nodes, edges, properties) for the SuperMemory section.</li>
+        <li>Prompt-engineering patterns (system prompts, few-shot examples).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>An LLM receives a context window as input and produces tokens as output. It has <em>no internal state</em> between calls — every call is independent. This is excellent for stateless tasks (classify this email, summarize this document) but is a fundamental problem for agents that work on a task over days or weeks.</p>
+  <p>The solution space has three dimensions:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>What to store</h4>
+      <p>Facts about the user, facts about the project, conversation history, decisions made, errors encountered. Not everything — a sensory filter must decide what is worth persisting.</p>
+    </div>
+    <div class="card">
+      <h4>Where to store it</h4>
+      <p>In the context window (short-term / working memory), in files (simple markdown), in a vector database (embedding-based retrieval), in a relational or graph database (structured facts with relationships).</p>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h4>How to retrieve it</h4>
+      <p>Substring grep, an LLM sidecar call over filenames/descriptions, semantic embedding search, graph traversal, or a mix.</p>
+    </div>
+    <div class="card">
+      <h4>How to forget</h4>
+      <p>Hard size caps (drop oldest), LRU (drop least-used), weight/score decay over time, explicit expiry timestamps, archival to cold storage.</p>
+    </div>
+  </div>
+  <div class="callout story">
+    <strong>The scenario that anchors everything.</strong> You are working on a deep-learning project. In March you start with PyTorch. In April you read Twitter hype about JAX (popular at Google) and switch. In May JAX's API differences cause enough friction that you switch back to PyTorch. Now you ask your agent: <em>"What framework should I use?"</em> A system with no memory — or with RAG — will likely say "start with PyTorch" (the most semantically similar chunk to your query). A system with proper memory will say "continue with PyTorch — you already tried JAX, hit API issues, and switched back." That distinction is what memory is for.
+  </div>
+  <p>Memory connects to the broader AI/ML curriculum: it builds on <a href="From-APIs-to-Agents-Knowledge-Base.html">agents</a> and <a href="RAG-Part-1-Knowledge-Base.html">RAG</a>, and is a prerequisite for multi-agent systems, RL agent environments, and production harness engineering covered in <a href="Harness-Context-Evals-Knowledge-Base.html">Harness &amp; Evals</a>.</p>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["LLM API basics"] --> B["Agent loop<br/>(tool calls, system prompt)"]
+  C["Embeddings &amp; vectors"] --> D["RAG Part 1<br/>(retrieval)"]
+  D --> E["RAG Part 2<br/>(advanced RAG)"]
+  B --> F["Memory for LLM Agents<br/>(this KB)"]
+  E --> F
+  F --> G["Multi-agent systems"]
+  F --> H["Voice agent memory<br/>(latency-constrained)"]
+  F --> I["Memory evaluation<br/>(no-replay setup)"]
+    </div>
+    <figcaption>Concept dependency graph. Solid arrows = prerequisite. This KB sits at the intersection of the agents and RAG tracks.</figcaption>
+  </figure>
+</section>
+
+<section id="why-memory">
+  <h2>Why Memory / The Problem</h2>
+
+  <article class="concept">
+    <h3>The Stateless LLM Problem</h3>
+    <p>Every LLM API call is <em>stateless</em>. When you call <code>client.messages.create(…)</code>, the model receives exactly what you put in the <code>messages</code> array and nothing else. There is no server-side session, no hidden accumulator, no implicit recall of previous calls. The context window is finite — currently from 8K to 200K tokens depending on the model — and it <em>resets</em> on every call unless you explicitly re-supply the history.</p>
+    <div class="callout analogy">
+      <strong>Analogy — The Brilliant Colleague with Amnesia.</strong> Imagine a world-class software engineer who wakes up every morning with complete amnesia about every previous day. Each morning you must re-explain the entire project from scratch: what language, what framework, what decisions have been made, what mistakes were tried. That is an LLM without memory. Brilliant on any given day; useless across days.
+    </div>
+    <p>For single-turn tasks — "summarize this document", "classify this email" — statelessness is fine and even desirable (no state to manage, easier to scale). But for <em>agents</em> that assist with ongoing work, statelessness is fatal:</p>
+    <ul>
+      <li>You cannot ask "what framework did we choose last week?" because the agent has no last week.</li>
+      <li>The agent cannot learn your coding style, your preferences, or your recurring mistakes.</li>
+      <li>Each session requires expensive re-prompting of context that was already established.</li>
+      <li>The agent may repeat suggestions for approaches you already tried and rejected.</li>
+    </ul>
+  </article>
+
+  <article class="concept">
+    <h3>The Context-Window Ceiling</h3>
+    <p>A naive "solution" is to stuff all history into the context window. This fails for two reasons:</p>
+    <ol>
+      <li><strong>Finite size.</strong> Even a 200K-token context window holds roughly 150,000 words — about one large novel. A software engineer's full conversation history across months of daily use will far exceed that. More importantly, all these tokens are processed on <em>every</em> call, making latency and cost grow linearly with conversation length.</li>
+      <li><strong>Attention dilution.</strong> Models perform worse on retrieval tasks when relevant facts are buried in a very long context (the "lost in the middle" phenomenon). Just because something is in the context window does not mean the model will attend to it correctly.</li>
+    </ol>
+    <div class="callout warn">
+      <strong>The desk metaphor.</strong> Your context window is like the surface of your desk — you can only have a few open files at once. No matter how well you organise, you can't fit every document you've ever worked on onto a single desk. You need a filing cabinet (external memory store) and a retrieval system to pull the right files when you need them.
+    </div>
+    <p>The solution is a <strong>memory layer</strong>: a subsystem that sits alongside the agent, decides what to write to persistent storage, and injects relevant memories back into the context window at the start of each turn.</p>
+  </article>
+
+  <article class="concept">
+    <h3>The Multi-Day Project Scenario (Worked Example)</h3>
+    <p>Let us walk through the PyTorch / JAX scenario in detail to make the problem concrete:</p>
+    <table>
+      <thead><tr><th>Month</th><th>Event</th><th>What a memory system should record</th></tr></thead>
+      <tbody>
+        <tr><td>March</td><td>Project starts; user chooses PyTorch for its mature ecosystem and familiar API.</td><td>Fact: <em>Current framework = PyTorch. Reason: mature ecosystem.</em></td></tr>
+        <tr><td>April</td><td>User reads Twitter hype about JAX (especially from ex-Google engineers). Switches to JAX.</td><td>Update: <em>Current framework = JAX. Prior = PyTorch. Reason: performance hype, Google-adjacent.</em></td></tr>
+        <tr><td>May</td><td>JAX API differences cause friction. Different syntax for gradients, XLA compilation errors. Switches back to PyTorch.</td><td>Update: <em>Current framework = PyTorch. Prior attempt with JAX failed due to API issues and XLA errors. JAX not recommended for this project.</em></td></tr>
+      </tbody>
+    </table>
+    <p>Now the user asks the agent: <em>"What framework should I use?"</em></p>
+    <p>A correct memory-aware agent responds: <em>"Continue with PyTorch. You already tried switching to JAX in April but ran into API structure differences and XLA compilation issues and switched back in May. PyTorch remains the better choice for this project."</em></p>
+    <p>This is not possible without memory. It requires knowing the <em>sequence</em> of events and the <em>most recent state</em>, not just the most semantically similar chunk of text.</p>
+  </article>
+
+  <h3>The Human Memory Pipeline (Instructor's Model)</h3>
+  <p>The lecturer grounds the discussion in human memory to build intuition. The pipeline has four stages:</p>
+  <ol class="flow">
+    <li><strong>Continuous input stream.</strong> Sensory data arrives constantly — sights, sounds, sensations. The volume is enormous.</li>
+    <li><strong>Sensory filter.</strong> Most input is dropped immediately. Background noise while reading this sentence is filtered out. Only information that crosses a salience threshold advances to working memory.</li>
+    <li><strong>Short-term / working memory.</strong> The active "desktop" — a small, fast, temporary buffer. What you ate for lunch today. What is on your current task list. Limited capacity; discarded if not reinforced.</li>
+    <li><strong>Long-term memory (via consolidation).</strong> When short-term memories are repeatedly accessed or reinforced, they are consolidated into long-term storage. Long-term memory is further classified into three types:</li>
+  </ol>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Episodic Memory</h4>
+      <p>Memory of <em>events</em>: what you ate for lunch on a specific day, where you went last summer, when your class is. Time-stamped, personal, narrative.</p>
+      <p><em>Agent analog:</em> conversation history, session summaries, decisions made on a particular date.</p>
+    </div>
+    <div class="card">
+      <h4>Semantic Memory</h4>
+      <p>Memory of <em>facts</em>: the value of π, your roll number, how multiplication works. Atemporal, declarative, stable.</p>
+      <p><em>Agent analog:</em> extracted facts about the user and project — "user prefers functional style", "database is PostgreSQL".</p>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h4>Procedural Memory</h4>
+      <p>Memory of <em>skills</em>: how to ride a bicycle, how to type. Embodied, difficult to articulate, learned through repetition.</p>
+      <p><em>Agent analog:</em> workflows and patterns the agent has learned to apply — "when the user asks about performance, always start with profiling".</p>
+    </div>
+    <div class="card">
+      <h4>Consolidation &amp; Forgetting</h4>
+      <p>Memories are updated (consolidation) when new information is learned. Facts that are not used decay and are eventually forgotten — <em>forgetting is a feature, not a bug</em>. It keeps the memory system clean and prevents stale facts from polluting decisions.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Continuous<br/>Input Stream"] --> B["Sensory Filter<br/>(drop irrelevant)"]
+  B --> C["Short-term /<br/>Working Memory"]
+  C -. "reinforced repeatedly" .-> D["Long-term Memory"]
+  D --> E["Episodic<br/>(events)"]
+  D --> F["Semantic<br/>(facts)"]
+  D --> G["Procedural<br/>(skills)"]
+  D -. "consolidation loop" .-> D
+  D -. "forgetting loop" .-> H["Discarded"]
+    </div>
+    <figcaption>Human memory pipeline. Agents mirror this architecture: a context window for short-term, an external store for long-term, a write path for consolidation, and weight decay / expiry for forgetting.</figcaption>
+  </figure>
+
+  <div class="callout analogy">
+    <strong>Analogy — Short-term = your desk, Long-term = your filing cabinet.</strong> What's on your desk right now is your working memory: the current file, the sticky note, the coffee cup. Everything else lives in the filing cabinet. When you start a new task, you pull the relevant folders from the cabinet to your desk. When you finish, you file things back. The desk can hold only so much — that is the context window. The filing cabinet can hold far more but requires deliberate retrieval.
+  </div>
+</section>
+
+<section id="memory-vs-rag">
+  <h2>Memory vs RAG</h2>
+
+  <article class="concept">
+    <h3>The Core Distinction</h3>
+    <p><strong>RAG (Retrieval-Augmented Generation)</strong> retrieves from a static external knowledge base — documents, code, a wiki — and injects relevant chunks into the prompt. The knowledge base does not change based on conversation history. A retrieval operation is a flat similarity search over fixed embeddings.</p>
+    <p><strong>Memory</strong> is about persisting and recalling the agent's <em>own evolving experience</em> — its conversation history, the decisions it has made, the facts it has learned about the user and project over time. The store is constantly updated. The retrieval must account for recency, supersession, and contradiction.</p>
+    <div class="callout analogy">
+      <strong>Analogy — Memory vs RAG = Your Diary vs the Public Library.</strong> A library (RAG) is a static corpus of books anyone can access; you retrieve by topic. Your diary (memory) is a living record of your own experience; it gets a new entry tonight; yesterday's entry may contradict a belief from a year ago. You don't look up "what happened to me on 14 April" in the library — you look in your diary.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Why RAG Fails the PyTorch/JAX Scenario</h3>
+    <p>If you embed all three months of conversation into a vector database and query "what framework should I use?", the retrieval system performs a <em>flat semantic similarity search</em>. The most semantically similar chunk to "framework" is probably the very first message from March: <em>"I started using PyTorch for my deep-learning project."</em> The retrieval system ranks this highest and the agent responds: <em>"You should start with PyTorch."</em></p>
+    <p>This is <em>technically correct</em> in the narrow sense — PyTorch is the right answer — but the reasoning is wrong. The agent is not accounting for:</p>
+    <ul>
+      <li>The April switch to JAX (which might be more semantically similar to "framework" than the original March message).</li>
+      <li>The May switch back and the <em>reason</em> (JAX API issues).</li>
+      <li>The temporal ordering: the most recent state should have highest priority.</li>
+    </ul>
+    <p>A RAG system treats all embedded chunks as equally valid members of a static corpus. It has no notion of "this fact supersedes that one" or "this happened after that".</p>
+  </article>
+
+  <article class="concept">
+    <h3>Memory as State Over Time</h3>
+    <p>The memory system the lecturer describes maintains a <strong>state</strong> that is updated over time:</p>
+    <pre class="art">
+Time-ordered state (memory):
+  March  →  framework = PyTorch   [reason: ecosystem]
+  April  →  framework = JAX       [reason: performance hype]
+  May    →  framework = PyTorch   [reason: JAX had API errors; reverting]
+
+Current truth (most recent state): PyTorch
+    </pre>
+    <p>The most recent entry wins. When the agent answers the question, it looks at the <em>current state</em> rather than retrieving the most similar historical chunk. This is the fundamental difference: memory tracks an evolving present, RAG retrieves from a frozen past.</p>
+
+    <figure>
+      <div class="mermaid">
+flowchart LR
+  subgraph RAG["RAG System (static corpus)"]
+    direction TB
+    V1["embed(March chat)<br/>= v1"]
+    V2["embed(April chat)<br/>= v2"]
+    V3["embed(May chat)<br/>= v3"]
+    Q["Query embedding:<br/>what framework?"] -. "top-k similarity" .-> V1
+  end
+  subgraph MEM["Memory System (state over time)"]
+    direction TB
+    S1["Mar: PyTorch"]
+    S1 --> S2["Apr: JAX<br/>(supersedes Mar)"]
+    S2 --> S3["May: PyTorch<br/>(supersedes Apr)"]
+    S3 --> ANS["Current truth: PyTorch<br/>+ full context of why"]
+  end
+      </div>
+      <figcaption>RAG vs Memory. RAG returns the highest-similarity chunk (which may be the March entry). Memory tracks evolving state and returns the current truth with its full lineage.</figcaption>
+    </figure>
+  </article>
+
+  <h3>When to Use Each</h3>
+  <table>
+    <thead>
+      <tr><th>Dimension</th><th>RAG</th><th>Memory</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Knowledge source</td><td>External static documents</td><td>Agent's own conversation &amp; decisions</td></tr>
+      <tr><td>Mutability</td><td>Static (updated rarely, in batch)</td><td>Dynamic (updated every turn or session)</td></tr>
+      <tr><td>Retrieval signal</td><td>Semantic similarity</td><td>Recency + relevance + supersession</td></tr>
+      <tr><td>Primary challenge</td><td>Chunking, embedding quality, recall</td><td>Deduplication, contradiction, forgetting</td></tr>
+      <tr><td>Typical use case</td><td>Q&amp;A over docs, code search</td><td>Personal assistant, long-running agent</td></tr>
+      <tr><td>Can they combine?</td><td colspan="2">Yes — an agent can have both: RAG for external knowledge, memory for its own experience</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>They are complementary, not competing.</strong> A production agent might use RAG to look up API documentation and use memory to recall that this particular user prefers async Python and has already tried the approach that the docs suggest. Both are needed; they solve different halves of the context problem.
+  </div>
+
+  <p>Cross-link: see <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a> for embedding strategies and <a href="RAG-Part-2-Knowledge-Base.html">RAG Part 2</a> for advanced retrieval techniques. See <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> for the agent loop that memory plugs into.</p>
+</section>
+
+<section id="short-vs-long-term">
+  <h2>Short-term vs Long-term Memory</h2>
+
+  <article class="concept">
+    <h3>Definitions</h3>
+    <p><strong>Short-term (working) memory</strong> is everything in the <em>current context window</em>: the system prompt, the conversation so far, any tool-call results, injected memory snippets. It is fast, zero-latency (already in the prompt), but finite and ephemeral. When the session ends, it is gone.</p>
+    <p><strong>Long-term memory</strong> is an <em>external persistent store</em>: files on disk, rows in a database, nodes in a graph, vectors in a vector store. It survives across sessions. To use it, the agent must explicitly retrieve from it and inject the result into the context window — turning long-term memory temporarily into short-term memory for that turn.</p>
+    <div class="callout analogy">
+      <strong>Analogy — RAM and disk.</strong> The context window is RAM: fast, finite, wiped on power-off. Long-term memory is disk: slower to access, but persistent. When you open a file from disk, it loads into RAM — that is the retrieval operation injecting a memory into the context window.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>The MemGPT / Letta Three-Tier Model</h3>
+    <p>The <strong>MemGPT paper</strong> (UC Berkeley, 2023) formalised this as a three-tier architecture inspired directly by operating system memory management:</p>
+    <div class="grid2">
+      <div class="card">
+        <h4>Tier 1 — Core Memory (always in context)</h4>
+        <p>A small block always present in every call's context window. Contains the agent's persona, the user's key facts, current task summary. Analogous to registers or L1 cache.</p>
+      </div>
+      <div class="card">
+        <h4>Tier 2 — Recall Memory (searchable recent history)</h4>
+        <p>A searchable buffer of recent conversations and events. The agent can tool-call into it to retrieve relevant exchanges. Analogous to RAM — fast but not infinite.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h4>Tier 3 — Archival Memory (external long-term store)</h4>
+      <p>Arbitrary-size external storage — files, databases. Not loaded by default; the agent must explicitly retrieve from it. Analogous to disk. Expensive to access but effectively unlimited capacity.</p>
+    </div>
+
+    <pre class="art">
+OS ANALOGY ↔ MemGPT / Letta TIERS:
+
+  CPU Registers  ≈  Core Memory   (always in context window)
+  RAM            ≈  Recall Memory  (searchable; tool-call to fetch)
+  HDD / SSD      ≈  Archival Store (external; explicit retrieval)
+
+  program runs in RAM ≈ agent thinks in context window
+  swap file         ≈ archival retrieval (slow, triggered explicitly)
+    </pre>
+
+    <p>The key insight: the LLM manages its own memory by deciding what to move between tiers. It has tool-access to operations like <code>memory_append</code>, <code>memory_replace</code>, <code>archival_search</code>, <code>recall_search</code>. The intelligence of what to keep active vs archive is delegated to the model itself.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Working Memory vs Episodic vs Semantic in Agents</h3>
+    <table>
+      <thead>
+        <tr><th>Human Memory Type</th><th>Agent Equivalent</th><th>Where stored</th><th>Example</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Working / Short-term</td><td>Current context window</td><td>In-flight, ephemeral</td><td>The current conversation turn</td></tr>
+        <tr><td>Episodic (events)</td><td>Session summaries, dated decisions</td><td>Files / DB with timestamps</td><td>"On 14 Apr, user switched to JAX due to performance curiosity"</td></tr>
+        <tr><td>Semantic (facts)</td><td>Extracted stable facts about user/project</td><td>Key-value store / markdown file</td><td>"User prefers async Python; uses PostgreSQL"</td></tr>
+        <tr><td>Procedural (skills)</td><td>Learned workflow patterns</td><td>System-prompt additions or tool definitions</td><td>"When asked about performance, start with profiling"</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <figure>
+    <div class="mermaid">
+flowchart TB
+  subgraph ST["Short-term (Context Window)"]
+    A["System prompt"]
+    B["Injected memories"]
+    C["Current conversation turns"]
+    D["Tool results"]
+  end
+  subgraph LT["Long-term (External Store)"]
+    E["Episodic: session<br/>summaries + decisions"]
+    F["Semantic: user &amp;<br/>project facts"]
+    G["Procedural: learned<br/>workflow patterns"]
+  end
+  LT -. "retrieve: inject relevant<br/>memories at turn start" .-> ST
+  ST -. "write: extract salient<br/>facts after turn" .-> LT
+    </div>
+    <figcaption>Short-term vs long-term memory architecture. The context window is short-term; external stores are long-term. The write path extracts and persists; the read path retrieves and injects.</figcaption>
+  </figure>
+
+  <div class="callout analogy">
+    <strong>Analogy — How a contractor briefs themselves before a client call.</strong> Before a call you pull three files from your cabinet: the client profile, the last meeting notes, the open action items. You put them on your desk (inject into context). During the call you take notes (short-term). Afterwards you file the important decisions back into the cabinet (write path) and trash the throwaway notes (forgetting).
+  </div>
+</section>
+
+<section id="memory-tools">
+  <h2>Memory Tools &amp; Frameworks</h2>
+
+  <p>Four major approaches exist in production, each reflecting a different design philosophy. The instructor covers them in order of conceptual complexity.</p>
+
+  <article class="concept">
+    <h3>Approach 0 — Files (Claude Code, Codex, Hermes Agent)</h3>
+    <p>The simplest approach: store memory in markdown files. Load them at the start of every session. This is what all three major coding agents use in production. It looks wrong at first glance — "surely you need embeddings?" — but it works at massive scale.</p>
+
+    <h4>Claude Code / Anthropic</h4>
+    <p>Two layers of memory:</p>
+    <ol>
+      <li><strong><code>CLAUDE.md</code></strong> — user-written project instructions, always loaded verbatim into the system prompt.</li>
+      <li><strong>Auto-generated memory files</strong> in <code>.claude/memory/</code> — four categories:
+        <ul>
+          <li>User-specific memories (preferences, style, dislikes)</li>
+          <li>Feedback memories (what the agent was explicitly told to remember or avoid)</li>
+          <li>Project memories (architecture decisions, tech choices, conventions)</li>
+          <li>Reference memories (external resources, docs, related codebases)</li>
+        </ul>
+        Each file is capped at <strong>200 lines</strong>. At session start, Claude sends a <em>Sonnet-sidecar call</em>: the filename + one-line description of every memory file → the sidecar returns the top 5 most relevant → those files are injected into the context window alongside <code>CLAUDE.md</code>.
+      </li>
+    </ol>
+    <div class="callout">
+      <strong>Why no embeddings?</strong> Coding agents can use the model itself for semantic selection (the sidecar call). A small, cheap LLM call over descriptive filenames is surprisingly effective and avoids the engineering overhead of an embedding pipeline. It also generalises: the model understands intent better than cosine similarity over bag-of-words embeddings.
+    </div>
+
+    <h4>Codex (OpenAI)</h4>
+    <p>Very similar: <code>AGENTS.md</code> is always loaded (32 KB hard cap). Auto-memory uses the same category structure. The one architectural difference: Codex prefers to update memory <em>asynchronously at session end</em> rather than during the session. When the session goes idle, Codex extracts facts from the conversation history and merges them into the memory files. This is a cleaner separation of concerns (the agent focuses on the task; memory extraction happens in a post-processing step) at the cost of slightly stale memory within a session.</p>
+
+    <h4>Hermes Agent (Nous Research)</h4>
+    <p>Two files: <code>memory.md</code> (project knowledge) and <code>user.md</code> (user profile — location, preferences, coding style). Hard cap of <strong>4 KB per file</strong>. This is the most aggressive cap — deliberately forces the agent to be very selective about what is worth persisting.</p>
+
+    <pre class="art">
+.claude/
+├── CLAUDE.md          ← user-written, always loaded verbatim
+└── memory/
+    ├── user/
+    │   └── user-prefers-async-python_2026-04-15.md   (≤200 lines)
+    ├── feedback/
+    │   └── do-not-suggest-jax-for-this-project.md
+    ├── project/
+    │   └── framework-is-pytorch-switched-back-may.md
+    └── reference/
+        └── profiling-guide-external-link.md
+    </pre>
+
+    <h4>Failure Modes of the File Approach</h4>
+    <p>The instructor explicitly catalogues three failure modes:</p>
+
+    <table>
+      <thead><tr><th>Failure</th><th>Description</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Size cap eviction</strong></td>
+          <td>When a file hits its line cap and a new memory must be added, the oldest entry is dropped. If that oldest entry was the most important fact in the project, the next session has lost it permanently.</td>
+          <td>Line 1: "Database schema lives in <code>schema/v3.sql</code> — never modify directly." Gets evicted when line 200 is full. Agent then modifies the schema directly.</td>
+        </tr>
+        <tr>
+          <td><strong>Semantic miss</strong></td>
+          <td>Memory is stored under one vocabulary; the query uses a different but related vocabulary. Grep/substring search fails to match.</td>
+          <td>Memory: "Run <code>cpt_train.sh --config config/checkpoint_10k.yaml</code> to start the training job." Query: "How do I start training?" Grep for "training" finds nothing — the file uses "train" only in the filename, not in the stored text.</td>
+        </tr>
+        <tr>
+          <td><strong>Temporal / portability</strong></td>
+          <td>Files live on one machine. Memory is not portable to cloud or team members. No timestamp metadata means the agent cannot reason about <em>when</em> a fact was true.</td>
+          <td>Agent knows "user lives in Delhi" and "user lives in Bangalore" (two separate memory entries). Without timestamps, it cannot determine which is current.</td>
+        </tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>Approach 1 — Letta (formerly MemGPT): LLM Manages Its Own Memory</h3>
+    <p>Letta emerged from the MemGPT paper (UC Berkeley, 2023). The core idea: give the LLM <em>tool-call access to its own memory</em>. The LLM can call functions like:</p>
+    <ul>
+      <li><code>core_memory_append(name, content)</code> — add a fact to always-active core memory</li>
+      <li><code>core_memory_replace(name, old, new)</code> — update a fact in core memory</li>
+      <li><code>archival_memory_insert(content)</code> — push to long-term storage</li>
+      <li><code>archival_memory_search(query)</code> — retrieve from long-term storage</li>
+      <li><code>recall_memory_search(query)</code> — search recent conversation history</li>
+    </ul>
+    <p>The LLM autonomously decides when to call these. When its context window approaches its limit, it can move less-relevant content from core memory to archival storage and pull in more relevant material — exactly as an OS swaps pages.</p>
+    <div class="callout analogy">
+      <strong>Analogy — The LLM as its own memory manager.</strong> A computer's OS decides which pages to keep in RAM and which to swap to disk. Letta lets the LLM play the role of the OS for its own memory — it sees the token pressure and makes explicit decisions about what to evict and what to load.
+    </div>
+    <p><strong>Strengths:</strong> Fully autonomous; the model has maximum context about what to remember; works for open-ended long-running agents.</p>
+    <p><strong>Weaknesses:</strong> Requires a capable underlying model (weaker models make poor memory management decisions); tightly coupled — the entire agent must be built within Letta's runtime; the most opinionated design, limiting composability with other frameworks.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Approach 2 — Mem0: Separate Sidecar Memory Service</h3>
+    <p>Mem0 runs as a <em>separate service</em> alongside the main agent. It is never inside the agent's runtime; it observes conversations from the outside. After every turn, Mem0 receives the new turn content and runs its own small LLM to decide between four operations:</p>
+    <div class="grid2">
+      <div class="card"><h4>ADD</h4><p>Brand-new information that has no existing fact to update. Example: user's city is mentioned for the first time.</p></div>
+      <div class="card"><h4>UPDATE</h4><p>Information that supersedes an existing fact. User says "I moved to Bangalore" → update the city fact in place.</p></div>
+      <div class="card"><h4>DELETE</h4><p>Information that invalidates an existing fact entirely (e.g., a project dependency is removed).</p></div>
+      <div class="card"><h4>NOOP</h4><p>The turn contains nothing worth persisting. Most turns in most conversations fall here.</p></div>
+    </div>
+    <p>At the start of the next turn, Mem0 injects the relevant subset of its fact store into the agent's system prompt.</p>
+    <p>The Delhi→Bangalore example shows UPDATE in action: rather than creating a second "lives in Bangalore" fact (which would create a contradiction), Mem0 finds the existing "lives in Delhi" fact and updates it. The fact store always represents the current truth.</p>
+    <div class="callout analogy">
+      <strong>Analogy — A diligent research assistant.</strong> You (the main agent) are in a meeting. Your research assistant sits in the corner, listening. After the meeting ends, the assistant updates their notes: "crossed off Delhi; added Bangalore". Next meeting, before you walk in, the assistant slips you a briefing card with the updated facts. You never manage the notes yourself.
+    </div>
+    <p><strong>Strengths:</strong> Completely decoupled from the agent; drop-in for any existing agent without modifying its internals; handles deduplication and contradiction via the UPDATE operation; open source.</p>
+    <p><strong>Weaknesses:</strong> Every turn requires an extra LLM call (the sidecar categorisation); adds latency; the sidecar LLM can make errors on complex updates; does not track temporal relationships between facts.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Approach 3 — SuperMemory: Graph-Based Memory</h3>
+    <p>SuperMemory (and Zep, which uses a similar approach) represents memories as a <em>graph</em> rather than a flat list of facts. Nodes are entities (people, projects, places); edges are relationships (worked_at, moved_to, prefers, caused). The graph supports three types of operations:</p>
+    <ul>
+      <li><strong>Update node/edge:</strong> change the value of an existing property.</li>
+      <li><strong>Extend node:</strong> add a new relationship or property to an existing node.</li>
+      <li><strong>Infer new knowledge:</strong> derive facts that were never explicitly stated but follow from existing graph relationships.</li>
+    </ul>
+    <p>The Delhi/Bangalore example in a graph: instead of updating "lives in Delhi" to "lives in Bangalore", the graph adds a new edge <code>user -[moved_to]→ Bangalore</code> with a timestamp, while retaining the original <code>user -[lived_in]→ Delhi</code> edge. Now the agent can answer <em>both</em> "where do you live?" (Bangalore, the current node) <em>and</em> "where did you live last summer?" (Delhi, the historical edge).</p>
+    <p>The inference capability is uniquely powerful: if the graph knows "user teaches an AI course" and "user prefers minimalism" (two separate facts), it can infer "user's slides probably use a minimal design style" — a fact that was never stated explicitly.</p>
+    <div class="callout analogy">
+      <strong>Analogy — Your own knowledge graph.</strong> Your brain doesn't just store "Alice works at Anthropic" as an isolated fact. It connects Alice to Anthropic, Anthropic to AI safety, AI safety to your own research interests, and so on. When asked "who should I talk to about AI safety?", you can traverse the graph and surface Alice — without Alice's name ever appearing in the query. That is graph-based memory.
+    </div>
+    <p><strong>Strengths:</strong> Handles temporal history naturally (past edges vs current edges); enables inference of new facts; well-suited for multi-user, multi-device, multi-agent scenarios where facts accumulate from many sources.</p>
+    <p><strong>Weaknesses:</strong> Overkill for single-agent, single-user use cases; significantly more complex to build and operate; graph traversal at scale requires careful indexing; SuperMemory uses a custom engine rather than a standard graph DB to handle the memory-specific semantics.</p>
+
+    <h4>Zep</h4>
+    <p>Zep takes a similar graph-based approach but emphasises a knowledge graph built specifically for LLM conversations. It automatically extracts entities and relationships from dialogue and builds a temporally-aware graph. Zep reports ~95% on some retrieval benchmarks, though the instructor notes the benchmark critique below applies here too.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Temporal Memory: Adding Time to Any Approach</h3>
+    <p>Any memory framework — file, flat store, or graph — can be made temporally aware by attaching two metadata fields to every memory entry:</p>
+    <ul>
+      <li><code>event_start</code>: when this fact became true (ISO 8601 timestamp)</li>
+      <li><code>event_end</code>: when this fact stopped being true. <code>null</code> = currently active.</li>
+    </ul>
+    <p>When the agent receives a new fact that supersedes an old one, rather than deleting the old entry, it sets <code>event_end</code> on the old entry and creates a new entry with a new <code>event_start</code>. The fact store thus becomes a bi-temporal timeline. Queries can ask "what was true at time T?" by filtering on <code>event_start &lt;= T &lt; event_end</code>.</p>
+
+    <pre class="art">
+Memory store with temporal metadata:
+
+  id  | content                     | event_start  | event_end
+  ----|-----------------------------|--------------|----------
+  001 | user lives in Delhi         | 2025-01-01   | 2025-07-15
+  002 | user lives in Bangalore     | 2025-07-15   | NULL       ← active
+  003 | user framework: PyTorch     | 2026-03-01   | 2026-04-10
+  004 | user framework: JAX         | 2026-04-10   | 2026-05-05
+  005 | user framework: PyTorch     | 2026-05-05   | NULL       ← active
+
+Query: "where did user live last summer?" → filter event_start &lt; 2025-09 AND (event_end &gt; 2025-06 OR event_end IS NULL) → row 001
+Query: "what is current framework?" → filter event_end IS NULL AND content LIKE 'framework%' → row 005
+    </pre>
+  </article>
+
+  <article class="concept">
+    <h3>Memory Decay and Forgetting</h3>
+    <p>The instructor presents two approaches to forgetting stale memories:</p>
+    <div class="grid2">
+      <div class="card">
+        <h4>Option A — Hard Deletion by Threshold</h4>
+        <p>Delete memories older than N days, or with access count below K. Simple. But <em>lossy</em>: a memory about reading the database and updating a dashboard is accessed only twice per month — but it is critical. Low frequency does not imply low importance.</p>
+      </div>
+      <div class="card">
+        <h4>Option B — Weight Decay (Recommended)</h4>
+        <p>Attach a relevance weight to each memory. Decay the weight over time (exponentially or linearly). The agent can see the weight and deprioritise low-weight memories when context is scarce, but no information is permanently lost. Lossless. Inspired by the human forgetting curve.</p>
+      </div>
+    </div>
+    <p>Weight decay formula (simple exponential):</p>
+    <div class="formula">weight(t) = w₀ × e^(−λ × Δt)</div>
+    <p>Where <code>w₀</code> is the initial importance weight, <code>λ</code> is the decay rate (higher = faster forgetting), and <code>Δt</code> is time since last access or creation. This was formalised in the <strong>Memory Bank paper</strong> (2023), which argues that forgetting is a feature — it keeps the memory store clean — and weight decay is the lossless way to implement it.</p>
+    <div class="callout">
+      <strong>Engineering insight:</strong> The "Ebbinghaus forgetting curve" from cognitive psychology maps almost exactly onto this formula. Human memory naturally decays exponentially without rehearsal — this is why spaced-repetition systems (Anki) schedule reviews just before you would naturally forget. The same principle applies to agent memory.
+    </div>
+  </article>
+
+  <h3>Framework Comparison</h3>
+  <table>
+    <thead>
+      <tr><th>Framework</th><th>Architecture</th><th>Retrieval method</th><th>Handles dedup</th><th>Temporal</th><th>Best for</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Claude Code / Codex</td><td>Markdown files + sidecar LLM select</td><td>Filename + description → LLM picks top-k</td><td>Manually / by agent</td><td>No (unless user adds dates)</td><td>Single-user coding agent</td></tr>
+      <tr><td>Letta</td><td>LLM manages its own context/disk tiers</td><td>Tool-call search by LLM</td><td>LLM decides</td><td>Via archival timestamps</td><td>Long-running autonomous agents</td></tr>
+      <tr><td>Mem0</td><td>Sidecar service, flat fact store</td><td>Vector similarity + LLM categorise</td><td>Yes (UPDATE op)</td><td>Via event_start/end</td><td>Drop-in memory for any agent</td></tr>
+      <tr><td>SuperMemory</td><td>Custom graph engine</td><td>Graph traversal + inference</td><td>Yes (merge nodes)</td><td>Yes (edge timestamps)</td><td>Multi-user, multi-agent, multi-source</td></tr>
+      <tr><td>Zep</td><td>Knowledge graph</td><td>Graph + semantic search</td><td>Yes</td><td>Yes</td><td>Conversation-heavy agents</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="where-memory-is-hard">
+  <h2>Where Memory Is Hard</h2>
+
+  <p>The instructor explicitly stresses that memory is a hard unsolved problem. The following are the core difficulties:</p>
+
+  <article class="concept">
+    <h3>1. What to Remember vs What to Forget</h3>
+    <p>The hardest decision is the sensory filter: of everything that happens in a conversation, what is worth persisting? Too aggressive → important facts are lost. Too permissive → the memory store bloats with noise, increasing retrieval cost and diluting relevant memories with irrelevant ones.</p>
+    <p>There is no universal answer. The salience of a piece of information depends on context: "use PyTorch" is trivial in a general conversation but critical in the context of this specific project. A memory system must make this judgment without full context about what matters.</p>
+    <div class="callout warn">
+      <strong>The diary problem.</strong> Deciding what to write in your diary is itself a cognitive task. A useful diary entry is not a verbatim transcript — it is a distillation of what matters. Getting the LLM to distill accurately, consistently, and without hallucinating additional "facts" is non-trivial.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>2. Deduplication and Contradiction</h3>
+    <p>When new information arrives, the memory system must determine whether it:</p>
+    <ul>
+      <li>Is truly new and should be added as a new fact (ADD)</li>
+      <li>Supersedes an existing fact and should replace it (UPDATE)</li>
+      <li>Contradicts an existing fact (which one is correct?)</li>
+      <li>Is redundant with an existing fact (NOOP)</li>
+    </ul>
+    <p>The Delhi/Bangalore case is relatively clean — "user lives in X" is a single-valued fact. Real memory stores are messier: a user might mention three different databases across different sessions, or contradict themselves about what they prefer. The memory system must handle partial updates, composite facts, and conflicting signals gracefully.</p>
+    <p>Getting UPDATE vs ADD wrong creates a divergence between what the agent believes and reality. Over time, an unchecked accumulation of contradictions makes the memory store actively misleading — worse than no memory at all.</p>
+  </article>
+
+  <article class="concept">
+    <h3>3. Retrieval Relevance</h3>
+    <p>Even if you have the right memories in the store, you must retrieve the <em>right</em> ones at the right time. Retrieval relevance has several failure modes:</p>
+    <ul>
+      <li><strong>Semantic miss</strong> (covered in the file section): query vocabulary doesn't match stored vocabulary.</li>
+      <li><strong>Over-retrieval</strong>: too many memories injected, filling the context window with noise and drowning out the signal.</li>
+      <li><strong>Under-retrieval</strong>: relevant memories not surfaced because the query doesn't encode the right intent.</li>
+      <li><strong>Staleness priority inversion</strong>: an old memory scores higher on similarity than a more recent superseding memory.</li>
+    </ul>
+  </article>
+
+  <article class="concept">
+    <h3>4. Staleness and Temporal Reasoning</h3>
+    <p>Facts change over time. A fact that was true six months ago may be false today. Without temporal metadata, the memory system cannot distinguish current facts from historical ones. Even with timestamps, the agent must reason correctly about temporal queries — "what was true last summer?" requires understanding the calendar, the timestamps, and the semantics of the question simultaneously.</p>
+    <p>The LRU (least-recently-used) eviction heuristic from the class discussion illustrates the hazard: a fact accessed twice per month (reading the database, updating the dashboard) looks "stale" by count, but it is a critical operational procedure. Frequency ≠ importance.</p>
+  </article>
+
+  <article class="concept">
+    <h3>5. Cost and Context Budget</h3>
+    <p>Every memory operation has a cost:</p>
+    <ul>
+      <li><strong>Write path:</strong> an LLM call to extract and categorise facts from each turn.</li>
+      <li><strong>Read path:</strong> a retrieval operation (LLM sidecar call or vector search) per turn start.</li>
+      <li><strong>Injection cost:</strong> every injected memory consumes tokens from the context window — tokens that could be used for the actual task.</li>
+    </ul>
+    <p>The instructor notes that voice agents make this brutally visible: the entire memory budget for a voice call is ~100 ms (inside a 500–800 ms total round-trip). A single vector database query takes ~80 ms. There is almost no room for anything beyond the most pre-loaded, pre-cached memory.</p>
+    <pre class="art">
+Voice agent latency breakdown (total ≈ 500–800 ms):
+
+  Speech → Text      ~100 ms
+  Memory retrieval   ~100 ms  ← this is the entire memory budget
+  LLM processing     ~200–300 ms  (time to first token)
+  Text → Speech      ~100 ms
+  Network overhead   ~50 ms
+  ────────────────────────────
+  Total              ~550–650 ms
+    </pre>
+  </article>
+
+  <article class="concept">
+    <h3>6. Consistency Across Agents and Devices</h3>
+    <p>File-based memory is local to a single machine. If the same agent is used on different devices, or if multiple agents in a team share a user's memory, consistency becomes a distributed systems problem: concurrent writes, version conflicts, stale caches. The instructor cites this as a specific failure mode of Claude Code / Codex — the memory files live on the local machine and cannot be shared with team members.</p>
+  </article>
+
+  <article class="concept">
+    <h3>7. The Broken Memory Benchmark Problem</h3>
+    <p>The instructor makes an important point about the state of memory evaluation: <strong>current memory benchmarks (LoCoMo, Long Memory Bench, ConvFinQA-style) are not actually testing memory — they are testing retrieval.</strong></p>
+    <p>These benchmarks provide a long conversation transcript (up to 1M tokens) and ask questions about it. The catch: the <em>transcript is available to the agent at query time</em>. The agent can search, grep, and re-read the transcript whenever it wants. This turns memory evaluation into a needle-in-a-haystack retrieval task — "can you find the answer in this document?" — not "do you remember this after reading it once?"</p>
+    <div class="callout warn">
+      <strong>Why this matters.</strong> If benchmarks reward retrieval rather than memory, frameworks will optimise for retrieval rather than memory. Mem0 reporting 91% on LoCoMo, Zep reporting 95% — these numbers tell you about search quality, not about whether the systems actually learned and retained facts across sessions.
+    </div>
+    <p>The lecturer proposes a fix: the <strong>no-replay setup</strong>:</p>
+    <ol>
+      <li>Agent is given the conversation transcript once, in a single pass.</li>
+      <li>Agent writes its memories / notes to a scratchpad.</li>
+      <li>Transcript access is revoked.</li>
+      <li>Agent must now answer questions using only its scratchpad.</li>
+    </ol>
+    <p>This genuinely tests memory: the agent cannot go back to search. It must have extracted and stored the relevant facts during the ingestion phase. This setup — called the "frozen scratchpad" or "no-replay" evaluation — is referenced by the lecturer as a proposed improvement to the field (drawing on a paper by Nora/replay authors).</p>
+    <pre class="art">
+Standard benchmark (tests RETRIEVAL):
+  [give transcript] → [ask questions] → [agent searches transcript] → answer
+
+No-replay benchmark (tests MEMORY):
+  [give transcript] → [agent writes scratchpad] → [REVOKE transcript access]
+                   → [ask questions] → [agent reads only scratchpad] → answer
+    </pre>
+  </article>
+
+  <article class="concept">
+    <h3>8. Voice Agent Memory — The Extreme Case</h3>
+    <p>Voice agents compress all the memory challenges into a near-impossible latency constraint. The total round-trip from user speech to agent audio response must be ≤ 500–800 ms for natural conversation. Memory retrieval is allocated at most ~100 ms of that budget — which is barely enough for a single vector database query.</p>
+    <p>Mitigation strategies discussed in the lecture:</p>
+    <ul>
+      <li><strong>Pre-load before call start:</strong> while the WebSocket is establishing (the "connecting" spinner), proactively load the user profile, last-call summary, and open action items. This happens before the 500 ms window starts.</li>
+      <li><strong>Async background write:</strong> memory writes happen in a background thread during the conversation, not blocking the response path. Memory is updated every 3–5 turns asynchronously.</li>
+      <li><strong>Hot cache:</strong> a small in-memory cache of the most frequently accessed memories, pre-populated at session start. Avoids network round-trips during the call.</li>
+      <li><strong>Streaming memory injection:</strong> inject memory in a streaming fashion as the LLM is generating the response, not as a blocking pre-step.</li>
+    </ul>
+    <p>The lecturer notes that voice memory remains an open research problem with no clean solution. It is a high-value direction for future work.</p>
+  </article>
+</section>
+
+<section id="building-memory">
+  <h2>Building Memory (Pattern)</h2>
+
+  <article class="concept">
+    <h3>The Two Paths</h3>
+    <p>Every memory layer has exactly two paths:</p>
+    <div class="grid2">
+      <div class="card">
+        <h4>Write Path (after each turn)</h4>
+        <ol>
+          <li>Receive the new turn (user message + agent response).</li>
+          <li>Run an extraction step: LLM or rule-based → extract salient facts.</li>
+          <li>Deduplicate: is this fact new, an update, or noise?</li>
+          <li>Persist to the memory store with metadata (timestamp, source, weight).</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h4>Read Path (at turn start)</h4>
+        <ol>
+          <li>Receive the new query.</li>
+          <li>Retrieve relevant memories: embedding search, LLM sidecar, graph traversal.</li>
+          <li>Filter by recency, weight, relevance score.</li>
+          <li>Inject into system prompt (or conversation context) up to token budget.</li>
+        </ol>
+      </div>
+    </div>
+  </article>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  subgraph Write["Write Path (after every turn)"]
+    W1["New turn:<br/>user msg + agent response"] --> W2["Extract salient facts<br/>(LLM extraction call)"]
+    W2 --> W3["Dedup check:<br/>ADD / UPDATE / DELETE / NOOP"]
+    W3 --> W4["Persist to memory store<br/>(with timestamp + weight)"]
+  end
+  subgraph Read["Read Path (at turn start)"]
+    R1["Incoming query"] --> R2["Retrieve relevant memories<br/>(vector search or LLM sidecar)"]
+    R2 --> R3["Filter by weight,<br/>recency, token budget"]
+    R3 --> R4["Inject into context window<br/>(system prompt or prefix)"]
+    R4 --> R5["LLM generates response"]
+  end
+  W4 -. "memory store" .-> R2
+    </div>
+    <figcaption>The memory write path (bottom-up persistence after each turn) and read path (top-down retrieval into context). Both paths share the same memory store.</figcaption>
+  </figure>
+
+  <details open>
+    <summary>Python — Minimal Memory Layer (Illustrative)</summary>
+    <pre><code># ─────────────────────────────────────────────────────────────
+#  Minimal agent memory layer
+#  Illustrative — not executed at build time.
+#  Dependencies: openai, chromadb (or any vector store)
+# ─────────────────────────────────────────────────────────────
+
+import json, time, math
+from dataclasses import dataclass, field
+from typing import Optional
+
+import chromadb                          # local vector store
+import openai
+
+# ── Data model ────────────────────────────────────────────────
+
+@dataclass
+class Memory:
+    id: str
+    content: str                         # the fact as a string
+    source: str                          # e.g. "session_2026-05-16"
+    event_start: float = field(default_factory=time.time)
+    event_end: Optional[float] = None    # None = currently active
+    weight: float = 1.0                  # relevance weight; decays over time
+    access_count: int = 0
+
+# ── Memory store (thin wrapper around ChromaDB) ───────────────
+
+class MemoryStore:
+    def __init__(self, decay_rate: float = 0.01):
+        self.client = chromadb.Client()
+        self.col = self.client.get_or_create_collection("agent_memory")
+        self.memories: dict[str, Memory] = {}  # id -&gt; Memory
+        self.decay_rate = decay_rate
+
+    # WRITE PATH ───────────────────────────────────────────────
+
+    def add(self, content: str, source: str) -&gt; Memory:
+        """Persist a new fact. Caller is responsible for dedup check."""
+        mid = f"mem_{int(time.time()*1000)}"
+        mem = Memory(id=mid, content=content, source=source)
+        self.memories[mid] = mem
+        # embed and store in vector db
+        embedding = self._embed(content)
+        self.col.add(
+            ids=[mid],
+            documents=[content],
+            embeddings=[embedding],
+            metadatas=[{"weight": mem.weight, "event_start": mem.event_start}]
+        )
+        return mem
+
+    def update(self, old_id: str, new_content: str, source: str) -&gt; Memory:
+        """Close the old memory, open a new one with updated content."""
+        if old_id in self.memories:
+            self.memories[old_id].event_end = time.time()  # close old fact
+        return self.add(new_content, source)
+
+    def apply_decay(self):
+        """Decay all memory weights based on time since last access."""
+        now = time.time()
+        for mem in self.memories.values():
+            if mem.event_end is not None:
+                continue  # closed memories still decay but won't be retrieved
+            dt_days = (now - mem.event_start) / 86400
+            # exponential decay: w(t) = w0 * e^(-lambda * dt)
+            mem.weight = mem.weight * math.exp(-self.decay_rate * dt_days)
+
+    # READ PATH ────────────────────────────────────────────────
+
+    def retrieve(self, query: str, top_k: int = 5) -&gt; list[Memory]:
+        """Embed the query, return the top-k most relevant active memories."""
+        self.apply_decay()
+        q_emb = self._embed(query)
+        results = self.col.query(
+            query_embeddings=[q_emb],
+            n_results=top_k * 2,          # fetch more, then filter
+        )
+        ids = results["ids"][0]
+        # filter to active (event_end is None) and sort by weight
+        active = [
+            self.memories[i] for i in ids
+            if i in self.memories and self.memories[i].event_end is None
+        ]
+        active.sort(key=lambda m: m.weight, reverse=True)
+        for m in active[:top_k]:
+            m.access_count += 1           # record retrieval
+        return active[:top_k]
+
+    # ── helpers ───────────────────────────────────────────────
+
+    def _embed(self, text: str) -&gt; list[float]:
+        resp = openai.embeddings.create(
+            model="text-embedding-3-small",
+            input=text,
+        )
+        return resp.data[0].embedding
+
+# ── Extraction helper (write-path LLM call) ───────────────────
+
+def extract_facts_from_turn(
+    user_msg: str,
+    agent_response: str,
+    client: openai.OpenAI,
+) -&gt; list[str]:
+    """
+    Ask the LLM to extract salient, persistable facts from this turn.
+    Returns a list of factual strings (may be empty for most turns).
+    """
+    prompt = f"""You are a memory extractor. Given a conversation turn,
+extract 0-3 short, precise facts worth remembering long-term.
+Output a JSON array of strings (may be empty []).
+
+USER: {user_msg}
+AGENT: {agent_response}
+
+Only extract facts that:
+- Are about the user's preferences, identity, project decisions, or errors encountered
+- Will be useful in future sessions
+- Are NOT already common knowledge
+
+Output JSON array only, no explanation."""
+
+    resp = client.chat.completions.create(
+        model="gpt-4o-mini",              # cheap extraction model
+        messages=[{"role": "user", "content": prompt}],
+        response_format={"type": "json_object"},
+        max_tokens=256,
+    )
+    raw = resp.choices[0].message.content or "[]"
+    try:
+        data = json.loads(raw)
+        # handle both {"facts": [...]} and [...]
+        if isinstance(data, dict):
+            return data.get("facts", data.get("memories", []))
+        return data
+    except json.JSONDecodeError:
+        return []
+
+# ── Agent turn with memory ─────────────────────────────────────
+
+def agent_turn_with_memory(
+    user_msg: str,
+    store: MemoryStore,
+    client: openai.OpenAI,
+    base_system: str = "You are a helpful coding assistant.",
+) -&gt; str:
+    """Full memory-augmented agent turn."""
+
+    # READ PATH: retrieve relevant memories and inject into context
+    relevant = store.retrieve(user_msg, top_k=5)
+    memory_block = "\n".join(
+        f"- {m.content}" for m in relevant
+    ) if relevant else "(no memories retrieved)"
+
+    system_prompt = (
+        f"{base_system}\n\n"
+        f"## Your memory about this user/project:\n{memory_block}"
+    )
+
+    # LLM call with memory-augmented context
+    resp = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_msg},
+        ],
+    )
+    agent_response = resp.choices[0].message.content or ""
+
+    # WRITE PATH: extract facts and persist
+    new_facts = extract_facts_from_turn(user_msg, agent_response, client)
+    for fact in new_facts:
+        store.add(content=fact, source=f"turn_{int(time.time())}")
+
+    return agent_response
+
+# ── Usage example ─────────────────────────────────────────────
+
+if __name__ == "__main__":
+    client = openai.OpenAI()          # uses OPENAI_API_KEY env var
+    store = MemoryStore(decay_rate=0.005)
+
+    # simulate the PyTorch → JAX → PyTorch scenario
+    turns = [
+        "I'm starting a new DL project and going with PyTorch. Mature ecosystem.",
+        "Switching to JAX — lots of Google engineers seem to love it for performance.",
+        "JAX is giving me a lot of API errors. Reverting to PyTorch.",
+        "What framework should I use for this project?",   # memory test
+    ]
+    for msg in turns:
+        print(f"\nUser: {msg}")
+        response = agent_turn_with_memory(msg, store, client)
+        print(f"Agent: {response[:200]}…")
+</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>Memory dataclass</strong> — each memory has a content string, temporal bounds (<code>event_start</code> / <code>event_end</code>), a decay weight, and an access count. <code>event_end = None</code> means the fact is currently active.</li>
+        <li><strong>MemoryStore.add</strong> — creates a new Memory object, embeds the content with <code>text-embedding-3-small</code>, and upserts it into ChromaDB. The metadata stores the weight for potential future filtering.</li>
+        <li><strong>MemoryStore.update</strong> — closes the old memory (sets <code>event_end</code>) and calls <code>add</code> for the new content. Preserves history for temporal queries.</li>
+        <li><strong>MemoryStore.apply_decay</strong> — applies exponential weight decay to all active memories based on elapsed days. Called on every retrieval to keep weights current.</li>
+        <li><strong>MemoryStore.retrieve</strong> — embeds the query, fetches top-k×2 candidates from ChromaDB, filters to active memories, sorts by weight descending, and returns the top-k. Increments <code>access_count</code> for each retrieved memory (useful for future LRU-style policies).</li>
+        <li><strong>extract_facts_from_turn</strong> — a cheap LLM call (GPT-4o-mini) that acts as the write-path extraction step. Returns 0–3 factual strings per turn. Most turns return an empty list.</li>
+        <li><strong>agent_turn_with_memory</strong> — orchestrates the full loop: read path (retrieve → inject into system prompt) + LLM call + write path (extract facts → persist). This is the minimal integration point for any agent.</li>
+      </ol>
+    </details>
+  </details>
+
+  <article class="concept">
+    <h3>PlantUML — Memory System Architecture</h3>
+    <details>
+      <summary>PlantUML diagram source (paste into plantuml.com to render)</summary>
+      <pre><code>@startuml
+title Memory Layer — Full Architecture
+
+actor User
+participant "Agent\n(main LLM)" as Agent
+participant "Memory\nStore" as Store
+participant "Extraction\nLLM (sidecar)" as Extractor
+database "Vector DB\n(ChromaDB)" as VDB
+
+== READ PATH (start of turn) ==
+User -&gt; Agent : new query
+Agent -&gt; Store : retrieve(query, top_k=5)
+Store -&gt; VDB : embed(query)\n→ similarity search
+VDB --&gt; Store : candidate memory ids
+Store --&gt; Agent : relevant Memory objects\n(filtered + sorted by weight)
+Agent -&gt; Agent : inject memories\ninto system prompt
+
+== LLM CALL ==
+Agent -&gt; Agent : generate response\n(with memory context)
+Agent --&gt; User : response
+
+== WRITE PATH (after turn) ==
+Agent -&gt; Extractor : (user_msg, agent_response)
+Extractor --&gt; Agent : extracted facts []\n(may be empty)
+loop for each new_fact
+  Agent -&gt; Store : add(fact, source)
+  Store -&gt; VDB : embed(fact)\n→ upsert
+end
+
+== PERIODIC MAINTENANCE ==
+Store -&gt; Store : apply_decay()\n(weight × e^-λt)
+@enduml</code></pre>
+    </details>
+    <p>The same diagram as Mermaid sequence:</p>
+    <figure>
+      <div class="mermaid">
+sequenceDiagram
+  participant U as "User"
+  participant A as "Agent (main LLM)"
+  participant S as "Memory Store"
+  participant E as "Extraction LLM"
+  participant V as "Vector DB"
+  Note over U,V: READ PATH
+  U->>A: new query
+  A->>S: retrieve(query, top_k=5)
+  S->>V: embed + similarity search
+  V-->>S: candidate memory ids
+  S-->>A: top memories (by weight+recency)
+  A->>A: inject memories into system prompt
+  Note over U,V: LLM CALL
+  A-->>U: response
+  Note over U,V: WRITE PATH
+  A->>E: (user_msg, agent_response)
+  E-->>A: extracted facts []
+  loop for each fact
+    A->>S: add(fact, timestamp)
+    S->>V: embed + upsert
+  end
+      </div>
+      <figcaption>Sequence diagram of the full memory-augmented agent turn. The read path runs before the LLM call; the write path runs after.</figcaption>
+    </figure>
+  </article>
+
+  <article class="concept">
+    <h3>Context Assembly at Turn Start</h3>
+    <p>The assembled context window looks like this in practice:</p>
+    <pre class="art">
+┌─────────────────────────────────────────────────────┐
+│  SYSTEM PROMPT                                      │
+│  ─────────────                                      │
+│  [Base instructions: "You are a coding assistant…"] │
+│                                                     │
+│  ## Memory (retrieved, sorted by relevance)         │
+│  - User prefers PyTorch; tried JAX in April 2026    │
+│    but switched back due to API issues.             │
+│  - Project uses PostgreSQL; schema in schema/v3.sql │
+│  - User prefers async Python; dislikes deeply       │
+│    nested callbacks.                                │
+│  ─────────────────────────────────────────────────  │
+│  [Token budget remaining for conversation history]  │
+│                                                     │
+│  CONVERSATION HISTORY (last N turns)                │
+│  ─────────────────────                              │
+│  User: "…"   Agent: "…"                             │
+│  User: "…"   Agent: "…"                             │
+│                                                     │
+│  CURRENT TURN                                       │
+│  User: "What framework should I use?"               │
+└─────────────────────────────────────────────────────┘
+    </pre>
+    <p>The token budget is split between injected memories, conversation history, and the current turn. The memory system must respect a hard token cap when selecting which memories to inject — another reason why weight-based ranking matters.</p>
+  </article>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — The OS Memory Hierarchy</h3>
+    <p>Treat the LLM agent as a CPU process and apply OS memory management principles:</p>
+    <ul>
+      <li><strong>Registers / L1 cache ≈ Core memory</strong> — tiny, always present, immediate. In Letta: the core memory block. In file-based agents: the first few lines of <code>CLAUDE.md</code>.</li>
+      <li><strong>RAM ≈ Context window + injected memories</strong> — the active working set. Fast to access (already in the prompt) but finite. When pressure is high, less-used facts are swapped out.</li>
+      <li><strong>Disk ≈ External memory store</strong> — large, persistent, slow to access relative to RAM. Must be explicitly loaded. The agent issues a "disk read" (retrieval call) to bring a fact into the context window.</li>
+    </ul>
+    <p>This mental model predicts most of the design decisions made by Letta, Claude Code, and Codex. The differences between frameworks are mostly about <em>who manages the swapping</em>: the LLM (Letta) or an external orchestrator (Mem0, file-based systems).</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — The Sensory Filter Pipeline</h3>
+    <p>Model the memory system as a signal processing pipeline with multiple stages, each discarding information:</p>
+    <ol>
+      <li><strong>Raw input stream</strong> — everything the user says. Mostly noise relative to what matters long-term.</li>
+      <li><strong>Salience filter</strong> — the extraction LLM. Drops most turns (NOOP). Passes through ≤3 facts per turn.</li>
+      <li><strong>Deduplication filter</strong> — checks if the fact is new or supersedes an existing one. ADD/UPDATE/DELETE/NOOP.</li>
+      <li><strong>Relevance filter at retrieval time</strong> — of all stored facts, retrieves only the top-k most relevant for the current query.</li>
+      <li><strong>Token budget filter</strong> — of the retrieved facts, injects only as many as fit within the token budget.</li>
+    </ol>
+    <p>Each filter is a potential failure point. A miscalibrated salience filter loses important facts. A bad deduplication step creates contradictions. A poor relevance filter injects irrelevant noise. A too-small token budget silently drops critical context. Good memory engineering is about calibrating each filter correctly.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — The Living Document vs the Archive</h3>
+    <p>Think of semantic (fact-based) memory as a living document that is continuously updated — more like a wiki than a diary. A wiki has:</p>
+    <ul>
+      <li>A current state (what is true now).</li>
+      <li>A revision history (what was true in the past).</li>
+      <li>Explicit supersession (when you update a page, you don't delete the history).</li>
+      <li>Links between pages (graph relationships).</li>
+    </ul>
+    <p>Episodic memory, by contrast, is an append-only log — a diary. Each entry is a new record; old entries are not updated. Both types are needed: the wiki for current state, the log for historical queries.</p>
+    <p>This mental model explains why simple flat-list memory fails at temporal queries ("where did I live last year?") — a flat list has no revision history. It also explains why graph-based memory (SuperMemory) is more powerful for multi-layered relational queries but more expensive to operate.</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <ol>
+    <li>
+      <div class="tag adv">Mistake 1</div>
+      <h4>Dumping the entire conversation history into the context window</h4>
+      <p><strong>Wrong:</strong> <em>"I'll just pass all previous messages to every LLM call."</em></p>
+      <p><strong>Why it fails:</strong> Conversation history grows linearly. After a week of daily 30-minute sessions, the context window is full of weeks-old chatter. Each call now takes 10× more tokens → 10× the latency and cost. Worse, the model's attention is diluted across irrelevant old content. The "lost in the middle" effect means critical facts buried in the middle of a 100K-token context are effectively invisible to the model.</p>
+      <p><strong>Fix:</strong> Implement a rolling window for recent turns (last N) plus an episodic summary for older sessions. Extract and store semantic facts separately. Inject only relevant memories at each turn, not the full history.</p>
+    </li>
+    <li>
+      <div class="tag adv">Mistake 2</div>
+      <h4>Never deduplicating or resolving contradictions</h4>
+      <p><strong>Wrong:</strong> Simply appending every extracted fact to a list without checking for existing facts it supersedes.</p>
+      <p><strong>Why it fails:</strong> After a week, the memory store contains "user lives in Delhi" and "user lives in Bangalore" as separate entries. Now <em>both</em> are retrieved on a location query. The agent produces nonsense ("you live in Delhi and Bangalore?"). At scale, a memory store without deduplication becomes a contradictory mess that actively confuses the agent — worse than no memory at all.</p>
+      <p><strong>Fix:</strong> Always run the ADD/UPDATE/DELETE/NOOP classification before writing. On UPDATE, close the old memory's <code>event_end</code> timestamp before inserting the new fact. Use semantic similarity to find near-duplicate facts before deciding to ADD.</p>
+    </li>
+    <li>
+      <div class="tag adv">Mistake 3</div>
+      <h4>Treating memory exactly like RAG</h4>
+      <p><strong>Wrong:</strong> Building a vector database of conversation chunks and treating memory retrieval as a similarity search over those chunks.</p>
+      <p><strong>Why it fails:</strong> RAG retrieves the most semantically similar chunk — which is usually the earliest mention of a topic, not the most recent or most correct one. In the PyTorch/JAX scenario, the RAG system retrieves the original PyTorch mention while missing the crucial reversal context. Memory requires recency weighting, state tracking, and supersession — none of which are provided by plain vector similarity.</p>
+      <p><strong>Fix:</strong> Extract facts from conversations rather than embedding raw chunks. Apply temporal weighting (recency boost) to retrieval scores. Maintain explicit supersession relationships (or update-in-place) so the most recent state is always accessible.</p>
+    </li>
+    <li>
+      <div class="tag adv">Mistake 4</div>
+      <h4>Using LRU (least-recently-used) eviction for memory</h4>
+      <p><strong>Wrong:</strong> "We'll store a usage count and delete the least-used memory when we hit the size cap."</p>
+      <p><strong>Why it fails:</strong> Low access frequency does not imply low importance. A critical operational procedure ("run <code>cpt_train.sh</code> to start training") is accessed twice per month — but if it is evicted, the next session loses the ability to start training at all. The consequence is catastrophic and immediate, not a minor inconvenience.</p>
+      <p><strong>Fix:</strong> Use weight-based prioritisation, not access count alone. Importance weight should be assigned at write time by the extraction LLM ("is this a critical operational fact or a passing preference?"). Decay the weight over time but use a low decay rate for high-importance facts. Never delete — archive to cold storage instead.</p>
+    </li>
+    <li>
+      <div class="tag adv">Mistake 5</div>
+      <h4>Injecting all retrieved memories without a token budget</h4>
+      <p><strong>Wrong:</strong> Retrieving top-20 memories and injecting them all, regardless of how much context window they consume.</p>
+      <p><strong>Why it fails:</strong> In a long session, 20 memories might consume 10–20% of the context window, crowding out the actual conversation. In a voice agent, even 5 memories at 100 tokens each could exceed the memory budget entirely.</p>
+      <p><strong>Fix:</strong> Set an explicit memory token budget (e.g., 10% of max context). Rank retrieved memories by weight × relevance score. Fill the budget greedily from highest-ranked. Use shorter, more atomic fact representations (10–20 tokens per fact instead of multi-sentence summaries).</p>
+    </li>
+  </ol>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="callout">
+    <h4>Confusion 1 — "Memory and RAG are the same thing"</h4>
+    <p><strong>Wrong belief:</strong> Both use vectors and retrieval, so they are interchangeable.</p>
+    <p><strong>The distinction:</strong> RAG retrieves from a <em>static external knowledge base</em> (documentation, PDFs, code). Memory persists the agent's <em>own evolving experience</em> — decisions made, preferences expressed, history of a project. RAG doesn't update based on your conversation; memory does. They are complementary: use RAG for external knowledge, use memory for personal context.</p>
+  </div>
+
+  <div class="callout">
+    <h4>Confusion 2 — "The context window IS the memory"</h4>
+    <p><strong>Wrong belief:</strong> If I pass the full conversation history to every call, I have memory.</p>
+    <p><strong>The distinction:</strong> The context window is <em>working memory</em> — it exists only for the duration of one call. As soon as the session ends, it is gone. True memory requires <em>external persistence</em>: writing to a store that survives between sessions. The context window is the interface through which memory is made available, not the memory itself.</p>
+  </div>
+
+  <div class="callout">
+    <h4>Confusion 3 — "Memory is the same as fine-tuning"</h4>
+    <p><strong>Wrong belief:</strong> If I fine-tune the model on my conversations, it will "remember" everything.</p>
+    <p><strong>The distinction:</strong> Fine-tuning updates the model's weights globally — it changes how the model responds to all prompts, not just yours. It is also slow (hours), expensive, and cannot be easily updated incrementally. Memory is per-user, per-project, dynamically updated at inference time by injecting context into prompts. Fine-tuning is for baking in a <em>style</em> or a <em>capability</em>; memory is for tracking a specific <em>project history</em>.</p>
+  </div>
+
+  <div class="callout">
+    <h4>Confusion 4 — "Short-term memory and working memory are different"</h4>
+    <p><strong>Wrong belief:</strong> The instructor distinguishes them, so they must be different systems.</p>
+    <p><strong>The distinction:</strong> In this context they are synonymous — the instructor explicitly confirmed it in the lecture Q&amp;A. Working memory = the current active state = the context window. "Working memory" emphasises the computational role (what you're working with right now); "short-term memory" emphasises the temporal aspect (it doesn't persist). Both refer to the same thing: the content of the current context window.</p>
+  </div>
+
+  <div class="callout">
+    <h4>Confusion 5 — "Memory benchmarks measure how well systems remember"</h4>
+    <p><strong>Wrong belief:</strong> Mem0's 91% on LoCoMo means it can remember 91% of relevant facts.</p>
+    <p><strong>The distinction:</strong> Current benchmarks provide the full conversation transcript at query time — the system can <em>search</em> the transcript at any point. This tests retrieval (search quality), not memory (retention after one pass). A system could achieve 90%+ on LoCoMo by doing no memory extraction at all — just searching the transcript. The "no-replay / frozen scratchpad" setup is a more faithful memory benchmark, but it is not yet widely adopted.</p>
+  </div>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3>Beginner</h3>
+  <div class="qa"><p class="q">What problem does memory solve for LLM agents, and why is it necessary?</p>
+  <p class="a">LLMs are stateless — every API call starts fresh with no memory of previous calls. Agents that assist with ongoing, multi-session work (writing code over days, a personal assistant) need continuity: the ability to recall decisions made in previous sessions, the user's preferences, and the project's history. Memory is the engineering layer that provides this continuity by persisting and retrieving relevant context across session boundaries.</p></div>
+
+  <div class="qa"><p class="q">What is the difference between short-term and long-term memory in an LLM agent?</p>
+  <p class="a">Short-term memory is the current context window — everything the model can see right now. It is fast, zero-latency, but finite and ephemeral (gone when the session ends). Long-term memory is an external persistent store (files, database, vector store) that survives across sessions. To use long-term memory, the agent retrieves relevant facts and injects them into the context window at the start of a new session or turn.</p></div>
+
+  <div class="qa"><p class="q">Explain the three types of long-term memory (episodic, semantic, procedural) with agent examples.</p>
+  <p class="a">Episodic: memory of events, time-indexed. Agent example: "On 10 April, user switched to JAX citing performance hype." Semantic: memory of stable facts. Agent example: "User's database is PostgreSQL; schema lives in schema/v3.sql." Procedural: memory of learned skills or patterns. Agent example: "When the user asks for a performance fix, always start by running the profiler rather than guessing."</p></div>
+
+  <h3>Intermediate</h3>
+  <div class="qa"><p class="q">How does memory differ from RAG? Give a concrete example where RAG would fail but memory would succeed.</p>
+  <p class="a">RAG retrieves from a static external knowledge base via semantic similarity. Memory tracks the agent's own evolving state, with recency weighting and supersession. The PyTorch/JAX scenario: a user starts with PyTorch, switches to JAX, then switches back. A RAG query for "framework" returns the most semantically similar chunk (the original PyTorch mention) and says "start with PyTorch." Memory, tracking the state over time, correctly answers: "Continue with PyTorch — you tried JAX, hit API issues, and switched back in May."</p></div>
+
+  <div class="qa"><p class="q">Compare Letta, Mem0, and SuperMemory on architecture and trade-offs. When would you choose each?</p>
+  <p class="a">Letta: the LLM manages its own memory using tool calls to move content between context and disk. Most autonomous, most opinionated — requires the whole agent stack to be built on Letta. Choose when building long-running autonomous agents and you want maximum LLM agency over memory. Mem0: a separate sidecar service that extracts facts (ADD/UPDATE/DELETE/NOOP) after each turn. Drop-in for any agent. Choose when you want to add memory to an existing agent without refactoring it. SuperMemory: a graph engine where nodes are entities and edges are relationships with timestamps. Can infer new facts from graph structure and handles temporal queries. Choose for multi-user, multi-source scenarios where relationships and history both matter.</p></div>
+
+  <div class="qa"><p class="q">What are the main failure modes of file-based memory (as used by Claude Code / Codex)?</p>
+  <p class="a">Three main failures: (1) Size cap eviction — when the file hits its line limit, the oldest entry is dropped even if it is the most important fact. (2) Semantic miss — the query uses different vocabulary than the stored text, so grep/substring search fails to match. Example: query is "start training" but the memory only mentions the script filename "cpt_train.sh". (3) Temporal / portability — files are local to one machine; no timestamps mean the agent cannot reason about when facts were true; team members cannot share memory across devices.</p></div>
+
+  <h3>Advanced</h3>
+  <div class="qa"><p class="q">Why are current memory benchmarks (LoCoMo, Long Memory Bench) considered inadequate, and what would a better benchmark look like?</p>
+  <p class="a">Current benchmarks provide the full conversation transcript at query time, so the agent can search the transcript whenever it wants. This turns the evaluation into a retrieval task (needle-in-a-haystack search quality), not a memory task. A system that does zero memory extraction can still achieve high scores by just searching the transcript. A better benchmark uses the "no-replay / frozen scratchpad" setup: agent ingests the transcript once, writes notes to a scratchpad, then the transcript is revoked. The agent must answer questions using only its scratchpad. This truly tests whether the agent extracted and retained the right information.</p></div>
+
+  <div class="qa"><p class="q">How does memory decay work, and why is it preferred over hard deletion for staleness management?</p>
+  <p class="a">Memory decay attaches a relevance weight to each memory and reduces it over time using an exponential function: w(t) = w₀ × e^(−λ × Δt). Stale memories accumulate low weights and are deprioritised at retrieval time. Hard deletion (threshold-based) is lossy: a critical operational procedure accessed only twice per month looks stale by count but is crucial to the project. Decay is lossless — the information stays, it just gets lower priority. The model can choose to use it if it is the best available evidence, unlike a deleted entry which is irrecoverable.</p></div>
+
+  <h3>System Design</h3>
+  <div class="qa"><p class="q">Design a memory system for a personal AI coding assistant. The assistant helps one user with multiple long-term projects across many sessions over months. Cover: what to store, where, how to retrieve, and how to forget.</p>
+  <p class="a"><strong>What to store:</strong> Two categories — (a) user profile: preferences (language, style, tools), recurring errors, communication style; (b) per-project facts: technology choices, architecture decisions, operational procedures (how to run training, deploy, etc.), past errors and their resolutions. <strong>Where:</strong> Semantic facts in a structured store (key-value or graph DB with temporal metadata). Episodic events as time-ordered entries with <code>event_start</code> / <code>event_end</code>. A small core-memory block (always in context) for the most critical project facts. <strong>Write path:</strong> After each turn, a cheap sidecar LLM call extracts 0–3 facts. Dedup check (ADD/UPDATE/DELETE/NOOP). Persist with timestamp and initial weight. <strong>Read path:</strong> At turn start, embed the query, retrieve top-5 by (relevance score × weight), inject within a 10% token budget. <strong>Forgetting:</strong> Exponential weight decay with a decay rate tuned to domain half-life (project facts might have a 6-month half-life; user preferences might not decay at all). Archive to cold storage after weight falls below threshold — never delete permanently.</p></div>
+
+  <div class="qa"><p class="q">Design memory for a voice agent. The total round-trip budget is 600 ms. How do you fit memory retrieval in?</p>
+  <p class="a">The memory budget is ~80–100 ms — barely enough for one vector DB query. Strategy: (1) Pre-load before call start: during the WebSocket setup phase, load the user's core memory block (profile + last call summary + open issues) into a hot cache. This happens before the 600 ms clock starts. (2) Use the hot cache for retrieval during the call — ~1 ms, no network round-trip. (3) Background async write: a separate thread listens to the transcription stream and updates the memory store every 3–5 turns. (4) Post-call consolidation: after the call ends, run a more expensive extraction pass over the full transcript to update the memory store for the next call. Trade-offs: pre-loading means slightly stale memory (updated between calls, not within); async writes risk losing the last few turns if the process crashes.</p></div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p class="muted">Questions from the Week 18 session (16 May 2026), cleaned and grouped by theme.</p>
+
+  <h3>Theme: Memory vs RAG</h3>
+  <div class="qa">
+    <p class="q">Q: Isn't memory just using a vector database and doing similarity search on past chats?</p>
+    <p class="a">A (instructor): That's the first intuition everyone has, and it's not wrong as a starting point — but it fails in the PyTorch/JAX scenario because similarity search has no notion of recency or supersession. A vector search returns the most similar chunk, which is often the first mention of a topic, not the most recent or correct state. Memory needs to track state over time, not just retrieve the most similar chunk. You need temporal weighting and deduplication that RAG doesn't provide.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How is this different from graph RAG?</p>
+    <p class="a">A (instructor): Graph RAG still retrieves from a static external knowledge base using graph structure. Memory is about the agent's own evolving experience — it's updated after every conversation, not just when someone updates the knowledge base. Also, we're not dealing with embeddings in the same way: Claude Code and Codex use an LLM sidecar call over descriptive filenames, not cosine similarity over embeddings. The semantics are different: memory tracks what happened to you, RAG looks up what's in the library.</p>
+  </div>
+
+  <h3>Theme: Memory Design Choices</h3>
+  <div class="qa">
+    <p class="q">Q: Can't we just use least-recently-used (LRU) eviction for the memory cap problem?</p>
+    <p class="a">A (instructor): It sounds sensible but it's lossy in a dangerous way. Imagine a memory that says "reading the database and updating the dashboard" — you do that twice per month, so it has low usage count. LRU would evict it. But it's a critical part of the operational runbook. Low frequency ≠ low importance. That's why weight decay is better: the weight of an important but infrequently accessed memory decays slowly, or you can assign a high initial importance weight that keeps it from being deprioritised too quickly.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Do Claude Code and Codex's memory files get updated after every session? Who decides what goes in?</p>
+    <p class="a">A (instructor): Two different files. CLAUDE.md (user-written) — you control this; the agent never auto-modifies it; it's loaded verbatim at every session start. The auto-generated memory files in the memory folder — those are created and updated by the agent itself, either during the session (Claude Code) or asynchronously at session end (Codex). You can also ask the agent to remember something explicitly and it will create a memory file for it. The agent has some autonomy in deciding what to auto-remember based on what it's being asked repeatedly.</p>
+  </div>
+
+  <h3>Theme: Memory Benchmarks</h3>
+  <div class="qa">
+    <p class="q">Q: If memory benchmarks are just retrieval benchmarks, why does everyone still use them?</p>
+    <p class="a">A (instructor): Because they're what exists, and they're easy to run. Building a proper "no-replay" benchmark requires careful protocol design to prevent transcript access after ingestion — it's extra engineering work that hasn't been standardised yet. The industry knows they're not perfect; if you ask most people building memory systems, they'll agree the benchmarks are measuring the wrong thing. It's a known open problem. The no-replay setup I described is a proposal in that direction but hasn't been widely adopted yet.</p>
+  </div>
+
+  <h3>Theme: Voice Agent Memory</h3>
+  <div class="qa">
+    <p class="q">Q: Is latency a bigger problem than noisy input for voice agent memory?</p>
+    <p class="a">A (instructor): Yes, by far. You can handle noisy input pretty well — strip punctuation, remove stop words, use a transcript cleaning pass. But latency is a hard physics constraint: the human brain expects conversational responses in under 800 ms, and you have to fit speech-to-text, memory retrieval, LLM processing, and text-to-speech all inside that window. Memory retrieval at ~80 ms is your entire budget. That's not a software engineering problem you can optimise away; it requires architectural changes like pre-loading and async writes.</p>
+  </div>
+
+  <h3>Theme: Practical Advice</h3>
+  <div class="qa">
+    <p class="q">Q: I know LangChain, LangGraph, MCP, and RAG. What should I focus on now?</p>
+    <p class="a">A (instructor): If you've learned frameworks, the next step is to build something opinionated. The most valuable thing right now is to build a harness — a system where you are the one making the design decisions and writing the opinions into the system. Don't just use someone else's framework — build your own and be clear about why you made each design choice. A good memory system project would be to build one from scratch: write the extraction pass, the dedup logic, the retrieval logic, and see where it breaks. Mem0 is open source — you can also contribute there.</p>
+  </div>
+</section>
+
+<section id="code-reference">
+  <h2>Code Reference</h2>
+  <p>The full memory layer is in the <a href="#building-memory">Building Memory</a> section. This section provides additional focused snippets.</p>
+
+  <h3>Extraction Prompt Template</h3>
+  <details>
+    <summary>extract_facts_prompt.py — fact extraction with JSON output</summary>
+    <pre><code># Extraction prompt for the write-path sidecar LLM call.
+# Illustrative — not runtime-verified.
+
+EXTRACTION_PROMPT = """You are a precise memory extractor for an AI coding assistant.
+
+Given a conversation turn, extract 0 to 3 short, factual statements worth remembering
+across future sessions. Output a JSON object with key "facts" containing a list of strings.
+
+Rules:
+- Each fact should be ≤ 20 words and stand alone without context
+- Only extract facts about: user preferences, project decisions, errors encountered,
+  operational procedures, or user identity (role, location, tools used)
+- Do NOT extract: general advice, summaries of what was said, or temporary context
+- If nothing is worth persisting, return {{"facts": []}}
+
+Examples of GOOD facts:
+  "User prefers async Python and dislikes callback-heavy code"
+  "Framework: PyTorch. User tried JAX in April but reverted due to API differences"
+  "Run cpt_train.sh --config config/checkpoint_10k.yaml to start training"
+
+Examples of BAD facts (do not extract):
+  "User asked about machine learning" (too vague, no future value)
+  "Agent explained the difference between async and sync" (general knowledge)
+  "User seems interested in performance" (imprecise, not actionable)
+
+CONVERSATION TURN:
+USER: {user_msg}
+AGENT: {agent_response}
+
+Respond with JSON only."""
+
+
+def build_extraction_prompt(user_msg: str, agent_response: str) -&gt; str:
+    """Format the extraction prompt with actual conversation content."""
+    return EXTRACTION_PROMPT.format(
+        user_msg=user_msg[:2000],        # truncate very long messages
+        agent_response=agent_response[:2000],
+    )
+</code></pre>
+  </details>
+
+  <h3>Deduplication Check</h3>
+  <details>
+    <summary>dedup.py — ADD / UPDATE / NOOP classification</summary>
+    <pre><code># Deduplication: decide whether a new fact is ADD, UPDATE, or NOOP.
+# Illustrative — not runtime-verified.
+
+import openai
+import json
+
+DEDUP_PROMPT = """You are a memory deduplication assistant.
+
+EXISTING MEMORIES:
+{existing_memories}
+
+NEW FACT TO CLASSIFY:
+{new_fact}
+
+Classify the new fact as one of:
+- "add": it is genuinely new, no existing memory covers it
+- "update": it supersedes or refines an existing memory (provide the id to update)
+- "noop": it is redundant with or already covered by an existing memory
+
+Respond with JSON: {{"action": "add"|"update"|"noop", "update_id": "id or null"}}"""
+
+
+def classify_new_fact(
+    new_fact: str,
+    existing_memories: list,    # list of Memory objects
+    client: openai.OpenAI,
+) -&gt; dict:
+    """
+    Ask the LLM to classify a new fact against existing memories.
+    Returns: {"action": "add"|"update"|"noop", "update_id": str|None}
+    """
+    # Provide only a compact summary of existing memories to the LLM
+    mem_summary = "\n".join(
+        f"[{m.id}] {m.content}"
+        for m in existing_memories[-20:]   # last 20 to keep prompt short
+    )
+
+    resp = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{
+            "role": "user",
+            "content": DEDUP_PROMPT.format(
+                existing_memories=mem_summary or "(none)",
+                new_fact=new_fact,
+            )
+        }],
+        response_format={"type": "json_object"},
+        max_tokens=100,
+    )
+    raw = resp.choices[0].message.content or '{"action":"add","update_id":null}'
+    return json.loads(raw)
+</code></pre>
+  </details>
+
+  <h3>Memory Injection Builder</h3>
+  <details>
+    <summary>inject.py — assemble the memory block for the system prompt</summary>
+    <pre><code># Build the memory injection block for the system prompt.
+# Illustrative — not runtime-verified.
+
+def build_memory_injection(
+    memories: list,               # list of Memory objects, pre-sorted by relevance
+    token_budget: int = 800,      # hard cap on tokens allocated to memory
+    chars_per_token: float = 3.5, # rough approximation
+) -&gt; str:
+    """
+    Build a compact memory block that fits within the token budget.
+    Returns a formatted string to inject into the system prompt.
+    """
+    lines = []
+    used_chars = 0
+    budget_chars = int(token_budget * chars_per_token)
+
+    for mem in memories:
+        line = f"- {mem.content}"
+        if used_chars + len(line) &gt; budget_chars:
+            break                # stop when budget exhausted
+        lines.append(line)
+        used_chars += len(line) + 1
+
+    if not lines:
+        return "(no relevant memories)"
+
+    return "\n".join(lines)
+
+
+def build_system_prompt(
+    base_instructions: str,
+    memories: list,
+    token_budget: int = 800,
+) -&gt; str:
+    """Combine base instructions with the memory injection block."""
+    memory_block = build_memory_injection(memories, token_budget)
+    return (
+        f"{base_instructions}\n\n"
+        f"## What you remember about this user and project:\n"
+        f"{memory_block}"
+    )
+</code></pre>
+  </details>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Concrete steps to build practical memory engineering experience:</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Build a minimal file-based memory for a CLI chatbot.</strong>
+      Create a Python CLI chatbot that saves a <code>memory.md</code> file. After each session, manually write the 2–3 most important facts from the conversation. Start the next session by loading that file into the system prompt. Experience the difference before and after. Notice where the 200-line cap starts to hurt.
+    </li>
+    <li>
+      <strong>Add an extraction sidecar.</strong>
+      Use the extraction prompt template from the Code Reference section. Wire it to run after each conversation turn. Print the extracted facts to the console. Calibrate the prompt until it extracts genuine signal and suppresses noise. Measure: how many turns produce at least one extracted fact?
+    </li>
+    <li>
+      <strong>Add a vector store and semantic retrieval.</strong>
+      Replace the flat file with a ChromaDB collection. Embed extracted facts. At session start, embed the first user message and retrieve top-5 relevant memories. Inject them into the system prompt. Test the PyTorch/JAX scenario: does the agent correctly recall the reversal?
+    </li>
+    <li>
+      <strong>Add temporal metadata and deduplication.</strong>
+      Add <code>event_start</code> and <code>event_end</code> fields to your memory schema. Implement the classify_new_fact deduplication step. Test the Delhi/Bangalore scenario: change a fact, verify the old one is closed and the new one is active. Query "where did the user live before?" and verify the historical fact is retrievable.
+    </li>
+    <li>
+      <strong>Add weight decay and test forgetting.</strong>
+      Implement exponential weight decay with a 7-day half-life. Add a memory about a one-time event (e.g., "exam tomorrow: review transformers"). Fast-forward the clock by 30 days (manually set timestamps). Verify this memory is deprioritised and a standing preference is ranked higher.
+    </li>
+    <li>
+      <strong>Run your own "no-replay" memory benchmark.</strong>
+      Take a 2,000-word fictional conversation. Have your agent ingest it and build its scratchpad. Revoke the transcript. Ask 10 factual questions about the conversation. Record accuracy. Compare to a baseline where the agent can re-read the transcript. This is your personal memory benchmark.
+    </li>
+    <li>
+      <strong>Explore Mem0 or Letta.</strong>
+      Clone Mem0 (open source) and read its fact extraction code. Understand how it implements the ADD/UPDATE/DELETE/NOOP classification. Alternatively, run the Letta quickstart and observe the agent's memory tool calls in the trace logs. Write a 1-page comparison of your own implementation vs the framework's approach.
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+  <h3>One-Paragraph Recap</h3>
+  <p>LLMs are stateless — every call is fresh. Memory is the engineering layer that gives agents continuity: a write path that extracts salient facts from each turn and persists them, and a read path that retrieves relevant memories and injects them into the context window. Short-term memory is the context window; long-term memory is an external store. The three types of long-term memory are episodic (events), semantic (facts), and procedural (skills). Production systems use markdown files (Claude Code, Codex), an LLM-managed three-tier system (Letta), a sidecar fact extractor (Mem0), or a graph engine (SuperMemory/Zep). The hard problems are: size caps, semantic miss, deduplication/contradiction, temporal staleness, retrieval budget, and forgetting. Current memory benchmarks are retrieval benchmarks in disguise; the "no-replay/frozen scratchpad" setup is a more faithful evaluation.</p>
+
+  <h3>Key Formulas and Patterns</h3>
+  <ul>
+    <li><strong>Memory decay:</strong> weight(t) = w₀ × e<sup>−λΔt</sup></li>
+    <li><strong>Dedup operations:</strong> ADD | UPDATE | DELETE | NOOP</li>
+    <li><strong>Temporal query filter:</strong> <code>event_start ≤ T &lt; event_end</code> (or <code>event_end IS NULL</code> for active)</li>
+    <li><strong>Voice memory budget:</strong> ≤ 100 ms out of 500–800 ms total round-trip</li>
+    <li><strong>Claude Code cap:</strong> 200 lines per memory file; <strong>Codex cap:</strong> 32 KB; <strong>Hermes cap:</strong> 4 KB per file</li>
+    <li><strong>Three-tier model (Letta/MemGPT):</strong> Core (always in context) | Recall (searchable recent) | Archival (external disk)</li>
+  </ul>
+
+  <h3>Framework Quick Reference</h3>
+  <table>
+    <thead><tr><th>Framework</th><th>Design</th><th>Use if…</th></tr></thead>
+    <tbody>
+      <tr><td>Claude Code</td><td>CLAUDE.md + auto .md files + Sonnet sidecar select</td><td>Single-user coding project</td></tr>
+      <tr><td>Codex</td><td>AGENTS.md + async memory update at session end</td><td>Single-user coding project (prefer async write)</td></tr>
+      <tr><td>Letta</td><td>LLM manages its own memory tiers via tool calls</td><td>Long-running autonomous agents</td></tr>
+      <tr><td>Mem0</td><td>Sidecar ADD/UPDATE/DELETE/NOOP extractor</td><td>Drop-in memory for any existing agent</td></tr>
+      <tr><td>SuperMemory</td><td>Custom graph engine with temporal edges</td><td>Multi-source, multi-user, need relationship inference</td></tr>
+      <tr><td>Zep</td><td>Knowledge graph from conversations</td><td>Conversation-heavy agents, need temporal queries</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1 — Key Concepts</h4>
+      <ul>
+        <li><strong>Stateless LLM:</strong> no memory between API calls.</li>
+        <li><strong>Short-term memory:</strong> context window = working memory.</li>
+        <li><strong>Long-term memory:</strong> external persistent store (files / DB / vectors / graph).</li>
+        <li><strong>Episodic:</strong> time-indexed events.</li>
+        <li><strong>Semantic:</strong> stable atemporal facts.</li>
+        <li><strong>Procedural:</strong> learned skills / workflows.</li>
+        <li><strong>Write path:</strong> extract → dedup → persist.</li>
+        <li><strong>Read path:</strong> retrieve → filter → inject.</li>
+        <li><strong>Memory decay:</strong> weight(t) = w₀ × e<sup>−λΔt</sup>.</li>
+        <li><strong>No-replay benchmark:</strong> test memory, not retrieval.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Part 2 — Key Patterns</h4>
+      <ul>
+        <li><strong>File-based:</strong> simplest; works at production scale; fails at semantic miss + cap + portability.</li>
+        <li><strong>Sidecar extractor (Mem0):</strong> decoupled; ADD/UPDATE/DELETE/NOOP per turn.</li>
+        <li><strong>LLM self-management (Letta):</strong> autonomous; requires capable model; tightly coupled.</li>
+        <li><strong>Graph memory (SuperMemory/Zep):</strong> temporal + relational; powerful but heavy.</li>
+        <li><strong>Temporal metadata:</strong> event_start + event_end on every fact.</li>
+        <li><strong>Voice memory:</strong> pre-load + hot cache + async write.</li>
+        <li><strong>Token budget:</strong> memory injection ≤ 10% of context window.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 3 — Tools / APIs</h4>
+      <ul>
+        <li><strong>Claude Code:</strong> CLAUDE.md + .claude/memory/ (200-line cap)</li>
+        <li><strong>Codex:</strong> AGENTS.md + async memory extraction (32 KB cap)</li>
+        <li><strong>Letta:</strong> core_memory_append, archival_memory_search, recall_memory_search</li>
+        <li><strong>Mem0:</strong> open-source; REST API or Python SDK; drop-in</li>
+        <li><strong>SuperMemory:</strong> REST API, MCP server, agent plugin</li>
+        <li><strong>Zep:</strong> knowledge graph SDK; 95% on LoCoMo (retrieval benchmark)</li>
+        <li><strong>ChromaDB:</strong> lightweight local vector store for building custom memory</li>
+        <li><strong>text-embedding-3-small:</strong> cheap embedding model for memory facts</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Part 4 — Key Definitions</h4>
+      <ul>
+        <li><strong>Memory:</strong> persistence + recall of an agent's own evolving experience across sessions.</li>
+        <li><strong>Consolidation:</strong> reinforcement of short-term facts into long-term storage.</li>
+        <li><strong>Forgetting:</strong> weight decay or deletion of stale/low-relevance memories.</li>
+        <li><strong>Semantic miss:</strong> retrieval failure because query vocabulary ≠ stored vocabulary.</li>
+        <li><strong>Cap eviction:</strong> losing the oldest memory when the size limit is reached.</li>
+        <li><strong>No-replay benchmark:</strong> evaluation where transcript is revoked after ingestion; agent answers from its written scratchpad only.</li>
+        <li><strong>Core / Recall / Archival:</strong> the three Letta/MemGPT memory tiers.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>Ranked by impact-to-effort ratio for someone learning agent memory engineering:</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span>
+      <strong>Understand the write/read path architecture.</strong>
+      Knowing that memory has exactly two paths — extract+persist after each turn, retrieve+inject at each turn start — lets you understand every framework and build your own. Everything else is a variation on this pattern. Impact: maximum. Effort: low.
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>Internalise the Memory vs RAG distinction.</strong>
+      This is the most common source of confusion and the most common interviewer question. Memory tracks evolving state; RAG retrieves from a static corpus. Know the PyTorch/JAX example cold. Impact: high (interview + design). Effort: low.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>Build and use a minimal file-based memory.</strong>
+      Claude Code, Codex, and Hermes agent all use markdown files. Understanding why this works at scale — and where it breaks — gives you more insight than reading papers. Build it yourself. Impact: high. Effort: medium.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong>Understand the deduplication problem (ADD/UPDATE/DELETE/NOOP).</strong>
+      This is the core of what separates a naïve append-only store from a real memory system. Without deduplication, memory accumulates contradictions. Impact: high. Effort: medium.
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>Know the three frameworks and their design philosophies.</strong>
+      Letta (LLM manages its own memory), Mem0 (sidecar extractor), SuperMemory (graph). Being able to pick the right tool for a given scenario is a high-value system-design skill. Impact: high for interviews. Effort: medium.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>Understand temporal memory (event_start / event_end).</strong>
+      Any real memory system needs temporal reasoning. The two-field pattern is simple, powerful, and maps to most scenarios. Impact: medium-high. Effort: low.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>Understand the memory benchmark critique and the no-replay fix.</strong>
+      This demonstrates intellectual depth and awareness of open problems. Impact: high for advanced interviews. Effort: low.
+    </li>
+    <li>
+      <span class="rank">#8</span>
+      <strong>Learn the voice agent memory constraints.</strong>
+      This is a specific, growing domain with hard engineering constraints. If you are interested in voice AI, this is the entry point. Impact: medium (niche). Effort: low to understand, high to solve.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights (Beyond the Lecture)</h3>
+  <div class="callout">
+    <strong>Memory consolidation at session end.</strong> The most efficient time to run the write-path extraction is at session end, not after every turn (Codex's approach). This batches the LLM extraction calls and allows the extractor to see the full session for better context. The downside: if the session crashes, the last session's facts are not persisted.
+  </div>
+  <div class="callout">
+    <strong>Eval for memory systems.</strong> Beyond the benchmark critique, the best way to evaluate your memory system in production is to ask: "Does the agent make a decision in session N that contradicts a decision it explicitly made in session N-3?" If yes, memory is not working. Design regression tests from your own history.
+  </div>
+  <div class="callout">
+    <strong>Summarisation as a compression technique.</strong> Rather than storing raw conversation turns, run a summarisation step: "Summarise this 30-minute session into 5 bullet points of key decisions." This dramatically reduces storage requirements and improves retrieval quality (the summary is more semantically informative than raw dialogue). Both Claude Code and Codex use this pattern for the episodic layer.
+  </div>
+  <div class="callout">
+    <strong>The forgetting policy is a product decision, not just an engineering one.</strong> How quickly memories decay, which memories get high initial importance, what the cap is — these are decisions that should be made by the product team based on the expected user behaviour, not just set to defaults. A tutoring agent should forget less (the student's progress is crucial); a customer service agent can forget more aggressively (each conversation is more self-contained).
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Memory for LLM Agents &mdash; AI/ML Knowledge Base &middot; Week 18 &middot; 16 May 2026 &middot; Built with the KB recipe.</p>
+  <p>Cross-links: <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> &middot; <a href="RAG-Part-1-Knowledge-Base.html">RAG Part 1</a> &middot; <a href="RAG-Part-2-Knowledge-Base.html">RAG Part 2</a> &middot; <a href="Harness-Context-Evals-Knowledge-Base.html">Harness &amp; Evals</a></p>
+</footer>
+</body>
+</html>

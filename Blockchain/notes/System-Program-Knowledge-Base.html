@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Solana System Program &amp; Clients — Engineering Knowledge Base</title>
+<meta name="description" content="A beginner-to-advanced learning resource for the Solana System Program: programs &amp; clients, transactions vs instructions, account owners, the System Program's four operations (create, transfer, assign, allocate), rent, signers, and CPI." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    startOnLoad: true,
+    theme: 'base',
+    securityLevel: 'loose',
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif',
+      fontSize: '15px',
+      primaryColor: '#e7ecff',
+      primaryTextColor: '#15203a',
+      primaryBorderColor: '#5566a8',
+      lineColor: '#46507a',
+      secondaryColor: '#dce6ff',
+      tertiaryColor: '#f3f5fc',
+      noteBkgColor: '#fff3d6',
+      noteTextColor: '#3a2f12',
+      noteBorderColor: '#caa84a',
+      actorBkg: '#e7ecff',
+      actorTextColor: '#15203a',
+      actorBorder: '#5566a8',
+      clusterBkg: '#eef1fb',
+      clusterBorder: '#9aa6c4'
+    }
+  });
+</script>
+<style>
+  :root{
+    --bg:#0f1320; --panel:#161c2e; --panel-2:#1d2540; --ink:#e8ecf5; --muted:#9aa6c4;
+    --accent:#7c5cff; --accent-2:#22d3a6; --warn:#ffb454; --danger:#ff6b81; --line:#2a3354;
+    --code-bg:#0b0f1a; --max:1100px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:linear-gradient(180deg,#0c1020,#0f1320 40%); color:var(--ink);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  a{color:var(--accent-2); text-decoration:none}
+  a:hover{text-decoration:underline}
+  header.hero{
+    padding:56px 24px 40px; text-align:center;
+    background:radial-gradient(1200px 400px at 50% -10%,rgba(124,92,255,.35),transparent 60%);
+    border-bottom:1px solid var(--line);
+  }
+  header.hero .eyebrow{letter-spacing:.25em; text-transform:uppercase; color:var(--accent-2); font-size:.75rem; font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem); margin:.3em 0 .2em; line-height:1.1}
+  header.hero p.sub{color:var(--muted); max-width:780px; margin:0 auto; font-size:1.05rem}
+  .badges{margin-top:18px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+  .badge{background:var(--panel-2); border:1px solid var(--line); color:var(--muted); padding:4px 12px; border-radius:999px; font-size:.8rem}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 22px}
+  .layout{display:grid; grid-template-columns:260px 1fr; gap:32px; align-items:start; max-width:1320px; margin:0 auto; padding:0 22px}
+  nav.toc{
+    position:sticky; top:0; max-height:100vh; overflow:auto; padding:28px 10px 60px;
+    border-right:1px solid var(--line); font-size:.9rem;
+  }
+  nav.toc h2{font-size:.72rem; text-transform:uppercase; letter-spacing:.18em; color:var(--muted); margin:18px 8px 6px}
+  nav.toc a{display:block; color:var(--muted); padding:5px 10px; border-radius:8px; border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel); color:var(--ink); text-decoration:none; border-left-color:var(--accent)}
+  main{padding:34px 0 80px; min-width:0}
+  section{margin:0 0 46px; scroll-margin-top:18px}
+  section>h2{
+    font-size:1.7rem; margin:0 0 .5em; padding-bottom:.3em; border-bottom:2px solid var(--line);
+    display:flex; align-items:center; gap:.5em;
+  }
+  h3{font-size:1.25rem; margin:1.6em 0 .4em; color:#fff}
+  h4{font-size:1.02rem; margin:1.2em 0 .3em; color:var(--accent-2); text-transform:uppercase; letter-spacing:.04em}
+  p,li{color:var(--ink)}
+  .muted{color:var(--muted)}
+  article.concept{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px 24px; margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static; max-height:none; border-right:none; border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:14px 16px}
+  .callout{border-left:4px solid var(--accent); background:var(--panel-2); padding:12px 16px; border-radius:0 10px 10px 0; margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}
+  .callout.warn{border-left-color:var(--warn)}
+  .callout.danger{border-left-color:var(--danger)}
+  .callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; padding:2px 8px; border-radius:6px; margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15); color:var(--accent-2)}
+  .tag.tech{background:rgba(124,92,255,.18); color:#b9a6ff}
+  .tag.adv{background:rgba(255,107,129,.15); color:var(--danger)}
+  code{background:var(--code-bg); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-family:"SF Mono", "Fira Code",Consolas,monospace; font-size:.86em; color:#ffd9a0}
+  pre{background:var(--code-bg); border:1px solid var(--line); border-radius:12px; padding:16px; overflow:auto; font-family:"SF Mono","Fira Code",Consolas,monospace; font-size:.85rem; line-height:1.55}
+  pre code{background:none; border:none; padding:0; color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc; color:#111; text-align:center}
+  /* Force dark, readable text inside all rendered Mermaid diagrams.
+     Mermaid wraps flowchart labels in <p>/<span> inside <foreignObject>, so the
+     global p,li{color:...} rule would otherwise make node text invisible. */
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,
+  .mermaid span,.mermaid p,.mermaid div,
+  .mermaid foreignObject *{color:#15203a !important; fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,
+  .mermaid .cluster span,.mermaid .cluster p{color:#384672 !important}
+  table{width:100%; border-collapse:collapse; margin:14px 0; font-size:.92rem; overflow:hidden; border-radius:10px}
+  th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top}
+  th{background:var(--panel-2); color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:6px 14px; margin:12px 0}
+  details summary{cursor:pointer; font-weight:600; color:var(--accent-2); padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line); margin-bottom:10px}
+  figure{margin:18px 0; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px}
+  figcaption{color:var(--muted); font-size:.85rem; text-align:center; margin-top:8px; font-style:italic}
+  .qa{margin:10px 0}
+  .qa .q{font-weight:600}
+  .qa .a{color:var(--muted); margin:2px 0 0}
+  ol.flow{counter-reset:step; list-style:none; padding-left:0}
+  ol.flow>li{counter-increment:step; position:relative; padding:10px 0 10px 52px; border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step); position:absolute; left:0; top:8px; width:34px; height:34px; background:var(--accent); color:#fff; border-radius:50%; display:grid; place-items:center; font-weight:700}
+  .pill{display:inline-block; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:2px 9px; font-size:.8rem; margin:2px}
+  .rank{font-weight:800; color:var(--accent); margin-right:6px}
+  footer{border-top:1px solid var(--line); padding:30px 22px; text-align:center; color:var(--muted); font-size:.88rem}
+  hr.soft{border:none; border-top:1px dashed var(--line); margin:26px 0}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg); border:1px dashed var(--accent); border-radius:10px; padding:12px 16px; font-family:monospace; color:#ffd9a0; text-align:center; margin:14px 0}
+
+  
+  
+  /* KB-THEME START */
+  /* Steel Blue */
+  :root{--bg:#1b212b;--panel:#222a37;--panel-2:#2b3545;--ink:#e0e6f0;--muted:#97a2b4;--accent:#7a9fd0;--accent-2:#9bb8e2;--warn:#d6a96a;--danger:#d98a8a;--line:#34404f;--code-bg:#161b24;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(122,159,208,.20),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(148,163,184,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#14181f}
+  /* KB-THEME END */
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Engineering Knowledge Base · Week 5</div>
+  <h1>The System Program &amp; Talking to Solana</h1>
+  <p class="sub">The bank of the blockchain. How you actually <em>interact</em> with Solana through clients (CLI &amp; JavaScript), what a transaction really is, why every account has an <strong>owner</strong>, and the four powers of the <strong>System Program</strong>: create, transfer, assign, allocate.</p>
+  <div class="badges">
+    <span class="badge">Audience: beginners → junior engineers</span>
+    <span class="badge">Domain: Solana / Web3</span>
+    <span class="badge">Hands-on: CLI + @solana/web3.js</span>
+    <span class="badge">Reading time: ~50 min</span>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc">
+    <h2>Foundations</h2>
+    <a href="#summary">Executive Summary</a>
+    <a href="#objectives">Learning Objectives</a>
+    <a href="#prereqs">Prerequisites</a>
+    <a href="#bigpicture">Big Picture</a>
+    <a href="#depgraph">Concept Dependency Graph</a>
+    <h2>Core Concepts</h2>
+    <a href="#programs">1 · Programs &amp; their 3 types</a>
+    <a href="#clients">2 · Clients (CLI &amp; JS)</a>
+    <a href="#cli">3 · The Solana CLI</a>
+    <a href="#txn">4 · Transactions vs Instructions</a>
+    <a href="#owners">5 · Owners</a>
+    <a href="#sysprog">6 · The System Program</a>
+    <a href="#createvstransfer">7 · createAccount vs transfer</a>
+    <a href="#rent">8 · Rent &amp; Storage Economics</a>
+    <a href="#commitment">9 · Commitment Levels</a>
+    <a href="#cpi">10 · CPI (intro)</a>
+    <h2>Putting It Together</h2>
+    <a href="#architecture">Architecture</a>
+    <a href="#workflows">Workflows</a>
+    <a href="#commands">Commands &amp; Tools</a>
+    <a href="#code">Code Walkthrough</a>
+    <a href="#mentalmodels">Mental Models</a>
+    <a href="#knowledgegraph">Knowledge Graph</a>
+    <a href="#insights">Engineering Insights</a>
+    <h2>Mastery</h2>
+    <a href="#interview">Interview Questions</a>
+    <a href="#liveqa">Live Lecture Q&amp;A</a>
+    <a href="#actions">Action Items &amp; Labs</a>
+    <a href="#revision">Revision Guide</a>
+    <a href="#cheatsheet">One-Page Cheat Sheet</a>
+    <a href="#pareto">80/20 Analysis</a>
+  </nav>
+
+  <main>
+
+  <!-- ===== EXECUTIVE SUMMARY ===== -->
+  <section id="summary">
+    <h2>Executive Summary</h2>
+    <p class="lead">The <strong>System Program</strong> is the foundational, built-in program on Solana — effectively the <em>bank</em> of the blockchain. It creates accounts, moves SOL, assigns ownership, and reserves storage. Almost every wallet you’ve ever made is owned by it.</p>
+    <div class="grid2">
+      <div class="card"><h4>What it is</h4><p>A native program hard-coded into every validator at address <code>11111111…</code>. It performs the core, low-level operations the whole network depends on.</p></div>
+      <div class="card"><h4>Why it matters</h4><p>Before the (harder) Token Program, you must understand the simpler System Program — it’s where the concepts of <strong>owners</strong>, <strong>transactions</strong>, <strong>signers</strong>, and <strong>rent</strong> become concrete, and it’s what your SOL transfers actually call.</p></div>
+      <div class="card"><h4>Who uses it</h4><p>Every wallet, CLI, and client library. Sending SOL in Phantom, creating an account in JavaScript, or running <code>solana transfer</code> all route through it.</p></div>
+      <div class="card"><h4>What problem it solves</h4><p>It gives a single, trusted, audited authority for the primitive operations (create / fund / own / size accounts) that every higher-level program builds on top of.</p></div>
+    </div>
+    <div class="callout story"><strong>One student summed it up perfectly (and the instructor agreed):</strong> “In Solana, the System Program is the bank that controls everything — it transfers amounts based on verified signatures from a private key.” That’s the mental anchor for this entire document.</div>
+  </section>
+
+  <!-- ===== LEARNING OBJECTIVES ===== -->
+  <section id="objectives">
+    <h2>Learning Objectives</h2>
+    <p>After this document you should be able to:</p>
+    <ul>
+      <li>Classify Solana programs into <strong>native</strong>, <strong>Solana Program Library (SPL)</strong>, and <strong>user-deployed</strong>, and explain BPF bytecode.</li>
+      <li>Define a <strong>client</strong> and use two of them: the <strong>Solana CLI</strong> and the <strong>@solana/web3.js</strong> JavaScript library.</li>
+      <li>Distinguish a <strong>transaction</strong> from an <strong>instruction</strong> and explain atomicity.</li>
+      <li>Explain the <strong>owner</strong> field: why only an account’s owner can debit its lamports or change its data.</li>
+      <li>List and use the System Program’s four operations: <strong>create account, transfer, assign, allocate</strong>.</li>
+      <li>Explain why <code>createAccount</code> needs the new account to sign, but <code>transfer</code> does not.</li>
+      <li>Explain <strong>rent / rent-exemption</strong> and estimate storage cost.</li>
+      <li>Choose a <strong>commitment level</strong> (processed / confirmed / finalized).</li>
+      <li>Describe <strong>CPI</strong> (cross-program invocation) at a high level.</li>
+    </ul>
+  </section>
+
+  <!-- ===== PREREQUISITES ===== -->
+  <section id="prereqs">
+    <h2>Prerequisites</h2>
+    <table>
+      <thead><tr><th>Concept</th><th>Beginner explanation</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Accounts &amp; the hash map</strong></td><td>Validator state is a big key→value store of public key → account (lamports, data, owner, executable). From the jargon class.</td></tr>
+        <tr><td><strong>Lamports</strong></td><td>Smallest unit of SOL; 1 SOL = 10⁹ lamports. On-chain values are integers.</td></tr>
+        <tr><td><strong>Keypairs &amp; signing</strong></td><td>A wallet is a public/private key pair. The private key signs transactions to prove authorization.</td></tr>
+        <tr><td><strong>Smart contracts / programs</strong></td><td>Code deployed on-chain that anyone can call. On Solana they’re called “programs.”</td></tr>
+        <tr><td><strong>Clusters (mainnet/devnet)</strong></td><td>Independent networks. Devnet is the free testing playground; mainnet is real value.</td></tr>
+        <tr><td><strong>Basic JS / npm</strong></td><td>Importing a library and calling functions — enough to read <code>@solana/web3.js</code> snippets.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===== BIG PICTURE ===== -->
+  <section id="bigpicture">
+    <h2>Big Picture</h2>
+    <p>Solana has four or five “important” programs the Foundation originally wrote that you’ll repeatedly interact with — and the simplest is the <strong>System Program</strong>. Later you’ll write your own programs (a DEX, an AMM, a CLMM); for now you’re learning to <em>interact</em> with existing ones and to understand how data is stored.</p>
+    <p>You never poke the blockchain directly. You go through a <strong>client</strong> — a CLI or a library — that builds a transaction, signs it with your private key, and submits it to a program. When you “send SOL,” your client builds a <em>transfer</em> instruction aimed at the System Program, which debits one account and credits another.</p>
+    <p>The deep idea threaded through the whole class is <strong>ownership</strong>: every account is owned by some program, and <em>only that owner</em> can move its lamports or edit its data. Most accounts are owned by the System Program — which is exactly why the System Program is the one that can move your SOL.</p>
+    <div class="callout analogy"><strong>The bank analogy (the class’s spine):</strong> The System Program is the bank. Your account is a bank account it manages. To move money you submit a signed instruction; the bank verifies your signature and updates balances. Want a different institution to manage your account? The bank itself must reassign ownership.</div>
+  </section>
+
+  <!-- ===== DEPENDENCY GRAPH ===== -->
+  <section id="depgraph">
+    <h2>Concept Dependency Graph</h2>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+    A["Programs (smart contracts)"] --> B["3 program types<br/>native · SPL · user"]
+    A --> C["Clients<br/>CLI · @solana/web3.js"]
+    C --> D["Transactions"]
+    D --> E["Instructions<br/>(atomic bundle)"]
+    D --> F["Signers"]
+    B --> G["System Program<br/>(native, the bank)"]
+    H["Owners<br/>(who can change an account)"] --> G
+    G --> I["create account"]
+    G --> J["transfer SOL"]
+    G --> K["assign owner"]
+    G --> L["allocate space"]
+    L --> M["Rent / rent exemption"]
+    K --> N["CPI &amp; the Token Program<br/>(next)"]
+    F --> O["createAccount vs transfer<br/>(signer rules)"]
+    D --> P["Commitment levels"]
+      </pre>
+      <figcaption>Clients build transactions of instructions aimed at programs. The System Program + owners are the hubs.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===== 1. PROGRAMS ===== -->
+  <section id="programs">
+    <h2>1 · Programs &amp; Their Three Types</h2>
+    <article class="concept">
+      <h3>Concept: On-chain executable code, in three flavors</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p>A <strong>program</strong> (Solana’s word for a smart contract) is executable code deployed on-chain that processes instructions and manages state. It’s written in Rust / C / C++ and compiled to <strong>BPF bytecode</strong> — not stored as Rust, but as the compiled binary that runs on the Solana runtime. Frameworks like <strong>Anchor</strong> make writing them easier (like React for front-ends), but you can write raw too.</p>
+      <table>
+        <thead><tr><th>Type</th><th>What it is</th><th>Examples</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Native programs</strong></td><td>Built into the Solana runtime — bundled with the validator. The blockchain literally can’t run without them.</td><td><strong>System Program</strong>, Stake Program, Vote Program</td></tr>
+          <tr><td><strong>Solana Program Library (SPL)</strong></td><td>Common contracts originally written by the Foundation, now widely adopted and deployed at known addresses. Not strictly required, but extend the chain’s usefulness.</td><td><strong>Token Program</strong>, Associated Token Account Program, Memo Program</td></tr>
+          <tr><td><strong>User-deployed programs</strong></td><td>Programs you and I deploy (later in the course).</td><td>Your DEX / AMM / lending protocol</td></tr>
+        </tbody>
+      </table>
+      <p>This week focuses on the first two — specifically the System Program (native) and, next, the Token Program (SPL).</p>
+      <div class="callout analogy"><strong>Analogy 1 — OS vs system apps vs your apps:</strong> Native programs are the operating-system kernel (the machine won’t boot without them). SPL programs are the pre-installed system apps (Mail, Calculator) — standard and trusted. User programs are the apps you install yourself.</div>
+      <div class="callout analogy"><strong>Analogy 2 — Ethereum’s ERC-20:</strong> Just as ERC-20 was a <em>standard</em> added <em>after</em> Ethereum launched (via proposal EIP-20) so anyone could issue tokens, Solana’s Token Program is a separately-written standard deployed at a fixed address that everyone agreed to use.</div>
+      <div class="callout warn"><strong>Beginner confusion:</strong> “Is creating a token the same on Ethereum and Solana?” No. On Ethereum you <em>deploy a new contract</em> per token. On Solana you <em>interact with the one existing Token Program</em> — you don’t redeploy. Same goal, very different mechanics.</div>
+    </article>
+  </section>
+
+  <!-- ===== 2. CLIENTS ===== -->
+  <section id="clients">
+    <h2>2 · Clients — How You Talk to the Blockchain</h2>
+    <article class="concept">
+      <h3>Concept: A client is anything that lets you call a program</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p>You never edit the blockchain directly. A <strong>client</strong> — a library or CLI in Node.js, Python, Go, Rust, etc. — builds and sends your request. If you’re asking the network for something, you’re a client.</p>
+      <table>
+        <thead><tr><th>Client</th><th>What it is</th><th>Example call</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Solana CLI</strong></td><td>Official command-line tool.</td><td><code>solana balance</code>, <code>solana transfer</code></td></tr>
+          <tr><td><strong>@solana/web3.js</strong></td><td>Node.js library for the System Program &amp; general chain ops.</td><td><code>connection.getBalance(pubkey)</code></td></tr>
+          <tr><td><strong>@solana/spl-token</strong></td><td>Node.js library for the Token Program.</td><td><code>getOrCreateAssociatedTokenAccount(...)</code></td></tr>
+          <tr><td>Rust / Python / Go clients</td><td>Same capabilities in other languages.</td><td>language-specific</td></tr>
+        </tbody>
+      </table>
+      <div class="callout analogy"><strong>Analogy — ORMs &amp; web frameworks:</strong> Express lets you build an HTTP server; Mongoose talks to MongoDB; Prisma talks to Postgres. Likewise <code>@solana/web3.js</code> is the library that “talks to” the Solana blockchain. Same role, new target.</div>
+      <figure>
+        <pre class="mermaid">
+flowchart LR
+    You["You + private key"] --> C1["Solana CLI"]
+    You --> C2["@solana/web3.js (JS)"]
+    You --> C3["Rust / Python / Go client"]
+    C1 --> RPC["RPC endpoint"]
+    C2 --> RPC
+    C3 --> RPC
+    RPC --> P["Programs on-chain<br/>(System, Token, ...)"]
+        </pre>
+        <figcaption>Many clients, same destination: a program on-chain, reached via an RPC endpoint.</figcaption>
+      </figure>
+      <div class="callout"><strong>Same action, two clients:</strong> <code>solana balance &lt;pubkey&gt;</code> (CLI) and <code>connection.getBalance(new PublicKey(...))</code> (JS) do the same thing. Pick whichever fits your context.</div>
+    </article>
+  </section>
+
+  <!-- ===== 3. CLI ===== -->
+  <section id="cli">
+    <h2>3 · The Solana CLI in Practice</h2>
+    <article class="concept">
+      <h3>Concept: Get a wallet, get devnet SOL, transact</h3>
+      <span class="tag beg">Beginner</span>
+      <p>The fastest way to start experimenting. The lecture’s exact setup flow:</p>
+      <ol class="flow">
+        <li><strong>Point at devnet:</strong> <code>solana config set --url devnet</code> (so you’re on the free test cluster, not mainnet).</li>
+        <li><strong>Make a keypair:</strong> <code>solana-keygen new</code> (creates a public + private key; add <code>--force</code> to overwrite an existing one; press Enter to skip the optional passphrase).</li>
+        <li><strong>Get your address:</strong> <code>solana address</code> (your public key in base58).</li>
+        <li><strong>Fund it:</strong> <code>solana airdrop 1</code> (often rate-limited!) or use <code>faucet.solana.com</code> (paste address, pick devnet, connect GitHub, request 5 SOL).</li>
+        <li><strong>Check balance:</strong> <code>solana balance</code> → e.g. 5.73 SOL.</li>
+        <li><strong>Send SOL:</strong> <code>solana transfer &lt;pubkey&gt; 1 --allow-unfunded-recipient</code> (the flag silences the “recipient not funded” warning for a brand-new wallet).</li>
+      </ol>
+      <div class="callout warn"><strong>Common mistake (real Q&amp;A):</strong> “I airdropped 10 SOL but balance shows 0!” You’re probably on mainnet. Run <code>solana config get</code>; if the RPC URL is mainnet, switch with <code>solana config set --url devnet</code>. Devnet SOL is meaningless and unsellable — it’s purely for testing.</div>
+      <div class="callout"><strong>Why the private key looks like a byte array:</strong> The keypair file stores 64 bytes — the first 32 are (conventionally) the public key, the next 32 the private key. You usually <em>view</em> them base58-encoded, but on disk and on-chain it’s just bytes.</div>
+    </article>
+  </section>
+
+  <!-- ===== 4. TRANSACTIONS VS INSTRUCTIONS ===== -->
+  <section id="txn">
+    <h2>4 · Transactions vs Instructions</h2>
+    <article class="concept">
+      <h3>Concept: A transaction is an all-or-nothing bundle of instructions</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p>An <strong>instruction</strong> is a single operation (e.g. “transfer 0.1 SOL from A to B”). A <strong>transaction</strong> is a bundle of one or more instructions submitted together. Crucially, it’s <strong>atomic</strong>: if any instruction fails, the <em>entire</em> transaction fails and nothing happens; if it succeeds, all instructions succeed.</p>
+      <p>So one transaction can transfer SOL to recipient 1 <em>and</em> recipient 2 at once — two transfer instructions, executed together or not at all.</p>
+      <figure>
+        <pre class="mermaid">
+flowchart TD
+    T["Transaction (atomic)"]
+    T --> I1["Instruction 1: transfer to recipient A"]
+    T --> I2["Instruction 2: transfer to recipient B"]
+    T --> I3["Instruction 3: allocate space"]
+    I1 --> R{"All succeed?"}
+    I2 --> R
+    I3 --> R
+    R -->|yes| OK["Whole transaction commits"]
+    R -->|any fails| NO["Whole transaction reverts"]
+        </pre>
+        <figcaption>All-or-nothing: the transaction is the unit of atomicity, the instruction is the unit of work.</figcaption>
+      </figure>
+      <div class="callout analogy"><strong>Analogy — a shopping cart checkout:</strong> Each item is an instruction; checkout is the transaction. If your card declines, <em>nothing</em> ships — you don’t get half the order. Either the whole cart goes through or none of it.</div>
+      <div class="callout"><strong>Signers travel with the transaction:</strong> Each instruction may require certain accounts to sign. A transaction with two instructions from two different senders needs <em>both</em> to sign. (Multiple signers are valid but rare for plain transfers.)</div>
+    </article>
+  </section>
+
+  <!-- ===== 5. OWNERS ===== -->
+  <section id="owners">
+    <h2>5 · Owners — The Most Important Idea</h2>
+    <article class="concept">
+      <h3>Concept: Every account is owned by a program; only the owner can change it</h3>
+      <span class="tag tech">Technical</span><span class="tag adv">Advanced</span>
+      <p>Every account on Solana has an <strong>owner</strong> field, which is a <em>program’s</em> public key. The rule that governs everything:</p>
+      <div class="formula">Only an account’s owner program can debit its lamports OR modify its data.</div>
+      <p>Most accounts you and I create are owned by the <strong>System Program</strong> (address <code>11111111…</code>). That’s precisely why the System Program is the one that can move your SOL — and why your SOL transfer is addressed to it.</p>
+      <h4>How to see it</h4>
+      <pre><code>const info = await connection.getAccountInfo(new PublicKey(addr));
+console.log(info.lamports);              // SOL balance
+console.log(info.executable);            // is it a program? (false for wallets)
+console.log(info.owner.toBase58());      // -> 11111111111111111111111111111111  (System Program)</code></pre>
+      <figure>
+        <pre class="mermaid">
+flowchart TD
+    Q{"Who owns this account?"}
+    Q -->|System Program| W["Normal wallet / data account<br/>System Program can move its SOL<br/>(when you sign)"]
+    Q -->|Token Program| M["Token mint / token account<br/>only Token Program can change it"]
+    Q -->|Your program| P["Program-owned account / PDA<br/>only your program can change it"]
+        </pre>
+        <figcaption>Ownership decides authority. Signing your key is necessary but the owner program’s rules still apply.</figcaption>
+      </figure>
+      <div class="callout analogy"><strong>Analogy — landlord &amp; tenant:</strong> The owner program is the landlord with the only key that can renovate (change data) or collect from (debit) the unit. You live there, but structural changes go through the landlord.</div>
+      <div class="callout"><strong>The ownership chain (fun fact):</strong> Most accounts are owned by the System Program; the System Program is owned by the Native Loader; the Native Loader loops with the BPF Loader. For practical purposes, assume “normal accounts → System Program.”</div>
+      <div class="callout danger"><strong>Why a key can be “useless” (recurring story):</strong> A brute-forced account couldn’t be drained because it wasn’t owned by the System Program — so even with the private key, the standard “send SOL” (a System Program call) wouldn’t authorize moving its funds. Ownership trumps key possession for what a given program will do.</div>
+    </article>
+  </section>
+
+  <!-- ===== 6. SYSTEM PROGRAM ===== -->
+  <section id="sysprog">
+    <h2>6 · The System Program &amp; Its Four Powers</h2>
+    <article class="concept">
+      <h3>Concept: The fundamental built-in program</h3>
+      <span class="tag beg">Beginner</span><span class="tag tech">Technical</span>
+      <p>The System Program is Solana’s most fundamental native program, hard-coded at a fixed address. Its author exposed (mainly) four operations:</p>
+      <table>
+        <thead><tr><th>#</th><th>Operation</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><strong>Create account</strong></td><td>Make a brand-new account on-chain, fund it, set its initial space and owner.</td></tr>
+          <tr><td>2</td><td><strong>Transfer SOL</strong></td><td>Debit lamports from one account, credit another.</td></tr>
+          <tr><td>3</td><td><strong>Assign owner</strong></td><td>Change an account’s owner from the System Program to another program (e.g. the Token Program).</td></tr>
+          <tr><td>4</td><td><strong>Allocate space</strong></td><td>Reserve N bytes of storage in an account (the account must hold enough SOL for rent).</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">(It actually exports more — <code>createAccountWithSeed</code>, <code>transferWithSeed</code>, nonce ops, etc. — but these four are the core.)</p>
+      <figure>
+        <pre class="mermaid">
+flowchart LR
+    SP["System Program<br/>(11111111...)"]
+    SP --> A["createAccount<br/>new account + fund + owner"]
+    SP --> B["transfer<br/>move SOL A to B"]
+    SP --> C["assign<br/>change owner"]
+    SP --> D["allocate<br/>reserve bytes"]
+        </pre>
+        <figcaption>The four core powers. Higher-level programs (like the Token Program) build on these via CPI.</figcaption>
+      </figure>
+      <div class="callout warn"><strong>Important limit:</strong> The System Program can <em>allocate</em> empty space but cannot <em>write</em> your custom data into it. To actually populate those bytes you must <strong>assign</strong> the account to another program, and <em>that</em> program writes the data. (Allocate reserves the room; a different owner furnishes it.)</div>
+      <div class="callout analogy"><strong>Analogy — a property developer:</strong> The System Program pours the foundation and frames an empty room (create + allocate), and can hand the deed to another owner (assign). But decorating the interior (writing data) is the new owner’s job.</div>
+    </article>
+  </section>
+
+  <!-- ===== 7. CREATE VS TRANSFER ===== -->
+  <section id="createvstransfer">
+    <h2>7 · createAccount vs transfer — the Signer Rule</h2>
+    <article class="concept">
+      <h3>Concept: Creating an account needs the new account to sign too</h3>
+      <span class="tag tech">Technical</span><span class="tag adv">Advanced</span>
+      <p>A subtle but heavily-asked point:</p>
+      <table>
+        <thead><tr><th></th><th><code>transfer</code></th><th><code>createAccount</code></th></tr></thead>
+        <tbody>
+          <tr><td>Who signs?</td><td>Only the <strong>sender</strong>.</td><td><strong>Both</strong> the payer <em>and</em> the new account.</td></tr>
+          <tr><td>Recipient/new key needed?</td><td>Just the recipient’s <em>public</em> key.</td><td>The new account’s <em>private</em> key (it must sign).</td></tr>
+          <tr><td>Can set owner / space?</td><td>No.</td><td>Yes — that’s the whole point.</td></tr>
+        </tbody>
+      </table>
+      <p>Why the difference? <strong>Receiving</strong> money is harmless, so the recipient needn’t consent — only the sender signs to authorize the debit. But <strong>creating</strong> an account that gets a specific owner and size is consequential, so the new account must <em>agree</em> by signing. That’s why you can <code>transfer</code> to any public key permissionlessly, but you can only <code>createAccount</code> for a keypair you control (you need its private key).</p>
+      <figure>
+        <pre class="mermaid">
+sequenceDiagram
+    actor Payer
+    participant New as New account (keypair)
+    participant SP as System Program
+    Note over Payer,SP: transfer (1 signer)
+    Payer->>SP: transfer(to = anyPubkey, lamports)
+    SP-->>Payer: ok (no recipient signature needed)
+    Note over Payer,SP: createAccount (2 signers)
+    Payer->>SP: createAccount(newPubkey, space, owner)
+    New->>SP: co-sign (proves consent)
+    SP-->>Payer: account created
+      </pre>
+      <figcaption>transfer: sender only. createAccount: payer + the new account both sign.</figcaption>
+    </figure>
+      <div class="callout"><strong>So why ever use <code>createAccount</code>?</strong> Because <code>transfer</code> can’t set an owner or allocate space. When you need a specifically-sized, specifically-owned account (the basis of tokens, PDAs, etc.), you use <code>createAccount</code>.</div>
+      <div class="callout warn"><strong>Common error:</strong> Calling <code>createAccount</code> for someone else’s public key → <code>missing signature for &lt;pubkey&gt;</code>. You don’t have their private key, so they can’t co-sign. You can only fund them via <code>transfer</code>.</div>
+    </article>
+  </section>
+
+  <!-- ===== 8. RENT ===== -->
+  <section id="rent">
+    <h2>8 · Rent, Rent-Exemption &amp; Storage Economics</h2>
+    <article class="concept">
+      <h3>Concept: Reserve bytes by locking SOL (refundable)</h3>
+      <span class="tag tech">Technical</span>
+      <p>To store data on-chain, an account must hold a minimum SOL balance proportional to its byte size — this makes it <strong>rent-exempt</strong>. It’s a <em>refundable deposit</em>, not a recurring charge: deallocate the space and you reclaim the SOL.</p>
+      <div class="formula">Allocate 100 bytes → account must hold ≈ 0.00156 SOL (rent-exempt minimum)</div>
+      <p>Key subtlety from the live demo: <code>allocate</code> doesn’t move SOL elsewhere — it just <em>requires</em> the account already holds enough. If your account already has 0.1 SOL, allocating 100 bytes “just works” because 0.1 &gt; the minimum; the balance doesn’t visibly drop.</p>
+      <h4>Storage is genuinely expensive (the eye-opener)</h4>
+      <table>
+        <thead><tr><th>Data size</th><th>SOL required</th><th>Rough USD</th></tr></thead>
+        <tbody>
+          <tr><td>100 bytes</td><td>~0.0016 SOL</td><td>cents</td></tr>
+          <tr><td>~70 KB</td><td>~0.48 SOL</td><td>tens of dollars</td></tr>
+          <tr><td>33 MB (a small website)</td><td>~229 SOL</td><td>~$20,000</td></tr>
+        </tbody>
+      </table>
+      <p>This is <em>why</em> on-chain data is so optimized and why the chain can’t run out of space: the SOL supply is finite, so total storable data is bounded.</p>
+      <div class="callout analogy"><strong>Analogy — “pagadi” deposits:</strong> In some Indian cities you pay a large lump sum upfront instead of monthly rent; the landlord lets you stay indefinitely and returns it when you leave. Rent-exemption is identical — lock SOL, keep the space forever, reclaim on exit.</div>
+      <div class="callout warn"><strong>Beginner confusion:</strong> “Why is it still called <em>rent</em>?” Historically SOL was skimmed each <em>rent epoch</em> if you under-funded an account. That mechanism is deprecated; now it’s a one-time refundable deposit. The name stuck; <code>rent_epoch</code> is a dead field.</div>
+      <div class="callout"><strong>Reclaiming:</strong> You can’t just spend the rent SOL while bytes are allocated — the transaction fails. First reduce the space back down, then withdraw the freed SOL.</div>
+    </article>
+  </section>
+
+  <!-- ===== 9. COMMITMENT ===== -->
+  <section id="commitment">
+    <h2>9 · Commitment Levels</h2>
+    <article class="concept">
+      <h3>Concept: How sure do you need to be that it’s done?</h3>
+      <span class="tag tech">Technical</span>
+      <p>When you call <code>sendAndConfirmTransaction</code>, <em>when</em> it returns depends on the <strong>commitment level</strong> you set on the connection. It’s a tradeoff between speed and certainty.</p>
+      <table>
+        <thead><tr><th>Level</th><th>Meaning</th><th>Use when</th></tr></thead>
+        <tbody>
+          <tr><td><strong>processed</strong></td><td>Seen by a node, lowest certainty.</td><td>You want the fastest signal and can tolerate reorgs.</td></tr>
+          <tr><td><strong>confirmed</strong></td><td>Voted on by a supermajority; usually safe.</td><td>Most app interactions.</td></tr>
+          <tr><td><strong>finalized</strong></td><td>Maximum confirmations; essentially irreversible.</td><td>High-value or critical actions.</td></tr>
+        </tbody>
+      </table>
+      <figure>
+        <pre class="mermaid">
+stateDiagram-v2
+    [*] --> Processed: seen by a node
+    Processed --> Confirmed: supermajority vote
+    Confirmed --> Finalized: maximum confirmations
+    Finalized --> [*]
+      </pre>
+      <figcaption>Higher commitment = more certainty, more waiting. Pick per the stakes of the action.</figcaption>
+    </figure>
+      <div class="callout"><strong>Devnet quirk (from the demo):</strong> On devnet a freshly-sent transaction may not appear immediately, so the instructor added an artificial ~30-second wait before the next dependent step — because he was waiting for <code>finalized</code>.</div>
+      <div class="callout warn"><strong>Beginner confusion:</strong> “Getting a signature back means it succeeded, right?” Not necessarily — what it means depends on your commitment level. With <code>confirmed</code>/<code>finalized</code>, the confirm step actually waits for that state.</div>
+    </article>
+  </section>
+
+  <!-- ===== 10. CPI ===== -->
+  <section id="cpi">
+    <h2>10 · CPI — Cross-Program Invocation (Intro)</h2>
+    <article class="concept">
+      <h3>Concept: Programs calling other programs</h3>
+      <span class="tag adv">Advanced</span>
+      <p>Programs can call each other — a <strong>cross-program invocation (CPI)</strong>. The clearest example: when the <strong>Associated Token Account (ATA) Program</strong> creates your token account, it doesn’t reinvent account creation — it <strong>CPIs into the System Program’s <code>createAccount</code></strong>, and crucially sets the new account’s <em>owner</em> to the <strong>Token Program</strong> (not to itself).</p>
+      <p>That’s why an ATA is owned by the Token Program even though the ATA Program created it. The creator can set the owner to whatever it wants — exactly like you can <code>createAccount</code> and assign a different owner.</p>
+      <figure>
+        <pre class="mermaid">
+sequenceDiagram
+    actor User
+    participant ATA as ATA Program
+    participant SP as System Program
+    participant TP as Token Program
+    User->>ATA: createAssociatedTokenAccount
+    ATA->>SP: CPI createAccount(owner = Token Program)
+    SP-->>ATA: account created (owned by Token Program)
+    Note over ATA,TP: ATA Program owns nothing; Token Program owns the account
+      </pre>
+      <figcaption>The ATA Program derives &amp; creates the account but hands ownership to the Token Program via CPI.</figcaption>
+    </figure>
+      <div class="callout analogy"><strong>Analogy — a contractor hiring a subcontractor:</strong> The ATA Program (general contractor) doesn’t build the foundation itself — it subcontracts the System Program (CPI) and instructs that the finished unit be deeded to the Token Program.</div>
+      <div class="callout"><strong>Deferred:</strong> PDAs (program-derived addresses, which have no private key) and how programs “sign” for accounts they own are introduced properly in the token-program material. For now: programs can CPI, and the creator chooses the owner.</div>
+    </article>
+  </section>
+
+  <!-- ===== ARCHITECTURE ===== -->
+  <section id="architecture">
+    <h2>Architecture Section</h2>
+    <h3>Components &amp; responsibilities</h3>
+    <table>
+      <thead><tr><th>Component</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td>Client (CLI / web3.js)</td><td>Builds a transaction, signs with your keypair, submits via RPC.</td></tr>
+        <tr><td>RPC endpoint</td><td>Relays the transaction to the network and returns results.</td></tr>
+        <tr><td>System Program</td><td>Create / transfer / assign / allocate; owner of most accounts.</td></tr>
+        <tr><td>Validator (hash map)</td><td>Stores every account (lamports, data, owner, executable); executes transactions; enforces signer &amp; owner rules.</td></tr>
+        <tr><td>Compute Budget Program</td><td>Sets compute-unit limit &amp; priority fee for a transaction (the extra instructions you sometimes see).</td></tr>
+        <tr><td>Token / ATA Programs</td><td>Higher-level SPL programs that CPI into the System Program.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Request flow — sending SOL via web3.js</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+    actor You
+    participant JS as web3.js client
+    participant RPC as RPC (devnet)
+    participant SP as System Program
+    participant V as Validator
+    You->>JS: build Transaction.add(SystemProgram.transfer)
+    JS->>JS: sign with sender Keypair
+    JS->>RPC: sendAndConfirmTransaction
+    RPC->>SP: transfer instruction
+    SP->>V: debit sender, credit recipient
+    V-->>RPC: confirmed/finalized
+    RPC-->>JS: signature
+      </pre>
+      <figcaption>The client assembles &amp; signs; the System Program performs the debit/credit; the validator records it.</figcaption>
+    </figure>
+
+    <h3>Lifecycle — creating &amp; sizing an account</h3>
+    <figure>
+      <pre class="mermaid">
+stateDiagram-v2
+    [*] --> KeypairOnly: keygen (local only, chain unaware)
+    KeypairOnly --> OnChain: createAccount or transfer (now funded)
+    OnChain --> Sized: allocate N bytes (needs rent-exempt SOL)
+    Sized --> Reassigned: assign to another program
+    Reassigned --> [*]: new owner writes data
+      </pre>
+      <figcaption>A keypair becomes a real account only once funded; then it can be sized and re-owned.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===== WORKFLOWS ===== -->
+  <section id="workflows">
+    <h2>Workflow Section</h2>
+    <h3>Workflow A — Send SOL (CLI)</h3>
+    <ol class="flow">
+      <li><code>solana config set --url devnet</code></li>
+      <li><code>solana-keygen new</code> → fund via faucet → <code>solana balance</code></li>
+      <li><code>solana transfer &lt;recipient&gt; 1 --allow-unfunded-recipient</code></li>
+      <li>Verify on <code>explorer.solana.com</code> (devnet) — one transfer instruction, System Program.</li>
+    </ol>
+
+    <h3>Workflow B — Send SOL (JavaScript)</h3>
+    <ol class="flow">
+      <li>Create a <code>Connection</code> to the devnet RPC.</li>
+      <li>Load your <code>Keypair.fromSecretKey(Uint8Array)</code> (the signer).</li>
+      <li>Build <code>new Transaction().add(SystemProgram.transfer({ fromPubkey, toPubkey, lamports }))</code>.</li>
+      <li><code>sendAndConfirmTransaction(connection, tx, [sender])</code> → log the signature.</li>
+      <li>(Optional) Add a second <code>transfer</code> instruction for a second recipient — one atomic transaction, two transfers.</li>
+    </ol>
+
+    <h3>Workflow C — Create an account &amp; allocate space</h3>
+    <ol class="flow">
+      <li>Generate a fresh keypair for the new account (you need its private key to co-sign).</li>
+      <li>Transaction 1: fund it (<code>transfer</code> or <code>createAccount</code>), signed by your wallet.</li>
+      <li>Wait for finalization (~30 s on devnet).</li>
+      <li>Transaction 2: <code>SystemProgram.allocate({ accountPubkey, space: 100 })</code>, signed by the <strong>new account</strong>.</li>
+      <li>Confirm the account now shows 100 bytes of space on the explorer.</li>
+    </ol>
+  </section>
+
+  <!-- ===== COMMANDS ===== -->
+  <section id="commands">
+    <h2>Commands &amp; Tools Reference</h2>
+
+    <h3>solana config</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>See / set which cluster the CLI talks to.</td></tr>
+      <tr><th>Syntax</th><td><code>solana config get</code> · <code>solana config set --url devnet</code></td></tr>
+      <tr><th>Troubleshooting</th><td>“Airdrop shows 0 balance” → you’re likely on mainnet; switch to devnet.</td></tr>
+    </tbody></table>
+
+    <h3>solana-keygen new / solana address</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Create a keypair; print its public key.</td></tr>
+      <tr><th>Syntax</th><td><code>solana-keygen new [--force]</code> · <code>solana address</code></td></tr>
+      <tr><th>Note</th><td>Press Enter to skip the optional local passphrase. Refuses to overwrite without <code>--force</code>.</td></tr>
+    </tbody></table>
+
+    <h3>solana airdrop / balance</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Fund &amp; check a devnet wallet.</td></tr>
+      <tr><th>Syntax</th><td><code>solana airdrop 1</code> · <code>solana balance</code></td></tr>
+      <tr><th>Troubleshooting</th><td>Airdrop endpoint is heavily rate-limited — use <code>faucet.solana.com</code> (connect GitHub).</td></tr>
+    </tbody></table>
+
+    <h3>solana transfer</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Send SOL (calls the System Program’s transfer).</td></tr>
+      <tr><th>Syntax</th><td><code>solana transfer &lt;PUBKEY&gt; &lt;AMOUNT&gt; --allow-unfunded-recipient</code></td></tr>
+      <tr><th>Common error</th><td>“recipient address is not funded” → add <code>--allow-unfunded-recipient</code> for a fresh wallet.</td></tr>
+    </tbody></table>
+
+    <h3>solana rent</h3>
+    <table><tbody>
+      <tr><th>Purpose</th><td>Compute the rent-exempt minimum for a data size.</td></tr>
+      <tr><th>Syntax</th><td><code>solana rent 100</code> · <code>solana rent --help</code></td></tr>
+    </tbody></table>
+
+    <h3>@solana/web3.js — core classes</h3>
+    <table><tbody>
+      <tr><th>Connection</th><td><code>new Connection(url, commitment)</code> — your link to an RPC.</td></tr>
+      <tr><th>Keypair</th><td><code>Keypair.fromSecretKey(Uint8Array)</code> / <code>Keypair.generate()</code> — a signer.</td></tr>
+      <tr><th>PublicKey</th><td><code>new PublicKey(str)</code> — typed address.</td></tr>
+      <tr><th>Transaction</th><td><code>new Transaction().add(instruction)</code> — bundle.</td></tr>
+      <tr><th>SystemProgram</th><td><code>.transfer()</code>, <code>.createAccount()</code>, <code>.assign()</code>, <code>.allocate()</code>.</td></tr>
+      <tr><th>sendAndConfirmTransaction</th><td><code>(connection, tx, [signers])</code> — submit &amp; await.</td></tr>
+      <tr><th>LAMPORTS_PER_SOL</th><td>Constant 10⁹ — multiply SOL amounts by it.</td></tr>
+    </tbody></table>
+  </section>
+
+  <!-- ===== CODE WALKTHROUGH ===== -->
+  <section id="code">
+    <h2>Code Walkthrough — Transfer SOL with web3.js</h2>
+    <p>The library hides enormous complexity — building the raw bytes the System Program expects would be painful by hand. Here’s the canonical transfer:</p>
+    <pre><code>import {
+  Connection, Keypair, PublicKey, Transaction,
+  SystemProgram, sendAndConfirmTransaction, LAMPORTS_PER_SOL,
+  clusterApiUrl,
+} from "@solana/web3.js";
+
+// 1. Connect to devnet (commitment "confirmed")
+const connection = new Connection(clusterApiUrl("devnet"), "confirmed");
+
+// 2. Load the SENDER's keypair from its secret-key bytes (Uint8Array). It will SIGN.
+const sender = Keypair.fromSecretKey(new Uint8Array([/* 64 bytes */]));
+
+// 3. The recipient: we only need their PUBLIC key.
+const recipient = new PublicKey("Recipient1111111111111111111111111111111111");
+
+// 4. Build the transaction: one transfer instruction (add more for a batch).
+const tx = new Transaction().add(
+  SystemProgram.transfer({
+    fromPubkey: sender.publicKey,
+    toPubkey: recipient,
+    lamports: 0.1 * LAMPORTS_PER_SOL,   // amount is in LAMPORTS, not SOL
+  })
+);
+
+// 5. Send &amp; confirm — sender signs (third arg is the signers array).
+const signature = await sendAndConfirmTransaction(connection, tx, [sender]);
+console.log("Done:", signature);</code></pre>
+    <table>
+      <thead><tr><th>Aspect</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td><strong>What it does</strong></td><td>Debits 0.1 SOL from the sender, credits the recipient, via the System Program.</td></tr>
+        <tr><td><strong>Why Keypair (not just pubkey)?</strong></td><td>The sender must <em>sign</em> to authorize the debit. A pubkey alone can’t sign — otherwise anyone could drain anyone.</td></tr>
+        <tr><td><strong>Input</strong></td><td>Sender keypair, recipient pubkey, lamport amount.</td></tr>
+        <tr><td><strong>Output</strong></td><td>A transaction <em>signature</em> (look it up on the explorer, devnet).</td></tr>
+        <tr><td><strong>Edge cases</strong></td><td>Unfunded recipient is fine for transfer; insufficient SOL fails; recipient never needs to sign.</td></tr>
+        <tr><td><strong>Production notes</strong></td><td>Pick a commitment level deliberately; amounts are integers in lamports; batch multiple transfers atomically when it makes sense.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><strong>Mental hook:</strong> “Connection + Keypair + Transaction(instructions) → sendAndConfirm.” The sender signs because money leaves <em>their</em> account.</div>
+  </section>
+
+  <!-- ===== MENTAL MODELS ===== -->
+  <section id="mentalmodels">
+    <h2>Mental Models</h2>
+    <div class="grid2">
+      <div class="card"><h4>“The System Program is the bank.”</h4><p><strong>Why:</strong> it moves SOL based on verified signatures. <strong>Remember:</strong> your SOL transfer is a call to it.</p></div>
+      <div class="card"><h4>“Owner = the only editor.”</h4><p><strong>Why:</strong> only the owner program can debit/modify an account. <strong>Remember:</strong> wallets → System Program.</p></div>
+      <div class="card"><h4>“Transaction = atomic bundle.”</h4><p><strong>Why:</strong> all instructions commit or none do. <strong>Remember:</strong> it’s the checkout, not the item.</p></div>
+      <div class="card"><h4>“Receiving is free consent; creating is not.”</h4><p><strong>Why:</strong> transfer needs one signer; createAccount needs the new account too. <strong>Remember:</strong> consequential = co-sign.</p></div>
+      <div class="card"><h4>“Rent is a refundable deposit.”</h4><p><strong>Why:</strong> storage locks SOL, reclaimable on deallocation. <strong>Remember:</strong> 33 MB ≈ $20k.</p></div>
+      <div class="card"><h4>“Allocate reserves; assign re-owns; owner writes.”</h4><p><strong>Why:</strong> the System Program can’t write your data. <strong>Remember:</strong> data needs a new owner program (often via CPI).</p></div>
+    </div>
+  </section>
+
+  <!-- ===== KNOWLEDGE GRAPH ===== -->
+  <section id="knowledgegraph">
+    <h2>Knowledge Graph</h2>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+    Programs --> Native["Native programs"]
+    Programs --> SPL["SPL programs"]
+    Programs --> UserP["User programs"]
+    Native --> SystemProgram
+    Clients --> CLI
+    Clients --> Web3["@solana/web3.js"]
+    Clients --> Transaction
+    Transaction --> Instruction
+    Transaction --> Signers
+    Transaction --> Commitment["Commitment levels"]
+    SystemProgram --> CreateAccount["createAccount"]
+    SystemProgram --> Transfer
+    SystemProgram --> Assign
+    SystemProgram --> Allocate
+    Allocate --> Rent
+    Owners --> SystemProgram
+    Owners --> Account
+    Account --> Lamports
+    Account --> Data
+    Account --> Executable
+    Assign --> CPI
+    CPI --> TokenProgram["Token / ATA Program"]
+    CreateAccount --> Signers
+      </pre>
+      <figcaption>Clients build transactions for the System Program; owners and the four operations are the connective tissue.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===== ENGINEERING INSIGHTS ===== -->
+  <section id="insights">
+    <h2>Engineering Insights</h2>
+    <table>
+      <thead><tr><th>Dimension</th><th>Insight</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Concurrency / safety</strong></td><td>Solana runs transactions in parallel but never two that write the same account simultaneously — it inspects each transaction’s account list up front to avoid conflicts. This is why transactions must declare the accounts they touch.</td></tr>
+        <tr><td><strong>Storage economics</strong></td><td>Rent-exemption ties data size to SOL; finite SOL ⇒ bounded total state. Validators don’t earn the rent — it’s an architectural choice to keep storage off the validators’ books while keeping the chain sustainable.</td></tr>
+        <tr><td><strong>Reliability</strong></td><td>State is replicated across thousands of validators; choose <code>finalized</code> for high-value actions since transactions are irreversible (no UPI-style reversal).</td></tr>
+        <tr><td><strong>Security</strong></td><td>Authorization = signature + ownership, enforced in program code. A leaked key only matters if the account holds value and is owned by a program that honors that key.</td></tr>
+        <tr><td><strong>Abstraction cost</strong></td><td>Client libraries hide the hard part (serializing instruction bytes). Great DX, but understand what <code>SystemProgram.transfer</code> builds underneath.</td></tr>
+        <tr><td><strong>Trust &amp; audits</strong></td><td>A program could include an admin “sweep” function over the accounts it owns — which is why real protocols (e.g. Jupiter) are heavily audited; users reverse-engineer programs before trusting them.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===== INTERVIEW QUESTIONS ===== -->
+  <section id="interview">
+    <h2>Interview Questions (with answers)</h2>
+
+    <h3>Beginner</h3>
+    <div class="qa"><p class="q">Q: What is the System Program?</p><p class="a">A: Solana’s fundamental native program (hard-coded address) — the “bank” that creates accounts, transfers SOL, assigns owners, and allocates space. It owns most accounts.</p></div>
+    <div class="qa"><p class="q">Q: What is a client?</p><p class="a">A: A library or CLI that lets you interact with on-chain programs — e.g. the Solana CLI or <code>@solana/web3.js</code>.</p></div>
+    <div class="qa"><p class="q">Q: Transaction vs instruction?</p><p class="a">A: An instruction is one operation; a transaction is an atomic bundle of instructions — all succeed or all fail.</p></div>
+
+    <h3>Intermediate</h3>
+    <div class="qa"><p class="q">Q: What does the owner field mean?</p><p class="a">A: The program that exclusively can debit an account’s lamports or modify its data. Most accounts are owned by the System Program.</p></div>
+    <div class="qa"><p class="q">Q: Why does <code>createAccount</code> need the new account to sign, but <code>transfer</code> doesn’t?</p><p class="a">A: Receiving SOL is harmless (no consent needed). Creating an account with a chosen owner/size is consequential, so the new account must co-sign — which means you need its private key.</p></div>
+    <div class="qa"><p class="q">Q: What are the System Program’s core operations?</p><p class="a">A: createAccount, transfer, assign (change owner), allocate (reserve bytes). It can reserve space but not write custom data.</p></div>
+    <div class="qa"><p class="q">Q: What is rent-exemption?</p><p class="a">A: A refundable SOL deposit proportional to an account’s bytes that keeps it alive; reclaim it by deallocating. Deprecated <code>rent_epoch</code> was the old recurring model.</p></div>
+
+    <h3>Advanced</h3>
+    <div class="qa"><p class="q">Q: How does the System Program let you store custom data?</p><p class="a">A: It can’t write data — it allocates empty space and can <code>assign</code> the account to another program; that owner program writes the data.</p></div>
+    <div class="qa"><p class="q">Q: How can an ATA be owned by the Token Program if the ATA Program created it?</p><p class="a">A: The ATA Program CPIs into the System Program’s <code>createAccount</code> and sets the owner to the Token Program — the creator chooses the owner.</p></div>
+    <div class="qa"><p class="q">Q: What do commitment levels control?</p><p class="a">A: How confirmed a transaction is before <code>sendAndConfirmTransaction</code> returns: processed → confirmed → finalized (speed vs certainty).</p></div>
+    <div class="qa"><p class="q">Q: How does Solana keep parallel execution safe?</p><p class="a">A: It reads each transaction’s declared account list and never runs two transactions that write the same account at the same time.</p></div>
+
+    <h3>System Design</h3>
+    <div class="qa"><p class="q">Q: Design a flow to create a 1 KB program-owned data account.</p><p class="a">A: Generate a keypair; <code>createAccount</code> with space=1024, enough rent-exempt lamports, owner = target program (both payer and new account sign); the owner program then writes data. Wait for finalized before dependent steps.</p></div>
+    <div class="qa"><p class="q">Q: When batch multiple transfers into one transaction?</p><p class="a">A: When you want atomicity (all-or-nothing) or to save signatures/fees; add multiple <code>transfer</code> instructions, mindful of the per-transaction size limit.</p></div>
+    <div class="qa"><p class="q">Q: How would you guarantee an irreversible payout completed?</p><p class="a">A: Use <code>finalized</code> commitment and verify the transaction’s slot/status on an explorer or via RPC before treating it as done.</p></div>
+  </section>
+
+  <!-- ===== LIVE LECTURE Q&A ===== -->
+  <section id="liveqa">
+    <h2>Live Lecture Q&amp;A</h2>
+    <p>The real questions students asked during the session, cleaned up and grouped by theme. Click to expand.</p>
+
+    <h3>A · Clients, CLI &amp; Setup</h3>
+    <details>
+      <summary>I airdropped 10 SOL via the faucet but balance shows 0 — why?</summary>
+      <p>You’re probably on mainnet. Run <code>solana config get</code>; if the RPC URL is mainnet, switch with <code>solana config set --url devnet</code> so the CLI queries the cluster you actually airdropped on.</p>
+    </details>
+    <details>
+      <summary>When <code>solana-keygen new</code> asks for a passphrase, what do I enter?</summary>
+      <p>Nothing — press Enter. A passphrase is an optional local password to secure the key file on your laptop; for class experiments you can skip it.</p>
+    </details>
+    <details>
+      <summary>Explain the Node.js client again.</summary>
+      <p><code>@solana/web3.js</code> is a library the Solana folks wrote to talk to the blockchain (System Program &amp; general ops); <code>@solana/spl-token</code> is the one for the Token Program. Like Express (HTTP), Mongoose (Mongo), or Prisma (Postgres) — a library that exposes functions to interact with a system.</p>
+    </details>
+    <details>
+      <summary>Why are devnet validators worth running if devnet SOL is free?</summary>
+      <p>Reputation. Running a devnet validator reliably (it’s cheaper since devnet SOL is free) signals you can run a mainnet validator, so people may delegate stake to you later. That’s essentially the only reason.</p>
+    </details>
+
+    <h3>B · Transactions, Signers &amp; Confirmation</h3>
+    <details>
+      <summary>Does <code>sendAndConfirmTransaction</code> automatically use the private key from the sender variable?</summary>
+      <p>Yes — its third argument is an array of signers, and it calls the right functions to sign with those keypairs’ private keys.</p>
+    </details>
+    <details>
+      <summary>Why is the signers parameter an array? Can there be multiple senders?</summary>
+      <p>Yes. If a transaction has two instructions from two senders, both must sign. Multiple signers are valid (e.g. multisig-style use cases), just uncommon for a plain transfer.</p>
+    </details>
+    <details>
+      <summary>Does receiving a signature mean the transaction succeeded?</summary>
+      <p>It depends on the commitment level on your connection. With <code>confirmed</code>/<code>finalized</code>, the confirm step waits for that state; <code>processed</code> is the least certain. Set it based on how critical the transaction is.</p>
+    </details>
+    <details>
+      <summary>If I sign a transaction to the wrong address, is it reversible like UPI?</summary>
+      <p>No. Solana transactions are irreversible — the money is gone. Double-check addresses.</p>
+    </details>
+    <details>
+      <summary>Can wallets bundle transactions to save priority fees?</summary>
+      <p>You could batch multiple instructions to optimize, but SOL gas is so small that wallets/users generally don’t bother.</p>
+    </details>
+
+    <h3>C · Owners &amp; the System Program</h3>
+    <details>
+      <summary>Is the System Program the same on devnet and mainnet?</summary>
+      <p>Yes — same program, same binary, same address on both. (And yes, every custom token you create is owned by the Token Program.)</p>
+    </details>
+    <details>
+      <summary>Can I change the owner of someone else’s account if I have their private key?</summary>
+      <p>Yes — <code>assign</code> only requires the account being changed to sign, so with their private key you could. (You’d more likely just transfer their SOL; changing owner is an odd use case.)</p>
+    </details>
+    <details>
+      <summary>Is data stored inside the System Program?</summary>
+      <p>No. The System Program only has code. Data lives in the big per-validator hash map of accounts (pubkey → lamports/data/owner/executable), not inside a program.</p>
+    </details>
+    <details>
+      <summary>Where’s the Rust source for the System Program? GitHub only shows an IDL.</summary>
+      <p>It’s part of the validator itself (the Agave/core client), not a standalone SPL contract, so you’d look in the Solana core/validator code rather than a separate program repo.</p>
+    </details>
+    <details>
+      <summary>Is there a private key for the System Program’s special address?</summary>
+      <p>Almost certainly not — that address most likely lies “off the curve,” so no private key exists. And it wouldn’t matter anyway since the program is immutable.</p>
+    </details>
+    <details>
+      <summary>Is a SOL transfer just a subtraction, or a state change?</summary>
+      <p>It’s a state transition: one balance decreases, another increases — a full change to on-chain state.</p>
+    </details>
+
+    <h3>D · createAccount vs transfer (Signers)</h3>
+    <details>
+      <summary>Why did you put the new account’s public key in the signers array for createAccount?</summary>
+      <p>Because <code>createAccount</code> requires the newly-created account to sign (proving consent to its owner/size). <code>transfer</code> is permissionless — only the sender signs.</p>
+    </details>
+    <details>
+      <summary>Then why ever use createAccount instead of transfer?</summary>
+      <p>Because <code>transfer</code> can’t set an owner or allocate space. Use <code>createAccount</code> when you need a specifically-owned, specifically-sized account — and then the new account must co-sign.</p>
+    </details>
+    <details>
+      <summary>After creating a normal account, can I allocate 100 bytes to the same account?</summary>
+      <p>Yes. Fund it first (transaction 1, signed by you), then <code>allocate</code> 100 bytes (transaction 2, signed by the new account). As long as it holds the rent-exempt minimum, it works.</p>
+    </details>
+
+    <h3>E · Rent &amp; Storage</h3>
+    <details>
+      <summary>What does “rent-exempt minimum” mean?</summary>
+      <p>The minimum SOL an account must hold to store a given number of bytes. Below it, you can’t allocate that space.</p>
+    </details>
+    <details>
+      <summary>Is the rent taken, or just held?</summary>
+      <p>Just held (exempt), like a “pagadi” deposit — a lump sum that lets you keep the space indefinitely and is returned when you deallocate. The old per-epoch skimming is removed.</p>
+    </details>
+    <details>
+      <summary>Since we’re not paying per byte, do we have to free it sometime? Why call it rent?</summary>
+      <p>You don’t have to free it, but you can: set the space back to zero to reclaim the SOL. It’s called “rent” for historical reasons — it used to be a recurring charge.</p>
+    </details>
+    <details>
+      <summary>If an account has SOL allocated to space, can I just spend that SOL?</summary>
+      <p>No — a transaction trying to drop below the rent-exempt minimum will fail. Reduce the allocated space first, then withdraw.</p>
+    </details>
+    <details>
+      <summary>Won’t validators run out of storage as more data is stored?</summary>
+      <p>No. Storing data requires locking finite SOL, so total storable data is bounded, and the math is set so validator RAM keeps pace. (33 MB ≈ 229 SOL ≈ ~$20k — storage is deliberately expensive.)</p>
+    </details>
+    <details>
+      <summary>Do validators benefit from the rent SOL I lock for devnet space?</summary>
+      <p>No. Validators earn the transaction fee, not the rent. Rent is an architectural mechanism to keep storage sustainable, separate from validator rewards.</p>
+    </details>
+
+    <h3>F · Accounts, PDAs &amp; CPI</h3>
+    <details>
+      <summary>Can a normal account be converted to a data account or an executable one?</summary>
+      <p>You can turn a normal account into a data account (add data, change owner later). Converting to an <em>executable</em> (program) account is uncertain/uncommon — not a typical operation.</p>
+    </details>
+    <details>
+      <summary>If a PDA runs out of lamports, does it get deleted like normal accounts?</summary>
+      <p>A PDA won’t simply run out — a transaction that tries to drop it below its allocated-space minimum fails. Same rule as normal accounts: you can’t withdraw SOL that’s backing allocated space.</p>
+    </details>
+    <details>
+      <summary>How can the Token Program own an ATA if the ATA Program created it?</summary>
+      <p>The ATA Program CPIs into the System Program’s <code>createAccount</code> and passes the <em>Token Program</em> as the owner. The creator sets the owner — so the ATA ends up owned by the Token Program, and the ATA Program owns nothing.</p>
+    </details>
+    <details>
+      <summary>If my custom program owns a PDA holding someone’s SOL, can it send that SOL out?</summary>
+      <p>Yes, if your program’s logic allows it (e.g. an admin-signed instruction that sweeps PDAs). But such a backdoor makes your program untrustworthy — audited protocols deliberately don’t include sweep functions, and users reverse-engineer programs before trusting them.</p>
+    </details>
+    <details>
+      <summary>For creating a PDA account, who pays the rent — the program or the user?</summary>
+      <p>The user. A program can’t pay; whoever is the fee-payer / from-pubkey in the create instruction funds it.</p>
+    </details>
+    <details>
+      <summary>How does Solana keep parallel lamport updates memory-safe across threads?</summary>
+      <p>It inspects each transaction’s account list before executing and never runs two transactions in parallel that write the same account — avoiding concurrency/memory issues. (This relies on transactions declaring the accounts they touch.)</p>
+    </details>
+
+    <h3>G · Misc &amp; Meta</h3>
+    <details>
+      <summary>Is a SOL transfer in Phantom always a System Program instruction?</summary>
+      <p>Yes. On the explorer you may also see a Compute Budget Program instruction (it sets compute units / priority fee), but the actual move is a System Program transfer instruction.</p>
+    </details>
+    <details>
+      <summary>What’s the Memo Program?</summary>
+      <p>An SPL program for logging small things on-chain. Instead of paying to store state, you can log data inside a transaction — it’s there forever in that transaction’s record, a cheap way to “store” info on-chain.</p>
+    </details>
+    <details>
+      <summary>I exposed my private key in the code — can’t someone take my money?</summary>
+      <p>Yes, if there were value in it. The instructor deliberately uses devnet keys (worthless) and an empty mainnet wallet, so leaking them is harmless. Never expose a key that holds real funds.</p>
+    </details>
+    <details>
+      <summary>Can I tell which validator landed my transaction?</summary>
+      <p>Yes — find the transaction’s slot on the explorer, then look up the <em>slot leader</em>; that validator is the one that included your transaction.</p>
+    </details>
+    <details>
+      <summary>Why focus on Solana / why is the next class the Token Program?</summary>
+      <p>The Token Program is the most common program to learn, built directly on System-Program concepts (owners, accounts, CPI). The instructor sequenced System Program first because it’s simpler and underpins everything.</p>
+    </details>
+    <div class="callout"><strong>Recurring meta-theme:</strong> the instructor polled constantly (“77% understood?”), kept the System Program deliberately simpler than the prior token-program class, and repeatedly pointed to upcoming coding assignments (create / fund / resize accounts) as the way to truly internalize this.</div>
+  </section>
+
+  <!-- ===== ACTION ITEMS ===== -->
+  <section id="actions">
+    <h2>Action Items, Labs &amp; Projects</h2>
+    <h4>Warm-up</h4>
+    <ul>
+      <li>Set CLI to devnet, create a keypair, fund via faucet, and confirm with <code>solana balance</code>.</li>
+      <li><code>solana transfer</code> 0.1 SOL to a second wallet (use <code>--allow-unfunded-recipient</code>); view it on the devnet explorer.</li>
+      <li>Run <code>connection.getAccountInfo</code> on your wallet and log <code>owner.toBase58()</code> — confirm it’s the System Program.</li>
+    </ul>
+    <h4>Core exercises</h4>
+    <ul>
+      <li>Write the web3.js transfer from the walkthrough; then add a <em>second</em> transfer instruction and confirm both run in one atomic transaction.</li>
+      <li>Create a fresh account and <code>allocate</code> 100 bytes (two transactions, correct signers each). Verify the space on the explorer.</li>
+      <li>Use <code>solana rent 100</code> and <code>solana rent 70000</code> to see how cost scales with bytes.</li>
+    </ul>
+    <h4>Intermediate / advanced</h4>
+    <ul>
+      <li>Try <code>SystemProgram.assign</code> to change an account’s owner to the Token Program; observe the explorer’s owner field change.</li>
+      <li>Deliberately call <code>createAccount</code> for a pubkey you don’t control and read the <code>missing signature</code> error; explain why.</li>
+      <li>Experiment with commitment levels — measure how long <code>processed</code> vs <code>finalized</code> take to return on devnet.</li>
+    </ul>
+  </section>
+
+  <!-- ===== REVISION GUIDE ===== -->
+  <section id="revision">
+    <h2>Revision Guide</h2>
+    <div class="grid2">
+      <div class="card"><h4>Key Concepts</h4><ul>
+        <li>3 program types: native / SPL / user</li>
+        <li>Clients = CLI + libraries (web3.js, spl-token)</li>
+        <li>Transaction = atomic bundle of instructions</li>
+        <li>Owner = only program that can debit/edit an account</li>
+        <li>System Program: create, transfer, assign, allocate</li>
+        <li>Rent-exemption (refundable deposit); CPI; commitment</li>
+      </ul></div>
+      <div class="card"><h4>Key Commands</h4><ul>
+        <li><code>solana config set --url devnet</code></li>
+        <li><code>solana-keygen new</code> · <code>solana address</code></li>
+        <li><code>solana airdrop 1</code> · <code>solana balance</code></li>
+        <li><code>solana transfer &lt;k&gt; 1 --allow-unfunded-recipient</code></li>
+        <li><code>solana rent &lt;bytes&gt;</code></li>
+      </ul></div>
+      <div class="card"><h4>Key Code</h4><ul>
+        <li><code>new Connection(url, commitment)</code></li>
+        <li><code>Keypair.fromSecretKey(Uint8Array)</code></li>
+        <li><code>SystemProgram.transfer / createAccount / assign / allocate</code></li>
+        <li><code>sendAndConfirmTransaction(conn, tx, [signers])</code></li>
+        <li><code>LAMPORTS_PER_SOL</code> = 10⁹</li>
+      </ul></div>
+      <div class="card"><h4>Key Rules</h4><ul>
+        <li>transfer → sender signs only</li>
+        <li>createAccount → payer + new account sign</li>
+        <li>assign → the account being changed signs</li>
+        <li>allocate → reserves bytes, needs rent-exempt SOL</li>
+        <li>Only the owner program writes data</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ===== CHEAT SHEET ===== -->
+  <section id="cheatsheet">
+    <h2>One-Page Cheat Sheet</h2>
+    <div class="card">
+      <p><strong>System Program = the bank.</strong> Native, hard-coded at <code>11111111…</code>. Powers: createAccount · transfer · assign · allocate.</p>
+      <p><strong>Owner rule:</strong> only an account’s owner program can debit its lamports or change its data. Most accounts → System Program. That’s why it moves your SOL.</p>
+      <p><strong>Clients:</strong> CLI &amp; <code>@solana/web3.js</code> (System) / <code>@solana/spl-token</code> (Token). You’re a client whenever you ask the network for something.</p>
+      <p><strong>Transaction:</strong> atomic bundle of instructions — all commit or none. Multiple transfers can ride in one transaction.</p>
+      <p><strong>Signers:</strong> transfer = sender only. createAccount = payer + new account (need its private key). assign = the changed account.</p>
+      <p><strong>Allocate vs write:</strong> System Program reserves empty bytes; it can’t write data. Assign to another program; that owner writes.</p>
+      <p><strong>Rent:</strong> refundable deposit ∝ bytes (100 B ≈ 0.0016 SOL; 33 MB ≈ 229 SOL ≈ $20k). Reclaim by deallocating. <code>rent_epoch</code> is dead.</p>
+      <p><strong>Commitment:</strong> processed → confirmed → finalized (speed vs certainty). Transfers are irreversible.</p>
+      <p><strong>CPI:</strong> programs call programs. ATA Program CPIs into System <code>createAccount</code>, setting owner = Token Program.</p>
+      <p><strong>web3.js core:</strong> Connection · Keypair · PublicKey · Transaction · SystemProgram · sendAndConfirmTransaction · LAMPORTS_PER_SOL.</p>
+    </div>
+  </section>
+
+  <!-- ===== 80/20 ===== -->
+  <section id="pareto">
+    <h2>80/20 Analysis</h2>
+    <p>Master these first — highest leverage for understanding and interviews.</p>
+    <table>
+      <thead><tr><th>Rank</th><th>Topic</th><th>Why high-ROI</th><th>Interview?</th></tr></thead>
+      <tbody>
+        <tr><td><span class="rank">1</span></td><td>Owners</td><td>The single idea that explains why the System Program moves SOL and why keys can be “useless.” Underpins the Token Program next.</td><td>★★★★★</td></tr>
+        <tr><td><span class="rank">2</span></td><td>System Program’s 4 operations</td><td>Concrete, callable, and the foundation every higher program builds on.</td><td>★★★★★</td></tr>
+        <tr><td><span class="rank">3</span></td><td>Transactions vs instructions</td><td>Atomicity is a constant interview topic and shapes how you batch work.</td><td>★★★★☆</td></tr>
+        <tr><td><span class="rank">4</span></td><td>createAccount vs transfer signer rule</td><td>The most-asked gotcha in this class; reveals how authorization works.</td><td>★★★★☆</td></tr>
+        <tr><td><span class="rank">5</span></td><td>Clients (CLI &amp; web3.js)</td><td>The practical skill — you can’t do anything without one.</td><td>★★★☆☆</td></tr>
+        <tr><td><span class="rank">6</span></td><td>Rent &amp; storage economics</td><td>Explains failures and the “why so expensive” question.</td><td>★★★☆☆</td></tr>
+        <tr><td><span class="rank">7</span></td><td>CPI</td><td>Bridges to the Token Program / PDAs; deeper coverage later.</td><td>★★★☆☆</td></tr>
+        <tr><td><span class="rank">8</span></td><td>Commitment levels &amp; program types</td><td>Useful context; lighter weight.</td><td>★★☆☆☆</td></tr>
+      </tbody>
+    </table>
+    <p class="muted"><strong>Most practical:</strong> the CLI + web3.js transfer/allocate labs. <strong>Highest conceptual leverage:</strong> owners + the four operations. Nail those and the Token Program becomes easy.</p>
+  </section>
+
+  </main>
+</div>
+
+<footer>
+  <p>Generated from the lecture transcript — <em>Week 5: The System Program</em> — following the “Transcript → Engineering Knowledge Base Generator” spec.</p>
+  <p>Diagrams render via Mermaid (CDN); the page is fully readable as static HTML even offline. Topics the instructor deferred to later classes: the Token Program internals, PDAs in depth, and the Memo Program.</p>
+</footer>
+
+</body>
+</html>

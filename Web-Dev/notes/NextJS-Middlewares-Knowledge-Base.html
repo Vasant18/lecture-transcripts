@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Next.js Middlewares — Knowledge Base</title>
+<meta name="description" content="Next.js Middlewares: edge middleware, NextRequest/NextResponse, matcher config, auth gating, selective matching, limitations, and real-world patterns. Concept-centric knowledge base." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Next.js Knowledge Base &middot; Middleware &middot; Edge Runtime</div>
+  <h1>Next.js Middlewares — Knowledge Base</h1>
+  <p class="sub">How Next.js middleware intercepts every request before it reaches your routes — covering the edge runtime, <code>NextRequest</code>/<code>NextResponse</code>, selective matching via <code>config.matcher</code>, auth gating, redirects, rewrites, and real-world patterns. Concept-centric, not DSA.</p>
+  <div class="badges">
+    <span class="badge">Runtime: Edge</span>
+    <span class="badge">File: middleware.ts (project root)</span>
+    <span class="badge">Next.js 13 / 14 / App Router</span>
+    <span class="badge">TypeScript</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~45 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#what-is-middleware">What Is Middleware?</a>
+  <a href="#basic-middleware">The Basic Middleware</a>
+  <a href="#selective-matching">Selective Matching</a>
+  <a href="#limitations">Limitations &amp; Edge Runtime</a>
+  <a href="#auth-example">Auth Gating Example</a>
+
+  <h2>Understanding</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+
+  <h2>Reference</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+
+  <h2>Action</h2>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Checklist</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Summary</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>&#9654; Executive Summary</h2>
+  <p class="lead">Next.js middleware is a single <code>middleware.ts</code> file that lives at the project root and runs <strong>on the Edge runtime</strong> before any request reaches a route handler, server component, or API endpoint. It can inspect the incoming request, then wave it through (<code>NextResponse.next()</code>), redirect to another URL (<code>NextResponse.redirect()</code>), or silently serve a different page (<code>NextResponse.rewrite()</code>).</p>
+
+  <div class="callout analogy">
+    <strong>One-sentence mental model:</strong> Next.js middleware is a bouncer positioned at the very entrance of the club — every visitor must pass the bouncer's check before reaching any room inside, and the bouncer can wave you in, turn you away, or silently escort you to a different room entirely.
+  </div>
+
+  <p>The instructor describes Next.js middleware as "super weird" and "a little immature" compared to Express — the main quirks are the single-file constraint and the awkward approach to selective execution. Despite this, middleware covers critical use cases that are hard or impossible to handle securely in pure React: authentication redirects, analytics counters, A/B routing, and geo-based rewrites. The biggest real-world use of Next.js middleware is auth-gating protected routes, which libraries like NextAuth implement behind the scenes.</p>
+
+  <div class="callout warn">
+    <strong>Note on code snippets:</strong> All TypeScript and configuration examples in this knowledge base are illustrative and syntactically correct but were <em>not</em> executed in the build environment. Verify against the official Next.js documentation for your specific version.
+  </div>
+
+  <h3>Key Takeaways</h3>
+  <ul>
+    <li>Middleware intercepts <strong>every request</strong> (frontend pages, API routes, static files) unless restricted by a <code>config.matcher</code> or an early-return guard.</li>
+    <li>The file is always <code>middleware.ts</code> (or <code>middleware.js</code>) at the project root — there can only be one.</li>
+    <li>It runs on the <strong>Edge runtime</strong>: fast globally distributed execution, but no full Node.js APIs (no database drivers, no <code>fs</code>, no heavy computation).</li>
+    <li>Selective execution is achieved via <code>export const config = { matcher: [...] }</code> <em>or</em> <code>if/else</code> on <code>req.nextUrl.pathname</code> inside the function body.</li>
+    <li>The three response primitives — <code>next()</code>, <code>redirect()</code>, <code>rewrite()</code> — cover the vast majority of real-world use cases.</li>
+    <li>Because middleware runs server-side on the very first request, a 307 redirect fires <em>before</em> any HTML is sent to the browser — closing the "flash-of-unauthorized-content" security gap that client-side guards cannot prevent.</li>
+  </ul>
+
+  <h3>Cross-links</h3>
+  <p>This KB builds on concepts from <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 Intro KB</a> (file-based routing, App Router, Server vs Client components) and complements <a href="NextJS-Backend-Knowledge-Base.html">Next.js Backend KB</a> (Route Handlers, Server Actions, API Routes).</p>
+</section>
+
+<section id="objectives">
+  <h2>&#127919; Learning Objectives</h2>
+  <p>After studying this knowledge base you will be able to:</p>
+  <ol class="flow">
+    <li>Explain what middleware is in general terms and specifically in Next.js, including how it differs from Express middleware and route handlers.</li>
+    <li>Write a complete, correctly-typed <code>middleware.ts</code> that reads cookies and headers, conditionally redirects unauthenticated users, and calls <code>NextResponse.next()</code>.</li>
+    <li>Configure selective execution using <code>config.matcher</code> path patterns <em>and</em> pathname-based <code>if</code> guards inside the function body — and explain the tradeoffs between the two approaches.</li>
+    <li>Describe the Edge runtime, its constraints, and why those constraints affect what code you can write in middleware.</li>
+    <li>Identify the four most common mistakes developers make with Next.js middleware and explain the correct fix for each.</li>
+    <li>Answer Beginner, Intermediate, Advanced, and System-Design interview questions about Next.js middleware with confidence.</li>
+    <li>Implement a production-quality auth-gating middleware that protects a set of routes behind a session cookie, with correct matcher configuration.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>&#128218; Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Must Know</h4>
+      <ul>
+        <li>Basic TypeScript (types, interfaces, <code>export const</code>)</li>
+        <li>HTTP request/response cycle (methods, headers, cookies, status codes)</li>
+        <li>Next.js file-based routing — pages, app directory, route handlers (see <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Part 1 KB</a>)</li>
+        <li>What an Express middleware is (the <code>(req, res, next) =&gt; void</code> pattern)</li>
+        <li>What a cookie is and how a session token works at a basic level</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful But Not Required</h4>
+      <ul>
+        <li>NextAuth.js — the library that hides most Next.js middleware auth complexity</li>
+        <li>JWT basics (used in the auth examples)</li>
+        <li>Vercel Edge Functions / Cloudflare Workers (same runtime model)</li>
+        <li>Regex / glob path patterns for the matcher config</li>
+        <li><a href="NextJS-Backend-Knowledge-Base.html">Next.js Backend KB</a> — Route Handlers and Server Actions</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>&#127760; Big Picture</h2>
+  <p>In a standard Next.js application, a browser request passes through multiple layers before the user sees a response. Middleware occupies the <strong>earliest interception point</strong> — it runs before the Next.js router even decides which page or route handler to invoke.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    A["Browser<br/>Request"] --> B["CDN / Edge Network"]
+    B --> C["Next.js Middleware<br/>(middleware.ts)"]
+    C --> D{"Decision"}
+    D -- "next()" --> E["Next.js Router"]
+    D -- "redirect(url)" --> F["HTTP 307/308<br/>Response to Browser"]
+    D -- "rewrite(url)" --> G["Different Route<br/>(transparent to browser)"]
+    E --> H["App Router<br/>/ Pages Router"]
+    H --> I["Server Component<br/>or Route Handler"]
+    I --> J["HTML / JSON<br/>Response"]
+    style C fill:#e7e8ea,stroke:#7e848c
+    style D fill:#dddfe2,stroke:#7e848c
+    </div>
+    <figcaption>Fig 1. Where Next.js middleware sits in the request pipeline — before routing, before rendering, on the Edge.</figcaption>
+  </figure>
+
+  <h3>The Three Outcomes</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>NextResponse.next()</h4>
+      <p>Wave the request through — let it continue to the matched route. This is the default "do nothing special" path. You can still <em>modify headers</em> on the request or response before passing it through.</p>
+    </div>
+    <div class="card">
+      <h4>NextResponse.redirect(url)</h4>
+      <p>Return an HTTP redirect (307 by default) to the browser. The browser makes a <em>new</em> request to the new URL. The original URL is never served. Used for auth gates, domain canonicalization, language routing.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h4>NextResponse.rewrite(url)</h4>
+    <p>Serve a <em>different</em> URL's content while keeping the browser's address bar unchanged. The rewrite is transparent to the user. Used for A/B testing (serve <code>/homepage-b</code> while the URL shows <code>/</code>), feature flags, and multi-tenant routing.</p>
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Hotel Concierge:</strong> Imagine a hotel concierge at the main entrance. Every guest passes through. The concierge can (1) say "go right ahead" and hand you the key (next), (2) say "sorry, wrong hotel — please go to the Marriott across the street" (redirect), or (3) secretly escort you to suite 401 while your key card says suite 201 (rewrite). The guest only ever sees their original destination label; the concierge's magic happens invisibly.
+  </div>
+
+  <h3>Middleware vs Other Next.js Extension Points</h3>
+  <table>
+    <thead><tr><th>Extension Point</th><th>Runs Where</th><th>Timing</th><th>Can Redirect?</th><th>Can Use DB?</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Middleware</strong></td><td>Edge runtime (global CDN)</td><td>Before routing</td><td>Yes (307)</td><td>No (Edge only)</td></tr>
+      <tr><td><strong>Server Component</strong></td><td>Node.js / Edge</td><td>During render</td><td>Via <code>redirect()</code></td><td>Yes</td></tr>
+      <tr><td><strong>Route Handler</strong></td><td>Node.js</td><td>On API request</td><td>Via Response</td><td>Yes</td></tr>
+      <tr><td><strong>Server Action</strong></td><td>Node.js</td><td>On form submit</td><td>Via <code>redirect()</code></td><td>Yes</td></tr>
+      <tr><td><strong>Express Middleware</strong></td><td>Node.js process</td><td>Before handler</td><td>Via <code>res.redirect()</code></td><td>Yes</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="dep-graph">
+  <h2>&#128279; Dependency Graph</h2>
+  <p>The concepts in this KB build on each other. Use this graph to understand what to study first if something is unclear.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+    A["HTTP Request<br/>Basics"] --> B["Express Middleware<br/>Pattern"]
+    B --> C["Next.js Middleware<br/>Concept"]
+    A --> D["Next.js Routing<br/>(App Router)"]
+    D --> C
+    C --> E["NextRequest<br/>/ NextResponse"]
+    C --> F["Edge Runtime<br/>Constraints"]
+    E --> G["config.matcher<br/>Selective Matching"]
+    E --> H["Pathname-based<br/>Guards"]
+    G --> I["Auth Gating<br/>Example"]
+    H --> I
+    F --> J["Limitations<br/>(no DB, no Node APIs)"]
+    J --> K["When to Use<br/>Middleware vs Server"]
+    style C fill:#e7e8ea,stroke:#7e848c
+    style I fill:#e7e8ea,stroke:#7e848c
+    </div>
+    <figcaption>Fig 2. Concept dependency graph — arrows show "required before understanding". Start from the left; the auth gating example at the right synthesises everything.</figcaption>
+  </figure>
+
+  <details>
+    <summary>PlantUML Component Diagram (formal)</summary>
+    <pre style="background:var(--code-bg);color:#d7e0f5;border-radius:8px;padding:14px;font-size:.82rem">@startuml
+package "Browser" {
+  [HTTP Client]
+}
+package "Next.js Edge Runtime" {
+  [middleware.ts] as MW
+  component "NextRequest" as NReq
+  component "NextResponse" as NRes
+}
+package "Next.js Node Runtime" {
+  [App Router / Pages Router] as Router
+  [Server Component / RSC] as SC
+  [Route Handler (API)] as RH
+  database "Database / ORM" as DB
+}
+
+[HTTP Client] --> MW : "every request"
+MW --> NReq : "reads"
+MW --> NRes : "returns"
+NRes ..> [HTTP Client] : "redirect (307)"
+NRes ..> Router : "next() — continue"
+NRes ..> Router : "rewrite — serve alt route"
+Router --> SC
+Router --> RH
+SC --> DB
+RH --> DB
+@enduml</pre>
+    <p class="muted" style="font-size:.85rem;padding:4px 14px 8px">PlantUML component diagram showing the full request path: browser → Edge middleware → Node.js runtime → DB. Requires a PlantUML renderer to display as a visual; the Mermaid diagram above shows the same flow.</p>
+  </details>
+</section>
+
+<section id="what-is-middleware">
+  <h2>&#9889; What Is Middleware?</h2>
+
+  <article class="concept">
+    <h3>The General Definition</h3>
+    <p>Middleware is <strong>code that runs before (or after) your request handler</strong>. The request handler is the final piece of code responsible for producing the response. Anything that executes in the pipeline around it — before the handler fires, between the handler and the response, or after the response is sent — is middleware.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy 1 — Airport Security:</strong> Your destination (the route handler) is the boarding gate. Between the terminal entrance and the gate sit multiple checkpoints: ticket scanning, ID verification, baggage X-ray. Each checkpoint is a middleware. You must pass all checkpoints before you reach the gate. Any checkpoint can send you back (redirect) or divert you to a special screening room (rewrite).
+    </div>
+
+    <div class="callout analogy">
+      <strong>Analogy 2 — Restaurant Maître d':</strong> Customers (requests) walk in. The maître d' (middleware) checks if you have a reservation (auth cookie), if the restaurant is full (rate limit), and which section to seat you in (A/B test). Only after this process does a waiter (route handler) take your order. If you lack a reservation, the maître d' sends you to the waiting area (redirect to /login) without bothering any waiter.
+    </div>
+  </article>
+
+  <h3>Middleware in Express — The Familiar Pattern</h3>
+  <p>In Express, middleware is a function with the signature <code>(req, res, next) =&gt; void</code>. You register it globally with <code>app.use()</code> or locally on a specific route. Calling <code>next()</code> passes control to the next middleware or the route handler.</p>
+
+  <pre><code>// Express analytics middleware — track request count
+import express, { Request, Response, NextFunction } from 'express';
+
+const app = express();
+let requestCount = 0;
+
+// Global middleware — runs before EVERY route handler
+function analyticsMiddleware(req: Request, res: Response, next: NextFunction) {
+  requestCount++;              // increment counter
+  console.log(`Request #${requestCount}: ${req.method} ${req.url}`);
+  next();                      // pass control to the next handler
+}
+
+app.use(analyticsMiddleware);  // register globally
+
+app.get('/', (req, res) =&gt; res.send('Hello World'));
+app.get('/count', (req, res) =&gt; res.json({ count: requestCount }));
+
+app.listen(3000);</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>app.use(analyticsMiddleware)</code> registers the function globally — every request goes through it before reaching any route handler.</li>
+      <li>Inside <code>analyticsMiddleware</code>, <code>requestCount++</code> increments the in-memory counter. (In production, this would go to a database or metrics service like Prometheus.)</li>
+      <li><code>next()</code> is essential — without it, the request hangs forever because no response is sent and the route handler never fires.</li>
+      <li>The instructor noted the count increased by 2 per browser refresh: the browser automatically sends a second request for <code>/favicon.ico</code>, which also passes through the middleware even though no route handler matches it. This is a subtle side-effect to remember when writing analytics middleware.</li>
+    </ol>
+  </details>
+
+  <div class="callout warn">
+    <strong>Why the request count jumped by 2:</strong> Modern browsers automatically issue a second request for <code>/favicon.ico</code> whenever a page loads. Since the Express middleware runs on all routes, both the main request and the favicon request increment the counter. Fix: check <code>if (req.url === '/favicon.ico') return next();</code> to skip the icon requests.
+  </div>
+
+  <h3>Middleware in Next.js — Same Idea, Different Mechanics</h3>
+  <p>Next.js provides the same "run code before the handler" capability, but the implementation is fundamentally different from Express for three reasons:</p>
+  <ol>
+    <li><strong>Single file rule:</strong> There is exactly one middleware file per Next.js project — <code>middleware.ts</code> at the project root. You cannot scatter middleware across the <code>app/</code> directory.</li>
+    <li><strong>Edge runtime:</strong> The middleware runs on Vercel's (or another CDN's) Edge network, not in a regular Node.js process. This gives low latency globally but restricts available APIs.</li>
+    <li><strong>No <code>app.use()</code>:</strong> Next.js discovers <code>middleware.ts</code> automatically via its file-based convention — no registration step is needed.</li>
+  </ol>
+
+  <div class="callout story">
+    <strong>Instructor's words (cleaned from transcript):</strong> "The way to do middlewares in Next.js is super weird, which is the reason that you don't use them very often in Next. I think this will improve over time, but right now it's a little messed up how you do middlewares in Next.js. Thankfully, the biggest use case of middlewares is actually just authentication, which NextAuth takes care of, and you don't have to worry about writing authentication middlewares."
+  </div>
+
+  <h3>Use Cases — When Middleware Makes Sense</h3>
+  <table>
+    <thead><tr><th>Use Case</th><th>Why Middleware?</th><th>Alternative</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Auth gating / redirect to /login</strong></td><td>Fires before any HTML is sent — prevents the "flash of unauthorized content" bug in SPAs</td><td>Client-side redirect (insecure, shows flash)</td></tr>
+      <tr><td><strong>Analytics / request counting</strong></td><td>Central place to count every hit without touching each route</td><td>Per-route logging (misses some routes)</td></tr>
+      <tr><td><strong>Geo / locale routing</strong></td><td>Edge network has geo data; rewrite to <code>/en/</code> or <code>/fr/</code> instantly</td><td>Server component (works but adds round-trip)</td></tr>
+      <tr><td><strong>A/B testing</strong></td><td>Rewrite to variant URL transparently — no URL change for the user</td><td>Feature flags in component code (more complex)</td></tr>
+      <tr><td><strong>Setting request headers</strong></td><td>Inject user info, correlation IDs, feature flags into headers before route sees request</td><td>Server Component fetch wrappers</td></tr>
+      <tr><td><strong>Bot / rate-limit fast-reject</strong></td><td>Reject bad actors at the edge before they hit Node.js at all</td><td>Rate-limit library in route handler (costs more compute)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="basic-middleware">
+  <h2>&#128196; The Basic Middleware</h2>
+
+  <p>A minimal Next.js middleware has two parts: the exported <code>middleware</code> function and — optionally — an exported <code>config</code> object. The function receives a <code>NextRequest</code> and must return a <code>NextResponse</code> (or a standard <code>Response</code>).</p>
+
+  <h3>The Minimal Structure</h3>
+
+  <pre><code>// middleware.ts  (project root — same level as package.json)
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+// The middleware function — runs on EVERY request that matches config.matcher
+export function middleware(request: NextRequest) {
+  // 1. Inspect the request: URL, headers, cookies
+  const pathname = request.nextUrl.pathname;  // e.g. "/dashboard"
+
+  // 2. Decide what to do
+  // Option A — wave through (continue to the matched route)
+  return NextResponse.next();
+
+  // Option B — redirect (sends HTTP 307 to the browser)
+  // return NextResponse.redirect(new URL('/login', request.url));
+
+  // Option C — rewrite (serve a different page, URL stays the same)
+  // return NextResponse.rewrite(new URL('/homepage-b', request.url));
+}
+
+// Optional: restrict which paths trigger this middleware
+export const config = {
+  matcher: ['/dashboard/:path*', '/api/:path*'],
+};</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><strong>Import location:</strong> <code>NextResponse</code> and <code>NextRequest</code> both come from <code>'next/server'</code> — the Edge-compatible server utilities.</li>
+      <li><strong><code>request.nextUrl.pathname</code>:</strong> This gives you the URL path (e.g. <code>/dashboard</code>) as a string, parsed from the incoming request URL. Use this for all path-based decisions.</li>
+      <li><strong><code>NextResponse.next()</code>:</strong> Signals "continue normally." Optionally you can modify the request or response headers before passing it along.</li>
+      <li><strong><code>NextResponse.redirect(new URL(...))</code>:</strong> The second argument to <code>new URL</code> is the <em>base URL</em> — you must pass <code>request.url</code> so that relative paths resolve correctly when deployed to different domains.</li>
+      <li><strong><code>NextResponse.rewrite(url)</code>:</strong> Same URL construction, but the browser's address bar never changes — the user sees the original URL while actually receiving content from the rewritten URL.</li>
+      <li><strong><code>export const config</code>:</strong> This is a special Next.js convention. The <code>matcher</code> array uses path patterns (supporting <code>:param</code> and wildcards) to restrict which URLs trigger the middleware. Without a matcher, the middleware runs on <em>every single request</em> including static files and <code>_next/</code> assets.</li>
+    </ol>
+  </details>
+
+  <h3>Reading Cookies and Headers</h3>
+  <pre><code>// Reading cookies and headers in middleware
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+export function middleware(request: NextRequest) {
+  // --- Reading cookies ---
+  const sessionToken = request.cookies.get('session-token')?.value;
+  // sessionToken is a string | undefined
+
+  // --- Reading a header ---
+  const authHeader = request.headers.get('Authorization');
+  // authHeader is a string | null (e.g. "Bearer eyJ...")
+
+  // --- Reading a search param ---
+  const locale = request.nextUrl.searchParams.get('locale') ?? 'en';
+
+  if (!sessionToken) {
+    // Not authenticated — redirect to login
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('callbackUrl', request.nextUrl.pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // Authenticated — add user info to a header for downstream server components
+  const response = NextResponse.next();
+  response.headers.set('x-user-session', sessionToken);
+  return response;
+}</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>request.cookies.get('session-token')</code> returns a <code>RequestCookie | undefined</code> object. Accessing <code>?.value</code> gives the raw cookie string or <code>undefined</code>.</li>
+      <li><code>request.headers.get('Authorization')</code> follows the standard Web <code>Headers</code> API — returns the value or <code>null</code>.</li>
+      <li>The <code>callbackUrl</code> search param on the login redirect is a common pattern: after the user logs in, the login page can redirect them back to where they were trying to go.</li>
+      <li>Passing data to Server Components via headers (<code>response.headers.set('x-user-session', ...)</code>) is the standard workaround for the fact that middleware and Server Components share no in-memory state — headers are the message-passing channel between them.</li>
+    </ol>
+  </details>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Bouncer Checking IDs:</strong> The middleware function is the bouncer at the door. <code>request.cookies.get('session-token')</code> is the bouncer looking at your wristband. If you have a valid wristband (session token), <code>NextResponse.next()</code> waves you in. If not, <code>NextResponse.redirect('/login')</code> sends you to the back of the line. The bouncer doesn't know or care what band is playing inside — that's the route handler's job.
+  </div>
+
+  <h3>The Analytics Middleware — Next.js Version</h3>
+  <pre><code>// middleware.ts — analytics counter (illustrative; real-world uses a KV store)
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+// NOTE: This in-memory counter resets on every edge cold-start.
+// For production analytics use Vercel KV, Redis, or a metrics API.
+let requestCount = 0;
+
+export function middleware(request: NextRequest) {
+  requestCount++;
+  console.log(`[middleware] Request #${requestCount}: ${request.nextUrl.pathname}`);
+
+  // Always return next() to let the request continue
+  return NextResponse.next();
+}
+
+// No matcher = runs on EVERYTHING (pages, API routes, _next/static, images)
+// This is intentional for analytics but usually too broad for auth</code></pre>
+
+  <div class="callout warn">
+    <strong>Edge runtime gotcha:</strong> Edge functions are stateless and may run on many instances simultaneously. An in-memory <code>requestCount</code> will not give you accurate global counts — each Edge instance has its own counter. For real analytics, write to a distributed store (Vercel KV, Upstash Redis, or a metrics ingestion endpoint).
+  </div>
+</section>
+
+<section id="selective-matching">
+  <h2>&#127919; Selective Matching</h2>
+  <p>The instructor specifically calls this the "super weird" part of Next.js middleware. The challenge: you almost never want middleware to run on <em>every</em> request (static assets, fonts, icons, <code>_next/</code> build artifacts). You need a way to say "only run on certain paths." Next.js offers two complementary approaches.</p>
+
+  <h3>Approach 1 — config.matcher</h3>
+  <p>Export a <code>config</code> object with a <code>matcher</code> array. Next.js evaluates this statically at build time and only invokes the middleware function for matching paths. This is the most efficient approach — non-matching requests bypass middleware entirely.</p>
+
+  <pre><code>// middleware.ts — config.matcher approach
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+export function middleware(request: NextRequest) {
+  // This function only runs for paths that match the config below.
+  // By the time we're here, we already know it's a protected path.
+  const token = request.cookies.get('session')?.value;
+
+  if (!token) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    // Match all dashboard sub-routes: /dashboard, /dashboard/settings, etc.
+    '/dashboard/:path*',
+
+    // Match all API routes: /api/user, /api/posts/123, etc.
+    '/api/:path*',
+
+    // Match the profile page exactly
+    '/profile',
+
+    // Negative lookahead: skip /api/public (no auth needed there)
+    // '/api/(?!public).*',
+  ],
+};</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><strong><code>matcher</code> uses path-to-regexp syntax</strong>, the same pattern matching library used by Next.js routing. <code>:path*</code> matches zero or more path segments after the prefix.</li>
+      <li>Patterns are evaluated in order. A request URL must match at least one pattern for the middleware to run.</li>
+      <li>Negative lookahead regex (<code>/api/(?!public).*/</code>) lets you exclude certain sub-paths from a broad matcher. This requires regex mode — wrap the pattern in <code>/</code> delimiters.</li>
+      <li>The matcher runs at the framework level before your function is called, so it costs essentially zero runtime CPU for non-matching requests — this is why it's preferred over internal <code>if</code> checks for performance-critical gates.</li>
+      <li>Static files under <code>/_next/</code>, <code>/images/</code>, and similar paths are automatically excluded when you provide a matcher — they only get included if your matcher explicitly covers them.</li>
+    </ol>
+  </details>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Bouncer's Station Assignment:</strong> The <code>config.matcher</code> is the manager telling the bouncer which doors to stand at. "You guard the VIP lounge entrance and the backstage door — not the main hall, not the gift shop, not the bathrooms." The bouncer doesn't have to walk to every door and check; they're physically stationed only at the doors that need guarding.
+  </div>
+
+  <h3>Approach 2 — Pathname Guard Inside the Function</h3>
+  <p>When you need more complex logic — different actions for different routes, or conditions that cannot be expressed in a static pattern — you use <code>if/else</code> on <code>request.nextUrl.pathname</code> inside the middleware function itself.</p>
+
+  <pre><code>// middleware.ts — pathname-based guard approach
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // --- Admin routes: redirect to sign-in if not authenticated ---
+  if (pathname.startsWith('/admin')) {
+    const token = request.cookies.get('admin-token')?.value;
+    if (!token) {
+      return NextResponse.redirect(new URL('/sign-in', request.url));
+    }
+  }
+
+  // --- Locale routing: rewrite / to /en ---
+  if (pathname === '/') {
+    const locale = request.headers.get('Accept-Language')?.split(',')[0] ?? 'en';
+    return NextResponse.rewrite(new URL(`/${locale}`, request.url));
+  }
+
+  // --- A/B test: rewrite /home to /home-b for 50% of users ---
+  if (pathname === '/home') {
+    const bucket = request.cookies.get('ab-bucket')?.value;
+    if (bucket === 'b') {
+      return NextResponse.rewrite(new URL('/home-b', request.url));
+    }
+  }
+
+  // Default: let the request through
+  return NextResponse.next();
+}
+
+// Still use a broad matcher to avoid running on static assets
+export const config = {
+  matcher: [
+    // Exclude _next/static, _next/image, favicon.ico
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+  ],
+};</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><code>pathname.startsWith('/admin')</code> catches <code>/admin</code>, <code>/admin/users</code>, <code>/admin/settings</code> etc. without needing a separate matcher per sub-route.</li>
+      <li>Returning early from the <code>if (pathname.startsWith('/admin'))</code> block means the locale and A/B logic is never reached for admin routes — order of <code>if</code> statements matters.</li>
+      <li>The broad negative-lookahead matcher at the bottom is a standard Next.js pattern to exclude build artifacts. It runs on everything <em>except</em> <code>_next/static</code>, <code>_next/image</code>, and <code>favicon.ico</code>.</li>
+      <li>You can combine both approaches: use <code>config.matcher</code> to exclude static files, then use <code>if</code> statements inside to apply different logic to different routes.</li>
+    </ol>
+  </details>
+
+  <div class="callout analogy">
+    <strong>Analogy — Multiple Checkpoints Inside One Security Office:</strong> The <code>config.matcher</code> is the outer gate that lets only relevant guests in. Once inside, the path-based <code>if</code> statements are the individual desks: "If you're going to the VIP floor, speak to desk A. If you're going to the press box, speak to desk B." One security office, multiple specialized desks inside.
+  </div>
+
+  <h3>The Standard Negative-Lookahead Matcher</h3>
+  <p>This pattern is so common that it appears in almost every production Next.js app. It runs middleware on all routes <em>except</em> static build files, images, and icons — which would be wasteful to process.</p>
+
+  <div class="formula">matcher: ['/((?!_next/static|_next/image|favicon.ico).*)']</div>
+
+  <p>Breaking it down: <code>/(…)</code> is a capture group. <code>(?!…)</code> is a negative lookahead that says "do not match if the path starts with any of these prefixes." The <code>.*</code> matches everything else. The result: middleware runs on <code>/</code>, <code>/about</code>, <code>/api/user</code>, etc., but NOT on <code>/_next/static/…</code>.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    R["Incoming Request"] --> M{"Does path<br/>match config.matcher?"}
+    M -- "No match<br/>(e.g. /_next/static/...)" --> S["Skip Middleware<br/>Serve Directly"]
+    M -- "Match" --> F["middleware() function runs"]
+    F --> P{"Pathname<br/>check in if/else"}
+    P -- "/admin/*<br/>no token" --> RD["redirect('/sign-in')"]
+    P -- "/admin/*<br/>has token" --> NX["next() — serve admin"]
+    P -- "other routes" --> NX2["next() — serve normally"]
+    style M fill:#dddfe2,stroke:#7e848c
+    style P fill:#dddfe2,stroke:#7e848c
+    </div>
+    <figcaption>Fig 3. Two-stage filtering: config.matcher eliminates static-asset requests first, then pathname guards apply fine-grained logic inside the function.</figcaption>
+  </figure>
+</section>
+
+<section id="limitations">
+  <h2>&#9888; Limitations &amp; Edge Runtime</h2>
+
+  <p>Understanding the Edge runtime is not optional — it directly determines what your middleware can and cannot do. Getting this wrong is one of the most common reasons middleware fails in production.</p>
+
+  <article class="concept">
+    <h3>What Is the Edge Runtime?</h3>
+    <p>The Edge runtime is a lightweight JavaScript execution environment that runs at CDN nodes around the world — not in a centralized data center. In Next.js, middleware always runs on the Edge runtime (on Vercel, this is Vercel's Edge Network; on Cloudflare it is Workers; on self-hosted deployments it is Node.js but still restricted to the Edge API subset).</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — A Kiosk, Not a Kitchen:</strong> Think of a full Node.js server as a fully-equipped restaurant kitchen: it has industrial ovens, walk-in freezers, a full spice rack, a dishwasher. The Edge runtime is a food cart kiosk at a stadium: it can serve hot dogs fast, but it has no freezer, no oven, and no storage room. It excels at fast, simple work — but you cannot cook a five-course meal there.
+    </div>
+
+    <div class="callout analogy">
+      <strong>Analogy — Border Customs Agent vs. Immigration Judge:</strong> A customs agent at the airport border (Edge middleware) can quickly check your passport, stamp or deny entry, and redirect you in seconds — they have a simple tool set and must process thousands of people fast. An immigration judge (Node.js route handler) can conduct full hearings, review complex documents, query external databases, and make nuanced decisions — but they're in a building downtown, not at every border crossing.
+    </div>
+  </article>
+
+  <h3>What the Edge Runtime Supports</h3>
+  <table>
+    <thead><tr><th>Category</th><th>Available</th><th>Not Available</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Web APIs</strong></td><td><code>fetch</code>, <code>Request</code>, <code>Response</code>, <code>Headers</code>, <code>URL</code>, <code>URLSearchParams</code>, <code>TextEncoder</code>, <code>TextDecoder</code>, <code>crypto</code>, <code>btoa</code>/<code>atob</code></td><td>—</td></tr>
+      <tr><td><strong>Node.js built-ins</strong></td><td><code>Buffer</code> (partial), <code>process.env</code></td><td><code>fs</code>, <code>path</code>, <code>net</code>, <code>http</code>, <code>stream</code>, most core modules</td></tr>
+      <tr><td><strong>Database access</strong></td><td>HTTP-based clients (Planetscale HTTP driver, Supabase REST, Upstash Redis REST)</td><td>TCP-based drivers (Prisma default, pg, mysql2, mongodb native) — they require raw TCP sockets</td></tr>
+      <tr><td><strong>Heavy computation</strong></td><td>Simple string/cookie parsing, JWT verification (RS256 via <code>crypto</code>)</td><td>CPU-intensive tasks (image manipulation, ML inference, complex cryptography)</td></tr>
+      <tr><td><strong>Memory</strong></td><td>Very limited per-invocation state</td><td>Persistent in-memory state between requests</td></tr>
+      <tr><td><strong>Execution time</strong></td><td>Milliseconds (typically 1-5ms)</td><td>Long-running tasks (timeouts apply; typically 25-30s hard limit)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout danger">
+    <strong>Most important limitation:</strong> You <em>cannot</em> use Prisma, Mongoose, <code>pg</code>, <code>mysql2</code>, or any native database driver in middleware. These drivers require TCP connections which are unavailable in the Edge runtime. If you need to look something up in a database during middleware, use an HTTP-based data API (Supabase REST API, PlanetScale's HTTP driver, or Upstash Redis REST API) — or move the check to a Server Component or Route Handler instead.
+  </div>
+
+  <h3>One File for the Whole App</h3>
+  <p>Next.js enforces a single <code>middleware.ts</code> at the root. There is no per-directory middleware (unlike Vercel's Edge Config or Cloudflare Pages' advanced routing). This single-file constraint means that as an app grows, the file can become a catch-all — the instructor called it an "awkward" and "weird pattern."</p>
+
+  <p>The recommended strategy for keeping it maintainable:</p>
+  <ol>
+    <li>Create separate <em>helper modules</em> in a <code>middleware/</code> or <code>lib/middleware/</code> folder: e.g. <code>lib/middleware/auth.ts</code>, <code>lib/middleware/rateLimit.ts</code>.</li>
+    <li>Import and call these helpers from the single <code>middleware.ts</code>, composing them via <code>if/else</code> or a chaining utility.</li>
+    <li>Keep <code>middleware.ts</code> itself thin — just routing logic and calls to helper functions.</li>
+  </ol>
+
+  <pre><code>// lib/middleware/auth.ts
+import { NextRequest, NextResponse } from 'next/server';
+
+export function checkAuth(request: NextRequest): NextResponse | null {
+  const token = request.cookies.get('session')?.value;
+  if (!token) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+  return null; // no redirect needed
+}
+
+// middleware.ts (root)
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { checkAuth } from './lib/middleware/auth';
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith('/dashboard')) {
+    const authResult = checkAuth(request);
+    if (authResult) return authResult; // redirect to /login
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+};</code></pre>
+
+  <h3>When to Use Middleware vs Per-Route Checks</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Use Middleware When...</h4>
+      <ul>
+        <li>You need the check to happen <em>before any HTML is served</em> (auth redirect without flash)</li>
+        <li>The logic is fast, stateless, and doesn't need a database</li>
+        <li>You need to apply it uniformly across many routes</li>
+        <li>You're doing rewrites or header injection at the edge for performance</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Use Server Component / Route Handler When...</h4>
+      <ul>
+        <li>You need to query a database to verify auth (e.g. check if a session token is revoked)</li>
+        <li>The logic is complex and needs full Node.js APIs</li>
+        <li>You only need the check for one specific route</li>
+        <li>You need to return rich error responses (JSON with details, custom HTML)</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Engineering Insight — Defense in Depth:</strong> Middleware alone is not sufficient for security. Always add a <em>second</em> layer of auth checking in the Server Component or Route Handler that actually serves sensitive data. Middleware can be misconfigured (wrong matcher, a path it doesn't cover), and Edge runtime token verification can have edge cases. A secure app validates auth at the edge (middleware) <em>and</em> at the data layer (server).
+  </div>
+</section>
+
+<section id="auth-example">
+  <h2>&#128274; Auth Gating Example</h2>
+  <p>This is the most important real-world use of Next.js middleware — and the one the instructor demonstrated live. The goal: protect all routes under <code>/dashboard</code> (and optionally <code>/admin</code>) behind a session cookie, redirecting unauthenticated users to <code>/login</code>, while leaving public routes like <code>/</code>, <code>/about</code>, and <code>/sign-in</code> open.</p>
+
+  <h3>The Complete middleware.ts</h3>
+  <pre><code>// middleware.ts — production-quality auth gate
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+// Routes that require authentication
+const PROTECTED_PREFIXES = ['/dashboard', '/admin', '/account', '/settings'];
+
+// Routes that should NEVER redirect (login loop prevention)
+const PUBLIC_PATHS = ['/login', '/sign-in', '/sign-up', '/api/auth'];
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // --- Step 1: Skip public paths entirely ---
+  const isPublic = PUBLIC_PATHS.some(
+    (p) =&gt; pathname === p || pathname.startsWith(p + '/')
+  );
+  if (isPublic) {
+    return NextResponse.next();
+  }
+
+  // --- Step 2: Check if this is a protected path ---
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) =&gt; pathname === prefix || pathname.startsWith(prefix + '/')
+  );
+
+  if (isProtected) {
+    // --- Step 3: Read the session cookie ---
+    const sessionToken = request.cookies.get('session-token')?.value;
+
+    if (!sessionToken) {
+      // No token — redirect to login, preserving the intended destination
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('callbackUrl', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+
+    // Token exists — pass through (deeper validation in the server component)
+    // Optionally: forward the token in a header for Server Components
+    const response = NextResponse.next();
+    response.headers.set('x-session-token', sessionToken);
+    return response;
+  }
+
+  // --- Step 4: Default — allow all other paths ---
+  return NextResponse.next();
+}
+
+// Only run middleware on pages and API routes, not static assets
+export const config = {
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
+};</code></pre>
+
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li><strong>Public path shortcut:</strong> The first check bails out immediately for known public routes. This prevents an infinite redirect loop — if <code>/login</code> itself triggered a redirect to <code>/login</code>, the browser would loop forever.</li>
+      <li><strong>Protected prefix check:</strong> <code>pathname.startsWith(prefix + '/')</code> is important — without the trailing slash, <code>/dashboardextra</code> would incorrectly match the <code>/dashboard</code> prefix.</li>
+      <li><strong>Cookie read:</strong> <code>request.cookies.get('session-token')?.value</code> gives the raw cookie string. In production with NextAuth you would read <code>next-auth.session-token</code> instead.</li>
+      <li><strong>callbackUrl:</strong> Appending the original pathname to the redirect URL lets the login page redirect the user back after a successful login — a standard UX pattern.</li>
+      <li><strong>Header forwarding:</strong> Setting <code>x-session-token</code> on the response headers lets Server Components read the session in a <code>headers()</code> call without making another cookie read — useful for passing pre-validated session data downstream.</li>
+      <li><strong>Matcher regex:</strong> The negative lookahead now also excludes common image extensions — this is a more complete production pattern than the simple <code>_next/static|_next/image</code> exclusion.</li>
+    </ol>
+  </details>
+
+  <h3>Sequence Diagram — Auth Gate Flow</h3>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+    participant B as ["Browser"]
+    participant M as ["Middleware<br/>(Edge)"]
+    participant L as ["/login page<br/>(Server Component)"]
+    participant D as ["/dashboard page<br/>(Server Component)"]
+
+    B->>M: GET /dashboard
+    M->>M: Check session-token cookie
+    M-->>B: HTTP 307 redirect to /login?callbackUrl=/dashboard
+    B->>M: GET /login?callbackUrl=/dashboard
+    M->>M: /login is public — skip auth check
+    M->>L: next() — forward to /login
+    L-->>B: Login page HTML
+    Note over B,L: User submits credentials
+    B->>M: GET /dashboard (with session-token cookie set)
+    M->>M: Check session-token cookie — exists
+    M->>D: next() — forward to /dashboard
+    D-->>B: Dashboard HTML
+    </div>
+    <figcaption>Fig 4. Auth gate sequence: unauthenticated request redirects to login; post-login request with valid cookie passes through to dashboard.</figcaption>
+  </figure>
+
+  <details>
+    <summary>PlantUML Sequence Diagram (formal)</summary>
+    <pre style="background:var(--code-bg);color:#d7e0f5;border-radius:8px;padding:14px;font-size:.82rem">@startuml
+actor Browser
+boundary "Middleware (Edge)" as MW
+control "/login (Server Component)" as Login
+control "/dashboard (Server Component)" as Dash
+
+== Unauthenticated Request ==
+Browser -> MW: GET /dashboard
+activate MW
+MW -> MW: read cookies.get('session-token') == undefined
+MW -> Browser: HTTP 307 redirect to /login?callbackUrl=/dashboard
+deactivate MW
+
+== Login Page Load ==
+Browser -> MW: GET /login?callbackUrl=/dashboard
+activate MW
+MW -> MW: /login is public — skip auth
+MW -> Login: next()
+deactivate MW
+activate Login
+Login -> Browser: 200 OK — Login HTML
+deactivate Login
+
+== Successful Login (sets cookie) ==
+note over Browser: User submits credentials\nSet-Cookie: session-token=abc123
+
+== Authenticated Request ==
+Browser -> MW: GET /dashboard (with session-token cookie)
+activate MW
+MW -> MW: read cookies.get('session-token') == 'abc123'
+MW -> Dash: next() with x-session-token header
+deactivate MW
+activate Dash
+Dash -> Browser: 200 OK — Dashboard HTML
+deactivate Dash
+@enduml</pre>
+    <p class="muted" style="font-size:.85rem;padding:4px 14px 8px">PlantUML formal sequence diagram showing the full auth gate flow with activations. Requires a PlantUML renderer. The Mermaid diagram above shows the same flow.</p>
+  </details>
+
+  <h3>The Real-World Example: app.100xdevs.com</h3>
+  <p>The instructor walked through the actual <code>middleware.ts</code> used on <code>app.100xdevs.com</code> (the course platform). The logic is more advanced but follows the same pattern:</p>
+  <ol>
+    <li>Check if the user is trying to access any <code>/courses/*</code> path.</li>
+    <li>Get the user's auth token from cookies.</li>
+    <li>If the token doesn't exist, redirect to the login page.</li>
+    <li>If the token <em>does</em> exist, check whether it's the user's <em>most recent</em> token (stored in a database or cache). This prevents two simultaneous sessions with the same credentials — if another device logs in and gets a newer token, the first device's token is invalidated. On next request, the first device sees its token is not the latest, and gets redirected to <code>/invalid-session</code>.</li>
+  </ol>
+
+  <div class="callout story">
+    <strong>Instructor demo:</strong> The instructor demonstrated this live by logging into the same account in both Brave and Chrome. After the Chrome session established a newer token, the Brave session was immediately redirected to <code>/invalid-session</code> on the next page navigation — showing middleware firing on the very first request with a 307 redirect, before any HTML was served.
+  </div>
+
+  <div class="callout">
+    <strong>Security insight — 307 vs Client-Side Redirect:</strong> In a plain React SPA, a request to <code>/admin</code> returns the <code>/admin</code> page HTML first — the JavaScript then checks auth and redirects. For a brief moment, the page's HTML (possibly including sensitive UI structure) is visible in the browser. With Next.js middleware, the <em>first</em> HTTP response to <code>GET /admin</code> is a 307 redirect — no HTML for the protected page is ever sent to an unauthenticated user.
+  </div>
+</section>
+
+<section id="mental-models">
+  <h2>&#129504; Mental Models</h2>
+  <p>Three named mental models that help you reason about Next.js middleware without reading the source code every time.</p>
+
+  <article class="concept">
+    <h3>Mental Model 1 — "The Gatekeeper Before the Building"</h3>
+    <p>Imagine a large office building (your Next.js app). The building has hundreds of offices (routes, pages, API handlers). Middleware is a security desk in the lobby — <em>outside</em> the elevators. Every visitor must pass the security desk before they can reach any office. The security desk can:</p>
+    <ul>
+      <li>Wave you through (<code>NextResponse.next()</code>)</li>
+      <li>Send you to a different building across the street (<code>NextResponse.redirect()</code>)</li>
+      <li>Escort you secretly to a different floor than your badge shows (<code>NextResponse.rewrite()</code>)</li>
+    </ul>
+    <p>The critical insight: <strong>the security desk is not inside any particular office</strong>. It cannot access the filing cabinets (database), it cannot use the industrial printers (heavy Node.js modules), but it can check IDs, read badges, and make snap decisions with extreme speed.</p>
+    <p><strong>Application:</strong> When you're deciding whether something belongs in middleware or in a Server Component, ask — "Is this a lobby-level check (identity, routing) or an office-level task (data fetching, business logic)?" If it's office-level, it belongs in a Server Component or Route Handler, not middleware.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — "The Network Topology Layer"</h3>
+    <p>Think of your application as having three concentric rings:</p>
+    <div class="formula">
+      Browser → [ Edge / CDN ] → [ Node.js Server ] → [ Database ]
+    </div>
+    <p>Middleware lives at the <em>Edge layer</em> — the outermost ring after the browser but before the Node.js server. This layer is geographically distributed, extremely fast for simple decisions, but physically unable to reach the inner rings (no TCP to the database, no full Node.js filesystem).</p>
+    <p>Every time you add code to middleware, ask: "Does this code belong at the <em>edge</em> of the network (fast, stateless, routing decisions), or does it belong at the <em>server</em> (stateful, data access, business logic)?"</p>
+    <p><strong>Consequence:</strong> Auth token <em>verification</em> (checking a signature using <code>crypto</code>) can live in middleware. Auth token <em>validation</em> (checking if the token is in the database's valid-sessions table) must live in a Server Component or Route Handler.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — "Two-Stage Filtering"</h3>
+    <p>Next.js middleware filtering works in two independent stages, like a two-level sieve:</p>
+    <ol>
+      <li><strong>Stage 1 — config.matcher:</strong> Evaluated statically by Next.js. Requests that don't match never reach the middleware function at all. Zero runtime cost for non-matching requests. Think of this as the <em>coarse sieve</em>: blocks the big stuff (static files, images) from entering the function.</li>
+      <li><strong>Stage 2 — pathname if/else inside the function:</strong> Evaluated dynamically at runtime for every request that passed Stage 1. This is the <em>fine sieve</em>: routes different matching requests to different logic (auth check for <code>/admin</code>, locale rewrite for <code>/</code>, A/B rewrite for <code>/home</code>).</li>
+    </ol>
+    <p><strong>Best practice:</strong> Use <code>config.matcher</code> to exclude non-page/non-API routes (static assets, fonts, icons). Use <code>if/else</code> inside the function for per-route business logic. Never put per-route logic in the matcher and never use a catch-all matcher when a specific one will do.</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>&#128683; Common Mistakes</h2>
+
+  <article class="concept">
+    <h3>Mistake 1 — No matcher: middleware runs on static assets and <code>_next/</code></h3>
+    <div class="tag danger">Performance Bug</div>
+    <p><strong>Wrong:</strong> Export middleware without a <code>config.matcher</code> (or with a catch-all <code>'/(.*)'</code>), then wonder why static assets are slow or why the request count is inflated.</p>
+    <pre><code>// WRONG — no matcher means EVERY request passes through middleware
+export function middleware(request: NextRequest) {
+  // This runs for .js bundles, .css files, images, fonts, favicon...
+  doSomeWork(request);
+  return NextResponse.next();
+}
+// No config export — dangerous!</code></pre>
+    <p><strong>Why it's a problem:</strong> A typical Next.js page load triggers 20-50 sub-requests for JS chunks, CSS, fonts, and images. Without a matcher, middleware runs on all of them, adding latency to every asset load and inflating your Edge invocation count (which Vercel charges for).</p>
+    <p><strong>Fix:</strong> Always add a matcher that excludes static files:</p>
+    <pre><code>// CORRECT — exclude static assets
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+};</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 2 — Using a DB driver or Node-only API in the Edge runtime</h3>
+    <div class="tag danger">Runtime Error</div>
+    <p><strong>Wrong:</strong> Importing Prisma, pg, mongoose, or <code>fs</code> in <code>middleware.ts</code> and trying to make a database call to verify auth.</p>
+    <pre><code>// WRONG — Prisma uses TCP sockets, unavailable on Edge
+import { prisma } from '@/lib/prisma';
+import type { NextRequest } from 'next/server';
+
+export async function middleware(request: NextRequest) {
+  const token = request.cookies.get('session')?.value;
+  // This will THROW at runtime: PrismaClient is not compatible with Edge Runtime
+  const session = await prisma.session.findUnique({ where: { token } });
+  if (!session) return NextResponse.redirect(new URL('/login', request.url));
+  return NextResponse.next();
+}</code></pre>
+    <p><strong>Why it fails:</strong> Prisma's default engine uses a native binary that requires TCP sockets — not available in the V8 isolate Edge runtime. The build may succeed but the runtime will throw a hard error.</p>
+    <p><strong>Fix option A — Move validation to Server Component:</strong> In middleware, only check that <em>a</em> token exists (verify its signature with <code>crypto</code>). In the Server Component that renders protected content, make the database call to check if the session is still valid.</p>
+    <p><strong>Fix option B — Use an HTTP-based data client:</strong></p>
+    <pre><code>// CORRECT — Upstash Redis REST client works on Edge
+import { Redis } from '@upstash/redis';
+const redis = Redis.fromEnv(); // uses fetch under the hood, not TCP
+
+export async function middleware(request: NextRequest) {
+  const token = request.cookies.get('session')?.value;
+  if (!token) return NextResponse.redirect(new URL('/login', request.url));
+  const isValid = await redis.get&lt;boolean&gt;(`session:${token}`);
+  if (!isValid) return NextResponse.redirect(new URL('/login', request.url));
+  return NextResponse.next();
+}</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 3 — Heavy computation making every request slow</h3>
+    <div class="tag warn">Performance</div>
+    <p><strong>Wrong:</strong> Putting CPU-intensive work (image processing, complex encryption, multiple async fetches chained together) in middleware, adding hundreds of milliseconds to every single request.</p>
+    <pre><code>// WRONG — multiple awaited fetches in middleware
+export async function middleware(request: NextRequest) {
+  const user = await fetchUserFromAPI(token);          // 50ms
+  const permissions = await fetchPermissions(user.id); // 50ms
+  const featureFlags = await fetchFlags(user.id);      // 50ms
+  // Total: ~150ms added to EVERY request
+  ...
+}</code></pre>
+    <p><strong>Why it's a problem:</strong> Middleware adds its latency to every request, including every page navigation and API call. If middleware takes 150ms, every interaction in your app is 150ms slower. The Edge runtime has tight timeout limits too.</p>
+    <p><strong>Fix:</strong> Do as little as possible in middleware. The sweet spot: read a cookie (0ms), check its presence (0ms), verify a JWT signature with crypto (1-2ms). Any multi-step network calls should move to the Server Component or Route Handler.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 4 — Relying on middleware alone for security (no server-side check)</h3>
+    <div class="tag danger">Security Vulnerability</div>
+    <p><strong>Wrong:</strong> Auth-gating a route only in middleware and assuming the Server Component or Route Handler is automatically protected.</p>
+    <pre><code>// middleware.ts — checks auth for /api/admin/*
+// BUT the route handler below has no auth check of its own
+
+// app/api/admin/users/route.ts
+export async function GET() {
+  // NO auth check here — relies entirely on middleware
+  const users = await db.user.findMany(); // exposes all users!
+  return Response.json(users);
+}</code></pre>
+    <p><strong>Why it's dangerous:</strong> Middleware can be misconfigured — a wrong matcher pattern, an unhandled code path, or a direct invocation (e.g., a developer calling the API from a tool that bypasses middleware) can leave the route unprotected. Middleware is a first line of defense, not the only line.</p>
+    <p><strong>Fix:</strong> Always add a server-side auth check in the Route Handler or Server Component that actually serves sensitive data. Think of it as defense in depth:</p>
+    <pre><code>// app/api/admin/users/route.ts — server-side auth check too
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+
+export async function GET() {
+  // Second layer of auth: verified in the Node.js runtime with DB access
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.isAdmin) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+  const users = await db.user.findMany();
+  return Response.json(users);
+}</code></pre>
+  </article>
+</section>
+
+<section id="confusions">
+  <h2>&#129300; Beginner Confusions</h2>
+
+  <article class="concept">
+    <h3>Confusion 1 — "Next.js middleware is the same as Express middleware"</h3>
+    <div class="tag beg">Beginner</div>
+    <p><strong>The misconception:</strong> Coming from Express, developers expect Next.js middleware to work the same way: multiple files, <code>app.use(myMiddleware)</code>, full Node.js access, and the <code>(req, res, next)</code> signature.</p>
+    <p><strong>The reality:</strong></p>
+    <table>
+      <thead><tr><th>Aspect</th><th>Express Middleware</th><th>Next.js Middleware</th></tr></thead>
+      <tbody>
+        <tr><td>Number of files</td><td>Unlimited — add as many as you want</td><td>Exactly one: <code>middleware.ts</code> at root</td></tr>
+        <tr><td>Registration</td><td><code>app.use(fn)</code> explicitly</td><td>Automatic — file convention</td></tr>
+        <tr><td>Runtime</td><td>Full Node.js</td><td>Edge runtime (V8 isolate)</td></tr>
+        <tr><td>Database access</td><td>Yes — any driver</td><td>HTTP-based only</td></tr>
+        <tr><td>Signature</td><td><code>(req: Request, res: Response, next: NextFunction)</code></td><td><code>(request: NextRequest) =&gt; NextResponse</code></td></tr>
+        <tr><td>Calling "next"</td><td><code>next()</code> function call</td><td>Return <code>NextResponse.next()</code></td></tr>
+      </tbody>
+    </table>
+    <p><strong>Key mental shift:</strong> In Express, <code>next()</code> is a function you call. In Next.js, you <em>return</em> a <code>NextResponse</code>. The middleware function <em>returns</em> a response object rather than mutating <code>res</code> and calling <code>next()</code>.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 2 — "Middleware, Route Handler, and Server Action are the same thing"</h3>
+    <div class="tag beg">Beginner</div>
+    <p><strong>The misconception:</strong> All three "run on the server," so beginners often mix up when to use which one.</p>
+    <table>
+      <thead><tr><th>Concept</th><th>Triggered By</th><th>Purpose</th><th>Can Use DB?</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Middleware</strong></td><td>Every request matching the matcher</td><td>Cross-cutting concerns: auth gates, redirects, headers</td><td>No (Edge only)</td></tr>
+        <tr><td><strong>Route Handler</strong></td><td>HTTP request to <code>/api/…/route.ts</code></td><td>REST API endpoints, webhooks</td><td>Yes</td></tr>
+        <tr><td><strong>Server Action</strong></td><td>Form submission or explicit <code>action()</code> call from a Client Component</td><td>Mutating data (write operations) from the browser</td><td>Yes</td></tr>
+        <tr><td><strong>Server Component</strong></td><td>Page navigation (rendering)</td><td>Fetching and rendering data server-side</td><td>Yes</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Rule of thumb:</strong> Middleware = routing decisions before the page is chosen. Route Handler = "I need a backend API endpoint." Server Action = "I need to submit a form without writing a separate API." Server Component = "I need to render data on the server."</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 3 — "Edge Runtime and Node.js Runtime are the same"</h3>
+    <div class="tag beg">Beginner</div>
+    <p><strong>The misconception:</strong> "It's all JavaScript, so the same libraries work everywhere."</p>
+    <p><strong>The reality:</strong> The Edge runtime uses a V8 isolate with a restricted global scope — it's intentionally not Node.js. It does not have <code>process</code>, <code>Buffer</code>, <code>global</code>, <code>require</code> in the traditional sense, <code>fs</code>, <code>net</code>, <code>http</code>, or any native addons. It <em>does</em> have the standard web platform APIs (<code>fetch</code>, <code>Request</code>, <code>Response</code>, <code>Headers</code>, <code>URL</code>, <code>crypto</code>).</p>
+    <p>When importing a library in middleware, check whether it explicitly supports the Edge runtime. Libraries that say "Edge-compatible" use only web platform APIs. Libraries that say they need Node.js will fail in middleware.</p>
+    <p><strong>Quick check:</strong> Can I replace this with a <code>fetch</code> call? If yes, it can work on Edge. Does it need a TCP socket or a native binary? Then it cannot work on Edge.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 4 — "I need to call <code>next()</code> like in Express"</h3>
+    <div class="tag beg">Beginner</div>
+    <p><strong>The misconception:</strong> Trying to call <code>next()</code> inside the middleware function, then wondering why nothing happens or why TypeScript complains.</p>
+    <pre><code>// WRONG — no `next` parameter in Next.js middleware
+export function middleware(request: NextRequest, next: () =&gt; void) {
+  next(); // This is not how Next.js middleware works
+}</code></pre>
+    <p><strong>The reality:</strong> In Next.js middleware, you <em>return</em> a <code>NextResponse</code>. "Calling next" means <em>returning <code>NextResponse.next()</code></em>. The function signature is <code>(request: NextRequest) =&gt; NextResponse | Response | Promise&lt;NextResponse | Response&gt;</code>.</p>
+    <pre><code>// CORRECT — return NextResponse.next() to "call next"
+export function middleware(request: NextRequest) {
+  // ... your logic ...
+  return NextResponse.next(); // This is the Next.js equivalent of calling next()
+}</code></pre>
+    <p>This is a fundamental API difference — middleware is a <em>pure function</em> that returns a response object, not an imperative function that calls a callback.</p>
+  </article>
+</section>
+
+<section id="interview">
+  <h2>&#127891; Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span> Questions</h3>
+  <div class="qa">
+    <p class="q">Q1. What is Next.js middleware and where does the file live?</p>
+    <p class="a">A. Next.js middleware is a single <code>middleware.ts</code> (or <code>.js</code>) file at the project root that exports a <code>middleware(request: NextRequest)</code> function. This function runs on the Edge runtime before any request reaches a page, API route, or static asset. It can inspect the request and return <code>NextResponse.next()</code> to continue, <code>NextResponse.redirect(url)</code> to redirect, or <code>NextResponse.rewrite(url)</code> to serve different content transparently.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q2. Name three common use cases for Next.js middleware.</p>
+    <p class="a">A. (1) Auth gating — redirect unauthenticated users to <code>/login</code> before any protected-page HTML is sent. (2) Locale / geo routing — rewrite <code>/</code> to <code>/en</code> or <code>/fr</code> based on the <code>Accept-Language</code> header or geo data available at the Edge. (3) A/B testing — rewrite a route to a variant URL transparently, preserving the original URL in the browser. Additional answers: analytics header injection, bot rejection, session token refresh, feature-flag routing.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q3. What is the difference between <code>NextResponse.redirect()</code> and <code>NextResponse.rewrite()</code>?</p>
+    <p class="a">A. <code>redirect(url)</code> sends an HTTP 307 (Temporary Redirect) to the browser — the browser navigates to the new URL and the address bar changes. <code>rewrite(url)</code> serves the content from a different URL on the server but keeps the browser's address bar showing the original URL. The browser never knows a rewrite happened. Use redirect for auth (you want the user at <code>/login</code>), use rewrite for A/B tests or multi-tenant routing (you don't want to reveal the variant URL).</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span> Questions</h3>
+  <div class="qa">
+    <p class="q">Q4. How does <code>config.matcher</code> work and why should you always include one?</p>
+    <p class="a">A. <code>config.matcher</code> is a static Next.js configuration exported alongside the middleware function. It contains an array of path patterns (using path-to-regexp syntax) that Next.js evaluates at the framework level before invoking your function. Without a matcher, middleware runs on every request — including <code>_next/static/</code> JS chunks, CSS, fonts, and images — adding unnecessary latency and Edge invocation cost. The standard production matcher <code>'/((?!_next/static|_next/image|favicon.ico).*)'</code> uses a negative lookahead to exclude build artifacts while running on all pages and API routes.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q5. What are the limitations of the Next.js Edge runtime and how do they affect what you can do in middleware?</p>
+    <p class="a">A. The Edge runtime is a V8 isolate (not full Node.js). It supports Web platform APIs (<code>fetch</code>, <code>Request</code>, <code>Response</code>, <code>Headers</code>, <code>URL</code>, <code>crypto</code>) but lacks Node.js built-ins (<code>fs</code>, <code>net</code>, <code>http</code>, native modules). Critically, TCP-based database drivers (Prisma default, <code>pg</code>, <code>mysql2</code>, <code>mongodb</code>) do not work — they require raw socket access. This means you cannot query a database in middleware using the standard ORM. Workarounds: use HTTP-based data clients (Upstash Redis REST, Supabase REST API, PlanetScale HTTP driver) for simple lookups, or move complex validation to Server Components that run in the full Node.js runtime.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q6. Explain how to pass data from middleware to a Server Component.</p>
+    <p class="a">A. Middleware and Server Components share no in-memory state (they may run on different machines or Edge instances). The standard channel is HTTP headers. In middleware, call <code>const response = NextResponse.next(); response.headers.set('x-user-id', userId); return response;</code>. In the Server Component, call <code>const userId = headers().get('x-user-id');</code> (using Next.js's <code>headers()</code> function from <code>'next/headers'</code>). This pattern is used to pass pre-extracted session data, feature flags, or locale information without re-parsing the cookie downstream.</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span> Questions</h3>
+  <div class="qa">
+    <p class="q">Q7. How would you implement a token refresh flow in Next.js middleware?</p>
+    <p class="a">A. In middleware: (1) Read the access token cookie. (2) Check if it is expired (JWT <code>exp</code> claim, verified with <code>crypto</code>). (3) If expired, read the refresh token cookie. (4) Make a <code>fetch</code> call to your auth server to exchange the refresh token for a new access token (fetch works on Edge). (5) On success, call <code>NextResponse.next()</code> and set the new access token as a <code>Set-Cookie</code> header on the response. (6) On failure (refresh token expired/invalid), redirect to <code>/login</code>. This entire flow is possible in middleware using only Web APIs — no database driver needed if your auth server validates tokens.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q8. Describe the "single active session" pattern and how it is implemented using middleware.</p>
+    <p class="a">A. The pattern ensures only the most recently logged-in device/browser can access the application — a second login invalidates the previous session. Implementation: (1) When a user logs in, generate a session token and store it both in a cookie and as the "latest token" key in a fast store (e.g. Upstash Redis: <code>SET user:{id}:latest-token {token}</code>). (2) In middleware, for protected paths, read the user's session token from the cookie. (3) Fetch the latest token for that user from Redis (HTTP fetch, works on Edge). (4) Compare — if the cookie token matches the stored token, allow through. If it doesn't match (someone else logged in with that account), redirect to <code>/invalid-session</code>. This is exactly the pattern used by app.100xdevs.com, as described in the lecture.</p>
+  </div>
+
+  <h3><span class="tag">System Design</span> Questions</h3>
+  <div class="qa">
+    <p class="q">Q9. How would you design a multi-tenant SaaS application routing system using Next.js middleware?</p>
+    <p class="a">A. Multi-tenant routing means that <code>acme.myapp.com</code> and <code>globex.myapp.com</code> serve different data from the same Next.js codebase. Middleware implementation: (1) Read the <code>Host</code> header from the request: <code>request.headers.get('host')</code>. (2) Extract the subdomain (e.g. <code>acme</code> from <code>acme.myapp.com</code>). (3) Rewrite the request to include the tenant slug in the path: <code>NextResponse.rewrite(new URL(\`/tenants/${tenant}${pathname}\`, request.url))</code>. (4) The actual pages live under <code>app/tenants/[tenant]/</code>. This works at the Edge with zero latency overhead because it's a pure URL transformation — no database lookup needed. For enterprise tenants with custom domains (e.g. <code>app.acme.com</code> pointing to your Vercel deployment), the same pattern applies using the full hostname.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q10. What are the performance implications of adding middleware to a Next.js app deployed on Vercel, and how do you minimize the overhead?</p>
+    <p class="a">A. Middleware adds overhead in three ways: (1) Edge invocation latency (~1-5ms for simple token reads, up to 50ms+ if making network calls). (2) Cold-start time on the first invocation after inactivity (typically 100-200ms for Edge functions, vs. seconds for Node.js). (3) Invocation cost (Vercel charges per middleware invocation on pro plans). Minimization strategies: Use <code>config.matcher</code> to exclude static assets (reduces invocations by ~80-90% on a typical Next.js app). Keep the middleware function synchronous or minimal-async. Cache Edge-fetched data using a fast KV store with short TTLs rather than fetching fresh data on every request. Use <code>NextResponse.next()</code> early-return patterns for paths that need no work. For auth, verify JWTs with the built-in <code>crypto.subtle</code> API (synchronous, ~0.5ms) rather than making a remote HTTP call.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>&#128172; Live Q&amp;A</h2>
+  <p>Questions and exchanges from the lecture, cleaned from transcript and grouped by theme.</p>
+
+  <h3>Theme: How Middleware Registration Works</h3>
+  <div class="qa">
+    <p class="q">Q: Where do you call <code>app.use(middleware)</code> in Next.js?</p>
+    <p class="a">A (instructor): "We're not using Express — you don't have to do <code>app.use()</code> anything. We are using Next.js. Next.js does file-based routing. So it understands all of your files, including that you have a global <code>middleware.ts</code> where you've put some logic. That's how you do very basic middlewares in Next.js."</p>
+  </div>
+
+  <h3>Theme: Why the Request Count Went Up By 2</h3>
+  <div class="qa">
+    <p class="q">Q: Why does the request count increase by 2 every time I refresh the page?</p>
+    <p class="a">A (instructor): "The browser by default sends another request — if I refresh this, you will see there's a request that goes to the original thing, and there is another request that goes to <code>/favicon.ico</code>. There's nothing over there (no favicon handler). The browser, whenever you visit something, automatically requests <code>favicon.ico</code> — so the middleware gets called twice, once for the real request and once for the favicon request. If you want to fix this, test via Postman, or add a condition: <code>if (req.url !== '/favicon.ico') requestCount++</code>."</p>
+  </div>
+
+  <h3>Theme: Protecting Routes — Why Not Just Use React State?</h3>
+  <div class="qa">
+    <p class="q">Q: In the PTM project with Express/React, people asked: how do I protect the <code>/admin</code> route so an unauthenticated user can't see it?</p>
+    <p class="a">A (instructor): "In a React application, if you hit <code>/admin</code>, you still get back the frontend HTML for the admin endpoint. Then somewhere in your JavaScript logic you redirect the user to <code>/sign-in</code>. But for one millisecond you still get back the admin page UI — that's a security vulnerability. You get back the admin page HTML, just get the UI of it. Versus in Next.js, the very first request, if I go to <code>/admin</code> and open the network tab, you will see the very first request gets back a 307 status code — a temporary redirect. The first request itself redirects the user, before any admin HTML is sent."</p>
+  </div>
+
+  <h3>Theme: Why Middleware in Next.js Is "Weird"</h3>
+  <div class="qa">
+    <p class="q">Q: Why is Next.js middleware considered an unusual or awkward pattern?</p>
+    <p class="a">A (instructor): "Most frameworks — React or Express — never say you will only create a single file called <code>middleware.ts</code> where you put all of your code. Next.js says all middleware logic will be extracted from here. If you want to write it modularly, you create other files and import them here. That's one of many reasons why middlewares are very weird in Next.js, or at least Next 13. I think this will improve over time."</p>
+  </div>
+
+  <h3>Theme: Selective Matching and If-Statement Guards</h3>
+  <div class="qa">
+    <p class="q">Q: What if you want different logic on <code>/api/user/*</code> and different logic on <code>/dashboard/*</code>?</p>
+    <p class="a">A (instructor): "If you want to run logic selectively, the way you do that is you extract the current pathname with <code>request.nextUrl.pathname</code> and then do all your checks: if the path starts with <code>/admin</code>, redirect the user; if it starts with <code>/dashboard</code>, run the auth logic. You selectively run logic by writing a bunch of <code>if</code> statements. I know that looks very weird, but that's how things are in Next.js right now. I'm sure they will make changes and make it cleaner."</p>
+  </div>
+
+  <h3>Theme: Real Usage — app.100xdevs.com Middleware</h3>
+  <div class="qa">
+    <p class="q">Q: Where is middleware actually used in a real production Next.js app?</p>
+    <p class="a">A (instructor): "If you look at the <code>middleware.ts</code> of <code>app.100xdevs.com</code>, we put the logic that if the user is trying to access a page that starts with <code>/courses</code>, we get their token. If the token doesn't exist, we redirect. If the token does exist, we check: is this the most latest token? If not, we redirect to <code>/invalid-session</code>. This is used to make sure two people are not logged in at the same time. If I share my credentials and a friend logs in on another browser, that browser session becomes the most active session. The original browser, on the next page navigation, gets redirected to <code>/invalid-session</code> because its token is no longer the latest."</p>
+  </div>
+</section>
+
+<section id="commands-tools">
+  <h2>&#128296; Commands &amp; Tools</h2>
+
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Purpose</th><th>Syntax / Import</th><th>Key Example</th><th>Common Errors</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>middleware.ts</code></td>
+        <td>The single middleware file that Next.js automatically discovers at the project root. Must export a <code>middleware</code> function and optionally a <code>config</code> object.</td>
+        <td>File convention — place at project root (same level as <code>package.json</code> and <code>app/</code>)</td>
+        <td><code>export function middleware(req: NextRequest) { return NextResponse.next(); }</code></td>
+        <td>Wrong location (inside <code>app/</code> or <code>src/</code> without adjusting root); missing <code>export</code> keyword</td>
+      </tr>
+      <tr>
+        <td><code>NextRequest</code></td>
+        <td>Extended <code>Request</code> object passed to the middleware function. Adds <code>nextUrl</code> (parsed URL with pathname, searchParams), <code>cookies</code> (edge-compatible cookie store), and <code>geo</code>/<code>ip</code> (available on Vercel).</td>
+        <td><code>import type { NextRequest } from 'next/server'</code></td>
+        <td><code>request.nextUrl.pathname</code>, <code>request.cookies.get('name')?.value</code>, <code>request.headers.get('Authorization')</code></td>
+        <td>Accessing <code>request.body</code> in middleware (body is a stream, cannot be read at Edge without special handling); confusing <code>nextUrl</code> with <code>url</code> (string)</td>
+      </tr>
+      <tr>
+        <td><code>NextResponse.next()</code></td>
+        <td>Returns a response that instructs Next.js to continue to the matched route handler normally. Optionally modify request/response headers before passing through.</td>
+        <td><code>import { NextResponse } from 'next/server'</code></td>
+        <td><code>const res = NextResponse.next(); res.headers.set('x-user', userId); return res;</code></td>
+        <td>Forgetting to <code>return</code> the result; not setting headers on the response object (setting them on <code>request.headers</code> does not propagate to the response)</td>
+      </tr>
+      <tr>
+        <td><code>NextResponse.redirect(url)</code></td>
+        <td>Returns an HTTP redirect response (307 by default) to the given URL. The browser navigates to the new URL.</td>
+        <td><code>NextResponse.redirect(new URL('/path', request.url), { status: 308 })</code></td>
+        <td><code>return NextResponse.redirect(new URL('/login', request.url));</code></td>
+        <td>Passing a string instead of <code>new URL()</code> (works but loses relative URL resolution); infinite redirect loop when the redirect target also matches the middleware and gets redirected again; forgetting the second argument to <code>new URL()</code> (the base URL)</td>
+      </tr>
+      <tr>
+        <td><code>NextResponse.rewrite(url)</code></td>
+        <td>Serves the content from a different URL while keeping the browser's address bar unchanged. Transparent to the user.</td>
+        <td><code>NextResponse.rewrite(new URL('/new-path', request.url))</code></td>
+        <td><code>return NextResponse.rewrite(new URL('/homepage-variant-b', request.url));</code></td>
+        <td>The rewritten URL must exist in the app; rewriting to an external URL requires <code>NextResponse.redirect()</code> instead (rewrites are internal); can cause confusion when debugging (network tab shows original URL, not the rewritten one)</td>
+      </tr>
+      <tr>
+        <td><code>config.matcher</code></td>
+        <td>Static array of path patterns that restricts which requests trigger the middleware function. Evaluated at framework level — matching is free, non-matching requests bypass middleware entirely.</td>
+        <td><code>export const config = { matcher: ['/path/:segment*'] }</code></td>
+        <td><code>matcher: ['/((?!_next/static|_next/image|favicon.ico).*)']</code></td>
+        <td>Forgetting the matcher entirely (middleware runs on all static assets); incorrect regex escaping inside the negative lookahead; using the matcher to implement complex logic that belongs in the function body</td>
+      </tr>
+      <tr>
+        <td><code>request.cookies.get(name)</code></td>
+        <td>Read a single cookie by name from the incoming request. Returns a <code>RequestCookie | undefined</code> object with a <code>.value</code> string property.</td>
+        <td><code>request.cookies.get('session-token')?.value</code></td>
+        <td><code>const token = request.cookies.get('next-auth.session-token')?.value;</code></td>
+        <td>Forgetting the <code>?.value</code> (returns the object, not the string); cookie names are case-sensitive; HttpOnly cookies are readable in middleware but not in browser JavaScript</td>
+      </tr>
+      <tr>
+        <td><code>response.headers.set(name, value)</code></td>
+        <td>Set a custom header on the response object returned by <code>NextResponse.next()</code>. Used to pass data from middleware to Server Components.</td>
+        <td><code>const res = NextResponse.next(); res.headers.set('x-custom', value); return res;</code></td>
+        <td><code>res.headers.set('x-session-user', userId);</code> then in Server Component: <code>headers().get('x-session-user')</code></td>
+        <td>Setting on the <em>request</em> headers instead of the response headers (request header changes do not flow to the Server Component by default); using X-headers without the <code>x-</code> prefix (may conflict with standard headers)</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="action-items">
+  <h2>&#9989; Action Items</h2>
+  <p>Concrete exercises to go from reading this KB to actually knowing Next.js middleware.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Write a basic middleware with analytics logging.</strong>
+      Create a new Next.js project (<code>npx create-next-app@latest middleware-lab --typescript --app</code>). Add <code>middleware.ts</code> at the root that logs <code>console.log('[middleware]', request.nextUrl.pathname)</code> and returns <code>NextResponse.next()</code>. Run <code>npm run dev</code> and open the terminal — watch which requests trigger the middleware. Notice how many <code>_next/static</code> requests appear. Now add the standard negative-lookahead matcher and compare the log output. This hands-on exercise makes the matcher concept visceral.
+    </li>
+    <li>
+      <strong>Implement the auth gate for <code>/dashboard</code>.</strong>
+      Add a <code>/dashboard/page.tsx</code> that renders "Welcome to dashboard." Add a <code>/login/page.tsx</code> that renders "Login page." In <code>middleware.ts</code>, redirect any request to <code>/dashboard</code> or its sub-paths to <code>/login?callbackUrl=/dashboard</code> if the cookie <code>session-token</code> is missing. Test in the browser: navigate to <code>/dashboard</code> — you should land on <code>/login</code>. Open DevTools Network tab and verify the first response to <code>GET /dashboard</code> is a 307 redirect. Then manually set a cookie in DevTools (<code>document.cookie = "session-token=abc123"</code>) and navigate again — you should reach the dashboard.
+    </li>
+    <li>
+      <strong>Implement a rewrite for A/B testing.</strong>
+      Create <code>/home/page.tsx</code> (renders "Home — Variant A") and <code>/home-b/page.tsx</code> (renders "Home — Variant B"). In middleware, check for a cookie named <code>ab-bucket</code>. If its value is <code>'b'</code>, rewrite the request to <code>/home-b</code>. Set the cookie in DevTools and reload — the URL should still show <code>/home</code> but the content should be Variant B. This illustrates how rewrites work transparently.
+    </li>
+    <li>
+      <strong>Modularise a growing middleware.</strong>
+      Refactor the middleware from exercise 2 to extract the auth-check logic into <code>lib/middleware/auth.ts</code> as a function <code>checkAuth(request: NextRequest): NextResponse | null</code>. Import it in <code>middleware.ts</code> and call it. This exercises the recommended pattern for keeping the single middleware file maintainable as apps grow.
+    </li>
+    <li>
+      <strong>Build the "single active session" pattern.</strong>
+      Using Upstash Redis (free tier — <a href="https://upstash.com" target="_blank">upstash.com</a>) and the <code>@upstash/redis</code> package (which works on the Edge), implement: (a) a login route handler that stores the latest session token in Redis; (b) middleware that, for protected routes, reads the session cookie and compares it with the Redis stored token — redirecting to <code>/invalid-session</code> if they don't match. Test by logging in from two browser windows and watching the first session get invalidated.
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>&#128260; Revision Checklist</h2>
+  <p>Use this list before a technical interview or before shipping middleware to production.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Concepts</h4>
+      <ul>
+        <li>Can you explain what middleware is in plain language and give 3 use cases?</li>
+        <li>Can you describe the three response primitives (next, redirect, rewrite) and when to use each?</li>
+        <li>Do you understand where middleware sits in the Next.js request pipeline (before routing)?</li>
+        <li>Can you explain the single-file constraint and its workaround (modular helpers)?</li>
+        <li>Can you describe the Edge runtime and its key limitations (no TCP, no DB drivers)?</li>
+        <li>Do you understand the 307 redirect advantage over client-side auth checks?</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Code</h4>
+      <ul>
+        <li>Can you write <code>middleware.ts</code> from memory with correct imports?</li>
+        <li>Can you implement auth gating with a session cookie check and a redirect to <code>/login</code>?</li>
+        <li>Can you configure <code>config.matcher</code> to exclude static assets with the negative-lookahead pattern?</li>
+        <li>Can you read a cookie value using <code>request.cookies.get('name')?.value</code>?</li>
+        <li>Can you pass data to a Server Component via <code>response.headers.set()</code>?</li>
+        <li>Can you implement both the matcher approach and the pathname-guard approach for selective execution?</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h4>Gotchas to Verify</h4>
+    <ul>
+      <li>Matcher is present and excludes static assets (no <code>_next/static</code> processing).</li>
+      <li>Public paths (login, sign-in, sign-up) are explicitly excluded from auth checks to prevent redirect loops.</li>
+      <li>No database driver imports in <code>middleware.ts</code> — use HTTP-based clients only.</li>
+      <li>Auth check exists in the Server Component / Route Handler too (defense in depth).</li>
+      <li>Redirects use <code>new URL(path, request.url)</code> (not a plain string) for correct base URL resolution.</li>
+      <li>The middleware function has a <code>return</code> statement on every code path.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="cheatsheet">
+  <h2>&#128203; Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1 — Key Concepts</h4>
+      <table>
+        <thead><tr><th>Term</th><th>One-line definition</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Middleware</strong></td><td>Code that runs on the Edge BEFORE any route handler or page render</td></tr>
+          <tr><td><strong>Edge Runtime</strong></td><td>V8 isolate at CDN nodes — fast, global, no Node.js built-ins</td></tr>
+          <tr><td><strong>NextResponse.next()</strong></td><td>Wave the request through to the matched route</td></tr>
+          <tr><td><strong>NextResponse.redirect(url)</strong></td><td>HTTP 307 to browser — address bar changes</td></tr>
+          <tr><td><strong>NextResponse.rewrite(url)</strong></td><td>Serve different content — address bar stays the same</td></tr>
+          <tr><td><strong>config.matcher</strong></td><td>Static path patterns restricting which requests trigger middleware</td></tr>
+          <tr><td><strong>NextRequest</strong></td><td>Extended Request with <code>nextUrl</code>, <code>cookies</code>, <code>geo</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Part 2 — Key Patterns</h4>
+      <pre><code>// Auth gate
+const token = req.cookies.get('session')?.value;
+if (!token) return NextResponse.redirect(
+  new URL('/login', req.url)
+);
+return NextResponse.next();
+
+// Standard matcher (exclude static)
+export const config = { matcher: [
+  '/((?!_next/static|_next/image|favicon.ico).*)'
+]};
+
+// Pass data to Server Component
+const res = NextResponse.next();
+res.headers.set('x-user', userId);
+return res;</code></pre>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:14px">
+    <div class="card">
+      <h4>Part 3 — When to Use What</h4>
+      <table>
+        <thead><tr><th>Task</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td>Auth redirect (no HTML flash)</td><td>Middleware</td></tr>
+          <tr><td>Validate session in DB</td><td>Server Component</td></tr>
+          <tr><td>A/B routing rewrite</td><td>Middleware</td></tr>
+          <tr><td>Return JSON API response</td><td>Route Handler</td></tr>
+          <tr><td>Form submit / mutation</td><td>Server Action</td></tr>
+          <tr><td>Locale header inject</td><td>Middleware</td></tr>
+          <tr><td>Complex business logic</td><td>Server Component / Route Handler</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Part 4 — Key Definitions</h4>
+      <dl>
+        <dt><code>pathname</code></dt><dd>URL path string, e.g. <code>/dashboard/settings</code></dd>
+        <dt><code>request.nextUrl</code></dt><dd>Parsed URL object with <code>pathname</code>, <code>searchParams</code>, <code>origin</code></dd>
+        <dt><code>request.cookies</code></dt><dd>Edge cookie store — <code>.get(name)?.value</code> returns string</dd>
+        <dt><code>:path*</code></dt><dd>Matcher syntax: matches zero or more path segments</dd>
+        <dt><code>(?!prefix)</code></dt><dd>Negative lookahead in matcher regex — excludes paths starting with <code>prefix</code></dd>
+        <dt><code>307</code></dt><dd>HTTP Temporary Redirect — method preserved (GET stays GET)</dd>
+        <dt><code>308</code></dt><dd>HTTP Permanent Redirect — method preserved, cached by browser</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="8020">
+  <h2>&#9889; 80/20 Summary</h2>
+  <p>80% of the real-world value of Next.js middleware comes from knowing these things well. Master these first.</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span>
+      <strong>Auth gating with <code>NextResponse.redirect()</code> and a session cookie.</strong>
+      This is the single most common use of Next.js middleware in production. Read the session cookie, if missing redirect to <code>/login</code>, otherwise call <code>next()</code>. With the config.matcher to restrict to protected paths, this is essentially the complete pattern for 80% of auth middleware use cases. Master this and you can ship production auth.
+    </li>
+    <li>
+      <span class="rank">#2</span>
+      <strong>The standard <code>config.matcher</code> to exclude static assets.</strong>
+      Without this, middleware runs on every JS chunk, CSS file, font, and image — degrading performance significantly. The negative-lookahead pattern <code>'/((?!_next/static|_next/image|favicon.ico).*)'</code> is something you should be able to write from memory. It's the first thing you add to any production middleware.
+    </li>
+    <li>
+      <span class="rank">#3</span>
+      <strong>The Edge runtime constraint — no database drivers.</strong>
+      Understanding this constraint (and the correct alternative: HTTP-based clients) will save you hours of debugging cryptic runtime errors. When a colleague asks "why can't I use Prisma in middleware?" — this is your answer.
+    </li>
+    <li>
+      <span class="rank">#4</span>
+      <strong><code>NextResponse.next()</code> vs <code>redirect()</code> vs <code>rewrite()</code> — when each applies.</strong>
+      These three primitives cover every middleware use case. The key distinction: redirect changes the URL in the browser; rewrite does not. next() passes through with optional header modification.
+    </li>
+    <li>
+      <span class="rank">#5</span>
+      <strong>Pathname-based guards with <code>request.nextUrl.pathname</code>.</strong>
+      For complex per-route logic that cannot be expressed in a static matcher, use <code>if (pathname.startsWith('/admin'))</code> style guards inside the function. This is the primary tool for middleware that does different things for different routes.
+    </li>
+    <li>
+      <span class="rank">#6</span>
+      <strong>The 307 redirect security advantage.</strong>
+      Middleware fires before any HTML is sent — so a 307 redirect means an unauthenticated user never receives any HTML for the protected page. This is fundamentally more secure than client-side auth redirects (which show a flash of protected UI). Be able to explain this in interviews.
+    </li>
+    <li>
+      <span class="rank">#7</span>
+      <strong>Passing data from middleware to Server Components via response headers.</strong>
+      The pattern: <code>const res = NextResponse.next(); res.headers.set('x-user-id', userId); return res;</code> then in Server Component: <code>headers().get('x-user-id')</code>. This is the standard bridge between the Edge layer and the Node.js render layer.
+    </li>
+    <li>
+      <span class="rank">#8</span>
+      <strong>Defense in depth — do not rely on middleware alone for security.</strong>
+      Middleware is the first gate, not the only gate. Always add server-side auth validation in Route Handlers and Server Components that serve sensitive data. Misconfigured matchers or code paths can bypass middleware — the data layer must be independently protected.
+    </li>
+  </ol>
+
+  <div class="callout analogy" style="margin-top:24px">
+    <strong>Final analogy — The complete picture:</strong> Next.js middleware is a highly efficient, globally distributed bouncer (Edge runtime) that checks IDs at the club entrance (<code>config.matcher</code> = which doors to guard; <code>if/else</code> on pathname = different rules for the VIP entrance vs. the general entrance). The bouncer can wave you in (<code>next()</code>), turn you away and point you elsewhere (<code>redirect()</code>), or secretly escort you to a different room (<code>rewrite()</code>). But the bouncer cannot cook food (<code>no DB driver</code>), cannot manage the full kitchen inventory (<code>no Node.js built-ins</code>), and is not a substitute for the vault security inside the building (<code>server-side auth checks</code>). Know these boundaries, and you will use middleware exactly right.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Next.js Middlewares Knowledge Base &mdash; built from lecture transcript &amp; expanded reference material &mdash; 2026.</p>
+  <p>Related: <a href="NextJS-Backend-Knowledge-Base.html">Next.js Backend KB</a> &nbsp;|&nbsp; <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 Intro KB</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kubernetes Part 6 — Horizontal Pod Autoscaling &amp; Node Autoscaling — Knowledge Base</title>
+<meta name="description" content="Kubernetes Part 6: HPA, Metrics Server, Node Autoscaling — deep-dive knowledge base covering resource requests/limits, horizontal pod autoscaling control loops, configuring HPA YAML, horizontal vs vertical scaling, and cluster node autoscaling." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Kubernetes Knowledge Base &middot; Part 6 &middot; HPA &amp; Node Autoscaling</div>
+  <h1>Kubernetes Part 6 &mdash; Horizontal Pod Autoscaling &amp; Node Autoscaling</h1>
+  <p class="sub">Mastering autoscaling in Kubernetes: resource requests &amp; limits recap, Horizontal Pod Autoscaler control loop, Metrics Server, HPA configuration (imperative + declarative), horizontal vs vertical scaling trade-offs, and Cluster Autoscaler for node-level elasticity. Final part of the K8s series.</p>
+  <div class="badges">
+    <span class="badge">Series: Kubernetes Part 6 of 6</span>
+    <span class="badge">Prereq: <a href="Kubernetes-Part-5-Knowledge-Base.html">Part 5 — Resource Requests &amp; Limits</a></span>
+    <span class="badge">Topics: HPA · Metrics Server · Node Autoscaling</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+    <span class="badge">Note: No runtime verification — YAML examples are reference-reviewed only</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#resource-requests-recap">Resource Requests &amp; Limits Recap</a>
+  <a href="#hpa">Horizontal Pod Autoscaler</a>
+  <a href="#metrics-server">Metrics Server</a>
+  <a href="#configuring-hpa">Configuring an HPA</a>
+  <a href="#horizontal-vs-vertical">Horizontal vs Vertical Scaling</a>
+  <a href="#node-autoscaling">Cluster / Node Autoscaling</a>
+  <h2>Learning Aids</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Reference</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">Kubernetes Part 6 closes the series by tackling the question every production engineer faces: <em>how do you make your cluster respond automatically to changing demand?</em> The answer comes in two coordinated layers — pod-level scaling (Horizontal Pod Autoscaler) and node-level scaling (Cluster Autoscaler) — backed by the Metrics Server as the shared measurement plane.</p>
+
+  <div class="callout">
+    <strong>Scope of this KB.</strong> This document covers HPA configuration, the Metrics Server installation requirement, the HPA control-loop formula, horizontal vs vertical scaling trade-offs, and Cluster/Node Autoscaling. All YAML snippets and <code>kubectl</code> commands are reference-reviewed; they are <em>not</em> executed in the build environment. Verify them against your cluster version before applying to production.
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>What You Will Master</h4>
+      <ul>
+        <li>Why resource <code>requests</code> and <code>limits</code> are prerequisites for HPA</li>
+        <li>The HPA observe → compare → adjust control loop</li>
+        <li>Both imperative (<code>kubectl autoscale</code>) and declarative (YAML) HPA setup</li>
+        <li>The ceiling-formula that HPA uses to decide replica count</li>
+        <li>When to choose horizontal (more pods) vs vertical (bigger pods)</li>
+        <li>How the Cluster Autoscaler adds/removes <em>nodes</em> when pods cannot be scheduled</li>
+        <li>Custom-metric autoscaling with KEDA (introduced, not deep-dived)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>The Two Scaling Layers</h4>
+      <ul>
+        <li><strong>Layer 1 — Pod scaling:</strong> HPA changes <code>spec.replicas</code> on a Deployment</li>
+        <li><strong>Layer 2 — Node scaling:</strong> Cluster Autoscaler provisions new VMs when pods are Pending due to insufficient resources</li>
+        <li><strong>Measurement plane:</strong> Metrics Server aggregates <code>kubelet</code>/<code>cAdvisor</code> data; HPA queries it via the <em>metrics.k8s.io</em> API</li>
+        <li><strong>Formula:</strong> <code>desiredReplicas = ceil(currentUtilization / targetUtilization)</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this knowledge base you should be able to:</p>
+  <ol>
+    <li>Explain why HPA cannot function without resource <code>requests</code> defined on pods, and fix a broken HPA that shows <code>TARGETS: &lt;unknown&gt;</code>.</li>
+    <li>Write a complete, copy-pasteable Deployment + HPA YAML targeting 50% CPU utilization with min 2 / max 10 replicas.</li>
+    <li>Describe the HPA control-loop in terms of the ceiling formula: <code>ceil(sum(currentCPU) / targetCPU)</code>.</li>
+    <li>Compare horizontal pod scaling (HPA) with vertical pod scaling (VPA) and identify the right tool for stateless web workloads vs stateful single-instance databases.</li>
+    <li>Explain what the Cluster Autoscaler does, when it triggers, and how it interacts with HPA.</li>
+    <li>Identify the four most common HPA configuration mistakes and state the correct fix for each.</li>
+    <li>Answer system-design interview questions about autoscaling — including the Hotstar/World Cup pre-scaling pattern for spiky workloads.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <p>This is Part 6 and the final installment in the Kubernetes series. To get full value here you should be comfortable with everything from <a href="Kubernetes-Part-5-Knowledge-Base.html">Kubernetes Part 5 — Resource Requests &amp; Limits</a>, specifically:</p>
+  <ul>
+    <li><strong>Deployments &amp; ReplicaSets</strong> — you know how <code>spec.replicas</code> governs pod count.</li>
+    <li><strong>Services (ClusterIP, LoadBalancer)</strong> — you can expose pods to internal and external traffic.</li>
+    <li><strong>Persistent Volumes &amp; PVCs</strong> — needed to understand why databases cannot simply be scaled horizontally.</li>
+    <li><strong>Resource requests &amp; limits</strong> — you understand the difference between the scheduler guarantee (requests) and the enforced ceiling (limits). This is also reviewed in depth in the first content section of this KB.</li>
+    <li><strong>kubectl basics</strong> — <code>apply</code>, <code>get</code>, <code>describe</code>, <code>delete</code>, <code>top</code>.</li>
+  </ul>
+  <div class="callout warn">
+    <strong>Hard dependency:</strong> You cannot make HPA work without a running <strong>Metrics Server</strong> in your cluster <em>and</em> without <code>resources.requests</code> set on your pod containers. Both are covered in depth in this KB.
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>Kubernetes autoscaling is a <em>layered</em> system. Understanding the layers prevents the most common confusion: "I added an HPA but no new nodes appeared." That is because HPA and the Cluster Autoscaler solve <em>different</em> problems at <em>different</em> layers.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    subgraph cloud ["Cloud Provider (e.g. DigitalOcean / AWS / GCP)"]
+      CA["Cluster Autoscaler<br/>adds/removes Nodes"]
+    end
+    subgraph k8s ["Kubernetes Cluster"]
+      subgraph cp ["Control Plane"]
+        HPAC["HPA Controller<br/>(15-second loop)"]
+        SCHED["Scheduler"]
+      end
+      MS["Metrics Server<br/>(aggregates cAdvisor data)"]
+      subgraph node1 ["Worker Node 1 (2 vCPU)"]
+        P1["Pod A (50% CPU)"]
+        P2["Pod B (50% CPU)"]
+      end
+      subgraph node2 ["Worker Node 2 (2 vCPU)"]
+        P3["Pod C (50% CPU)"]
+        P4["Pod D (pending...)"]
+      end
+    end
+    HPAC -. "query metrics.k8s.io" .-> MS
+    MS -. "scrape kubelet/cAdvisor" .-> node1
+    MS -. "scrape kubelet/cAdvisor" .-> node2
+    HPAC -- "patch replicas count" --> SCHED
+    SCHED -- "schedule new pod" --> node2
+    P4 -. "Unschedulable: insufficient CPU" .-> CA
+    CA -- "provision new Node" --> cloud
+    </div>
+    <figcaption>The two-layer autoscaling system. HPA changes <em>replica count</em>; the Cluster Autoscaler changes <em>node count</em>. Metrics Server is the shared measurement bus that feeds the HPA controller.</figcaption>
+  </figure>
+
+  <div class="callout analogy">
+    <strong>Office Building Analogy.</strong> Think of the Kubernetes cluster as a building with floors (nodes) and rooms (pods). The HPA is the facilities manager: when too many people are squeezed into existing rooms, it opens more rooms on existing floors. The Cluster Autoscaler is the building contractor: when every floor is full and there are no empty rooms anywhere, it builds an entirely new floor. The Metrics Server is the occupancy sensor network that both managers read.
+  </div>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>The diagram below shows the dependency chain from raw compute resources up to autoscaling decisions. Each arrow means "requires" — you cannot use the higher concept without the lower ones being correctly configured.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+    A["Worker Node<br/>(vCPU + RAM)"]
+    B["Pod with<br/>resource requests"]
+    C["Metrics Server<br/>(installed &amp; running)"]
+    D["HPA object<br/>(targetCPUUtilizationPercentage)"]
+    E["Cluster Autoscaler<br/>(min/max node pool)"]
+    F["Auto-scaled<br/>Deployment"]
+
+    A --> B
+    B --> C
+    C --> D
+    D --> F
+    B -. "Unschedulable pod<br/>triggers" .-> E
+    E -. "new Node<br/>unblocks" .-> F
+    </div>
+    <figcaption>Dependency graph for Kubernetes autoscaling. Resource requests on pods are the root dependency — everything else builds on them.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Component</th><th>What It Does</th><th>Missing = ?</th></tr></thead>
+    <tbody>
+      <tr><td><code>resources.requests</code></td><td>Tells the scheduler how much CPU/RAM to reserve per pod</td><td>HPA shows <code>&lt;unknown&gt;</code> utilization; pods over-provision nodes</td></tr>
+      <tr><td><code>resources.limits</code></td><td>Hard ceiling on CPU/RAM a container can use; enforced by kubelet</td><td>A noisy pod can starve neighbors; OOM kills are unpredictable</td></tr>
+      <tr><td>Metrics Server</td><td>Aggregates per-pod CPU/mem from kubelet cAdvisor; exposes <em>metrics.k8s.io</em> API</td><td>HPA controller cannot compute utilization; remains <code>&lt;unknown&gt;</code></td></tr>
+      <tr><td>HPA object</td><td>Queries Metrics Server every 15 s, adjusts <code>spec.replicas</code></td><td>No auto pod scaling; manual replica count only</td></tr>
+      <tr><td>Cluster Autoscaler</td><td>Watches for Pending pods, provisions new nodes from cloud provider</td><td>HPA scales pods but they stay Pending when nodes are full</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="resource-requests-recap">
+  <h2>Resource Requests &amp; Limits Recap</h2>
+  <p>Before HPA can work, every container in your pods <em>must</em> declare <code>resources.requests</code>. This section recaps why — and how limits complement requests. (Full depth is in <a href="Kubernetes-Part-5-Knowledge-Base.html">Part 5</a>; this is the minimum you need here.)</p>
+
+  <article class="concept">
+    <h3>The Guaranteed Seat vs the Hard Cap</h3>
+    <div class="callout analogy">
+      <strong>Analogy — Seats on a train.</strong> A <em>request</em> is a reserved seat: the railway (scheduler) guarantees you that seat regardless of how crowded the train becomes. A <em>limit</em> is the maximum luggage you are allowed to bring: even if the overhead rack is empty, you cannot bring more than your allowance. On a Kubernetes node, requests reserve a fraction of the node's resources for your pod, and limits cap how much it can consume even if the node has spare capacity.
+    </div>
+
+    <h4>Requests</h4>
+    <p>When you set <code>resources.requests.cpu: 500m</code> (500 millicores = 0.5 vCPU), you are telling the Kubernetes <strong>scheduler</strong>: "only place this pod on a node that has at least 0.5 vCPU of <em>unallocated</em> capacity." Once scheduled, that 0.5 vCPU is <em>reserved</em> — other pods cannot claim it, even if your pod is idle. On a 2-vCPU worker node, you can therefore schedule exactly four 500m-request pods before the node is considered full by the scheduler. The fifth pod becomes <code>Pending</code>.</p>
+
+    <div class="callout warn">
+      <strong>Why HPA needs requests.</strong> HPA computes utilization as <code>(current CPU used) / (requested CPU)</code>. If requests are not set, the denominator is undefined — which is exactly why you see <code>TARGETS: &lt;unknown&gt; / 50%</code> in <code>kubectl get hpa</code>. Setting requests is the fix.
+    </div>
+
+    <h4>Limits</h4>
+    <p>Where requests are a scheduler hint, limits are an <em>enforcement mechanism</em> by the <strong>kubelet</strong>. Setting <code>resources.limits.cpu: 1000m</code> means the container's cgroup is throttled to 1 vCPU — no matter how many cores the node has. The instructor demonstrated this live: a Node.js infinite-loop process was capped at 300m CPU and never exceeded it even under sustained load, whereas without a limit the same process consumed a full core.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — Hotel room minibar.</strong> The minibar key (request) reserves items for you so housekeeping knows not to give them to someone else. The minibar lock (limit) prevents you from taking more than what's stocked, even if the hotel has a full warehouse downstairs.
+    </div>
+
+    <h4>Node.js is Single-Threaded — Why This Matters</h4>
+    <p>The instructor stressed this repeatedly: a Node.js process can use <em>at most one core</em>. Even on a 10-core machine, <code>top</code> shows the process at ~100% CPU (meaning 100% of one core, not 100% of the total). This is why horizontal scaling (more pods) is almost always the right answer for Node.js workloads: you cannot extract more parallelism from a single process. Running 8 Node.js pods on an 8-core node effectively uses all 8 cores — running one does not.</p>
+
+    <details>
+      <summary>Complete YAML — Deployment with requests and limits</summary>
+      <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: node-api              # Name of the deployment
+  labels:
+    app: node-api
+spec:
+  replicas: 2                 # Start with 2 pods; HPA will adjust this
+  selector:
+    matchLabels:
+      app: node-api
+  template:
+    metadata:
+      labels:
+        app: node-api
+    spec:
+      containers:
+        - name: node-api
+          image: your-registry/node-api:latest
+          ports:
+            - containerPort: 3000
+          resources:
+            requests:
+              cpu: "500m"     # Reserve 0.5 vCPU on the node (scheduler hint)
+              memory: "256Mi" # Reserve 256 MiB RAM (scheduler hint)
+            limits:
+              cpu: "1000m"    # Hard cap: container cannot exceed 1 vCPU
+              memory: "512Mi" # Hard cap: OOM-kill if container exceeds 512 MiB</code></pre>
+      <ol>
+        <li><strong>requests.cpu 500m</strong> — the scheduler will only place this pod on a node with at least 500 millicores of unallocated CPU. A 2-vCPU node can host at most 4 such pods (4 × 500m = 2000m = 2 vCPU).</li>
+        <li><strong>limits.cpu 1000m</strong> — the kubelet caps this container via Linux cgroups. Even during a CPU-intensive task, the process cannot exceed 1 vCPU.</li>
+        <li><strong>Why both?</strong> requests guarantee a minimum quality of service and enable HPA utilization math. Limits prevent a misbehaving pod from starving its neighbors.</li>
+        <li><strong>HPA utilization formula</strong> then becomes: if the pod is using 600m and the request is 500m, utilization = 600/500 = 120% — well above a 50% target, triggering a scale-up.</li>
+      </ol>
+    </details>
+  </article>
+</section>
+
+<section id="hpa">
+  <h2>Horizontal Pod Autoscaler (HPA)</h2>
+
+  <article class="concept">
+    <h3>What the HPA Does</h3>
+    <p>The Horizontal Pod Autoscaler is a Kubernetes control-plane component that <strong>automatically adjusts the number of pod replicas</strong> in a Deployment (or ReplicaSet, or StatefulSet) based on observed resource metrics. Before HPA, engineers had to manually edit <code>spec.replicas</code> when traffic increased — waking up at 3 am to scale up before a product launch, and scaling down afterwards to save costs.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy 1 — Thermostat adding radiators.</strong> Your home thermostat reads the room temperature. When it falls below the setpoint, it turns on more radiators. When the room reaches the target, it turns them off. The HPA is a thermostat: the "temperature" is average CPU utilization across all pods, the "setpoint" is your target percentage (say 50%), and the "radiators" are pod replicas. When load heats up past the target, the HPA spins up more pods; when it cools down, it removes them.
+    </div>
+
+    <div class="callout analogy">
+      <strong>Analogy 2 — Checkout lanes in a supermarket.</strong> A supermarket manager watches the queue length at each checkout. When queues get long, she opens more lanes. When the store is quiet, she closes spare lanes to save staff costs. The HPA is that manager: pods are the lanes, CPU utilization is the queue length.
+    </div>
+
+    <h3>The Control Loop — Observe → Compare → Adjust</h3>
+    <p>Every <strong>15 seconds</strong>, the HPA controller runs its loop:</p>
+
+    <ol class="flow">
+      <li><strong>Observe:</strong> Query the Metrics Server (<code>metrics.k8s.io</code> API) for the current CPU usage of every pod belonging to the target Deployment.</li>
+      <li><strong>Compute:</strong> Sum the current CPU usage across all pods, then apply the formula: <code>desiredReplicas = ceil(totalCurrentCPU / targetCPU)</code></li>
+      <li><strong>Compare:</strong> If <code>desiredReplicas</code> differs from the current count (within the configured min/max bounds and a stabilization window), issue a PATCH to the Deployment's <code>spec.replicas</code>.</li>
+      <li><strong>Adjust:</strong> The Deployment controller creates or removes pods to match the new replica count. The Scheduler places new pods on nodes with available capacity.</li>
+    </ol>
+
+    <figure>
+      <div class="mermaid">
+sequenceDiagram
+    participant HPA as ["HPA Controller<br/>(every 15s)"]
+    participant MS as ["Metrics Server"]
+    participant DEPL as ["Deployment"]
+    participant SCHED as ["Scheduler"]
+    participant NODE as ["Worker Node"]
+
+    HPA->>MS: GET /apis/metrics.k8s.io/v1beta1/namespaces/default/pods
+    MS-->>HPA: {pod-a: 600m, pod-b: 700m, pod-c: 600m}
+    Note over HPA: total=1900m, request=500m each<br/>util=1900/1500=127%>50%<br/>desired=ceil(1900/750)=3→4
+    HPA->>DEPL: PATCH spec.replicas=4
+    DEPL->>SCHED: create Pod pod-d
+    SCHED->>NODE: bind pod-d to node-1
+    NODE-->>DEPL: pod-d Running
+      </div>
+      <figcaption>HPA control loop sequence: Metrics Server is queried, utilization is computed, and the Deployment is patched to add a fourth pod replica.</figcaption>
+    </figure>
+
+    <h3>The HPA Scaling Formula</h3>
+    <p>The exact formula the instructor walked through:</p>
+
+    <div class="formula">
+desiredReplicas = ceil( sum(currentCPUUsage across all pods) / targetCPUUsagePerPod )
+    </div>
+
+    <p>Where <code>targetCPUUsagePerPod = targetUtilizationPercent/100 × requests.cpu</code>.</p>
+
+    <p><strong>Worked Example 1 — scale up:</strong> You have 2 pods, each requesting 500m. Target utilization = 50%, so target per pod = 250m. Pod A is using 700m, Pod B is using 800m. Total = 1500m. Desired = ceil(1500 / 500) = ceil(3.0) = 3. The HPA patches replicas to 3.</p>
+
+    <p><strong>Worked Example 2 — fractional result:</strong> Same setup, but Pod A is 850m, Pod B is 800m. Total = 1650m. Desired = ceil(1650 / 500) = ceil(3.3) = 4. Even though 3.3 pods would mathematically suffice, ceiling rounds up to 4.</p>
+
+    <p><strong>Worked Example 3 — scale down:</strong> Four pods, each requesting 500m, all running at 10% (50m each). Total = 200m. Desired = ceil(200 / 500) = ceil(0.4) = 1. The HPA would scale down to 1 (subject to <code>minReplicas</code> and a cooldown window to prevent thrashing).</p>
+
+    <div class="callout warn">
+      <strong>Thrashing prevention.</strong> The HPA includes a configurable <em>stabilization window</em> (default 5 minutes for scale-down, immediate for scale-up). It will not scale down immediately when utilization drops — it waits to ensure the reduction is sustained. This prevents the pathological cycle: scale down → load spikes → scale up → load drops → scale down...
+    </div>
+
+    <h3>What HPA Does NOT Do</h3>
+    <ul>
+      <li>HPA does <strong>not add nodes</strong>. If all nodes are full, new pods will be <code>Pending</code> — that is the Cluster Autoscaler's job.</li>
+      <li>HPA does <strong>not change resource requests/limits</strong> on existing pods — that is VPA's job.</li>
+      <li>HPA does <strong>not handle spiky/burst workloads well</strong>. The instructor gave the Hotstar/India cricket match example: when 200 million viewers hit simultaneously, the autoscaler cannot react fast enough. Engineers manually pre-scale for known peaks.</li>
+    </ul>
+
+    <div class="callout story">
+      <strong>Real example from the lecture.</strong> The instructor ran a CPU-intensive Node.js endpoint that computed in a tight loop. Starting with 2 pods and a 50% CPU target, he hammered the service in multiple browser tabs. Within one HPA cycle (15 s), <code>kubectl get hpa</code> showed utilization at 196%. The HPA patched replicas to 3, then 4, then 5. The fifth pod was Pending because the single 2-vCPU worker node was full (4 × 500m request = 2000m = full). This demonstrated both layers: HPA scaled pods to the max schedulable count, and the next step would have been the Cluster Autoscaler to provision a new node.
+    </div>
+  </article>
+</section>
+
+<section id="metrics-server">
+  <h2>Metrics Server</h2>
+
+  <article class="concept">
+    <h3>What the Metrics Server Is</h3>
+    <p>The Metrics Server is a <strong>cluster-level resource usage aggregator</strong> that collects CPU and memory consumption data from every node's <code>kubelet</code> (which itself reads from <code>cAdvisor</code>), and exposes that data through the <em>metrics.k8s.io</em> API. HPA is a consumer of that API. Without Metrics Server installed, the API does not exist and HPA has no data to act on.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — The thermometer HPA reads.</strong> If HPA is the thermostat that adds or removes radiators, Metrics Server is the thermometer. It does not make decisions; it just measures. Unplug the thermometer and the thermostat goes blind — it shows <code>&lt;unknown&gt;</code> and stops doing anything.
+    </div>
+
+    <h3>Architecture: cAdvisor → kubelet → Metrics Server → HPA</h3>
+    <p>Data flows from the bottom up:</p>
+    <ol>
+      <li><strong>cAdvisor</strong> — a container advisor embedded in every <code>kubelet</code> that reads Linux cgroup statistics (CPU time, memory usage) for every container on the node. It is always running — you do not install it separately.</li>
+      <li><strong>kubelet</strong> — the node agent exposes cAdvisor data on its own HTTPS port (<code>/stats/summary</code>).</li>
+      <li><strong>Metrics Server</strong> — a separate Deployment in the <code>kube-system</code> namespace that <em>scrapes</em> every kubelet at a fixed interval and aggregates the per-pod metrics into an in-memory store.</li>
+      <li><strong>HPA Controller</strong> — every 15 seconds, makes an API call to <code>metrics.k8s.io/v1beta1/namespaces/{ns}/pods</code> to retrieve aggregated CPU/mem for all pods in the target Deployment.</li>
+    </ol>
+
+    <div class="callout analogy">
+      <strong>Analogy — Metrics Server as a polling aggregator.</strong> Imagine 50 smart electricity meters (kubelets) in a building, each measuring power draw per appliance (container). Metrics Server is the building management system that polls each meter every 60 seconds, aggregates the data, and serves it to whoever asks (HPA, <code>kubectl top</code>). cAdvisor is the sensor inside each meter; kubelet is the meter; Metrics Server is the building management software.
+    </div>
+
+    <h3>Installing Metrics Server</h3>
+    <p>Metrics Server does <strong>not come pre-installed</strong> in most Kubernetes distributions (it is included by default in some managed offerings like EKS with managed node groups, but not in vanilla kubeadm or most dev setups like Minikube or DigitalOcean managed K8s). Install it with:</p>
+
+    <pre><code># Install Metrics Server from the official manifest
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+
+# Verify it is running (look for 1/1 READY)
+kubectl get deployment metrics-server -n kube-system
+
+# Test: list pod resource usage (requires ~60s after install for first scrape)
+kubectl top pods
+kubectl top nodes</code></pre>
+
+    <details>
+      <summary>Walkthrough — What that kubectl apply does</summary>
+      <ol>
+        <li>Downloads a YAML manifest that defines: a <code>ServiceAccount</code>, <code>ClusterRole</code> + <code>ClusterRoleBinding</code> (granting read access to node metrics), a <code>Deployment</code> in <code>kube-system</code>, and a <code>Service</code> + <code>APIService</code> registration.</li>
+        <li>The <code>APIService</code> registration tells the Kubernetes API aggregation layer: "for requests to <code>metrics.k8s.io/v1beta1</code>, proxy them to the metrics-server Service."</li>
+        <li>Once the pod is Running, <code>kubectl top pods</code> works by hitting <code>metrics.k8s.io</code> — which the aggregation layer forwards to Metrics Server.</li>
+        <li>On some cloud providers (DigitalOcean / AWS), you may need to add <code>--kubelet-insecure-tls</code> to the Metrics Server args if TLS certificates are not trusted. This is a known cloud-specific issue the instructor mentioned.</li>
+      </ol>
+    </details>
+
+    <h3>The <code>TARGETS: &lt;unknown&gt;</code> Bug — Cause and Fix</h3>
+    <p>This is the most common HPA issue beginners hit. If <code>kubectl get hpa</code> shows:</p>
+    <pre><code>NAME   REFERENCE               TARGETS         MINPODS   MAXPODS   REPLICAS
+myapp  Deployment/myapp        &lt;unknown&gt;/50%   2         10        2</code></pre>
+    <p>There are two distinct root causes:</p>
+    <table>
+      <thead><tr><th>Root Cause</th><th>Symptom</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Metrics Server not installed or not Running</td>
+          <td><code>kubectl top pods</code> returns <code>error: Metrics API not available</code></td>
+          <td>Install Metrics Server; check <code>kubectl get pod -n kube-system | grep metrics</code></td>
+        </tr>
+        <tr>
+          <td>Pods have no <code>resources.requests.cpu</code></td>
+          <td>Metrics Server is running, <code>kubectl top pods</code> works, but HPA still shows <code>&lt;unknown&gt;</code></td>
+          <td>Add <code>resources.requests.cpu</code> to the container spec; rolling restart updates pods</td>
+        </tr>
+        <tr>
+          <td>Cloud provider TLS issue (DigitalOcean / AWS)</td>
+          <td>Metrics Server is Pending or CrashLoopBackOff</td>
+          <td>Add <code>--kubelet-insecure-tls</code> arg to the Metrics Server Deployment</td>
+        </tr>
+      </tbody>
+    </table>
+  </article>
+</section>
+
+<section id="configuring-hpa">
+  <h2>Configuring an HPA</h2>
+
+  <article class="concept">
+    <h3>Two Ways to Create an HPA</h3>
+    <p>Kubernetes offers an imperative shortcut and a full declarative YAML. Both produce the same HPA object. Use the imperative command for quick experiments; use YAML for production because it is version-controlled and repeatable.</p>
+
+    <h4>Imperative — kubectl autoscale</h4>
+    <pre><code># Attach an HPA to an existing Deployment named "node-api"
+# --cpu-percent: scale up when average CPU util crosses 50%
+# --min: never go below 2 replicas (keeps at least 2 pods for availability)
+# --max: never exceed 10 replicas (cost cap)
+kubectl autoscale deployment node-api \
+  --cpu-percent=50 \
+  --min=2 \
+  --max=10</code></pre>
+
+    <h4>Declarative — HPA YAML (recommended for production)</h4>
+    <pre><code>apiVersion: autoscaling/v2               # v2 supports multiple metrics; prefer over v1
+kind: HorizontalPodAutoscaler
+metadata:
+  name: node-api-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: node-api                         # Must match the Deployment name exactly
+  minReplicas: 2                           # Minimum pod count — never go below this
+  maxReplicas: 10                          # Maximum pod count — cost/resource ceiling
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50           # Target: keep average CPU usage at 50% of requests</code></pre>
+
+    <details>
+      <summary>Walkthrough — Every field explained</summary>
+      <ol>
+        <li><strong>apiVersion: autoscaling/v2</strong> — Use v2, not v1. v2 supports multiple metric types (CPU, memory, custom). v1 only supports CPU.</li>
+        <li><strong>scaleTargetRef</strong> — Points to the object whose <code>spec.replicas</code> will be patched. Must be a scalable resource: Deployment, ReplicaSet, StatefulSet, or custom resource implementing the Scale subresource.</li>
+        <li><strong>minReplicas: 2</strong> — Never scale below 2. This ensures availability even when load is zero. Setting <code>min == max</code> disables scaling entirely — a common mistake.</li>
+        <li><strong>maxReplicas: 10</strong> — A hard ceiling. This is both a cost guardrail and a safety valve. Without it, a buggy load test could create hundreds of pods.</li>
+        <li><strong>metrics.type: Resource / resource.name: cpu</strong> — Use per-pod CPU utilization as the metric. This requires <code>resources.requests.cpu</code> to be set on the target pods.</li>
+        <li><strong>target.averageUtilization: 50</strong> — The HPA will try to keep average CPU utilization at 50% of each pod's <code>requests.cpu</code>. At 50m request and 50% target, the HPA scales up when pods collectively average more than 25m CPU.</li>
+      </ol>
+    </details>
+
+    <h3>Complete End-to-End YAML: Deployment + Service + HPA</h3>
+    <p>This is the complete, copy-pasteable manifest the instructor demonstrated. Apply with <code>kubectl apply -f manifest.yaml</code>.</p>
+
+    <pre><code>---
+# 1. Deployment: runs the Node.js API with resource constraints
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: node-api
+  labels:
+    app: node-api
+spec:
+  replicas: 2                              # HPA will override this dynamically
+  selector:
+    matchLabels:
+      app: node-api
+  template:
+    metadata:
+      labels:
+        app: node-api
+    spec:
+      containers:
+        - name: node-api
+          image: your-registry/node-api:latest
+          ports:
+            - containerPort: 3000
+          resources:
+            requests:
+              cpu: "500m"                  # REQUIRED: HPA needs this to compute utilization
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"                 # Container cannot exceed 1 vCPU
+              memory: "512Mi"
+---
+# 2. Service: exposes the Deployment externally as a LoadBalancer
+apiVersion: v1
+kind: Service
+metadata:
+  name: node-api-svc
+spec:
+  selector:
+    app: node-api                          # Routes traffic to pods with this label
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+  type: LoadBalancer                       # Cloud provider provisions an external IP
+---
+# 3. HorizontalPodAutoscaler: targets the Deployment above
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: node-api-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: node-api                         # Links HPA to the Deployment
+  minReplicas: 2                           # At least 2 pods (HA guarantee)
+  maxReplicas: 10                          # At most 10 pods (cost ceiling)
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50           # Scale when average CPU &gt; 50% of requests</code></pre>
+
+    <details>
+      <summary>Walkthrough — What happens when you apply this</summary>
+      <ol>
+        <li><strong>kubectl apply -f manifest.yaml</strong> — Kubernetes creates three objects: the Deployment, Service, and HPA in order.</li>
+        <li>The Deployment controller creates 2 pods. The scheduler finds nodes with at least 500m free CPU and places them.</li>
+        <li>The Service gets an external IP from the cloud load balancer (takes ~60 seconds).</li>
+        <li>The HPA controller registers. Every 15 seconds it calls Metrics Server. Initially utilization may show <code>0%</code> (no traffic) or <code>&lt;unknown&gt;</code> (Metrics Server still warming up).</li>
+        <li>When traffic arrives and CPU climbs above 50%, the HPA computes <code>desiredReplicas</code> and patches the Deployment.</li>
+        <li>The Deployment creates more pods. The scheduler places them on nodes with capacity. If no node has 500m free, pods stay Pending.</li>
+      </ol>
+    </details>
+
+    <h3>Observing an HPA in Action</h3>
+    <pre><code># Watch HPA status in real time
+kubectl get hpa node-api-hpa --watch
+
+# Example output during a load test:
+# NAME           REFERENCE           TARGETS    MINPODS   MAXPODS   REPLICAS   AGE
+# node-api-hpa   Deployment/node-api 10%/50%    2         10        2          1m
+# node-api-hpa   Deployment/node-api 196%/50%   2         10        3          2m
+# node-api-hpa   Deployment/node-api 143%/50%   2         10        4          2m30s
+# node-api-hpa   Deployment/node-api 52%/50%    2         10        5          3m
+
+# Inspect events (shows reason for each scale action)
+kubectl describe hpa node-api-hpa
+
+# Check current pod count and status
+kubectl get pods -l app=node-api
+
+# Verify actual CPU consumption per pod
+kubectl top pods -l app=node-api</code></pre>
+
+    <h3>Memory-based HPA</h3>
+    <p>While the lecture focused on CPU, HPA v2 also supports memory-based scaling. The configuration is identical except for the metric name:</p>
+    <pre><code>  metrics:
+    - type: Resource
+      resource:
+        name: memory                       # Scale on memory instead of CPU
+        target:
+          type: AverageValue
+          averageValue: 200Mi              # Scale when average memory exceeds 200 MiB per pod</code></pre>
+
+    <div class="callout warn">
+      <strong>Memory scaling is trickier.</strong> Memory does not compress like CPU (a throttled pod still runs; an OOM-killed pod crashes). Memory-based autoscaling can cause thrashing if your application caches aggressively. CPU-based autoscaling is almost always the right starting point.
+    </div>
+  </article>
+</section>
+
+<section id="horizontal-vs-vertical">
+  <h2>Horizontal vs Vertical Scaling</h2>
+
+  <article class="concept">
+    <h3>The Fundamental Distinction</h3>
+    <p><strong>Horizontal scaling</strong> (scale out/in) means changing the <em>number</em> of identical pod replicas. <strong>Vertical scaling</strong> (scale up/down) means changing the <em>size</em> of existing pods — specifically their CPU/memory requests and limits. Kubernetes has dedicated autoscalers for both: HPA (covered in this KB) and VPA (Vertical Pod Autoscaler, briefly introduced here).</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — Restaurant staffing.</strong> Horizontal scaling is hiring more waiters. Vertical scaling is giving each existing waiter a larger section to handle (or paying them to work faster, which has limits). For a restaurant, hiring more waiters is almost always better than overloading the existing ones — but if each table genuinely requires a specialist sommelier, you cannot replace the sommelier with three regular waiters.
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Dimension</th><th>Horizontal (HPA)</th><th>Vertical (VPA)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>What changes</td><td>Number of pod replicas</td><td>CPU/memory requests &amp; limits on each pod</td></tr>
+        <tr><td>How it scales</td><td>Adds/removes pods instantly (pod startup time aside)</td><td>Requires a pod restart — cannot change cgroups on a live pod</td></tr>
+        <tr><td>Best for</td><td>Stateless workloads (web servers, APIs, workers)</td><td>Stateful single-instance workloads (databases, ML training jobs)</td></tr>
+        <tr><td>Node efficiency</td><td>Spreads load across nodes; requires more IP addresses</td><td>Packs more work into existing pods; fewer IP/port resources</td></tr>
+        <tr><td>Physical ceiling</td><td>Cluster size (node autoscaler removes this limit)</td><td>Largest available node SKU; cannot scale beyond one machine's resources</td></tr>
+        <tr><td>Failure domain</td><td>Pod failure affects only one replica; others absorb load</td><td>Single pod failure = full outage (for single-instance)</td></tr>
+        <tr><td>Kubernetes controller</td><td>HPA (built-in)</td><td>VPA (must be installed separately; not part of default k8s)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>When to Use Each</h3>
+
+    <div class="grid2">
+      <div class="card">
+        <h4>Use HPA (Horizontal) when...</h4>
+        <ul>
+          <li>Your workload is stateless (any pod can serve any request)</li>
+          <li>You have a Node.js / Python / Go HTTP server</li>
+          <li>You want high availability (no single point of failure)</li>
+          <li>Load is relatively predictable (steady growth, not pure spikes)</li>
+          <li>Your language/runtime can use only one thread per process (Node.js)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Use VPA (Vertical) when...</h4>
+        <ul>
+          <li>Your workload is stateful and cannot have more than one writer</li>
+          <li>You are running a database pod (Postgres master, Redis primary)</li>
+          <li>Your application benefits from more RAM (JVM heap, in-memory cache)</li>
+          <li>Your application is genuinely multi-threaded (Java, Go) and can use more cores</li>
+          <li>You are right-sizing new workloads and do not yet know the correct requests</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>The instructor's insight on databases.</strong> Databases use the VPA pattern: "you cannot have multiple writers to a database; you can only scale that up vertically." You would not run 10 Postgres pods sharing one volume — that would require complex distributed consensus. Instead, you give the single Postgres pod more CPU and RAM as load grows. (Horizontal database scaling via read replicas is a separate, application-layer strategy not covered in this lecture.)
+    </div>
+
+    <h3>Can You Run Both Simultaneously?</h3>
+    <p>Running HPA and VPA on the same Deployment is possible but often counterproductive — they fight each other. VPA tries to right-size pods (restarting them), while HPA tries to scale replicas (based on metrics that VPA keeps disrupting). The general guidance:</p>
+    <ul>
+      <li>For stateless workloads: use <strong>HPA only</strong>.</li>
+      <li>For stateful single-instance workloads: use <strong>VPA only</strong>.</li>
+      <li>If you genuinely need both: configure VPA in recommendation-only mode, and apply its suggestions manually to your Deployment YAML.</li>
+    </ul>
+  </article>
+</section>
+
+<section id="node-autoscaling">
+  <h2>Cluster / Node Autoscaling</h2>
+
+  <article class="concept">
+    <h3>The Problem HPA Cannot Solve</h3>
+    <p>You have configured a perfect HPA: min 2, max 10 replicas, targeting 50% CPU. Load spikes. The HPA correctly decides to scale from 4 to 5 pods. But there is no node with 500m CPU free. The fifth pod is created and immediately enters <code>Pending</code> state, sitting there with the event: <em>"0/2 nodes are available: 2 Insufficient cpu"</em>. HPA has done its job. The cluster's physical capacity is the bottleneck now.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — Building adding floors.</strong> HPA is the office manager who opens more rooms on the existing floors when headcount grows. The Cluster Autoscaler is the building contractor who adds a new floor to the building when every room on every existing floor is occupied. Without the contractor, the manager can reassign rooms but cannot create new ones.
+    </div>
+
+    <h3>What the Cluster Autoscaler Does</h3>
+    <p>The <strong>Cluster Autoscaler</strong> (CA) is a separate component that watches for pods stuck in <code>Pending</code> state due to insufficient resources. When it finds them, it asks the cloud provider (AWS, GCP, DigitalOcean, etc.) to provision new virtual machines (nodes), join them to the cluster, and allow the scheduler to place the pending pods. When load decreases and nodes become lightly loaded, CA terminates underutilized nodes to save costs.</p>
+
+    <figure>
+      <div class="mermaid">
+flowchart TD
+    A["HPA: desiredReplicas=5"] --> B["Scheduler: create pod-5"]
+    B --> C{"Any node with<br/>500m free CPU?"}
+    C -- "Yes" --> D["Pod-5 scheduled → Running"]
+    C -- "No" --> E["Pod-5 status: Pending<br/>Event: Insufficient CPU"]
+    E --> F["Cluster Autoscaler detects<br/>unschedulable pod"]
+    F --> G["CA calls Cloud API:<br/>add node to pool"]
+    G --> H["New Node boots &amp;<br/>joins cluster (~2-5 min)"]
+    H --> I["Scheduler places pod-5<br/>on new node → Running"]
+      </div>
+      <figcaption>The Cluster Autoscaler activation chain: a pending pod (created by HPA) triggers CA to provision a new node, which unblocks the scheduler.</figcaption>
+    </figure>
+
+    <h3>Configuring Node Autoscaling (DigitalOcean / AWS)</h3>
+    <p>Node autoscaling is configured at the <em>node pool</em> level, not in your YAML manifests. The instructor demonstrated this in the DigitalOcean dashboard:</p>
+
+    <ol>
+      <li>Navigate to your Kubernetes cluster → Node Pools.</li>
+      <li>Select "Edit" or "Resize pool" on the worker node pool.</li>
+      <li>Enable "Autoscale" toggle (or equivalent in your cloud UI).</li>
+      <li>Set <strong>minimum nodes</strong> (e.g. 2 — baseline cost) and <strong>maximum nodes</strong> (e.g. 6 — cost ceiling).</li>
+      <li>Save. The Cluster Autoscaler component is now active for that pool.</li>
+    </ol>
+
+    <pre><code># On AWS EKS, you configure this via the managed node group:
+aws eks update-nodegroup-config \
+  --cluster-name my-cluster \
+  --nodegroup-name workers \
+  --scaling-config minSize=2,maxSize=6,desiredSize=2
+
+# To verify the Cluster Autoscaler logs:
+kubectl logs -n kube-system -l app=cluster-autoscaler --tail=100</code></pre>
+
+    <h3>The Live Demo — Instructor's Cluster Auto-Scaled to 4 Nodes</h3>
+    <p>The instructor applied 10 replicas each requesting 500m CPU. With only one 2-vCPU worker node, only 4 pods scheduled. After enabling autoscaling with min 2 / max 6, the CA observed 6 unschedulable pods and began provisioning new nodes. <code>kubectl get nodes</code> showed the count go from 2 to 4 (1 master + 3 workers), and all 10 pods eventually reached <code>Running</code>.</p>
+
+    <div class="callout">
+      <strong>Billing reality.</strong> You are charged per <em>node</em> by cloud providers — not per pod. A DigitalOcean 2-CPU node costs ~$45/month. If autoscaling takes you from 2 to 6 nodes for a sustained period, your bill goes from ~$90 to ~$270. HPA pod scaling within existing node capacity costs nothing extra in compute.
+    </div>
+
+    <h3>Node Autoscaling Scale-Down</h3>
+    <p>The CA also scales <em>down</em>. When a node's pods could all fit on other nodes, and the node has been underutilized for 10 minutes (configurable), CA:</p>
+    <ol>
+      <li>Cordons the node (marks it unschedulable — no new pods)</li>
+      <li>Drains it (evicts all pods, which are rescheduled elsewhere)</li>
+      <li>Terminates the VM with the cloud provider</li>
+    </ol>
+
+    <div class="callout warn">
+      <strong>Scale-down is cautious by default.</strong> CA will NOT remove a node that has pods with <code>PodDisruptionBudget</code> that would be violated, local storage, or system pods. This prevents data loss but means some nodes may never be reclaimed. Scale-down delay is configurable via CA flags.
+    </div>
+
+    <h3>HPA + Node Autoscaling Together</h3>
+    <p>This is the full production autoscaling setup that most companies run:</p>
+
+    <pre class="art">
+Load increases
+      │
+      ▼
+   HPA detects high CPU
+      │
+      ├─► Pods available on existing nodes → scale replicas instantly (seconds)
+      │
+      └─► Pods are Pending (no capacity) → CA provisions new node (minutes)
+                │
+                └─► New node joins → scheduler places pods → utilization normalizes
+                                                                        │
+                                                              Load decreases
+                                                                        │
+                                                              HPA scales in pods
+                                                                        │
+                                                              CA drains empty nodes
+    </pre>
+
+    <details>
+      <summary>PlantUML — Node Autoscaling State Machine</summary>
+      <pre><code>@startuml
+title Cluster Autoscaler State Machine
+
+[*] --> Watching : CA starts
+Watching --> Evaluating : every 10s
+Evaluating --> Scaling_Up : pending pod found\n(unschedulable)
+Evaluating --> Watching : all pods schedulable\nand nodes utilized
+Evaluating --> Scaling_Down : node underutilized\n&gt; 10 min
+
+Scaling_Up --> Provisioning : call cloud API\nadd node
+Provisioning --> Waiting : VM starting (~2-5 min)
+Waiting --> Watching : node Ready\npod scheduled
+
+Scaling_Down --> Draining : cordon node\nevict pods
+Draining --> Terminating : all pods evicted
+Terminating --> Watching : node deleted\nbilling stops
+@enduml</code></pre>
+      <p><em>Mermaid mirror of the same state machine is shown in the flow diagram above. PlantUML offers activation boxes and cleaner state labelling for formal documentation.</em></p>
+    </details>
+
+    <h3>Advanced: KEDA — Custom Metric Autoscaling</h3>
+    <p>The instructor introduced <strong>KEDA</strong> (Kubernetes Event Driven Autoscaling) as the solution for scaling based on custom metrics like queue length. This matters for the JudgeZero worker architecture: you want more workers when the Redis submission queue is long, not just when CPU is high.</p>
+
+    <pre><code>apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: judgezero-worker-scaler
+  namespace: default
+spec:
+  scaleTargetRef:
+    name: judgezero-worker             # Deployment to scale
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  triggers:
+    - type: redis
+      metadata:
+        address: redis-service:6379
+        listName: judge-queue          # Name of the Redis list (job queue)
+        listLength: "100"              # Scale: 1 replica per 100 items in queue</code></pre>
+
+    <div class="callout">
+      <strong>KEDA vs HPA.</strong> KEDA wraps HPA internally — it creates an HPA under the hood and feeds it custom metrics via the External Metrics API. From the cluster's perspective, KEDA-controlled workloads still use standard HPA mechanics (the same ceiling formula and stabilization windows), just with a richer metric source.
+    </div>
+  </article>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1: The Two-Layer Cake</h3>
+    <p><em>Name: "Pod layer vs Node layer"</em></p>
+    <p>Every Kubernetes autoscaling decision lives in one of two layers. When you confuse them, you get stuck. The model: draw a cake with two tiers. The bottom tier is infrastructure (nodes/VMs). The top tier is application (pods/containers). HPA lives entirely in the top tier — it never touches infrastructure. The Cluster Autoscaler lives at the boundary — it talks to both the scheduler (top tier) and the cloud API (bottom tier). Nothing in the top tier can add nodes; nothing in the bottom tier knows about application-level CPU utilization.</p>
+
+    <div class="callout analogy">
+      <strong>Application:</strong> When a student asks "I set up HPA but my pods are Pending, why aren't new nodes appearing?" — the answer is "HPA operates in the pod layer; to get new nodes you also need CA in the node layer." The two-layer model immediately frames the answer.
+    </div>
+
+    <h3>Mental Model 2: The Ceiling Formula as a Thermostat Set-Point</h3>
+    <p><em>Name: "Utilization ratio drives replica count"</em></p>
+    <p>The formula <code>desiredReplicas = ceil(totalCurrentCPU / targetCPU)</code> can be internalized as: "how many equally-loaded replicas would I need to bring each one down to the target?" If 3 pods are collectively using 300% of one pod's budget, I need ceil(300/100) = 3 pods at 100% — or ceil(300/50) = 6 pods at 50% target. The target percentage is your "comfortable operating temperature": 50% means you always have 50% headroom for spikes.</p>
+
+    <div class="callout">
+      <strong>Why 50% is the instructor's recommendation.</strong> If you set a target of 90%, your pods are nearly maxed out before scaling triggers. A sudden spike to 100% means requests queue up while the HPA cycle runs (15-second delay) and new pods warm up (~30 seconds). At 50% target, you have much more headroom before the user experiences degradation.
+    </div>
+
+    <h3>Mental Model 3: Requests as Currency, Limits as a Hard Wallet Cap</h3>
+    <p><em>Name: "Scheduler uses requests; kubelet enforces limits"</em></p>
+    <p>Think of CPU requests as a currency that pods spend to "buy" a slot on a node. The scheduler is the bank: it will only approve a placement if the node's unspent CPU balance is enough to cover the request. Once placed, the pod can use <em>more</em> than its request if the node is idle (idle capacity is free to borrow). But limits are a hard wallet cap enforced by the kubelet's cgroup: you cannot spend beyond your limit, period, regardless of how much spare capacity exists. This model explains two facts: (1) four 500m-request pods fill a 2-vCPU node even if they are all idle; (2) a pod set to 300m limit will be throttled at 300m even if 8 cores are free.</p>
+
+    <div class="callout analogy">
+      <strong>HPA connects to this model:</strong> HPA measures <em>actual spend</em> vs <em>reserved currency</em>. If a pod reserved 500m (request) and is currently spending 250m, utilization = 50%. The request is the denominator — which is exactly why HPA breaks without it.
+    </div>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <article class="concept">
+    <ol>
+      <li>
+        <h4>Mistake 1 — Creating an HPA Without Setting Resource Requests</h4>
+        <p><strong>Wrong:</strong> Creating a Deployment with no <code>resources.requests.cpu</code>, then adding an HPA targeting CPU utilization.</p>
+        <p><strong>Why it fails:</strong> HPA computes utilization as <code>currentCPU / requestedCPU</code>. If <code>requestedCPU</code> is 0 (or undefined), the division is undefined — the Metrics Server cannot produce a utilization percentage. <code>kubectl get hpa</code> shows <code>TARGETS: &lt;unknown&gt;/50%</code> and the HPA never fires.</p>
+        <p><strong>Fix:</strong> Always add <code>resources.requests.cpu</code> to every container in the Deployment that the HPA targets. Use realistic values (e.g. 500m for a Node.js process). After adding requests, delete and recreate the HPA or wait for it to pick up the new metrics.</p>
+        <pre><code># Verify requests are set:
+kubectl get deployment node-api -o jsonpath='{.spec.template.spec.containers[0].resources}'
+# Should output something like: {"limits":{"cpu":"1"},"requests":{"cpu":"500m"}}</code></pre>
+      </li>
+
+      <li>
+        <h4>Mistake 2 — Setting minReplicas == maxReplicas</h4>
+        <p><strong>Wrong:</strong> <code>minReplicas: 5</code> + <code>maxReplicas: 5</code>.</p>
+        <p><strong>Why it fails:</strong> The HPA can only adjust replicas within [min, max]. If min equals max, the only valid replica count is 5 — the HPA effectively becomes a no-op. You have created an HPA object that does nothing.</p>
+        <p><strong>Fix:</strong> min and max must differ. A common sensible default: <code>minReplicas: 2</code> (availability), <code>maxReplicas: 10</code> (cost ceiling). Adjust based on your baseline load and cost budget.</p>
+      </li>
+
+      <li>
+        <h4>Mistake 3 — Expecting HPA to Add Nodes When Pods Are Pending</h4>
+        <p><strong>Wrong:</strong> Believing that HPA "will handle scaling automatically including the cluster size." Setting up HPA but not configuring the Cluster Autoscaler.</p>
+        <p><strong>Why it fails:</strong> HPA patches <code>spec.replicas</code>. If the cluster lacks capacity, the new pods are created but stay in <code>Pending</code> state indefinitely. The HPA cannot see this; it thinks it has done its job. Your service still degrades because the pending pods are not serving traffic.</p>
+        <p><strong>Fix:</strong> Configure the Cluster Autoscaler separately. On managed cloud Kubernetes (EKS, GKE, DigitalOcean DOKS), enable autoscaling in the node pool settings with appropriate min/max. On self-managed clusters, deploy the CA component and configure it to talk to your cloud provider.</p>
+      </li>
+
+      <li>
+        <h4>Mistake 4 — Setting Thresholds Too Tight (Causing Thrashing)</h4>
+        <p><strong>Wrong:</strong> Setting <code>averageUtilization: 50</code> for scale-up and expecting the HPA to also scale down immediately at 49%.</p>
+        <p><strong>Why it fails:</strong> With a tight threshold, minor load fluctuations cause rapid scale-up → scale-down → scale-up cycles (thrashing). Each scale-up takes 30-60 seconds of pod startup; each scale-down disrupts in-flight requests. The system spends more time scaling than serving traffic. The instructor explicitly called this out: "you do not want to be thrashing."</p>
+        <p><strong>Fix:</strong> Use different thresholds for scale-up and scale-down by leveraging HPA's <code>behavior</code> block. Alternatively, accept the built-in 5-minute stabilization window for scale-down. A practical rule: scale up aggressively (trigger at 70%), scale down conservatively (trigger at 30% sustained for 5 minutes).</p>
+        <pre><code>spec:
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300     # Wait 5 min before scaling down
+      policies:
+        - type: Percent
+          value: 25                        # Remove at most 25% of pods at once
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 0       # Scale up immediately
+      policies:
+        - type: Percent
+          value: 100                       # Can double pod count in one step
+          periodSeconds: 15</code></pre>
+      </li>
+
+      <li>
+        <h4>Mistake 5 — Relying on HPA for Spiky (Burst) Workloads</h4>
+        <p><strong>Wrong:</strong> Assuming HPA will handle sudden, massive traffic spikes (e.g., a product launch, a sports event stream).</p>
+        <p><strong>Why it fails:</strong> The HPA loop takes 15 seconds to detect the spike, then new pods take 30-60 seconds to start and register with the load balancer. For a spike that ramps to peak in under 60 seconds, HPA cannot respond fast enough — users see errors during the ramp-up window.</p>
+        <p><strong>Fix:</strong> Pre-scale. The instructor cited the Hotstar/India cricket example: they provision compute ahead of the match start, not reactively. Set a higher <code>minReplicas</code> before known events, and use HPA for the long tail. If you have no forewarning, consider predictive autoscaling (external tooling) or KEDA triggers based on leading indicators (queue depth, scheduler notifications).</p>
+      </li>
+    </ol>
+  </article>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <article class="concept">
+    <div class="qa">
+      <p class="q">1. "HPA is scaling my pods to max but my app is still slow. Why?"</p>
+      <p class="a"><strong>Answer:</strong> One of two things. (A) The new pods are Pending — the cluster is full and the Cluster Autoscaler is not configured. Check <code>kubectl get pods</code> for Pending status and <code>kubectl describe pod &lt;pending-pod&gt;</code> for the event "Insufficient cpu." Fix: configure CA or increase node pool size. (B) The bottleneck is not CPU — it is something the HPA does not measure: database queries, external API latency, network bandwidth, or a single-threaded code path that cannot parallelise. Profile the application to find the real bottleneck.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">2. "I set resources.limits but not resources.requests. Is that okay?"</p>
+      <p class="a"><strong>Answer:</strong> It works but has a subtle consequence. Kubernetes will default <code>requests</code> to equal <code>limits</code> if only limits are set (this is called a "Guaranteed" QoS pod). That is usually fine, but it means every pod claims its full limit from the scheduler even when idle, which reduces packing efficiency. For HPA to compute sensible utilization, set requests deliberately at a realistic value (e.g. 500m for a single-threaded Node.js process) and set limits at the burst ceiling (e.g. 1000m).</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">3. "Does the HPA restart pods when it scales? Will my users see a gap in service?"</p>
+      <p class="a"><strong>Answer:</strong> No — HPA does not restart existing pods. It changes <code>spec.replicas</code>. On scale-up, new pods are added (existing pods keep running). On scale-down, the <em>excess</em> pods are gracefully terminated (they receive a SIGTERM, drain in-flight requests within the termination grace period, then stop). Your Service automatically routes traffic away from terminating pods. As long as your app handles SIGTERM and your terminationGracePeriodSeconds is long enough to drain requests, users see no gap.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">4. "The Metrics Server shows 'kubectl top pods' output — does that mean the HPA is working?"</p>
+      <p class="a"><strong>Answer:</strong> Not necessarily. <code>kubectl top pods</code> working means the Metrics Server is installed and scraping correctly. But the HPA also requires <code>resources.requests</code> on the pods. Check <code>kubectl get hpa</code> — if it shows actual percentages (not <code>&lt;unknown&gt;</code>) then HPA has everything it needs. If Metrics Server works but HPA still shows <code>&lt;unknown&gt;</code>, the missing piece is almost certainly the resource requests on the Deployment.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">5. "I'm paying for 4 nodes but only 2 are being used. Why won't CA scale down?"</p>
+      <p class="a"><strong>Answer:</strong> CA is very conservative about scale-down to prevent accidental data loss. It will not drain a node that has: (a) pods with local storage (hostPath volumes), (b) pods belonging to a DaemonSet (system pods like logging agents), (c) pods protected by a PodDisruptionBudget that would be violated, or (d) pods that it cannot safely evict. Check <code>kubectl logs -n kube-system -l app=cluster-autoscaler</code> for lines saying "pod ... prevents removal." Address those constraints (convert local storage to PVCs, adjust PDBs) and CA will reclaim the nodes.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">6. "Why does '0.5 CPU' make sense? A process either runs on a core or it doesn't."</p>
+      <p class="a"><strong>Answer:</strong> CPU allocation in Linux works via cgroups and the completely fair scheduler (CFS). A container with 500m CPU gets 50% of one core's time over a rolling window (e.g. 500ms out of every 1000ms). It context-switches with other processes on the same core. From the process's perspective it gets full CPU bursts, but over time it averages 50% of a core. This is identical to running on a shared EC2 instance where the hypervisor time-slices the vCPU. It is not fractional in the moment — it is fractional over time.</p>
+    </div>
+  </article>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <article class="concept">
+    <h3><span class="tag beg">Beginner</span></h3>
+    <div class="qa">
+      <p class="q">Q1. What is the HPA and what problem does it solve?</p>
+      <p class="a">The Horizontal Pod Autoscaler automatically adjusts the number of pod replicas in a Deployment based on observed metrics (typically CPU utilization). It solves the problem of manual replica management: before HPA, engineers had to manually edit <code>spec.replicas</code> when traffic changed, often reacting too slowly to traffic spikes or paying for excess capacity during quiet periods. HPA automates this adjustment on a 15-second control loop.</p>
+    </div>
+    <div class="qa">
+      <p class="q">Q2. What is the difference between resource requests and resource limits in Kubernetes?</p>
+      <p class="a">Requests are the minimum CPU/memory the scheduler must find available on a node before placing the pod — they are a guarantee. Limits are the maximum the container can consume, enforced by the kubelet via cgroups — they are a ceiling. A pod can use more than its request (if the node has spare capacity) but never more than its limit. Setting requests correctly is required for HPA to compute meaningful utilization percentages.</p>
+    </div>
+    <div class="qa">
+      <p class="q">Q3. What is the Metrics Server and why does HPA need it?</p>
+      <p class="a">Metrics Server is a cluster add-on that aggregates per-pod CPU and memory usage data from each node's kubelet (via cAdvisor) and exposes it through the <code>metrics.k8s.io</code> API. HPA queries this API every 15 seconds to get current pod utilization. Without Metrics Server, HPA has no data source and shows <code>&lt;unknown&gt;</code> targets — it cannot make any scaling decisions.</p>
+    </div>
+
+    <h3><span class="tag tech">Intermediate</span></h3>
+    <div class="qa">
+      <p class="q">Q4. Explain the HPA scaling formula. What does ceil() do here?</p>
+      <p class="a">Formula: <code>desiredReplicas = ceil( sum(currentCPU across all pods) / targetCPUPerPod )</code> where <code>targetCPUPerPod = (targetUtilizationPercent / 100) × requests.cpu</code>. The ceil() function rounds up any fractional result — because you cannot have 3.3 pods. Example: 3 pods collectively using 1650m CPU, target 50% of 500m request = 250m per pod. Desired = ceil(1650/750) = ceil(2.2) = 3. But if the formula said 3.0 exactly, it stays at 3 — only strictly fractional results round up.</p>
+    </div>
+    <div class="qa">
+      <p class="q">Q5. You set up an HPA and it's been running for 10 minutes but TARGETS shows &lt;unknown&gt;. Walk me through your debugging process.</p>
+      <p class="a">Step 1: Check if Metrics Server is installed and running (<code>kubectl get pod -n kube-system | grep metrics</code>). Step 2: Test if Metrics API responds (<code>kubectl top pods</code> — if this errors, Metrics Server is broken). Step 3: Check if resource requests are set on the Deployment (<code>kubectl get deployment &lt;name&gt; -o jsonpath='{.spec.template.spec.containers[*].resources}'</code>). Step 4: On some cloud providers (DO, AWS), Metrics Server needs <code>--kubelet-insecure-tls</code> due to TLS cert issues. Step 5: Delete and recreate the HPA after fixing the root cause. The most common fix is simply adding <code>resources.requests.cpu</code> to the pod spec.</p>
+    </div>
+    <div class="qa">
+      <p class="q">Q6. Why would you use VPA instead of HPA? Give a concrete example.</p>
+      <p class="a">VPA is appropriate when you cannot run multiple replicas — specifically for stateful single-writer workloads like a database master node (Postgres primary, Redis primary). You cannot horizontally scale a database's write path because multiple writers would conflict without distributed coordination. Instead, you vertically scale: give the single pod more CPU and RAM as load grows. VPA automates this by monitoring resource usage over time and recommending (or applying) updated requests/limits. Another use case: right-sizing new workloads where you do not yet know the correct resource requests.</p>
+    </div>
+
+    <h3><span class="tag adv">Advanced</span></h3>
+    <div class="qa">
+      <p class="q">Q7. Explain how HPA and the Cluster Autoscaler interact. What happens if CA is not configured?</p>
+      <p class="a">HPA and CA operate at different layers. HPA patches <code>spec.replicas</code> on a Deployment — it creates pod objects. CA watches for pods stuck in Pending state due to insufficient resources on all nodes, then calls the cloud provider's API to provision new VMs, which join the cluster as new nodes, making the scheduler able to place the pending pods. If CA is not configured: HPA correctly creates new pods but they remain Pending indefinitely. The service does not receive the benefit of those pods. Symptoms: <code>kubectl get pods</code> shows Pending pods; <code>kubectl describe pod &lt;pod&gt;</code> shows "0 nodes available: Insufficient cpu." The fix is enabling CA on the node pool with appropriate min/max.</p>
+    </div>
+    <div class="qa">
+      <p class="q">Q8. What are the limitations of HPA for event-driven workloads? What alternatives exist?</p>
+      <p class="a">HPA measures CPU/memory, which are lagging indicators for event-driven workloads. A JudgeZero worker queue might have 10,000 items but all workers are idle (the work hasn't started yet) — HPA sees 0% CPU and does not scale. By the time CPU spikes, thousands of jobs are already waiting. Alternatives: (1) KEDA (Kubernetes Event Driven Autoscaling) — scales based on leading indicators like Redis list length, Kafka consumer lag, SQS queue depth, or custom metrics. KEDA creates an HPA internally but feeds it custom metric values. (2) Custom Metrics API + Prometheus Adapter — expose application-level metrics to HPA v2 via the custom.metrics.k8s.io API. (3) Pre-scaling before known events (manual or via predictive autoscaling tools).</p>
+    </div>
+
+    <h3><span class="tag adv">System Design</span></h3>
+    <div class="qa">
+      <p class="q">Q9. Design the autoscaling strategy for a competitive coding platform (like Codeforces) that expects 100,000 simultaneous submissions during a 2-hour contest.</p>
+      <p class="a">The key insight from the lecture: spiky workloads need pre-scaling, not reactive scaling. Strategy: (1) Pre-scale: 30 minutes before the contest, manually increase <code>minReplicas</code> on the judge worker HPA to a calculated baseline (e.g., if 100k submissions arrive in 2 hours ≈ 14 submissions/second, and each worker processes 5/second, minimum 30 workers). (2) HPA on top for elasticity: set target CPU at 60%, max replicas at 200. This handles the tail — workers that run long, unexpected traffic. (3) KEDA for queue-based scaling: trigger on Redis queue length so workers scale with pending submissions, not CPU. (4) Node Autoscaler: pre-warm the node pool to the estimated minimum before the contest — node provisioning takes 2-5 minutes, too slow for a burst. (5) Scale down 30 minutes after contest end to reduce costs. The Hotstar cricket match pattern: manual pre-scale + HPA for the tail.</p>
+    </div>
+    <div class="qa">
+      <p class="q">Q10. A stateful WebSocket gaming server has HPA enabled. A scale-down event occurs while players are in an active game. What happens and how do you handle it gracefully?</p>
+      <p class="a">Without special handling: the pod receives SIGTERM, drops the WebSocket connection, and all players in that game lose connectivity. Recovery depends on client-side reconnect logic. Proper handling: (1) Use a "router service" pattern: a separate routing server maps game-room IDs to pod IPs. When a pod is being scaled down, it signals the router to stop assigning new rooms to it (drain). Existing connections complete normally. (2) Implement <code>preStop</code> lifecycle hook on the pod: delay termination for a configurable window to let in-flight games finish. (3) Client-side: on disconnect, re-query the router for the current active pod for their room. (4) For state recovery: back up game state to an external store (Redis queue of moves) so any pod can reconstruct the game on reconnection. The instructor's advice: "if the pod died on you, you move them to a different pod that is currently alive — while this is happening, show the user 'disconnected for a second.'"</p>
+    </div>
+  </article>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p class="muted">Questions from the live lecture session, cleaned from ASR transcript. Grouped by theme.</p>
+
+  <article class="concept">
+    <h3>Theme: Autoscaling for Spiky/Burst Workloads</h3>
+    <div class="qa">
+      <p class="q">Q: "What about unpredictable situations like World Cup match streaming where views can vary randomly at random times — will it not be complicated to autoscale since we autoscale randomly at random times?"</p>
+      <p class="a">A (instructor): Exactly — this is why Hotstar does not rely on autoscaling for match day. Before the match, they manually scale up by a lot. If they know 200 million people are going to hit their servers, they pre-prepare for that event. Auto-scaling is really bad if you have spiky workloads. Auto-scaling works well for load that increases and decreases steadily. If you have spikes, you have to pre-prepare. If you know tomorrow is a JEE examination and 2.5 million students will give it simultaneously, you increase the minimum number of replicas to a thousand the night before — at least that minimum.</p>
+    </div>
+
+    <h3>Theme: Resource Requests and HPA Internals</h3>
+    <div class="qa">
+      <p class="q">Q: "What do you mean by 0.5 CPU of a node if it has 2 cores? Can a process run on half a core simultaneously?"</p>
+      <p class="a">A (instructor): Yes. A single core can context-switch between two processes. If 0.5 CPU was truly not possible, you could not run more than 10 processes on a 10-core machine — but you have 100 applications running simultaneously because they are all context-switching. 0.5 CPU means the process will have access to a CPU 50% of the time — in a given second, 500ms it will have CPU, 500ms it will not. The Linux CFS (Completely Fair Scheduler) enforces this.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">Q: "How are we charged for autoscaling nodes? Do we pay for the autoscaling service itself?"</p>
+      <p class="a">A (instructor): You are charged based on the number of nodes. On DigitalOcean, a single node costs $45/month. If autoscaling takes you from 2 to 6 nodes and remains there, you pay for 6. If it scales down to 2, you only pay for 2. The autoscaling service itself is free — you pay only for the compute. Any cloud provider calculates cost based on nodes, not on pods. Unless you use serverless/elastic Kubernetes where you are charged per pod, but for most use cases you manage your own node pools and pay per node.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">Q: "Does the Metrics Server work for a Prometheus use case where we can monitor CPU, memory, pod status, and alerts?"</p>
+      <p class="a">A (instructor): Metrics Server and Prometheus serve different purposes. Metrics Server is lightweight and ephemeral — it holds only the most recent data point per pod (for HPA consumption). Prometheus stores a time-series history with full cardinality. For Prometheus, use the node exporter for node-level stats and kube-state-metrics for pod-level stats. You can also run Prometheus inside a Kubernetes cluster — there are Helm charts that set up the full Prometheus + Grafana stack with service discovery. We will probably cover that in an offline video.</p>
+    </div>
+
+    <h3>Theme: Stateful Workloads and Scaling</h3>
+    <div class="qa">
+      <p class="q">Q: "What happens when we have a stateful server with WebSocket stickiness and the pod gets scaled down?"</p>
+      <p class="a">A (instructor): This is not Kubernetes-specific — any server can go down. The right pattern: (1) When scaling down is in your control, drain the pod first — stop routing new connections to it, let existing ones complete, then terminate. (2) Implement client-side reconnect logic: on disconnect, re-query a router service for the new pod to connect to. (3) Never store the only copy of game/session state purely in memory — back it up to an external queue or database so any pod can reconstruct the state on reconnection.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">Q: "What if authentication is done by one pod, and it scales down — how is the state maintained by other pods?"</p>
+      <p class="a">A (instructor): Never do stateful authentication. The simple answer: use JWTs which are completely stateless — any pod can verify a JWT without needing shared state because the secret is in the token itself. If you want to store sessions, store them in Redis (accessible by all pods), not in-memory on a single pod. In-memory authentication — where a single server is the only one that can decode a cookie — is an anti-pattern for any horizontally-scaled system.</p>
+    </div>
+
+    <h3>Theme: Namespace and Context</h3>
+    <div class="qa">
+      <p class="q">Q: "What is the difference between a Kubernetes context and a namespace?"</p>
+      <p class="a">A (instructor): A namespace is a logical partition within a cluster — it groups pods, deployments, services, etc. Different teams can use different namespaces (backend, frontend, kube-system). A context is your <em>kubectl</em> pointer: which cluster and which namespace am I currently talking to? You can have 20 different Kubernetes clusters configured in <code>~/.kube/config</code> and switch between them using <code>kubectl config use-context</code>. A namespace is a thing in Kubernetes; a context is a client-side configuration concept in kubectl.</p>
+    </div>
+  </article>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <article class="concept">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Purpose</th><th>Syntax</th><th>Example</th><th>Common Errors</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>kubectl autoscale</code></td>
+          <td>Imperatively create an HPA for a Deployment</td>
+          <td><code>kubectl autoscale deployment &lt;name&gt; --cpu-percent=&lt;N&gt; --min=&lt;N&gt; --max=&lt;N&gt;</code></td>
+          <td><code>kubectl autoscale deployment node-api --cpu-percent=50 --min=2 --max=10</code></td>
+          <td>Error: "the object does not support scale" — target is not a scalable resource; "cannot get resource utilization" — requests not set on pods</td>
+        </tr>
+        <tr>
+          <td><code>kubectl get hpa</code></td>
+          <td>List all HPA objects and current state (targets, replicas)</td>
+          <td><code>kubectl get hpa [-n &lt;namespace&gt;]</code></td>
+          <td><code>kubectl get hpa --watch</code> (live updates)</td>
+          <td>TARGETS shows <code>&lt;unknown&gt;</code> — Metrics Server missing or requests not set</td>
+        </tr>
+        <tr>
+          <td><code>kubectl describe hpa</code></td>
+          <td>Detailed HPA status including events log (shows each scale action with reason)</td>
+          <td><code>kubectl describe hpa &lt;name&gt;</code></td>
+          <td><code>kubectl describe hpa node-api-hpa</code></td>
+          <td>Events section shows: "New size: 3, reason: cpu utilization above target" or "unable to get metrics"</td>
+        </tr>
+        <tr>
+          <td><code>kubectl top pods</code></td>
+          <td>Display current CPU/memory usage per pod (requires Metrics Server)</td>
+          <td><code>kubectl top pods [-l &lt;label&gt;]</code></td>
+          <td><code>kubectl top pods -l app=node-api</code></td>
+          <td>"Metrics API not available" — Metrics Server not installed; install with the components.yaml manifest</td>
+        </tr>
+        <tr>
+          <td><code>kubectl top nodes</code></td>
+          <td>Display CPU/memory usage per node</td>
+          <td><code>kubectl top nodes</code></td>
+          <td><code>kubectl top nodes</code></td>
+          <td>Same as top pods — requires Metrics Server</td>
+        </tr>
+        <tr>
+          <td>Metrics Server install</td>
+          <td>Install the Metrics Server add-on into kube-system</td>
+          <td><code>kubectl apply -f &lt;components.yaml URL&gt;</code></td>
+          <td><code>kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml</code></td>
+          <td>CrashLoopBackOff with "x509 certificate" — add <code>--kubelet-insecure-tls</code> arg to Deployment; "failed to list" — RBAC missing, re-apply manifest</td>
+        </tr>
+        <tr>
+          <td><code>kubectl get nodes</code></td>
+          <td>List nodes and their Ready/NotReady status</td>
+          <td><code>kubectl get nodes [-o wide]</code></td>
+          <td><code>kubectl get nodes</code></td>
+          <td>NotReady — kubelet not communicating with API server; check node health in cloud console</td>
+        </tr>
+        <tr>
+          <td><code>kubectl describe pod</code></td>
+          <td>Show pod events (critical for diagnosing Pending pods)</td>
+          <td><code>kubectl describe pod &lt;name&gt;</code></td>
+          <td><code>kubectl describe pod node-api-7d9f5b-xhk2p</code></td>
+          <td>Events: "0/2 nodes available: 2 Insufficient cpu" — need more nodes or lower requests; "ImagePullBackOff" — bad image reference</td>
+        </tr>
+        <tr>
+          <td><code>kubectl delete hpa</code></td>
+          <td>Remove an HPA (stops autoscaling; leaves deployment at current replica count)</td>
+          <td><code>kubectl delete hpa &lt;name&gt;</code></td>
+          <td><code>kubectl delete hpa node-api-hpa</code></td>
+          <td>After deleting HPA, remember to set a sane <code>spec.replicas</code> on the Deployment manually</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>Metrics Server — Fixing the TLS Issue on Cloud Providers</h3>
+    <pre><code># Edit the Metrics Server deployment to add --kubelet-insecure-tls
+kubectl -n kube-system edit deployment metrics-server
+
+# Find the args section and add:
+#   - --kubelet-insecure-tls
+# Save and exit. The pod will restart.
+
+# Alternative: patch directly
+kubectl patch deployment metrics-server \
+  -n kube-system \
+  --type=json \
+  -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'</code></pre>
+
+    <h3>Generate Load to Test HPA</h3>
+    <pre><code># Start a load generator pod (Apache Bench style) to spike CPU on node-api
+kubectl run -i --tty load-generator \
+  --image=busybox \
+  --restart=Never \
+  -- /bin/sh -c "while true; do wget -q -O- http://node-api-svc/cpu-intensive-endpoint; done"
+
+# In another terminal, watch HPA react:
+kubectl get hpa --watch
+
+# Stop load test (Ctrl+C in the first terminal, then:)
+kubectl delete pod load-generator</code></pre>
+  </article>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+
+  <article class="concept">
+    <h3>Mini-Lab: Build a Self-Scaling Deployment</h3>
+    <p>These steps build a complete HPA demonstration from scratch on any Kubernetes cluster (Minikube, DigitalOcean, EKS).</p>
+
+    <ol class="flow">
+      <li>
+        <strong>Set up your cluster</strong>
+        <p>Ensure you have a running cluster. For Minikube: <code>minikube start --cpus=4 --memory=4096</code>. For managed K8s: use your cloud provider's dashboard.</p>
+      </li>
+      <li>
+        <strong>Install Metrics Server</strong>
+        <pre><code>kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+# Wait 60 seconds, then verify:
+kubectl top pods --all-namespaces</code></pre>
+      </li>
+      <li>
+        <strong>Deploy a CPU-intensive Node.js app with resource requests set</strong>
+        <p>Create a Deployment that exposes a <code>/cpu-intensive</code> endpoint running a tight compute loop. Ensure <code>resources.requests.cpu: "200m"</code> and <code>resources.limits.cpu: "500m"</code> are set on the container.</p>
+      </li>
+      <li>
+        <strong>Apply the HPA YAML</strong>
+        <pre><code>kubectl apply -f hpa.yaml    # Use the complete YAML from the Configuring an HPA section
+kubectl get hpa --watch      # Verify TARGETS shows a percentage, not &lt;unknown&gt;</code></pre>
+      </li>
+      <li>
+        <strong>Generate load and watch HPA in action</strong>
+        <pre><code># Terminal 1: watch the HPA
+kubectl get hpa --watch
+# Terminal 2: watch pods being created
+kubectl get pods -l app=node-api --watch
+# Terminal 3: hammer the service
+kubectl run load --image=busybox --restart=Never -it -- \
+  /bin/sh -c "while true; do wget -q -O- http://&lt;EXTERNAL-IP&gt;/cpu-intensive; done"</code></pre>
+      </li>
+      <li>
+        <strong>Stop load and observe scale-down</strong>
+        <p>Kill the load generator. Monitor the HPA — after the 5-minute stabilization window, replicas should reduce toward the minimum.</p>
+      </li>
+      <li>
+        <strong>(Optional) Enable Cluster Autoscaler</strong>
+        <p>In your cloud provider's dashboard, enable autoscaling on the node pool (min 2, max 4). Set your Deployment requests high enough that after 4 pods, no node has capacity. Watch a 5th pod go Pending, then a new node provision automatically.</p>
+      </li>
+    </ol>
+
+    <h3>The Instructor's Assignment: Deploy algo.100xdevs.com Architecture</h3>
+    <p>The instructor's capstone lab deploys a full competitive coding judge with 5 Deployments, auto-scaling workers, PVCs, and KEDA for queue-based scaling:</p>
+    <ul>
+      <li><strong>Next.js app</strong> — LoadBalancer Service, 2-3 replicas, HPA on CPU</li>
+      <li><strong>JudgeZero API server</strong> — ClusterIP Service, 1 replica (internal only)</li>
+      <li><strong>JudgeZero workers</strong> — KEDA ScaledObject triggering on Redis queue length</li>
+      <li><strong>Postgres</strong> — StatefulSet with PVC; VPA pattern (no HPA)</li>
+      <li><strong>Redis</strong> — Deployment with PVC for queue persistence</li>
+    </ul>
+    <p>The tricky parts to figure out: correct Service URLs for inter-pod communication (ClusterDNS format: <code>&lt;service-name&gt;.&lt;namespace&gt;.svc.cluster.local</code>), KEDA setup for Redis list length trigger, and setting appropriate resource requests so all 5 workloads co-exist on 2 worker nodes.</p>
+  </article>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+
+  <article class="concept">
+    <h3>Quick-Reference Refresh</h3>
+    <ul>
+      <li><strong>HPA loop interval:</strong> 15 seconds</li>
+      <li><strong>Scale-down stabilization window:</strong> 5 minutes (default)</li>
+      <li><strong>Formula:</strong> <code>desiredReplicas = ceil(sum(currentCPU) / (targetPercent/100 × requests.cpu))</code></li>
+      <li><strong>requests</strong> = scheduler reservation = HPA denominator</li>
+      <li><strong>limits</strong> = kubelet enforcement = hard cap</li>
+      <li><strong>500m CPU</strong> = 0.5 vCPU = 50% of one core over a rolling window</li>
+      <li><strong>Metrics Server</strong> is NOT installed by default; HPA shows <code>&lt;unknown&gt;</code> without it</li>
+      <li><strong>HPA</strong> scales pods; <strong>Cluster Autoscaler</strong> scales nodes — they are complementary</li>
+      <li><strong>VPA</strong> changes pod size (requires restart); <strong>HPA</strong> changes pod count (no restart)</li>
+      <li><strong>KEDA</strong> scales on custom/event metrics (queue length, Kafka lag); wraps HPA internally</li>
+    </ul>
+
+    <h3>Common Command Sequence</h3>
+    <pre><code># Day-1 setup
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl apply -f deployment.yaml   # with resources.requests set!
+kubectl apply -f hpa.yaml
+
+# Verify
+kubectl get hpa                    # should show percentage, not &lt;unknown&gt;
+kubectl top pods                   # should show per-pod CPU/mem
+
+# Diagnose issues
+kubectl describe hpa &lt;name&gt;        # events log
+kubectl describe pod &lt;pending-pod&gt; # for "Insufficient CPU" events</code></pre>
+
+    <h3>Key Relationships to Remember</h3>
+    <table>
+      <thead><tr><th>If...</th><th>Then...</th></tr></thead>
+      <tbody>
+        <tr><td>No <code>resources.requests</code> on pods</td><td>HPA shows <code>&lt;unknown&gt;</code></td></tr>
+        <tr><td>Metrics Server not installed</td><td><code>kubectl top</code> errors; HPA shows <code>&lt;unknown&gt;</code></td></tr>
+        <tr><td>HPA max reached but pods Pending</td><td>Cluster Autoscaler not configured or no available node pool capacity</td></tr>
+        <tr><td>minReplicas == maxReplicas</td><td>HPA is a no-op (can never change replica count)</td></tr>
+        <tr><td>Tight threshold (e.g. 95%)</td><td>Risk of thrashing; use behavior.scaleDown stabilization window</td></tr>
+        <tr><td>Stateful single-writer workload</td><td>Use VPA, not HPA</td></tr>
+        <tr><td>Event-driven workload (queue workers)</td><td>Use KEDA, not pure CPU-based HPA</td></tr>
+      </tbody>
+    </table>
+  </article>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <article class="concept">
+    <div class="grid2">
+      <div class="card">
+        <h4>Part 1 — Key Concepts</h4>
+        <ul>
+          <li><strong>HPA:</strong> Control loop that adjusts pod replica count based on metrics</li>
+          <li><strong>Metrics Server:</strong> Aggregates kubelet/cAdvisor data; exposes metrics.k8s.io API</li>
+          <li><strong>Cluster Autoscaler:</strong> Provisions/terminates nodes based on pending pods</li>
+          <li><strong>VPA:</strong> Changes pod size (requests/limits); requires restart</li>
+          <li><strong>KEDA:</strong> Custom/event-metric autoscaling; wraps HPA</li>
+          <li><strong>requests:</strong> Scheduler reservation; HPA denominator</li>
+          <li><strong>limits:</strong> kubelet-enforced hard cap via cgroups</li>
+          <li><strong>cAdvisor:</strong> Built-in container resource monitor in kubelet</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Part 2 — Key Commands</h4>
+        <pre><code># Create HPA (imperative)
+kubectl autoscale deployment &lt;d&gt; \
+  --cpu-percent=50 --min=2 --max=10
+
+# Watch HPA live
+kubectl get hpa --watch
+
+# Check pod CPU usage
+kubectl top pods
+
+# Debug Pending pods
+kubectl describe pod &lt;name&gt;
+
+# Inspect HPA events
+kubectl describe hpa &lt;name&gt;
+
+# Install Metrics Server
+kubectl apply -f \
+  https://...metrics-server.../components.yaml</code></pre>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h4>Part 3 — Key Formulas &amp; Rules</h4>
+        <ul>
+          <li>HPA formula: <code>ceil(totalCPU / targetCPUperPod)</code></li>
+          <li>Loop interval: 15 seconds</li>
+          <li>Scale-down stabilization: 5 minutes default</li>
+          <li>500m CPU = 0.5 vCPU = 50% of one core</li>
+          <li>Node.js: max 1 vCPU per process (single-threaded)</li>
+          <li>2-vCPU node with 500m request = 4 pods max</li>
+          <li>HPA target 50% → 50% headroom for spikes</li>
+          <li>Pre-scale for known spiky events (don't rely on HPA)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Part 4 — Key Distinctions</h4>
+        <table>
+          <thead><tr><th>HPA</th><th>Cluster Autoscaler</th></tr></thead>
+          <tbody>
+            <tr><td>Scales pods</td><td>Scales nodes</td></tr>
+            <tr><td>Seconds latency</td><td>Minutes latency</td></tr>
+            <tr><td>Free (built-in)</td><td>Cloud-provider cost per node</td></tr>
+          </tbody>
+        </table>
+        <table>
+          <thead><tr><th>requests</th><th>limits</th></tr></thead>
+          <tbody>
+            <tr><td>Scheduler hint</td><td>kubelet enforcement</td></tr>
+            <tr><td>Can be exceeded</td><td>Cannot be exceeded</td></tr>
+            <tr><td>HPA denominator</td><td>Burst ceiling</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </article>
+</section>
+
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+
+  <article class="concept">
+    <p>20% of the knowledge that covers 80% of real-world usage and interview questions:</p>
+
+    <ol>
+      <li>
+        <span class="rank">#1</span>
+        <strong>Always set resource requests before creating an HPA.</strong>
+        <p>This single rule prevents the most common production failure (<code>&lt;unknown&gt;</code> utilization). Every container in a Deployment that an HPA targets must have <code>resources.requests.cpu</code> set to a realistic value. Without it, HPA is a no-op.</p>
+      </li>
+      <li>
+        <span class="rank">#2</span>
+        <strong>Know the two-layer model: HPA scales pods, CA scales nodes.</strong>
+        <p>Understanding that these are separate systems with different responsibilities resolves 90% of "my autoscaling isn't working" conversations. HPA can only scale within existing node capacity. CA bridges to the infrastructure layer.</p>
+      </li>
+      <li>
+        <span class="rank">#3</span>
+        <strong>Know the ceiling formula and what drives it.</strong>
+        <p><code>ceil(totalCurrentCPU / (targetPercent/100 × requestedCPU))</code>. Be able to work this out by hand given utilization numbers. Interviewers love this question.</p>
+      </li>
+      <li>
+        <span class="rank">#4</span>
+        <strong>Understand horizontal (HPA) vs vertical (VPA) and when to use each.</strong>
+        <p>Stateless web services → HPA. Single-writer stateful services (databases) → VPA. This distinction comes up in every system design interview that includes Kubernetes.</p>
+      </li>
+      <li>
+        <span class="rank">#5</span>
+        <strong>For spiky/bursty workloads: pre-scale, don't rely on reactive autoscaling.</strong>
+        <p>The Hotstar/World Cup example is a real engineering practice. Autoscaling is for gradual load changes. Known spikes require manual pre-provisioning with HPA as a safety net on top.</p>
+      </li>
+      <li>
+        <span class="rank">#6</span>
+        <strong>Install Metrics Server; test with kubectl top pods before creating HPA.</strong>
+        <p>This 60-second check saves hours of debugging. If <code>kubectl top pods</code> works, Metrics Server is healthy. If HPA still shows <code>&lt;unknown&gt;</code> after that, requests are missing.</p>
+      </li>
+      <li>
+        <span class="rank">#7</span>
+        <strong>KEDA for event/queue-based scaling.</strong>
+        <p>CPU-based HPA is a lagging indicator for queue workers. If your workers pull from a queue, use KEDA to scale on queue depth directly. This is the industry-standard pattern for async/background worker fleets.</p>
+      </li>
+    </ol>
+
+    <h3>Engineering Insights</h3>
+    <ul>
+      <li><strong>Scalability:</strong> The two-layer autoscaling model (HPA + CA) is the foundation of all major cloud-native deployments. Mastering both layers and their interaction is the key skill for SRE/platform engineering roles.</li>
+      <li><strong>Performance:</strong> Node.js's single-threaded nature makes horizontal scaling more efficient than vertical. One 8-pod deployment of a Node.js API fully utilizes 8 cores; one pod with 8 vCPU requests uses at most 1 core. This is a concrete example of why the language runtime dictates the scaling strategy.</li>
+      <li><strong>Reliability:</strong> Always set <code>minReplicas</code> &gt;= 2 for production services. A single pod is a single point of failure. HPA scales down to min — so min=1 means you could end up with zero redundancy when load is low (right when an incident starts is a terrible time to discover your only pod is being scheduled somewhere).</li>
+      <li><strong>Cost:</strong> The biggest cost lever is the CA's max node count, not the HPA's max replica count. Pods are cheap (no extra billing). Nodes are expensive (billed at the full VM rate). Monitor your node count as a cost KPI, and set CA max conservatively with an alert if it hits the ceiling.</li>
+      <li><strong>Operations:</strong> The stabilization window on scale-down is a production safety feature, not a bug. Operators sometimes disable it to save costs faster — this is a common source of 2am incidents where a brief load lull caused over-aggressive scale-down followed by a crush of traffic that the now-small fleet could not absorb.</li>
+    </ul>
+  </article>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Kubernetes Part 6 Knowledge Base &mdash; HPA &amp; Node Autoscaling &mdash; Built from lecture transcript &middot; 2026</p>
+  <p>Part of the Kubernetes series: <a href="Kubernetes-Part-5-Knowledge-Base.html">Part 5 &mdash; Resource Requests &amp; Limits</a></p>
+</footer>
+</body>
+</html>

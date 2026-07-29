@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CI/CD with GitHub Actions — Knowledge Base</title>
+<meta name="description" content="Comprehensive knowledge base on CI/CD with GitHub Actions: pipelines, workflows, jobs, runners, secrets, monorepo deployments, and best practices. Concept-centric with diagrams, analogies, and real YAML examples." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">DevInfra Knowledge Base &middot; CI/CD &middot; GitHub Actions</div>
+  <h1>CI/CD with GitHub Actions — Knowledge Base</h1>
+  <p class="sub">From "what is CI/CD?" to production monorepo deployments: pipelines, workflows, runners, secrets, matrix builds, and best practices &mdash; with annotated YAML, Mermaid diagrams, and the monorepo scenario from the lecture.</p>
+  <div class="badges">
+    <span class="badge">Continuous Integration</span>
+    <span class="badge">Continuous Deployment</span>
+    <span class="badge">GitHub Actions</span>
+    <span class="badge">Monorepo (2&times; Next.js + Express)</span>
+    <span class="badge">Docker + Kubernetes</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~70 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Big Picture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-cicd">What is CI/CD?</a>
+  <a href="#the-pipeline">The Pipeline</a>
+  <a href="#github-actions">GitHub Actions</a>
+  <a href="#cd-deploying">CD / Deploying</a>
+  <a href="#best-practices">Best Practices</a>
+  <h2>Engineering Depth</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Study &amp; Interview</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <h2>Review</h2>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>CI/CD with GitHub Actions</strong>, taught in a live lecture using a real-world monorepo containing two Next.js applications and one Express application. You will learn what CI and CD mean, why they exist, how GitHub Actions implements them, and how to wire up a complete pipeline from a developer's <code>git push</code> all the way to a running Docker container on an EC2 machine.</p>
+  <div class="callout">
+    <strong>Lecture context:</strong> The instructor deployed a monorepo (<code>bank-webhook</code> Express app + <code>merchant-app</code> Next.js + <code>user-app</code> Next.js) to EC2 via GitHub Actions. Every concept in this KB comes directly from that live build session.
+  </div>
+  <div class="callout warn">
+    <strong>No runtime verification:</strong> All YAML and shell snippets in this KB are illustrative, faithfully derived from the lecture. They have not been executed in this build environment. Treat them as reference patterns — verify in your own repo before relying on them in production.
+  </div>
+  <h3>What you will be able to do after this KB</h3>
+  <ul>
+    <li>Write a CI workflow that checks out code, installs Node.js, and runs build/lint/test on every pull request.</li>
+    <li>Write a CD workflow that builds a Docker image, pushes it to Docker Hub, and deploys to an EC2 machine on every merge to <code>main</code>.</li>
+    <li>Understand every line of a GitHub Actions YAML file: <code>on:</code>, <code>jobs:</code>, <code>runs-on:</code>, <code>uses:</code>, <code>run:</code>, <code>with:</code>, <code>secrets:</code>.</li>
+    <li>Extend the pipeline to a monorepo with selective per-app builds and multiple Docker files.</li>
+    <li>Apply best practices: dep caching, branch protection, required status checks, and secrets management.</li>
+  </ul>
+  <h3>Cross-references</h3>
+  <ul>
+    <li><a href="Docker-Part-3-Knowledge-Base.html">Docker Part 3 KB</a> — building and pushing Docker images, Dockerfiles for Node/Next.js.</li>
+    <li><a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes Part 1 KB</a> — the natural next target after EC2: deploying the same Docker image to a Kubernetes cluster with auto-scaling.</li>
+  </ul>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this session you should be able to:</p>
+  <ol class="flow">
+    <li>Define CI and CD in plain English and explain the problems each solves.</li>
+    <li>Describe the anatomy of a GitHub Actions pipeline: workflow file, trigger, job, runner, step, action.</li>
+    <li>Write a complete <code>.github/workflows/build.yml</code> that lints and builds on pull request.</li>
+    <li>Write a <code>.github/workflows/deploy.yml</code> that builds and pushes a Docker image to Docker Hub on push to master.</li>
+    <li>Add an SSH deploy step that SSHes into an EC2 instance and pulls + runs the latest image.</li>
+    <li>Store sensitive credentials (Docker Hub token, EC2 SSH key) in GitHub Secrets and reference them safely in YAML.</li>
+    <li>Explain branch-protection rules, required status checks, and release cycles (dev → staging → master).</li>
+    <li>List the four most common CI/CD mistakes and the fix for each.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Must know</h4>
+      <ul>
+        <li>Git: <code>git push</code>, branches, pull requests</li>
+        <li>Node.js + npm: <code>npm install</code>, <code>npm run build</code></li>
+        <li>YAML syntax (key-value, indentation, arrays)</li>
+        <li>Docker basics: <code>docker build</code>, <code>docker run</code>, <code>docker push</code> — see <a href="Docker-Part-3-Knowledge-Base.html">Docker KB</a></li>
+        <li>SSH: <code>ssh -i key.pem user@host</code></li>
+        <li>What a monorepo is (multiple apps in one repo)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but not required</h4>
+      <ul>
+        <li>AWS EC2 account and a running instance</li>
+        <li>Docker Hub account</li>
+        <li>Familiarity with Prisma (<code>npx prisma generate</code>)</li>
+        <li>Nginx reverse proxy concepts</li>
+        <li>Understanding of why Kubernetes matters (auto-scaling, self-healing)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p class="lead">CI/CD is the practice of automating the journey of code from a developer's laptop to a running server. GitHub Actions is the mechanism GitHub provides to execute that automation inside the same platform where code already lives.</p>
+
+  <h3>The end-to-end story</h3>
+  <p>Before CI/CD, the workflow was manual and fragile: a developer writes code, tests it on their own machine, posts a pull request, a reviewer manually clones the branch and tries to build it, they argue over whether it passes lint, then when it finally merges someone SSHes into the server, pulls the repo, runs <code>npm run build</code>, and hopes nothing breaks. Every step is human, slow, and inconsistent — the classic "works on my machine" problem.</p>
+  <p>With CI/CD the same workflow looks like this:</p>
+
+  <pre class="art">
+Developer                GitHub                   Runner (Ubuntu VM)         Docker Hub          EC2 Machine
+─────────                ──────                   ──────────────────         ──────────          ───────────
+git push ──────────────► detects .github/         spin up fresh VM           waits               waits
+(or open PR)             workflows/*.yml          clone repo
+                         ──────────────────────►  npm install
+                         trigger: pull_request    npm run lint
+                         OR push to master        npm run test
+                                                  npm run build
+                                                  docker build
+                                                  docker push ─────────────► stores :latest
+                                                  ssh into EC2 ────────────────────────────────► docker pull
+                                                                                                  docker run
+                                                                                                  app live!
+  </pre>
+
+  <h3>The two halves</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Continuous Integration (CI)</h4>
+      <p>Runs on every pull request. Answers: "Is the code in this PR safe to merge?" Checks: does it build? Do tests pass? Is it linted? No human reviewer needs to clone a branch to verify these things.</p>
+    </div>
+    <div class="card">
+      <h4>Continuous Deployment (CD)</h4>
+      <p>Runs on every commit that lands on <code>master</code> (or another protected branch). Answers: "Is the new code on the server yet?" Automates: build Docker image → push to registry → pull on server → restart container.</p>
+    </div>
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy — the factory QA line:</strong> CI is the quality-assurance station on a car assembly line. Every single part that arrives on the line passes through the QA station automatically. If a part fails inspection it is flagged and returned before it ever reaches the car. CD is the conveyor belt that carries approved parts to the loading dock and ships them to customers without anyone having to carry boxes by hand.
+  </div>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Developer<br/>git push / open PR"] --> B["GitHub<br/>detects workflow"]
+  B --> C["Runner VM<br/>ubuntu-latest"]
+  C --> D["CI Jobs<br/>lint · test · build"]
+  D -->|"PR check"| E["PR gets green tick<br/>safe to merge"]
+  D -->|"push to master"| F["CD Jobs<br/>docker build + push"]
+  F --> G["Docker Hub<br/>:latest image"]
+  G --> H["EC2 Machine<br/>docker pull + run"]
+  H --> I["App live<br/>users see changes"]
+    </div>
+    <figcaption>Full CI/CD flow from <code>git push</code> to live app. CI (lint/test/build) gates pull-request merges. CD (docker build/push/deploy) fires on every commit to master.</figcaption>
+  </figure>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>The concepts in this lecture build on each other in a specific order. Understanding this graph helps you know which gaps to fill first if something does not click.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Git basics<br/>push · branch · PR"] --> B["YAML syntax<br/>key-value · indentation · arrays"]
+  B --> C["GitHub Actions<br/>workflow · trigger · job · step"]
+  A --> D["Docker<br/>build · push · run"]
+  D --> C
+  C --> E["CI pipeline<br/>on: pull_request<br/>lint + build check"]
+  C --> F["CD pipeline<br/>on: push to master<br/>docker build + push"]
+  F --> G["Docker Hub<br/>image registry"]
+  G --> H["EC2 deploy<br/>docker pull + run"]
+  H --> I["Nginx reverse proxy<br/>port 80/443 → container port"]
+  I --> J["SSL cert (certbot)<br/>HTTPS for custom domain"]
+  C --> K["Secrets management<br/>\${{ secrets.X }}"]
+  K --> F
+    </div>
+    <figcaption>Concept dependency graph. A topic can be studied as soon as all its predecessors are understood. Docker is a prerequisite for CD but not for CI.</figcaption>
+  </figure>
+
+  <details>
+    <summary>PlantUML component diagram (same information)</summary>
+    <pre>
+@startuml
+package "Prerequisites" {
+  [Git Basics]
+  [YAML Syntax]
+  [Docker (build/push/run)]
+}
+
+package "GitHub Actions Core" {
+  [Workflow File (.github/workflows/*.yml)]
+  [Trigger (on: push / pull_request)]
+  [Job + Runner (ubuntu-latest)]
+  [Steps + Actions (uses:/run:)]
+  [Secrets (${{ secrets.X }})]
+}
+
+package "CI Pipeline" {
+  [Lint + Format check]
+  [Build verification]
+  [Test runner]
+}
+
+package "CD Pipeline" {
+  [Docker build + tag]
+  [Docker push to registry]
+  [SSH deploy to EC2]
+}
+
+package "Infrastructure" {
+  [EC2 Machine + Docker]
+  [Nginx Reverse Proxy]
+  [SSL Certificate (certbot)]
+}
+
+[Git Basics] --> [Workflow File]
+[YAML Syntax] --> [Workflow File]
+[Workflow File] --> [Trigger]
+[Trigger] --> [Job + Runner]
+[Job + Runner] --> [Steps + Actions]
+[Steps + Actions] --> [Lint + Format check]
+[Steps + Actions] --> [Build verification]
+[Steps + Actions] --> [Test runner]
+[Docker (build/push/run)] --> [Docker build + tag]
+[Docker build + tag] --> [Docker push to registry]
+[Docker push to registry] --> [SSH deploy to EC2]
+[Secrets] --> [Docker push to registry]
+[Secrets] --> [SSH deploy to EC2]
+[SSH deploy to EC2] --> [EC2 Machine + Docker]
+[EC2 Machine + Docker] --> [Nginx Reverse Proxy]
+[Nginx Reverse Proxy] --> [SSL Certificate (certbot)]
+@enduml
+    </pre>
+    <p class="muted">Render with any PlantUML renderer (plantuml.com, VS Code extension, etc.). The Mermaid diagram above shows the same information visually.</p>
+  </details>
+
+  <h3>Where this fits in the broader stack</h3>
+  <table>
+    <thead><tr><th>Layer</th><th>Tool in this lecture</th><th>Alternatives</th></tr></thead>
+    <tbody>
+      <tr><td>Source control</td><td>GitHub</td><td>GitLab, Bitbucket, Gitea</td></tr>
+      <tr><td>CI/CD engine</td><td>GitHub Actions</td><td>Jenkins, CircleCI, GitLab CI, Travis CI</td></tr>
+      <tr><td>Container registry</td><td>Docker Hub</td><td>AWS ECR, GCR, GitHub Container Registry</td></tr>
+      <tr><td>Deployment target</td><td>EC2 (single machine)</td><td>ECS, Elastic Beanstalk, GKE, Kubernetes (see Kubernetes KB)</td></tr>
+      <tr><td>Reverse proxy</td><td>Nginx</td><td>Caddy, Traefik, AWS ALB</td></tr>
+      <tr><td>Infrastructure-as-code</td><td>(not in this lecture)</td><td>Terraform, Pulumi, AWS CDK</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="what-is-cicd">
+  <h2>What is CI/CD?</h2>
+
+  <article class="concept">
+    <h3>Continuous Integration</h3>
+    <p><strong>Plain definition:</strong> Continuous Integration (CI) is the practice of automatically checking every code change — before it gets merged — to verify that the codebase still builds, passes its tests, and meets code-quality standards. The word "continuous" means this happens on every single pull request, not just whenever a human remembers to do it.</p>
+
+    <h4>Why it exists — what was broken before</h4>
+    <p>Before CI, a repository maintainer would receive a pull request and have to manually:</p>
+    <ol>
+      <li>Clone the contributor's branch onto their own machine.</li>
+      <li>Install dependencies.</li>
+      <li>Run lint, tests, and build by hand.</li>
+      <li>Report back in a comment whether it passed or failed.</li>
+    </ol>
+    <p>In a repository with hundreds of contributors making dozens of pull requests a day (the lecture uses the 100xCMS open-source project as the example), this is completely unscalable. A broken PR could slip through just because the reviewer was tired. CI automates the boring-but-critical verification so humans can focus on code logic review.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy 1 — the airport security scanner:</strong> Every bag that passes through the airport is automatically scanned by a machine. No security officer has to open every bag manually. If the machine flags something, a human investigates. CI is the scanner: every PR is automatically checked, and only flagged PRs need human attention. Bags that pass go through without delay.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy 2 — the spell-checker in your email client:</strong> Before you send an email, your client automatically underlines typos in red. You did not have to ask it to check — it just does it for every sentence. CI is the same idea at the code level: every commit is "spell-checked" automatically against the team's quality rules.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy 3 — the git pre-commit hook, but for the whole team:</strong> A pre-commit hook only runs on your machine; you can bypass it with <code>git commit --no-verify</code>. CI runs on GitHub's server — nobody can bypass it without the maintainer explicitly skipping the check. It is a trust boundary enforced outside the contributor's machine.
+    </div>
+
+    <h4>Concrete example from the lecture</h4>
+    <p>The 100xCMS repository runs a linting workflow on every PR. The YAML trigger is <code>on: pull_request: branches: ['**']</code>. If a contributor creates a PR with a poorly formatted file, the workflow automatically runs <code>npm run lint:check</code> and <code>npm run format:fix</code>. If either fails, the PR shows a red X and the maintainer can refuse to review the code until the contributor fixes their formatting. The maintainer never had to clone a branch and run lint manually.</p>
+
+    <h4>What CI checks can include</h4>
+    <ul>
+      <li>Does the project build without errors? (<code>npm run build</code>)</li>
+      <li>Does lint pass? (ESLint, Prettier)</li>
+      <li>Do all tests pass? (<code>npm test</code>)</li>
+      <li>Does test coverage stay above a threshold?</li>
+      <li>Does a type-check pass? (<code>tsc --noEmit</code>)</li>
+      <li>Are there any known security vulnerabilities? (<code>npm audit</code>)</li>
+    </ul>
+  </article>
+
+  <article class="concept">
+    <h3>Continuous Deployment (and Continuous Delivery)</h3>
+    <p><strong>Plain definition:</strong> Continuous Deployment (CD) means that every time a commit lands on the main branch (master), it is <em>automatically</em> deployed to a server — no human has to SSH in and run <code>git pull</code> by hand. Continuous Delivery is the slightly softer version: the code is automatically built and staged, but a human still clicks a button to release to production.</p>
+
+    <h4>Why it exists</h4>
+    <p>Before CD, deploying meant SSHing into the production machine, running <code>git pull</code>, running <code>npm install</code>, running <code>pm2 restart</code>, and hoping nothing went wrong. If you had three servers behind a load balancer, you had to do this three times. You could easily forget a step, forget a server, or introduce a discrepancy between servers. CD eliminates all of this by making deployment a deterministic, automated script.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — the Amazon warehouse conveyor belt:</strong> When a package passes the quality check it is automatically placed on a conveyor that carries it to the shipping dock. No worker has to carry it by hand. CD is that conveyor: once code passes CI (quality check), it is automatically carried to the production server.
+    </div>
+
+    <h4>The lecture scenario</h4>
+    <p>The instructor's goal: whenever a commit lands on <code>master</code> of the week-18 monorepo, the GitHub workflow should automatically:</p>
+    <ol>
+      <li>Clone the repository onto a fresh Ubuntu VM (the runner).</li>
+      <li>Build a Docker image from the <code>user-app</code> Next.js application.</li>
+      <li>Push the image to Docker Hub as <code>100xsteps/week18class:latest</code>.</li>
+      <li>SSH into the EC2 machine and run <code>docker pull</code> + <code>docker run</code>.</li>
+    </ol>
+    <p>The result: a developer merges a pull request, waits two minutes, and the live site at <code>week18class.100xdevs.com</code> is updated automatically.</p>
+  </article>
+
+  <h3>CI vs CD: key differences</h3>
+  <table>
+    <thead><tr><th>Dimension</th><th>CI (Continuous Integration)</th><th>CD (Continuous Deployment)</th></tr></thead>
+    <tbody>
+      <tr><td>Trigger</td><td>Every pull request, or every push to any branch</td><td>Every push/merge to the protected branch (master)</td></tr>
+      <tr><td>Goal</td><td>Verify code quality and correctness</td><td>Ship code to users</td></tr>
+      <tr><td>Failure mode</td><td>PR gets a red X; nothing reaches master</td><td>Deployment fails; last good deployment stays live</td></tr>
+      <tr><td>Speed priority</td><td>Fast feedback (under 5 min ideally)</td><td>Can take longer; reliability matters more than speed</td></tr>
+      <tr><td>Secrets needed</td><td>Usually none (just builds locally)</td><td>Docker Hub token, SSH key, DB URL</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="the-pipeline">
+  <h2>The Pipeline</h2>
+  <p class="lead">A pipeline is the ordered sequence of automated steps that runs on a trigger event. Each step runs a command or invokes a pre-built action. If any step fails, the pipeline stops and reports a failure.</p>
+
+  <article class="concept">
+    <h3>Pipeline stages — CI (PR check)</h3>
+    <pre class="art">
+ ┌─────────────┐   ┌──────────────┐   ┌──────────────┐   ┌─────────────┐   ┌─────────────┐
+ │  1. Checkout │──►│ 2. Setup Node│──►│ 3. npm install│──►│ 4. Generate │──►│ 5. npm run  │
+ │  (clone PR   │   │  (install    │   │  (install all │   │  Prisma     │   │    build    │
+ │   branch)    │   │   Node.js)   │   │   deps)       │   │   client    │   │             │
+ └─────────────┘   └──────────────┘   └──────────────┘   └─────────────┘   └─────────────┘
+    </pre>
+    <p>Step 4 (Prisma generate) was discovered live during the lecture: the initial workflow omitted it and <code>npm run build</code> failed because <code>@prisma/client</code> had not been generated. This is a real example of the iterative debugging that DevOps engineers do.</p>
+
+    <h3>Pipeline stages — CD (deploy on master)</h3>
+    <pre class="art">
+ ┌─────────────┐   ┌──────────────┐   ┌─────────────┐   ┌──────────────┐   ┌─────────────┐
+ │  1. Checkout │──►│ 2. Login to  │──►│ 3. Build &amp;  │──►│  4. SSH into │──►│ 5. docker   │
+ │  (clone      │   │  Docker Hub  │   │  Push image │   │   EC2        │   │   pull +    │
+ │   master)    │   │  (secrets)   │   │  to registry│   │   machine    │   │   run       │
+ └─────────────┘   └──────────────┘   └─────────────┘   └──────────────┘   └─────────────┘
+    </pre>
+
+    <h3>Complete CI workflow YAML</h3>
+    <p>This is the exact structure from the lecture, with the Prisma generate step added after live debugging:</p>
+    <pre><code><span style="color:#9a9ca0"># .github/workflows/build.yml</span>
+<span style="color:#9a9ca0"># Trigger: any pull request targeting the master branch</span>
+name: Build Succeeds on PR
+
+on:
+  pull_request:
+    branches:
+      - master            <span style="color:#9a9ca0"># Only PRs targeting master trigger this workflow</span>
+
+jobs:
+  build:
+    name: Build the Project
+    runs-on: ubuntu-latest  <span style="color:#9a9ca0"># GitHub spins up a fresh Ubuntu VM for this job</span>
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4   <span style="color:#9a9ca0"># Clones the PR branch onto the runner VM</span>
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4 <span style="color:#9a9ca0"># Installs Node.js on the ubuntu-latest VM</span>
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install             <span style="color:#9a9ca0"># Installs packages from root package.json (monorepo)</span>
+
+      - name: Generate Prisma client  <span style="color:#9a9ca0"># CRITICAL: without this, @prisma/client is missing</span>
+        run: npm run db:generate      <span style="color:#9a9ca0"># script in package.json: cd packages/db &amp;&amp; npx prisma generate</span>
+
+      - name: Build project
+        run: npm run build            <span style="color:#9a9ca0"># Fails fast if any app in the monorepo has a compile error</span>
+</code></pre>
+
+    <details>
+      <summary>Walkthrough — every line explained</summary>
+      <ol>
+        <li><strong><code>name: Build Succeeds on PR</code></strong> — the human-readable label you see on the GitHub Checks tab of the PR.</li>
+        <li><strong><code>on: pull_request: branches: [master]</code></strong> — the trigger. This workflow fires only when someone opens (or updates) a PR that targets <code>master</code>. Changing the branch to <code>**</code> would fire on PRs to any branch.</li>
+        <li><strong><code>jobs: build:</code></strong> — a workflow can have many jobs; here there is one called <code>build</code>. Jobs run in parallel by default; sequential execution requires <code>needs:</code>.</li>
+        <li><strong><code>runs-on: ubuntu-latest</code></strong> — GitHub provisions a fresh Ubuntu VM (hosted on Azure) for this job. The VM is destroyed after the job finishes. This is the "runner."</li>
+        <li><strong><code>uses: actions/checkout@v4</code></strong> — an action is a reusable package of steps. This one clones the PR branch onto the runner. Without it, the <code>/home/runner/work/repo</code> directory would be empty.</li>
+        <li><strong><code>uses: actions/setup-node@v4</code></strong> — installs the specified version of Node.js. The <code>ubuntu-latest</code> image may have an old version; this pins it precisely.</li>
+        <li><strong><code>run: npm install</code></strong> — in a monorepo this installs dependencies for all workspaces. This is where a caching step would be inserted (see Best Practices).</li>
+        <li><strong><code>run: npm run db:generate</code></strong> — runs the custom script added to the root <code>package.json</code> that calls <code>npx prisma generate</code> inside <code>packages/db</code>. This was missing initially and caused the first build to fail with "Error: @prisma/client not initialized yet."</li>
+        <li><strong><code>run: npm run build</code></strong> — the actual CI gate. If any of the three apps (user-app, merchant-app, bank-webhook) fails to compile, the workflow exits with a non-zero status code and the PR gets a red X.</li>
+      </ol>
+    </details>
+
+    <h3>The commit → merge → deploy sequence diagram</h3>
+    <figure>
+      <div class="mermaid">
+sequenceDiagram
+  participant Dev as ["Developer"]
+  participant GH as ["GitHub"]
+  participant Runner as ["Runner VM<br/>(ubuntu-latest)"]
+  participant DH as ["Docker Hub"]
+  participant EC2 as ["EC2 Machine"]
+
+  Dev->>GH: git push feature-branch
+  Dev->>GH: Open Pull Request
+  GH->>Runner: Trigger CI workflow (on: pull_request)
+  Runner->>Runner: checkout + setup-node + npm install
+  Runner->>Runner: npm run db:generate + npm run build
+  Runner-->>GH: Report success/failure (check status)
+  GH-->>Dev: PR shows green tick or red X
+
+  Dev->>GH: Merge PR to master
+  GH->>Runner: Trigger CD workflow (on: push to master)
+  Runner->>Runner: checkout + docker login
+  Runner->>Runner: docker build -f docker/Dockerfile.user .
+  Runner->>DH: docker push 100xsteps/week18class:latest
+  DH-->>Runner: push confirmed
+  Runner->>EC2: SSH: docker pull + docker run
+  EC2-->>Runner: container started on :3005
+  Runner-->>GH: Workflow complete ✓
+      </div>
+      <figcaption>Sequence diagram: CI fires on PR open, CD fires on merge to master. The runner VM is ephemeral — created for the job and destroyed immediately after.</figcaption>
+    </figure>
+  </article>
+</section>
+
+<section id="github-actions">
+  <h2>GitHub Actions</h2>
+  <p class="lead">GitHub Actions is the CI/CD system built into GitHub. Everything is defined in YAML files inside <code>.github/workflows/</code>. There are no external services to configure — adding a YAML file is all it takes to activate a pipeline.</p>
+
+  <article class="concept">
+    <h3>Core concepts and terminology</h3>
+    <table>
+      <thead><tr><th>Concept</th><th>What it is</th><th>Analogy</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Workflow</strong></td><td>A YAML file in <code>.github/workflows/</code>. One file = one workflow. A repo can have many workflows.</td><td>A recipe in a cookbook. Each recipe is triggered in different situations (breakfast vs dinner).</td></tr>
+        <tr><td><strong>Trigger (<code>on:</code>)</strong></td><td>The event that starts the workflow: <code>push</code>, <code>pull_request</code>, <code>schedule</code>, <code>workflow_dispatch</code>, etc.</td><td>The alarm clock that decides when a chef starts cooking the recipe.</td></tr>
+        <tr><td><strong>Job</strong></td><td>A named set of steps that runs on a single runner. Jobs in the same workflow run in parallel unless <code>needs:</code> is specified.</td><td>One cook in the kitchen, working on their assigned dish.</td></tr>
+        <tr><td><strong>Runner</strong></td><td>The machine (VM) that executes a job. GitHub provides <code>ubuntu-latest</code>, <code>windows-latest</code>, <code>macos-latest</code>. It is fresh on every run.</td><td>The robot worker that physically executes the steps. Thrown away and replaced after each job.</td></tr>
+        <tr><td><strong>Step</strong></td><td>A single command (<code>run:</code>) or action invocation (<code>uses:</code>) within a job.</td><td>One line in the recipe: "add two eggs" or "use the KitchenAid mixer."</td></tr>
+        <tr><td><strong>Action</strong></td><td>A reusable, pre-written step published to the GitHub Marketplace. Examples: <code>actions/checkout</code>, <code>actions/setup-node</code>, <code>docker/login-action</code>.</td><td>A kitchen appliance someone else built. You don't wire it yourself — you just plug it in.</td></tr>
+        <tr><td><strong>Secret</strong></td><td>A repository-level encrypted variable. Set in <em>Settings → Secrets → Actions</em>. Referenced as <code>${{ secrets.MY_SECRET }}</code> in YAML.</td><td>A locked key cabinet that the workflow can open but that is invisible to everyone reading the YAML file.</td></tr>
+        <tr><td><strong>Matrix</strong></td><td>A strategy that runs the same job across multiple parameter combinations (e.g. Node 18 × Node 20, or Linux × macOS).</td><td>Running the same quality test on multiple product variants simultaneously in parallel.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>How GitHub Actions works under the hood</h3>
+    <ol>
+      <li>You commit a file to <code>.github/workflows/build.yml</code> and push to GitHub.</li>
+      <li>When the trigger event fires (e.g. a PR is opened), GitHub's orchestration layer reads the YAML, parses the jobs, and queues them on a pool of runner VMs.</li>
+      <li>A fresh Ubuntu VM is provisioned (most likely on Azure, since Microsoft owns GitHub).</li>
+      <li>The runner agent on that VM checks out the actions code for any <code>uses:</code> steps, then executes each step in order.</li>
+      <li>Stdout/stderr is streamed back to the GitHub Checks UI in real time — you can watch logs line by line.</li>
+      <li>If a step exits with a non-zero code, the job is marked failed and downstream steps are skipped (unless <code>continue-on-error: true</code>).</li>
+      <li>The VM is torn down and wiped. Nothing persists to the next run (unless you use caching or artifacts explicitly).</li>
+    </ol>
+
+    <div class="callout">
+      <strong>Cost:</strong> GitHub provides free minutes for public repos (unlimited) and a free tier for private repos (2,000 minutes/month on the free plan as of 2026). Each 2-minute CI run on a PR costs 2 minutes of quota. After the free quota, you pay per minute.
+    </div>
+
+    <h3>The <code>.github/workflows/</code> folder</h3>
+    <p>There is no configuration in GitHub settings to create a workflow. You simply create the file:</p>
+    <pre class="art">
+your-repo/
+├── .github/
+│   └── workflows/
+│       ├── build.yml       ← CI: runs on pull_request
+│       └── deploy.yml      ← CD: runs on push to master
+├── apps/
+│   ├── user-app/           ← Next.js
+│   ├── merchant-app/       ← Next.js
+│   └── bank-webhook/       ← Express
+├── packages/
+│   └── db/                 ← Prisma schema
+├── docker/
+│   └── Dockerfile.user     ← Docker file for user-app
+└── package.json
+    </pre>
+
+    <h3>Actions: pre-built steps you use with <code>uses:</code></h3>
+    <p>An action is an open-source repository on GitHub (e.g. <code>actions/checkout</code>) that encapsulates a reusable piece of pipeline logic. Instead of writing 50 lines of bash to clone a repo with the right auth headers, you write one line: <code>uses: actions/checkout@v4</code>.</p>
+    <div class="callout analogy">
+      <strong>Analogy — npm packages for your CI pipeline:</strong> Just as you do not write your own HTTP client from scratch (you use <code>axios</code> or <code>fetch</code>), you do not write your own Docker login logic from scratch — you use <code>docker/login-action</code>. You can always audit the source code of any action, exactly like auditing an npm package. You pin the version with <code>@v4</code> to prevent surprise breaking changes.
+    </div>
+
+    <h4>Commonly used actions</h4>
+    <table>
+      <thead><tr><th>Action</th><th>Publisher</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>actions/checkout@v4</code></td><td>GitHub</td><td>Clones the repo (with the right branch/commit) onto the runner. Almost every workflow uses this as step 1.</td></tr>
+        <tr><td><code>actions/setup-node@v4</code></td><td>GitHub</td><td>Installs a specific Node.js version. Optionally caches npm/yarn/pnpm dependencies.</td></tr>
+        <tr><td><code>actions/cache@v4</code></td><td>GitHub</td><td>Caches a directory (e.g. <code>node_modules</code>) keyed on a hash of <code>package-lock.json</code>. Restores on next run if the key matches.</td></tr>
+        <tr><td><code>docker/login-action@v3</code></td><td>Docker</td><td>Logs the runner into Docker Hub (or any registry) given username + password/token.</td></tr>
+        <tr><td><code>docker/build-push-action@v5</code></td><td>Docker</td><td>Builds a Docker image from a Dockerfile and pushes it to a registry in one step.</td></tr>
+        <tr><td><code>appleboy/ssh-action@v1</code></td><td>appleboy</td><td>SSHes into a remote server with a given host/user/key and runs a script.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Matrix builds</h3>
+    <p>A matrix strategy is used to run the same job across multiple configurations. For example, if you need to guarantee your code works on Node 18 and Node 20:</p>
+    <pre><code>jobs:
+  test:
+    strategy:
+      matrix:
+        node-version: [18, 20]   <span style="color:#9a9ca0"># GitHub creates 2 parallel jobs</span>
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}   <span style="color:#9a9ca0"># injects the matrix value</span>
+      - run: npm test
+</code></pre>
+    <p>The lecture does not use a matrix, but it is important to know it exists for cross-version CI.</p>
+  </article>
+</section>
+
+<section id="cd-deploying">
+  <h2>CD / Deploying</h2>
+  <p class="lead">Continuous Deployment is the second half of the pipeline. Once code lands on <code>master</code>, the CD workflow builds a Docker image, pushes it to Docker Hub, and SSHes into the EC2 machine to pull and run the new image.</p>
+
+  <article class="concept">
+    <h3>The monorepo Dockerfile</h3>
+    <p>The lecture has three applications. Each needs its own Dockerfile. They live in a <code>docker/</code> folder at the repo root:</p>
+    <pre class="art">
+docker/
+├── Dockerfile.user       ← for apps/user-app (Next.js)
+├── Dockerfile.merchant   ← for apps/merchant-app (Next.js) [future]
+└── Dockerfile.webhook    ← for apps/bank-webhook (Express) [future]
+    </pre>
+
+    <p>Why not one shared Dockerfile? Each app is deployed separately (potentially to different machines/ports), runs on a different port, and has different start commands. A Docker container is one process — you cannot start three Node.js servers in one container cleanly.</p>
+
+    <h4>Dockerfile for the Next.js user-app</h4>
+    <pre><code><span style="color:#9a9ca0"># docker/Dockerfile.user</span>
+FROM node:20-alpine3.19   <span style="color:#9a9ca0"># Small Alpine-based Node image</span>
+
+WORKDIR /usr/src/app
+
+<span style="color:#9a9ca0"># Copy the entire monorepo (apps + packages) into the container</span>
+<span style="color:#9a9ca0"># In an optimised build you'd copy package.jsons first,</span>
+<span style="color:#9a9ca0"># npm install, then copy source — to exploit Docker layer caching.</span>
+<span style="color:#9a9ca0"># Here we keep it simple for clarity.</span>
+COPY package.json .
+COPY apps/ apps/
+COPY packages/ packages/
+
+RUN npm install
+
+<span style="color:#9a9ca0"># Generate the Prisma client inside the container</span>
+RUN npm run db:generate
+
+<span style="color:#9a9ca0"># Build all apps (turbo will figure out what needs building)</span>
+RUN npm run build
+
+<span style="color:#9a9ca0"># Start the user-app on port 3000 inside the container</span>
+CMD ["npm", "run", "start:user-app"]
+</code></pre>
+    <p>Where <code>start:user-app</code> in the root <code>package.json</code> is: <code>"start:user-app": "cd apps/user-app &amp;&amp; npm run start"</code>.</p>
+
+    <details>
+      <summary>Walkthrough — Dockerfile line by line</summary>
+      <ol>
+        <li><strong>FROM node:20-alpine3.19</strong> — the base image is a minimal Linux with Node.js 20 pre-installed. The Alpine variant is chosen because it is small (~50MB vs ~900MB for the full Debian image), so pulling it on EC2 is fast and storage is conserved.</li>
+        <li><strong>WORKDIR /usr/src/app</strong> — all subsequent commands run inside this directory. Think of it as <code>mkdir /usr/src/app &amp;&amp; cd /usr/src/app</code>.</li>
+        <li><strong>COPY package.json . / COPY apps/ apps/ / COPY packages/ packages/</strong> — copies the monorepo structure into the container. Because we copy everything before <code>npm install</code>, a change to any source file invalidates the install layer. See Docker KB for the optimised order.</li>
+        <li><strong>RUN npm install</strong> — installs all workspace dependencies inside the container. The container will have <code>node_modules</code> — no Node.js required on the host.</li>
+        <li><strong>RUN npm run db:generate</strong> — generates <code>@prisma/client</code> inside the container. This is the same step we added to the CI workflow after the live debugging session.</li>
+        <li><strong>RUN npm run build</strong> — runs the Next.js build (and any other workspace builds). The compiled output ends up in <code>.next/</code> inside the container.</li>
+        <li><strong>CMD ["npm", "run", "start:user-app"]</strong> — the default command when a container starts from this image. Uses the script added to the root <code>package.json</code>.</li>
+      </ol>
+    </details>
+
+    <h3>The complete CD workflow YAML</h3>
+    <pre><code><span style="color:#9a9ca0"># .github/workflows/deploy.yml</span>
+name: Build and Deploy to Docker Hub + EC2
+
+on:
+  push:
+    branches:
+      - master   <span style="color:#9a9ca0"># Only fire on commits that land on master, not on PRs</span>
+
+jobs:
+  build-and-push:
+    name: Build Docker image and push to Docker Hub
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      <span style="color:#9a9ca0"># Log in to Docker Hub using credentials stored in GitHub Secrets</span>
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}   <span style="color:#9a9ca0"># stored in repo Settings → Secrets</span>
+          password: ${{ secrets.DOCKER_PASSWORD }}   <span style="color:#9a9ca0"># use an access token, not your real password</span>
+
+      <span style="color:#9a9ca0"># Build the Docker image from docker/Dockerfile.user and push to Docker Hub</span>
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .                              <span style="color:#9a9ca0"># build context = repo root (so COPY apps/ works)</span>
+          file: ./docker/Dockerfile.user          <span style="color:#9a9ca0"># point to the specific Dockerfile, not root</span>
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/week18class:latest
+
+      <span style="color:#9a9ca0"># SSH into the EC2 machine and pull + restart the container</span>
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}           <span style="color:#9a9ca0"># EC2 public IP or domain</span>
+          username: ${{ secrets.SSH_USERNAME }}   <span style="color:#9a9ca0"># usually "ubuntu" for Ubuntu AMIs</span>
+          key: ${{ secrets.SSH_KEY }}             <span style="color:#9a9ca0"># contents of the .pem key file</span>
+          script: |
+            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/week18class:latest
+            sudo docker stop web-app || true      <span style="color:#9a9ca0"># stop gracefully, ignore error if not running</span>
+            sudo docker rm web-app || true        <span style="color:#9a9ca0"># remove old container</span>
+            sudo docker run -d \
+              --name web-app \
+              --restart always \
+              -p 3005:3000 \
+              -e DATABASE_URL=${{ secrets.DB_URL }} \
+              ${{ secrets.DOCKER_USERNAME }}/week18class:latest
+</code></pre>
+
+    <details>
+      <summary>Walkthrough — deploy.yml explained</summary>
+      <ol>
+        <li><strong><code>on: push: branches: [master]</code></strong> — this workflow is NOT triggered by pull requests. Only merges to master trigger a deployment. This is the critical separation: CI guards the PR, CD fires after the merge.</li>
+        <li><strong><code>docker/login-action@v3</code></strong> — uses the official Docker action to run <code>docker login</code> with your credentials. The secrets are injected at runtime from GitHub's encrypted store — they never appear in logs.</li>
+        <li><strong><code>docker/build-push-action@v5</code></strong> — builds and pushes in one atomic step. <code>context: .</code> means the repo root is the Docker build context (so <code>COPY apps/ apps/</code> in the Dockerfile resolves correctly). <code>file:</code> points to the specific Dockerfile so you don't need to copy it to the root.</li>
+        <li><strong><code>appleboy/ssh-action</code></strong> — SSHes into the EC2 machine using the PEM key stored in <code>SSH_KEY</code>. The <code>script:</code> block runs on the remote machine.</li>
+        <li><strong><code>sudo docker stop web-app || true</code></strong> — the <code>|| true</code> prevents the step from failing if no container named <code>web-app</code> is running (i.e. first deployment).</li>
+        <li><strong><code>--restart always</code></strong> — tells Docker to restart the container automatically if it crashes or if the EC2 machine reboots. Without this, a crash kills the app until someone manually restarts it.</li>
+        <li><strong><code>-p 3005:3000</code></strong> — maps port 3000 inside the container (where Next.js listens) to port 3005 on the EC2 machine. Nginx reverse proxy then listens on 443 and forwards to <code>localhost:3005</code>.</li>
+        <li><strong><code>-e DATABASE_URL=...</code></strong> — injects the production database URL at container start time. Never hard-code this in the Dockerfile or source code.</li>
+      </ol>
+    </details>
+
+    <h3>Storing secrets in GitHub</h3>
+    <p>Navigate to: <strong>Your Repo → Settings → Secrets and variables → Actions → New repository secret</strong>.</p>
+    <p>Required secrets for this pipeline:</p>
+    <table>
+      <thead><tr><th>Secret name</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>DOCKER_USERNAME</code></td><td>Your Docker Hub username (e.g. <code>100xsteps</code>)</td></tr>
+        <tr><td><code>DOCKER_PASSWORD</code></td><td>A Docker Hub access token (not your login password — generate under Account → Security → Access Tokens)</td></tr>
+        <tr><td><code>SSH_HOST</code></td><td>EC2 public IP or domain (e.g. <code>18.209.201.135</code>)</td></tr>
+        <tr><td><code>SSH_USERNAME</code></td><td><code>ubuntu</code> (default for Ubuntu AMIs on EC2)</td></tr>
+        <tr><td><code>SSH_KEY</code></td><td>Full contents of your <code>.pem</code> key file (including <code>-----BEGIN RSA PRIVATE KEY-----</code>)</td></tr>
+        <tr><td><code>DB_URL</code></td><td>PostgreSQL connection string to your production database (Neon, RDS, Supabase)</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout danger">
+      <strong>Never put secrets directly in YAML.</strong> If you write <code>password: mysecrettoken</code> in a workflow file and commit it, that secret is visible to every person on the internet for the lifetime of the repository (including after deletion, since it may be cached). Always use <code>${{ secrets.SECRET_NAME }}</code> and store the value in the repo's Secrets settings.
+    </div>
+
+    <h3>The full architecture: code to browser</h3>
+    <figure>
+      <div class="mermaid">
+flowchart TD
+  Dev["Developer<br/>git push to master"] --> GH["GitHub<br/>detects push to master"]
+  GH --> Runner["Runner VM<br/>ubuntu-latest (Azure)"]
+  Runner --> Checkout["Step 1<br/>actions/checkout@v4"]
+  Checkout --> Login["Step 2<br/>docker/login-action<br/>Docker Hub credentials"]
+  Login --> BuildPush["Step 3<br/>docker/build-push-action<br/>build Dockerfile.user<br/>push :latest"]
+  BuildPush --> DH["Docker Hub<br/>100xsteps/week18class:latest"]
+  BuildPush --> SSH["Step 4<br/>appleboy/ssh-action<br/>SSH into EC2"]
+  SSH --> EC2["EC2 Machine<br/>docker pull + docker run<br/>port 3005:3000"]
+  EC2 --> Nginx["Nginx<br/>week18class.100xdevs.com<br/>:443 → localhost:3005"]
+  Nginx --> Browser["Browser<br/>User sees updated app"]
+  DH -. "pull image" .-> EC2
+      </div>
+      <figcaption>Full CD architecture from git push to live site. The runner VM is ephemeral. Docker Hub is the image handoff point between the runner and EC2.</figcaption>
+    </figure>
+
+    <h3>Monorepo deployment — why you need multiple workflows</h3>
+    <p>The lecture monorepo has three apps. The most naive approach: one workflow that builds and deploys all three every time any file changes. This is wasteful and slow. The smarter approach:</p>
+    <ul>
+      <li>One deploy workflow per app (<code>deploy-user-app.yml</code>, <code>deploy-merchant-app.yml</code>, <code>deploy-webhook.yml</code>).</li>
+      <li>Each workflow has a <code>paths:</code> filter so it only fires when files in that app's directory change.</li>
+    </ul>
+    <pre><code><span style="color:#9a9ca0"># Only fire when user-app or its dependencies change</span>
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'apps/user-app/**'
+      - 'packages/**'       <span style="color:#9a9ca0"># shared packages affect all apps</span>
+      - 'docker/Dockerfile.user'
+</code></pre>
+    <p>This selective deployment is one of the key optimisations for monorepos mentioned in the lecture. Turbo Repo's remote cache is another: if the build output has not changed since last run, Turbo skips the build entirely and restores from cache.</p>
+  </article>
+</section>
+
+<section id="best-practices">
+  <h2>Best Practices</h2>
+
+  <h3>1. Cache dependencies</h3>
+  <p>The most impactful optimisation for CI speed. Running <code>npm install</code> from scratch on every PR can take 2–3 minutes in a large monorepo. With caching, a cache hit takes ~10 seconds.</p>
+  <pre><code>- name: Cache node_modules
+  uses: actions/cache@v4
+  with:
+    path: ~/.npm              <span style="color:#9a9ca0"># npm's global cache, not node_modules itself</span>
+    key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
+    restore-keys: |
+      ${{ runner.os }}-npm-
+
+- name: Install dependencies
+  run: npm ci                 <span style="color:#9a9ca0"># npm ci is faster than npm install: uses lock file exactly</span>
+</code></pre>
+  <p>The key includes a hash of <code>package-lock.json</code>. When lock file changes (a new dep added), the cache key changes, the cache misses, and a fresh install runs. When nothing changed, the cache hits and the install is instant.</p>
+
+  <h3>2. Require status checks before merge (Branch Protection)</h3>
+  <p>CI is pointless if developers can bypass it and merge directly to master. Enforce the check in: <strong>Settings → Branches → Branch protection rules → Require status checks to pass before merging</strong>. Select the CI job name from the dropdown. Now GitHub will block the "Merge" button until the CI workflow passes.</p>
+  <div class="callout warn">
+    <strong>Without branch protection,</strong> a developer who wants to merge broken code can simply bypass CI by merging directly (if they have write access) or by asking someone to merge without waiting for checks. Branch protection is the enforcement layer that makes CI actually effective.
+  </div>
+
+  <h3>3. Separate CI and CD into different workflow files</h3>
+  <p>Keep <code>build.yml</code> (CI, triggers on PR) and <code>deploy.yml</code> (CD, triggers on push to master) in separate files. Never put deployment steps inside a PR workflow — you do not want a PR from an external contributor to trigger a production deployment.</p>
+
+  <h3>4. Use release cycles for larger teams</h3>
+  <p>On a team, you typically do not deploy master on every single commit. Instead:</p>
+  <ul>
+    <li><code>dev</code> branch auto-deploys to <code>dev.yourapp.com</code> — where QA tests.</li>
+    <li>Every two weeks, a release manager merges <code>dev</code> into <code>master</code>. This single merge triggers the production deployment.</li>
+    <li>This is called a <strong>release cycle</strong>. It reduces the blast radius of bugs reaching production.</li>
+  </ul>
+
+  <h3>5. Secrets management rules</h3>
+  <ul>
+    <li>Never commit secrets to the repo, even in a private repo.</li>
+    <li>Use Docker Hub access tokens (not your login password) — tokens can be revoked individually.</li>
+    <li>Rotate secrets periodically. Delete the old token from Docker Hub immediately after creating a new one.</li>
+    <li>Use <code>|| true</code> on Docker stop/rm steps so the first deployment does not fail because no container is running yet.</li>
+  </ul>
+
+  <h3>6. Fast feedback loops</h3>
+  <p>Developers stop trusting CI when it takes 15 minutes per run. Optimise for speed:</p>
+  <ul>
+    <li>Cache <code>node_modules</code> / npm cache as described above.</li>
+    <li>Use <code>npm ci</code> instead of <code>npm install</code> in CI (uses the lock file, skips resolution).</li>
+    <li>In a monorepo: use <code>paths:</code> filters to only build the changed app.</li>
+    <li>Run lint and tests in parallel using matrix or by putting them in parallel jobs.</li>
+    <li>Use Turbo's remote cache for zero-rebuild on unchanged packages.</li>
+  </ul>
+
+  <h3>7. Container restart policy</h3>
+  <p>Always add <code>--restart always</code> to your <code>docker run</code> command in the deploy script. Without it, if the container crashes (OOM kill, unhandled exception) it stays down until someone manually SSHes in and restarts it. With <code>--restart always</code>, Docker restarts it automatically. The caveat: if the container crashes on startup (e.g. a bad config), <code>--restart always</code> causes a restart loop — so monitor your logs after deployment.</p>
+
+  <h3>8. Never run databases in-container on the same EC2 machine</h3>
+  <p>The lecture instructor explicitly says: never run a Postgres container on the same EC2 machine as your app in production. Use a managed database (AWS RDS, Neon, Supabase, PlanetScale). Reasons: data durability (EC2 instance can be terminated), automated backups, maintenance windows, and connection pooling are all handled for you.</p>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1: "The Ephemeral Worker"</h3>
+    <p>The runner VM is like a temp worker hired for a single task. They arrive with no memory of previous jobs, do exactly what the workflow says, and are let go the moment the job finishes. Nothing persists: no <code>node_modules</code>, no environment variables, no files. This is why you must <em>explicitly</em> use caching to avoid reinstalling everything from scratch each time. The freshness is a feature: it guarantees no "works on my runner" bugs from leftover state.</p>
+    <div class="callout analogy">
+      If the runner is a temp worker, then <code>actions/cache</code> is the locker room where the previous temp left their tools — the new temp checks the locker first before going to buy everything new. The cache key is the locker number.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2: "The Trust Boundary at the Merge Gate"</h3>
+    <p>Think of the <code>master</code> branch as a production floor — only pre-checked items enter. The PR workflow (CI) is the checkpoint at the entrance gate. Code that fails the check never enters <code>master</code>. Branch protection rules are the physical lock on the gate; without them the gate is just a suggestion. This mental model clarifies why CI must run on PRs (before merge) rather than on master directly (after merge, too late).</p>
+    <div class="callout analogy">
+      A hospital's operating theatre has a strict "sterile field" rule. Any instrument that has not been sterilised is rejected at the scrub room entrance. The scrub room is CI. The operating theatre is <code>master</code>. Branch protection is the locked door.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3: "Infrastructure as Code — The Pipeline is Code"</h3>
+    <p>Before GitHub Actions, CI/CD configuration lived in a web dashboard (Jenkins, Travis CI). You clicked buttons in a UI, configuration was invisible in the repo, and new team members had no idea what the pipeline did. GitHub Actions puts the pipeline definition inside the repo as YAML. This means: the pipeline is code-reviewed like any other change, it is versioned in git, you can see the pipeline diff when someone changes it, and forking the repo forks the pipeline too.</p>
+    <div class="callout">
+      This is also why the instructor says "I did not have to go into settings and configure some CI pipeline. Everything is in the code." The YAML file IS the pipeline — no external configuration needed.
+    </div>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <ol>
+    <li>
+      <h3>Mistake 1: Hardcoding secrets in the YAML file</h3>
+      <p><span class="tag danger">Wrong</span> <code>password: mysupersecrettoken</code> directly in <code>deploy.yml</code>.</p>
+      <p><strong>Why it's wrong:</strong> Every file in <code>.github/workflows/</code> is visible to anyone who can read the repository. For public repos, this means the entire internet. Even for private repos, every collaborator sees it, and if the repo is ever made public, the secret is exposed forever (including in git history).</p>
+      <p><strong>Fix:</strong> Store all sensitive values in <em>Settings → Secrets → Actions</em> and reference them as <code>${{ secrets.MY_SECRET }}</code>. The secret value is never displayed in logs — GitHub masks it with <code>***</code>.</p>
+      <div class="callout danger">The instructor shows a live token during the lecture and immediately says "I will delete this after the class." This is a real example of the risk: even a brief exposure in a recording means you should rotate the token immediately.</div>
+    </li>
+
+    <li>
+      <h3>Mistake 2: No dependency caching — slow pipelines</h3>
+      <p><span class="tag warn">Wrong</span> Running <code>npm install</code> on every single PR without caching.</p>
+      <p><strong>Why it's wrong:</strong> <code>npm install</code> in a large monorepo downloads hundreds of packages from npm. This takes 2–5 minutes. A developer pushing 10 commits per day waits 20–50 minutes for CI feedback. Teams start ignoring CI because it is too slow.</p>
+      <p><strong>Fix:</strong> Add <code>actions/cache@v4</code> keyed on the hash of <code>package-lock.json</code> before the install step. On a cache hit the step takes ~10 seconds. On a miss it still runs normally. Use <code>npm ci</code> (not <code>npm install</code>) for deterministic installs.</p>
+    </li>
+
+    <li>
+      <h3>Mistake 3: Deploying without required status checks (no branch protection)</h3>
+      <p><span class="tag warn">Wrong</span> CI workflow exists but branch protection is not enabled, so developers can merge PRs that fail CI.</p>
+      <p><strong>Why it's wrong:</strong> CI is only effective if failing it actually blocks the merge. Without branch protection, CI is advisory — developers under deadline pressure will merge anyway.</p>
+      <p><strong>Fix:</strong> Go to <em>Settings → Branches → Add rule</em> for <code>master</code>. Check "Require status checks to pass before merging" and select your CI job name. Now the Merge button is greyed out until CI passes.</p>
+    </li>
+
+    <li>
+      <h3>Mistake 4: Running the full monorepo build when only one app changed</h3>
+      <p><span class="tag warn">Wrong</span> A single-character typo fix in <code>user-app</code> triggers a full build of <code>user-app</code>, <code>merchant-app</code>, and <code>bank-webhook</code>.</p>
+      <p><strong>Why it's wrong:</strong> Wasteful use of CI minutes (cost), slower feedback, and unnecessary Docker image rebuilds for apps that did not change.</p>
+      <p><strong>Fix:</strong> Use <code>paths:</code> filters in the workflow trigger so each app's deploy workflow only fires when its files change. Optionally add Turbo Repo's remote cache so unchanged packages are not rebuilt at all.</p>
+    </li>
+
+    <li>
+      <h3>Mistake 5: Not generating the Prisma client in CI</h3>
+      <p><span class="tag warn">Real bug from the lecture</span> The initial CI workflow omitted <code>npx prisma generate</code>. The first real PR failed with: <em>Error: @prisma/client did not initialize yet. Please run "prisma generate".</em></p>
+      <p><strong>Why it's wrong:</strong> The generated Prisma client is in <code>node_modules/@prisma/client</code> but is not created by <code>npm install</code>. It must be explicitly generated from <code>schema.prisma</code>. Because the runner VM has no prior state, no generated client exists.</p>
+      <p><strong>Fix:</strong> Add a step <em>after</em> <code>npm install</code> and <em>before</em> <code>npm run build</code>: <code>run: npm run db:generate</code>. Put the matching script in your root <code>package.json</code>: <code>"db:generate": "cd packages/db &amp;&amp; npx prisma generate"</code>.</p>
+    </li>
+
+    <li>
+      <h3>Mistake 6: No <code>--restart always</code> on the Docker container</h3>
+      <p><span class="tag warn">Wrong</span> <code>docker run -d -p 3005:3000 myimage</code> without <code>--restart always</code>.</p>
+      <p><strong>Why it's wrong:</strong> If the container crashes or the EC2 machine reboots, the app goes down and stays down until someone manually restarts it. At 3 AM this is a production outage.</p>
+      <p><strong>Fix:</strong> Always add <code>--restart always</code> to your <code>docker run</code> command in the deploy script. Combine with monitoring alerts so you know when it restarts frequently (a sign of a crash loop).</p>
+    </li>
+  </ol>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="qa">
+    <p class="q">Confusion 1: "CI and CD are the same thing / CI/CD is one product"</p>
+    <p class="a">CI (Continuous Integration) and CD (Continuous Deployment/Delivery) are distinct practices that work together. CI runs on every PR and checks code quality. CD runs on merges to master and deploys the code. They often share the same tooling (GitHub Actions) but have different triggers, different jobs, and different failure modes. Many teams have CI but not CD (manual deploys). Some have CD without rigorous CI (dangerous). The slash in "CI/CD" is a conjunction, not an equality sign.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 2: "Continuous Delivery vs Continuous Deployment — aren't they the same?"</p>
+    <p class="a">Almost, but not quite. <strong>Continuous Delivery</strong>: every merge to master automatically produces a deployable artifact (Docker image, build output), but a human presses a button to release to production. <strong>Continuous Deployment</strong>: every merge to master is automatically deployed to production with no human intervention at all. The lecture's setup (push to master → EC2 update) is Continuous Deployment. Most companies at scale use Continuous Delivery for production and Continuous Deployment for staging environments.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 3: "What is the difference between a workflow, a job, a step, and an action?"</p>
+    <p class="a">They are nested: a <strong>workflow</strong> is a YAML file that defines when and what to run. A <strong>job</strong> is a named block inside a workflow that runs on one runner VM. A <strong>step</strong> is one task inside a job (either a shell command via <code>run:</code> or a reusable package via <code>uses:</code>). An <strong>action</strong> is the reusable package you reference in <code>uses:</code> — it is someone else's code published to the GitHub Marketplace. Think: workflow = recipe book page; job = dish (appetiser, main, dessert); step = individual instruction; action = a kitchen appliance (stand mixer, food processor) you borrowed instead of building from scratch.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 4: "GitHub Actions vs Jenkins vs CircleCI — do I need to choose?"</p>
+    <p class="a">All three are CI/CD systems that execute pipelines. GitHub Actions is built into GitHub — zero setup, free tier, configuration in the repo. Jenkins is self-hosted — you manage the server, full control, steeper ops burden. CircleCI is a separate SaaS — better build performance features, charges per credit. For a new project on GitHub, GitHub Actions is the default choice. The concepts (trigger, job, step, artifact) transfer across all three systems.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 5: "The CI workflow is in the repo — does every contributor run CI on my machine?"</p>
+    <p class="a">No. CI runs on GitHub's infrastructure (their Ubuntu VMs), not on your laptop. Your laptop is not involved at all after you push. The runner VM is entirely separate from all contributors. The YAML file in your repo tells GitHub what to run, but GitHub's own servers do the actual work. Your machine is unaffected. This is the entire point — the verification is independent of any individual's machine.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">Confusion 6: "Why can't I just use a Docker Compose file for all three apps?"</p>
+    <p class="a">Docker Compose is excellent for <em>local development</em> — spinning up multiple services (app + postgres + redis) on your laptop with one command. But for production deployment via CI/CD, each app typically runs on a separate machine (or separate EC2 instance / pod in Kubernetes) for independent scaling. Compose does not help with pushing images to a registry, deploying to remote machines, or managing multiple separate environments. You build and push individual Docker images in CI, then each deployment target pulls its specific image.</p>
+  </div>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">Q: What is CI/CD and why is it important?</p>
+    <p class="a">A: CI (Continuous Integration) automatically checks every code change — builds, lints, tests — before it merges. CD (Continuous Deployment) automatically ships merged code to a server. Together they replace manual quality checks and manual deploys, which are slow, error-prone, and inconsistent. CI/CD dramatically shortens the feedback loop from "code written" to "bug caught" or "feature live."</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is a GitHub Actions workflow and what triggers it?</p>
+    <p class="a">A: A workflow is a YAML file in <code>.github/workflows/</code>. It specifies when to run (the trigger, e.g. <code>on: pull_request</code> or <code>on: push: branches: [master]</code>) and what to run (one or more jobs, each with a list of steps). GitHub reads the file automatically when the trigger event occurs — no external configuration is needed.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is the difference between a job and a step in GitHub Actions?</p>
+    <p class="a">A: A job is a named block that runs on one runner VM. A step is a single task inside a job — either a shell command (<code>run:</code>) or a pre-built action (<code>uses:</code>). Multiple steps within a job share the same runner and file system. Multiple jobs in a workflow run in parallel by default on separate VMs.</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">Q: How do you store and use secrets in GitHub Actions?</p>
+    <p class="a">A: Go to repo Settings → Secrets and variables → Actions → New repository secret. Reference them in YAML as <code>${{ secrets.MY_SECRET }}</code>. GitHub encrypts them at rest and never displays them in logs (they appear as <code>***</code>). You should use access tokens (not passwords) for external services and rotate them periodically.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is <code>actions/checkout</code> and why is it almost always the first step?</p>
+    <p class="a">A: The runner VM starts empty — your repo is not on it. <code>actions/checkout@v4</code> clones the repo (specifically the correct branch/commit for the trigger event) onto the runner. Without it, all subsequent steps would fail because there is no code to work with. It also handles authentication so the clone works for private repos.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How would you speed up a slow CI pipeline that reinstalls Node modules on every run?</p>
+    <p class="a">A: Add <code>actions/cache@v4</code> before the install step, keyed on the hash of <code>package-lock.json</code>. Use <code>npm ci</code> instead of <code>npm install</code>. On cache hit, the step takes ~10 seconds instead of 2–5 minutes. Also consider using <code>paths:</code> filters in the trigger to skip the build entirely when only unrelated files change.</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">Q: How do you implement a monorepo CI/CD pipeline that only rebuilds the changed application?</p>
+    <p class="a">A: Two complementary techniques: (1) use <code>on: push: paths: ['apps/user-app/**', 'packages/**']</code> in the workflow trigger so the workflow only fires when relevant files change; (2) use Turbo Repo with remote caching — Turbo computes a content hash of each package's inputs, and if the hash matches a cached output, the build step is skipped entirely. Together these reduce CI time from minutes to seconds for incremental changes.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is the difference between self-hosted runners and GitHub-hosted runners? When would you choose each?</p>
+    <p class="a">A: GitHub-hosted runners are ephemeral VMs provisioned by GitHub on every job. They are zero-maintenance, fresh, and isolated, but they cost more at scale and have limited customisation. Self-hosted runners are machines you manage yourself (on-premise or in your cloud). Choose self-hosted when: you need access to private network resources (internal databases, VPNs), you need specific hardware (GPUs for ML, large RAM), or you have very high job volume and need to control costs. The downside is you are responsible for maintaining, patching, and scaling the runner machines.</p>
+  </div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Q: Design a CI/CD pipeline for a high-availability production application. What safeguards would you add beyond a simple deploy-on-push workflow?</p>
+    <p class="a">A key concern is preventing bad code from reaching all production servers simultaneously. Design: (1) <strong>Staging environment</strong>: deploy to staging on every merge to <code>dev</code>; only deploy to production on a merge to <code>release</code> with manual approval. (2) <strong>Required status checks</strong>: lint, unit tests, integration tests, coverage gates must all pass. (3) <strong>Blue-green deployment</strong>: run the new version alongside the old; only switch traffic after health checks pass. (4) <strong>Canary release</strong>: route 1% of traffic to the new version, monitor error rates, then gradually roll out. (5) <strong>Automated rollback</strong>: if error rate exceeds threshold after deploy, trigger rollback automatically. GitHub Actions can orchestrate all of this by calling the appropriate API (ECS update service, Kubernetes rollout, Elastic Beanstalk deploy). See <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes KB</a> for rolling updates and canary patterns.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How would you handle a scenario where the CI pipeline itself becomes a bottleneck — 50 PRs per day, each taking 8 minutes?</p>
+    <p class="a">A: A 50 PR × 8 min = 400 CPU-minutes/day load. Strategies: (1) <strong>Parallelise jobs</strong>: split lint, unit tests, and integration tests into parallel jobs so they run concurrently, reducing wall-clock time. (2) <strong>Test splitting</strong>: use matrix to split the test suite across multiple runners (e.g. 4 runners each running 25% of tests). (3) <strong>Incremental builds with Turbo</strong>: hash-based caching so unchanged packages are not rebuilt. (4) <strong>Merge queues</strong>: GitHub's merge queue feature serialises PRs, runs CI once per batch, and merges only if CI passes — avoiding redundant runs for back-to-back PRs. (5) <strong>Self-hosted runners</strong>: larger machines or pre-warmed runners to reduce startup overhead.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p class="muted">Questions asked during the live lecture, cleaned and grouped by theme.</p>
+
+  <h3>Theme: Workflow mechanics</h3>
+  <div class="qa">
+    <p class="q">Q: Do I need to go into GitHub Settings to activate a CI pipeline? (Akirat)</p>
+    <p class="a">A: No. You only need to create the <code>.github/workflows/build.yml</code> file and push it to the repo. GitHub detects it automatically. The instructor says explicitly: "I did not have to go into settings and configure some CI pipeline. Everything is in the code. If you add a file inside the workflows folder, it will create a workflow for you."</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is <code>actions/checkout</code>? Can I just write <code>git clone</code> myself?</p>
+    <p class="a">A: You could write <code>git clone</code> yourself, but you would have to inject authentication tokens, handle the branch/SHA correctly, and deal with submodules. The <code>actions/checkout</code> action handles all of this. It is open-source and auditable. The instructor says: "Some person has already written it very well. You usually use actions that other people have created."</p>
+  </div>
+
+  <h3>Theme: Docker Hub and secrets</h3>
+  <div class="qa">
+    <p class="q">Q: Why push to Docker Hub first? Can't I push directly to GCP/AWS?</p>
+    <p class="a">A: You can push to AWS ECR (Elastic Container Registry) or GCR (Google Container Registry) instead of Docker Hub — the steps are nearly identical, you just use a different login action and registry URL. Docker Hub is used in the lecture because it is the most universally known registry and has a free tier. For AWS-only shops ECR is preferred because it integrates natively with ECS/EKS.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why can't we run the database in Docker on the same EC2 machine?</p>
+    <p class="a">A: The instructor is emphatic: "Never do that never do databases in-house unless you have a very big use case for it." Reasons: (1) if the EC2 instance is terminated, all data is lost; (2) no automated backups; (3) performance isolation — the database and app compete for the same CPU/RAM; (4) managed services (RDS, Neon) handle patching, replication, and failover automatically. Use a separate managed database and pass the connection string as an environment variable via secrets.</p>
+  </div>
+
+  <h3>Theme: Monorepo and deployment targets</h3>
+  <div class="qa">
+    <p class="q">Q: Can we use Docker Compose to deploy all three apps?</p>
+    <p class="a">A: Docker Compose is for local development — starting multiple containers on your laptop with one command. It is not designed for production multi-machine deployment. In production, each app ideally runs on a separate machine or container with independent scaling. Use individual <code>docker build</code> + <code>docker push</code> + <code>docker run</code> per app, each with its own Dockerfile.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What about Elastic Beanstalk as an alternative to raw EC2? (mentioned as assignment)</p>
+    <p class="a">A: Elastic Beanstalk is AWS's Platform-as-a-Service wrapper around EC2 and Auto Scaling Groups. You deploy a Docker image (or zip of code) and Beanstalk handles provisioning, load balancing, and auto-scaling. The instructor suggests replacing the EC2 deploy step with a "deploy to Elastic Beanstalk" step (there are community actions for this) as an advanced assignment. This moves you toward auto-scaling without having to manage Kubernetes.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Can we use pre-commit hooks instead of CI? (Akirat)</p>
+    <p class="a">A: Pre-commit hooks run on the developer's machine and can be bypassed with <code>git commit --no-verify</code>. CI runs on GitHub's servers and cannot be bypassed by the contributor. The instructor says: "You can't trust people — they will use <code>--no-verify</code>. So you can't trust people to always use git commit hooks." CI is the authoritative, unforgeable check; pre-commit hooks are a convenience to catch issues before pushing.</p>
+  </div>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <h3>GitHub Actions — key YAML keys</h3>
+  <table>
+    <thead><tr><th>Key</th><th>Purpose</th><th>Example</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>on:</code></td><td>Defines the trigger event(s) for the workflow</td><td><code>on: pull_request</code> or <code>on: push: branches: [master]</code></td><td>Can list multiple events: <code>on: [push, pull_request]</code></td></tr>
+      <tr><td><code>jobs:&lt;id&gt;:</code></td><td>Names a job and defines its steps</td><td><code>jobs: build: runs-on: ubuntu-latest</code></td><td>Job ids must be unique within the workflow</td></tr>
+      <tr><td><code>runs-on:</code></td><td>Specifies the runner OS</td><td><code>runs-on: ubuntu-latest</code></td><td>Also: <code>windows-latest</code>, <code>macos-latest</code>, or a self-hosted runner label</td></tr>
+      <tr><td><code>steps:</code></td><td>List of steps inside a job</td><td>see below</td><td>Steps run sequentially on the same VM</td></tr>
+      <tr><td><code>uses:</code></td><td>References a reusable action</td><td><code>uses: actions/checkout@v4</code></td><td>Always pin to a tag/SHA, not <code>@main</code>, to avoid breaking changes</td></tr>
+      <tr><td><code>run:</code></td><td>Runs a shell command</td><td><code>run: npm ci</code></td><td>Multi-line: use <code>run: |</code> followed by indented lines</td></tr>
+      <tr><td><code>with:</code></td><td>Passes inputs to an action</td><td><code>with: node-version: '20'</code></td><td>Available inputs depend on the action</td></tr>
+      <tr><td><code>env:</code></td><td>Sets environment variables for a step or job</td><td><code>env: NODE_ENV: production</code></td><td>For secrets: use <code>${{ secrets.X }}</code> not plain text</td></tr>
+      <tr><td><code>needs:</code></td><td>Creates a sequential dependency between jobs</td><td><code>needs: build</code></td><td>Without <code>needs:</code>, jobs run in parallel</td></tr>
+      <tr><td><code>if:</code></td><td>Conditionally runs a step or job</td><td><code>if: github.ref == 'refs/heads/master'</code></td><td>Can use GitHub context values and expressions</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Key actions reference</h3>
+
+  <article class="concept">
+    <h4>actions/checkout@v4</h4>
+    <p><strong>Purpose:</strong> Clones the triggering repo + branch onto the runner.</p>
+    <p><strong>Syntax:</strong></p>
+    <pre><code>- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0   <span style="color:#9a9ca0"># optional: fetch full history for git log etc.</span>
+</code></pre>
+    <p><strong>Common error:</strong> Forgetting this step entirely — all subsequent <code>npm install</code> commands fail because there is no <code>package.json</code> on the runner.</p>
+  </article>
+
+  <article class="concept">
+    <h4>actions/setup-node@v4</h4>
+    <p><strong>Purpose:</strong> Installs a specific Node.js version on the runner.</p>
+    <p><strong>Syntax:</strong></p>
+    <pre><code>- uses: actions/setup-node@v4
+  with:
+    node-version: '20'
+    cache: 'npm'       <span style="color:#9a9ca0"># built-in cache shortcut: caches ~/.npm</span>
+</code></pre>
+    <p><strong>Notes:</strong> The <code>cache: 'npm'</code> option is a shortcut that automatically caches npm's global cache directory, keyed on <code>package-lock.json</code>. It is equivalent to adding <code>actions/cache</code> manually but requires one fewer step.</p>
+    <p><strong>Common error:</strong> Using a Node.js version that does not match your local version, causing subtle package incompatibilities.</p>
+  </article>
+
+  <article class="concept">
+    <h4>actions/cache@v4</h4>
+    <p><strong>Purpose:</strong> Saves and restores a directory between runs, keyed on a hash string.</p>
+    <p><strong>Syntax:</strong></p>
+    <pre><code>- uses: actions/cache@v4
+  with:
+    path: ~/.npm
+    key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
+    restore-keys: |
+      ${{ runner.os }}-npm-
+</code></pre>
+    <p><strong>How it works:</strong> On first run (cache miss), the step runs normally and saves the directory after the job. On subsequent runs where <code>package-lock.json</code> has not changed, the cache is restored before <code>npm ci</code> runs, making the install near-instant.</p>
+  </article>
+
+  <article class="concept">
+    <h4>docker/login-action@v3</h4>
+    <p><strong>Purpose:</strong> Authenticates the runner with Docker Hub (or any container registry).</p>
+    <p><strong>Syntax:</strong></p>
+    <pre><code>- uses: docker/login-action@v3
+  with:
+    registry: docker.io    <span style="color:#9a9ca0"># omit for Docker Hub; set to ghcr.io for GitHub Container Registry</span>
+    username: ${{ secrets.DOCKER_USERNAME }}
+    password: ${{ secrets.DOCKER_PASSWORD }}
+</code></pre>
+    <p><strong>Common error:</strong> Using your Docker Hub login password instead of an access token. Access tokens are scoped and revocable; use them instead.</p>
+  </article>
+
+  <article class="concept">
+    <h4>docker/build-push-action@v5</h4>
+    <p><strong>Purpose:</strong> Builds a Docker image and pushes it to a registry in one step.</p>
+    <p><strong>Syntax:</strong></p>
+    <pre><code>- uses: docker/build-push-action@v5
+  with:
+    context: .                      <span style="color:#9a9ca0"># path to Docker build context (usually repo root)</span>
+    file: ./docker/Dockerfile.user  <span style="color:#9a9ca0"># path to the Dockerfile</span>
+    push: true                      <span style="color:#9a9ca0"># set false to only build without pushing</span>
+    tags: myuser/myapp:latest,${{ github.sha }}   <span style="color:#9a9ca0"># tag with both :latest and the git SHA</span>
+</code></pre>
+    <p><strong>Notes:</strong> Tagging with the git SHA (<code>${{ github.sha }}</code>) in addition to <code>:latest</code> creates an immutable tag per commit, enabling rollbacks: <code>docker pull myuser/myapp:abc1234</code>.</p>
+  </article>
+
+  <article class="concept">
+    <h4>appleboy/ssh-action@v1</h4>
+    <p><strong>Purpose:</strong> SSHes into a remote server and runs a script.</p>
+    <p><strong>Syntax:</strong></p>
+    <pre><code>- uses: appleboy/ssh-action@v1.0.3
+  with:
+    host: ${{ secrets.SSH_HOST }}
+    username: ${{ secrets.SSH_USERNAME }}
+    key: ${{ secrets.SSH_KEY }}
+    script: |
+      sudo docker pull myuser/myapp:latest
+      sudo docker stop myapp || true
+      sudo docker rm myapp || true
+      sudo docker run -d --name myapp --restart always \
+        -p 3005:3000 myuser/myapp:latest
+</code></pre>
+    <p><strong>Common error:</strong> Not having Docker installed on the remote machine. The first step after provisioning a new EC2 instance should always be: <code>sudo apt-get update &amp;&amp; sudo apt-get install -y docker.io</code>.</p>
+    <p><strong>Troubleshooting:</strong> If SSH fails with "Permission denied", check that the <code>SSH_KEY</code> secret contains the full PEM file contents (including the header/footer lines). Also check the EC2 security group allows port 22 from GitHub's IP ranges.</p>
+  </article>
+
+  <h3>Docker commands used in the lecture</h3>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>docker build -t myapp -f docker/Dockerfile.user .</code></td><td>Builds an image named <code>myapp</code> using <code>docker/Dockerfile.user</code> with the repo root as context. The <code>-f</code> flag avoids copying the Dockerfile to the root.</td></tr>
+      <tr><td><code>docker run -d --name web-app -p 3005:3000 myapp</code></td><td>Runs the image in detached mode, names the container <code>web-app</code>, maps container port 3000 to host port 3005.</td></tr>
+      <tr><td><code>docker run --restart always ...</code></td><td>Adds auto-restart policy. Container restarts if it crashes or if the Docker daemon restarts.</td></tr>
+      <tr><td><code>docker ps</code></td><td>Lists running containers. Verify your container started correctly after deploy.</td></tr>
+      <tr><td><code>docker logs web-app</code></td><td>Streams logs from the running container. First debugging step when something is wrong.</td></tr>
+      <tr><td><code>docker stop web-app &amp;&amp; docker rm web-app</code></td><td>Stops and removes the container to prepare for a fresh deployment.</td></tr>
+      <tr><td><code>docker pull myuser/myapp:latest</code></td><td>Pulls the latest image from Docker Hub. Run on the EC2 machine before <code>docker run</code>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Concrete mini-labs to turn this knowledge into muscle memory. Do them in order.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Fork the lecture repo</strong> and create your own <code>.github/workflows/build.yml</code> that: runs on <code>pull_request</code> to master; checks out the repo; installs Node 20; runs <code>npm ci</code>; generates the Prisma client; runs <code>npm run build</code>. Open a test PR on your fork and confirm the green check appears. <em>Expected outcome: you see a workflow run in the Actions tab with all steps passing.</em>
+    </li>
+    <li>
+      <strong>Add dependency caching.</strong> Modify the workflow to use <code>actions/setup-node@v4</code> with <code>cache: 'npm'</code>. Observe the cache miss on the first run, then push a trivial change (add a comment) and observe the cache hit — the install step should take &lt;15 seconds instead of 2+ minutes.
+    </li>
+    <li>
+      <strong>Enable branch protection.</strong> In your fork's Settings → Branches, add a rule for <code>master</code> that requires the "Build the Project" status check to pass. Try merging a PR with a deliberate build error (remove a closing bracket from <code>package.json</code>) and confirm GitHub blocks the merge.
+    </li>
+    <li>
+      <strong>Create a Docker Hub account</strong> and a public repository. Generate an access token (not your password). Add the token and username as GitHub Secrets (<code>DOCKER_USERNAME</code>, <code>DOCKER_PASSWORD</code>). Create <code>.github/workflows/deploy.yml</code> that runs on push to master, logs into Docker Hub, and builds/pushes the image. Push to master and confirm the image appears in your Docker Hub repository.
+    </li>
+    <li>
+      <strong>(Advanced) EC2 deployment.</strong> Launch a free-tier EC2 Ubuntu instance. SSH in, install Docker (<code>sudo apt-get install -y docker.io</code>), and run <code>sudo docker run hello-world</code> to verify. Add <code>SSH_HOST</code>, <code>SSH_USERNAME</code>, <code>SSH_KEY</code> as GitHub Secrets. Extend <code>deploy.yml</code> with the <code>appleboy/ssh-action</code> deploy step. Push to master and verify the container is running on the EC2 machine with <code>sudo docker ps</code>.
+    </li>
+    <li>
+      <strong>(Stretch) Selective monorepo deploy.</strong> Add <code>paths:</code> filters to your deploy workflow so it only fires when files in <code>apps/user-app/</code> or <code>packages/</code> change. Change a file in <code>apps/merchant-app/</code> only and confirm the user-app deploy workflow does NOT fire.
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+
+  <h3>Core definitions to memorise</h3>
+  <ul>
+    <li><strong>CI:</strong> Automatically build/lint/test every PR so broken code is caught before it merges.</li>
+    <li><strong>CD:</strong> Automatically ship every merge-to-master to a server.</li>
+    <li><strong>Workflow:</strong> A YAML file in <code>.github/workflows/</code>. One file = one automatable process.</li>
+    <li><strong>Trigger (<code>on:</code>):</strong> The event that starts the workflow (<code>pull_request</code>, <code>push</code>).</li>
+    <li><strong>Job:</strong> A named set of steps, runs on one VM, isolated from other jobs.</li>
+    <li><strong>Runner:</strong> The VM that executes a job. Fresh on every run. Destroyed after.</li>
+    <li><strong>Step:</strong> One task in a job — either <code>run: shell command</code> or <code>uses: action</code>.</li>
+    <li><strong>Action:</strong> A pre-built, reusable step published to the GitHub Marketplace.</li>
+    <li><strong>Secret:</strong> An encrypted value stored in repo settings, referenced as <code>${{ secrets.NAME }}</code>.</li>
+  </ul>
+
+  <h3>The four required steps for any Node.js CI workflow</h3>
+  <ol>
+    <li><code>actions/checkout@v4</code> — clone the repo</li>
+    <li><code>actions/setup-node@v4</code> — install Node.js</li>
+    <li><code>npm ci</code> — install dependencies</li>
+    <li><code>npm run build</code> (and/or <code>npm test</code>) — verify the code</li>
+  </ol>
+  <p>Plus: <strong>any framework-specific generated artifacts</strong> (Prisma client, GraphQL types, Proto stubs) must be regenerated because the runner starts fresh.</p>
+
+  <h3>The four required steps for a Docker CD workflow</h3>
+  <ol>
+    <li><code>actions/checkout@v4</code></li>
+    <li><code>docker/login-action</code> with <code>DOCKER_USERNAME</code> + <code>DOCKER_PASSWORD</code> secrets</li>
+    <li><code>docker/build-push-action</code> with <code>context: .</code> and <code>file: ./docker/Dockerfile.x</code></li>
+    <li><code>appleboy/ssh-action</code> with <code>SSH_HOST</code> + <code>SSH_USERNAME</code> + <code>SSH_KEY</code> secrets</li>
+  </ol>
+
+  <h3>Questions to test yourself</h3>
+  <ul>
+    <li>What file extension does a GitHub Actions workflow use?</li>
+    <li>In which folder does a workflow file live?</li>
+    <li>What happens if you don't use <code>actions/checkout</code>?</li>
+    <li>What is the difference between <code>on: push</code> and <code>on: pull_request</code>?</li>
+    <li>Why should CI run on PRs, not on master?</li>
+    <li>What does <code>runs-on: ubuntu-latest</code> mean? Who pays for the VM?</li>
+    <li>How do you reference a secret in YAML? What syntax?</li>
+    <li>What is <code>docker/build-push-action</code> and why use it over writing <code>docker build; docker push</code> manually?</li>
+    <li>What flag do you add to <code>docker run</code> to make the container restart if it crashes?</li>
+    <li>Name three things that should NEVER be hardcoded in a workflow file.</li>
+  </ul>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1: Key Concepts</h4>
+      <table>
+        <tbody>
+          <tr><td><strong>CI</strong></td><td>Auto-check every PR (build/lint/test)</td></tr>
+          <tr><td><strong>CD</strong></td><td>Auto-deploy every merge to master</td></tr>
+          <tr><td><strong>Workflow</strong></td><td><code>.github/workflows/*.yml</code></td></tr>
+          <tr><td><strong>Trigger</strong></td><td><code>on: pull_request</code> or <code>on: push</code></td></tr>
+          <tr><td><strong>Job</strong></td><td>Named set of steps on one runner VM</td></tr>
+          <tr><td><strong>Step</strong></td><td><code>run:</code> or <code>uses:</code></td></tr>
+          <tr><td><strong>Action</strong></td><td>Reusable step from GitHub Marketplace</td></tr>
+          <tr><td><strong>Secret</strong></td><td>Encrypted var: <code>${{ secrets.X }}</code></td></tr>
+          <tr><td><strong>Runner</strong></td><td>Fresh Ubuntu VM per job, destroyed after</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Part 2: Key Actions</h4>
+      <table>
+        <tbody>
+          <tr><td><code>actions/checkout@v4</code></td><td>Clone repo onto runner</td></tr>
+          <tr><td><code>actions/setup-node@v4</code></td><td>Install Node.js</td></tr>
+          <tr><td><code>actions/cache@v4</code></td><td>Cache dirs between runs</td></tr>
+          <tr><td><code>docker/login-action@v3</code></td><td>Authenticate with Docker Hub</td></tr>
+          <tr><td><code>docker/build-push-action@v5</code></td><td>Build + push Docker image</td></tr>
+          <tr><td><code>appleboy/ssh-action@v1</code></td><td>SSH + run script on remote</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Part 3: Required Secrets</h4>
+      <table>
+        <tbody>
+          <tr><td><code>DOCKER_USERNAME</code></td><td>Docker Hub username</td></tr>
+          <tr><td><code>DOCKER_PASSWORD</code></td><td>Docker Hub access token</td></tr>
+          <tr><td><code>SSH_HOST</code></td><td>EC2 IP or domain</td></tr>
+          <tr><td><code>SSH_USERNAME</code></td><td><code>ubuntu</code> (Ubuntu AMIs)</td></tr>
+          <tr><td><code>SSH_KEY</code></td><td>Full PEM key file contents</td></tr>
+          <tr><td><code>DB_URL</code></td><td>Production DB connection string</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Part 4: Key Definitions</h4>
+      <ul>
+        <li><strong>Branch protection:</strong> GitHub setting that blocks merge until status checks pass.</li>
+        <li><strong>Release cycle:</strong> Merge dev → master every 2 weeks for controlled production releases.</li>
+        <li><strong>Matrix strategy:</strong> Run same job across multiple parameter combinations in parallel.</li>
+        <li><strong>Selective deploy:</strong> <code>paths:</code> filter so only changed-app workflows fire.</li>
+        <li><strong><code>--restart always</code>:</strong> Docker flag to auto-restart container on crash.</li>
+        <li><strong>ECR/GCR:</strong> AWS/Google alternatives to Docker Hub as container registry.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Minimal CI workflow (copy-paste)</h3>
+  <pre><code>name: CI
+on:
+  pull_request:
+    branches: [master]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20', cache: 'npm'}
+      - run: npm ci
+      - run: npm run build
+</code></pre>
+
+  <h3>Minimal CD workflow (copy-paste)</h3>
+  <pre><code>name: CD
+on:
+  push:
+    branches: [master]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./docker/Dockerfile.user
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/myapp:latest
+      - uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/myapp:latest
+            sudo docker stop myapp || true
+            sudo docker rm myapp || true
+            sudo docker run -d --name myapp --restart always \
+              -p 3005:3000 ${{ secrets.DOCKER_USERNAME }}/myapp:latest
+</code></pre>
+</section>
+
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>20% of concepts that cover 80% of real-world CI/CD work, in priority order:</p>
+
+  <ol>
+    <li>
+      <span class="rank">1</span>
+      <strong>The workflow file structure</strong> (<code>on:</code>, <code>jobs:</code>, <code>steps:</code>, <code>uses:</code>, <code>run:</code>) — this is the grammar of everything you will ever write in GitHub Actions. Master this one mental model and you can read or write any workflow.
+    </li>
+    <li>
+      <span class="rank">2</span>
+      <strong>The CI/CD trigger split</strong> — CI runs on <code>pull_request</code>, CD runs on <code>push</code> to master. This single distinction defines the entire architecture. Get it wrong and you either deploy on every PR (dangerous) or never have automated deploys.
+    </li>
+    <li>
+      <span class="rank">3</span>
+      <strong>Secrets management</strong> — knowing that credentials belong in Settings → Secrets and are referenced as <code>${{ secrets.X }}</code>, never in YAML source. This is a security absolute: one leaked secret can compromise your entire infrastructure.
+    </li>
+    <li>
+      <span class="rank">4</span>
+      <strong>The four canonical actions</strong> — <code>actions/checkout</code>, <code>actions/setup-node</code>, <code>docker/login-action</code>, <code>docker/build-push-action</code>. These four cover the majority of CI/CD pipelines for Node.js apps. You do not need to memorise their syntax — you look it up — but you need to know they exist and what each one does.
+    </li>
+    <li>
+      <span class="rank">5</span>
+      <strong>Branch protection + required status checks</strong> — CI without branch protection is optional. CI with branch protection is mandatory. One setting in the repo transforms CI from advisory to blocking. This is the single most impactful configuration change for code quality.
+    </li>
+    <li>
+      <span class="rank">6</span>
+      <strong>Dependency caching</strong> — the most impactful performance change for CI. Understanding the cache key pattern (hash of lock file) unlocks 90% of caching strategy for any language or package manager.
+    </li>
+    <li>
+      <span class="rank">7</span>
+      <strong>Framework-specific pre-build steps</strong> — the Prisma generate bug from the lecture is universal: any ORM code generation, protobuf compilation, GraphQL schema generation, or other artifact creation that normally happens locally must be explicitly added as a CI step because the runner starts fresh with no artifacts.
+    </li>
+    <li>
+      <span class="rank">8</span>
+      <strong>The Docker build context and <code>-f</code> flag</strong> — for monorepos where the Dockerfile lives in a subdirectory, you must set <code>context: .</code> (repo root) and <code>file: ./docker/Dockerfile.x</code>. Getting this wrong produces confusing "file not found" errors in Docker builds.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights</h3>
+  <div class="callout story">
+    <strong>Pipeline speed is a culture issue, not just a technical one.</strong> When CI takes 15+ minutes, developers start batch-committing to reduce the number of times they wait. This defeats the purpose of CI (catching bugs early and precisely). Keep CI under 5 minutes using caching, parallel jobs, and incremental builds. Teams that invest in CI speed get faster, smaller, safer commits.
+  </div>
+  <div class="callout story">
+    <strong>The EC2 deployment in this lecture is a learning scaffold, not a production pattern.</strong> The instructor explicitly says: "No one pushes to an EC2 machine. These systems need to auto-scale." The production path is EC2 (single machine, manual) → Elastic Beanstalk (managed ASG) → ECS/GKE (container orchestration) → Kubernetes (see <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes KB</a>). Understanding the EC2 deployment first makes the abstraction of Kubernetes much clearer.
+  </div>
+  <div class="callout story">
+    <strong>The CD pipeline is a trust chain.</strong> Each link must be verified: the Docker image must be correct (built from the right Dockerfile with the right context), the Docker Hub repo must exist and the token must have write access, the EC2 security group must allow inbound on port 22 from GitHub's IPs, and the Docker daemon must be running on EC2. When the deployment silently fails, check each link in order: look at the GitHub Actions log, look at Docker Hub for the pushed image, SSH into EC2 manually and check <code>sudo docker ps</code> and <code>sudo docker logs</code>.
+  </div>
+  <div class="callout story">
+    <strong>Blue-green deployments and canary releases</strong> are the next step after simple CD. Blue-green: run new version on a second set of machines, switch load balancer traffic atomically, keep old version on standby for instant rollback. Canary: route 1% of traffic to new version, monitor error rate, gradually increase. These patterns are much easier to implement with Kubernetes (see <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes KB</a> for rolling updates) than with raw EC2.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>CI/CD with GitHub Actions Knowledge Base &mdash; built from lecture transcript 2026-06-24. Cross-references: <a href="Docker-Part-3-Knowledge-Base.html">Docker Part 3</a> (build/push images) &middot; <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes Part 1</a> (deploy target). No runtime verification was performed on YAML examples &mdash; treat as reference patterns.</p>
+</footer>
+
+</body>
+</html>

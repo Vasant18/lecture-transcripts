@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kubernetes Part 4 — Environment Variables, ConfigMaps &amp; Secrets — Knowledge Base</title>
+<meta name="description" content="Kubernetes Part 4: Environment Variables, ConfigMaps and Secrets. Config-free portable images, injecting configuration at runtime, base64 encoding vs encryption, and the end-to-end injection pattern. Instructor: Riddhi Datta." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Kubernetes Knowledge Base &middot; Part 4 &middot; Config &amp; Secrets</div>
+  <h1>Kubernetes Part 4 — Environment Variables, ConfigMaps &amp; Secrets</h1>
+  <p class="sub">Config-free portable images, injecting per-environment configuration at runtime via ConfigMaps and Secrets, base64 encoding vs encryption, and the end-to-end injection pattern. Instructor: Riddhi Datta.</p>
+  <div class="badges">
+    <span class="badge">Instructor: Riddhi Datta</span>
+    <span class="badge">Series: Kubernetes Parts 1–5</span>
+    <span class="badge">Topics: ConfigMap · Secret · envFrom · valueFrom</span>
+    <span class="badge">Lab: Deploy a Codeforces-like site on k8s</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~70 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Orientation</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Lecture Content</h2>
+  <a href="#recap">Recap: Ingress &amp; Services (Part 3)</a>
+  <a href="#env-vars-problem">The Env-Var Problem</a>
+  <a href="#configmaps">ConfigMaps</a>
+  <a href="#secrets">Secrets</a>
+  <a href="#config-injection-pattern">Config-Injection Pattern</a>
+  <a href="#volumes-preview">Volumes Preview (Part 5)</a>
+
+  <h2>Understanding</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+
+  <h2>Practice &amp; Reference</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+
+  <h2>Quick Reference</h2>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers Kubernetes Part 4: how to supply per-environment configuration to your pods without ever baking secrets or config into a Docker image. The two central Kubernetes objects are <strong>ConfigMaps</strong> (for non-sensitive key-value configuration) and <strong>Secrets</strong> (for sensitive values, stored base64-encoded). Together they enable the 12-factor app principle of strict separation between code and config: build one portable image, inject the right config for each environment at runtime.</p>
+
+  <div class="callout warn">
+    <span class="tag beg">Important</span>
+    <strong>Snippets are illustrative.</strong> YAML manifests and <code>kubectl</code> commands in this document follow Kubernetes 1.29+ API conventions and are syntactically correct, but they are not executed in the build environment. Use them as reference templates, not as copy-paste-without-reading.
+  </div>
+
+  <h3>What this lecture covers</h3>
+  <ul>
+    <li><strong>The env-var problem:</strong> why hardcoding config or secrets in a Docker image is dangerous and unmaintainable.</li>
+    <li><strong>ConfigMaps:</strong> Kubernetes objects for non-secret configuration (feature flags, service URLs, tuning parameters).</li>
+    <li><strong>Secrets:</strong> Kubernetes objects for sensitive data (passwords, tokens, TLS certs), stored base64-encoded — <em>not</em> encrypted by default.</li>
+    <li><strong>Injection patterns:</strong> <code>env[].valueFrom.configMapKeyRef</code>, <code>env[].valueFrom.secretKeyRef</code>, <code>envFrom</code> bulk injection, and volume mounts that project a Secret as a <code>.env</code> file inside the container.</li>
+    <li><strong>Volumes preview:</strong> how Secret/ConfigMap volumes generalise into the broader Volumes / PV / PVC system coming in Part 5.</li>
+  </ul>
+
+  <h3>Why it matters</h3>
+  <p>Every real-world application — from a Codeforces-like judge to a production e-commerce backend — needs different config for dev, staging, and production. Kubernetes ConfigMaps and Secrets are the standard, audit-friendly way to supply that config. Understanding them is a prerequisite for any production Kubernetes deployment. They also form the mental bridge to external secret managers (Vault, AWS Secrets Manager) that large engineering teams use at scale.</p>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After reading this document you should be able to:</p>
+  <ul>
+    <li>Explain <em>why</em> environment variables should never be baked into a Docker image and state the correct alternative.</li>
+    <li>Write a complete ConfigMap manifest, apply it, and verify it with <code>kubectl describe</code>.</li>
+    <li>Write a complete Secret manifest with base64-encoded values, apply it, and explain why base64 is <em>not</em> encryption.</li>
+    <li>Inject ConfigMap values into a Deployment using both <code>env[].valueFrom.configMapKeyRef</code> (individual key) and <code>envFrom</code> (bulk import).</li>
+    <li>Inject Secret values using <code>env[].valueFrom.secretKeyRef</code> and as a volume-mounted file.</li>
+    <li>Distinguish a ConfigMap from a Secret and know when to use each.</li>
+    <li>Explain the concept of mounting a Secret as a file in a container and describe the volume / volumeMount relationship.</li>
+    <li>Diagnose common config-injection mistakes: missing <code>kubectl apply</code> for the Secret/ConfigMap, wrong key names, mounting at the wrong path.</li>
+    <li>Name the next Kubernetes topic (Volumes / PV / PVC) and explain why most stateless apps don't need persistent volumes.</li>
+  </ul>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <p>This is Part 4 of the Kubernetes series. Before this lecture you should be comfortable with everything in <a href="Kubernetes-Part-3-Knowledge-Base.html">Kubernetes Part 3</a>:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>Must know</h4>
+      <ul>
+        <li><strong>Pods &amp; Deployments</strong> — how a Deployment manages a ReplicaSet that manages Pods; <code>kubectl apply -f</code>; rollout semantics.</li>
+        <li><strong>Services</strong> — ClusterIP, NodePort, LoadBalancer; how a Service selects Pods via <code>selector</code> labels.</li>
+        <li><strong>Ingress &amp; Ingress Controllers</strong> — nginx and Traefik controllers; how Ingress routes HTTP traffic to Services. (See <a href="Kubernetes-Part-3-Knowledge-Base.html#ingress">Part 3 — Ingress section</a>.)</li>
+        <li><strong>Docker basics</strong> — writing a Dockerfile, <code>docker build</code>, <code>docker run -e KEY=VALUE</code>, Docker Hub, multi-arch builds (<code>--platform linux/amd64</code>).</li>
+        <li><strong>YAML syntax</strong> — indentation matters; scalars vs. mappings vs. sequences.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but not required</h4>
+      <ul>
+        <li>Node.js / TypeScript basics — <code>process.env</code>, <code>.env</code> files, the <code>dotenv</code> npm package.</li>
+        <li>Base64 encoding — you will learn it here, but knowing it beforehand helps.</li>
+        <li>Linux shell — <code>export</code>, variable precedence, <code>cat</code>, <code>ls</code>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout analogy">
+    <span class="tag beg">Beginner checkpoint</span>
+    If you haven't yet seen Kubernetes Part 3, start there. The concepts of Services and Ingress are directly referenced when the instructor demonstrates exposing the environment-variable demo app.
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <h3>The 12-factor app principle: config is not code</h3>
+  <p>The <a href="https://12factor.net/config" target="_blank">12-factor app methodology</a> (used at Heroku, widely adopted in cloud-native engineering) states: <em>store config in the environment</em>. "Config" means anything that varies between deploys (dev, staging, production): database URLs, API keys, feature flags, tuning parameters. The golden rule is simple:</p>
+  <div class="callout danger">
+    <strong>Never bake secrets or environment-specific config into your Docker image.</strong> The image should be completely config-free and portable. The same image must run in dev, staging, and production — with <em>different</em> config injected at startup time.
+  </div>
+  <p>This is not just good hygiene. It is a hard security requirement. A Docker image pushed to Docker Hub is public or semi-public. If your production database password is in the image, it is compromised. Even in a private registry, images are often cached in many places, and a leaked image means leaked credentials. Kubernetes provides first-class objects — <strong>ConfigMaps</strong> and <strong>Secrets</strong> — to solve this problem cleanly.</p>
+
+  <h3>Where Part 4 fits in the Kubernetes learning arc</h3>
+  <p>The full series builds from infrastructure up to application config and then to persistent storage:</p>
+  <ul>
+    <li><strong>Parts 1–2:</strong> Cluster basics — nodes, pods, deployments, ReplicaSets, rolling updates.</li>
+    <li><strong>Part 3:</strong> Networking — Services (ClusterIP / NodePort / LoadBalancer), Namespaces, Ingress &amp; Ingress Controllers. See <a href="Kubernetes-Part-3-Knowledge-Base.html">Kubernetes Part 3 Knowledge Base</a>.</li>
+    <li><strong>Part 4 (this document):</strong> Config injection — environment variables, ConfigMaps, Secrets, volume mounts.</li>
+    <li><strong>Part 5 (upcoming):</strong> Persistent Volumes (PV), PersistentVolumeClaims (PVC), StorageClasses — for stateful apps (databases, file storage). The volume-mount concepts introduced here are the bridge to Part 5.</li>
+  </ul>
+
+  <h3>The lab context</h3>
+  <p>The instructor's running example throughout Part 4 is deploying a Codeforces-like competitive-programming site on Kubernetes. This site has a backend API (Node.js / TypeScript, containerised as <code>100xdevs/env-backend</code>), which reads config from environment variables. The goal: build one portable Docker image → supply ConfigMaps and Secrets per environment → wire them into the Deployment so the pod starts with the right config.</p>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>Concept learning order for this lecture:</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    A["Environment Variables<br/>(process.env, export, -e flag)"]
+    B["Docker image = config-free<br/>(.dockerignore, no hardcoding)"]
+    C["ConfigMap<br/>(non-secret key-value store)"]
+    D["Secret<br/>(base64-encoded key-value store)"]
+    E["Deployment env injection<br/>(valueFrom: configMapKeyRef / secretKeyRef)"]
+    F["envFrom bulk injection<br/>(entire ConfigMap or Secret)"]
+    G["Volume mount<br/>(Secret projected as .env file)"]
+    H["Volumes / PV / PVC<br/>(Part 5)"]
+
+    A --> B
+    B --> C
+    B --> D
+    C --> E
+    D --> E
+    E --> F
+    D --> G
+    G --> H
+    </div>
+    <figcaption>Concept dependency graph for Kubernetes Part 4. Start at the top; each concept builds on the one above it.</figcaption>
+  </figure>
+
+  <h3>Knowledge prerequisites from earlier parts</h3>
+  <pre class="art">
+  Kubernetes Cluster (Parts 1-2)
+    ↓
+  Pods · Deployments · ReplicaSets
+    ↓
+  Services · Ingress · Namespaces  ←─ Part 3
+    ↓
+  Environment Variables · ConfigMaps · Secrets  ←─ Part 4 (this)
+    ↓
+  Volumes · PV · PVC  ←─ Part 5
+    ↓
+  Horizontal Pod Autoscaling · Node Autoscaling  ←─ Future
+  </pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="recap">
+  <h2>Recap: Ingress &amp; Services (Part 3)</h2>
+  <p>Before diving into ConfigMaps and Secrets, the instructor briefly recapped the networking layer from Part 3. If you missed Part 3, read the <a href="Kubernetes-Part-3-Knowledge-Base.html">Part 3 Knowledge Base</a> first. Key points relevant to this lecture:</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Services (from Part 3)</h4>
+      <ul>
+        <li><strong>ClusterIP</strong> — internal-only service; pods talk to each other via a stable DNS name (e.g. <code>ecom-db</code> resolves to the Postgres ClusterIP). This is why a database URL like <code>postgres://admin:pass@ecom-db/app</code> can be <em>non-secret</em> — the Postgres service is not exposed outside the cluster.</li>
+        <li><strong>NodePort</strong> — exposes a port on every node's external IP; useful for demos. In the live lab the app is exposed on NodePort <code>30007</code>.</li>
+        <li><strong>LoadBalancer</strong> — provisions a cloud load balancer; the standard production path.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Ingress Controllers (from Part 3)</h4>
+      <ul>
+        <li><strong>nginx ingress controller</strong> — the most common; handles HTTP/HTTPS routing rules.</li>
+        <li><strong>Traefik ingress controller</strong> — also covered briefly; auto-discovers Services.</li>
+        <li>Ingress objects define routing rules; an Ingress Controller is the actual reverse-proxy that implements them. Part 3 covered both in detail — see <a href="Kubernetes-Part-3-Knowledge-Base.html#ingress">Part 3 — Ingress</a>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout story">
+    <strong>The lab goal (stated at the start of Part 4):</strong> deploy a Codeforces-like competitive-programming site on Kubernetes. The site's backend is already containerised. Part 4 teaches how to supply config to it correctly — because before this lecture, students were either hardcoding config or had no idea how to inject it in a cluster.
+  </div>
+</section>
+
+<section id="env-vars-problem">
+  <h2>The Environment-Variable Problem</h2>
+  <article class="concept">
+    <h3>What is an environment variable?</h3>
+    <p>An <strong>environment variable</strong> is a named value that the operating system provides to a process at startup. In Node.js you access them via <code>process.env.DATABASE_URL</code>. In Go it is <code>os.Getenv("DATABASE_URL")</code>. In a shell you set one with <code>export DATABASE_URL=postgres://...</code>.</p>
+    <p>Whoever <em>starts</em> the process controls the environment. That is the key insight. If you run <code>DATABASE_URL=postgres://... node index.js</code>, your Node.js app sees that URL. If you run <code>node index.js</code> without setting it, <code>process.env.DATABASE_URL</code> is <code>undefined</code>.</p>
+
+    <h4>Live demo: Node.js env vars</h4>
+    <p>The instructor wrote a simple TypeScript Express app that, when you hit <code>GET /</code>, returns all its environment variables as JSON. This shows the concept in concrete form:</p>
+    <pre><code>// index.ts — reads env vars and returns them (for demo only; never do this in production)
+import express from 'express';
+const app = express();
+
+app.get('/', (req, res) =&gt; {
+  const envVars = {
+    DATABASE_URL:       process.env.DATABASE_URL,       // should come from ConfigMap or Secret
+    CACHE_SIZE:         process.env.CACHE_SIZE,         // from ConfigMap
+    PAYMENT_GATEWAY_URL:process.env.PAYMENT_GATEWAY_URL,// from ConfigMap
+    MAX_CART_ITEMS:     process.env.MAX_CART_ITEMS,     // from ConfigMap
+    SESSION_TIMEOUT:    process.env.SESSION_TIMEOUT,    // from ConfigMap
+  };
+  res.json(envVars); // returns {} if none are set
+});
+
+app.listen(3000);</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li>When you run <code>node index.js</code> with no env vars set, the response is <code>{}</code> — all keys are <code>undefined</code> and JSON.stringify silently drops undefined fields.</li>
+        <li>When you run <code>DATABASE_URL=postgres_url node index.js</code>, the response shows that key.</li>
+        <li>When you run <code>DATABASE_URL=x CACHE_SIZE=1000 node index.js</code>, both keys appear.</li>
+        <li>The same pattern applies inside a Docker container: <code>docker run -e DATABASE_URL=x myimage</code> injects the variable into the container's process.</li>
+        <li>And in Kubernetes: the pod spec's <code>env:</code> section is how you inject them — either inline or via a ConfigMap/Secret reference.</li>
+      </ol>
+    </details>
+  </article>
+
+  <article class="concept">
+    <h3>Why NOT bake config into the image</h3>
+    <div class="callout danger">
+      <strong>Rule of thumb (from the instructor):</strong> "Don't bake your application secrets in your Docker image. Don't bake config into your Docker image. The image should have zero env variables hardcoded."
+    </div>
+    <p>Concretely: your Dockerfile must <strong>not</strong> contain lines like:</p>
+    <pre><code># BAD — never do this
+ENV DATABASE_URL="postgres://admin:secret123@prod.db.example.com/app"
+ENV JWT_SECRET="my-super-secret-jwt-key"
+ENV PAYMENT_API_KEY="pk_live_abcdef1234567890"</code></pre>
+    <p>And your application code must <strong>not</strong> contain:</p>
+    <pre><code>// ALSO BAD
+const DATABASE_URL = "postgres://admin:secret123@prod.db.example.com/app";
+const JWT_SECRET = "my-super-secret-jwt-key";</code></pre>
+
+    <h4>Why is this so bad?</h4>
+    <table>
+      <thead><tr><th>Risk</th><th>Consequence</th></tr></thead>
+      <tbody>
+        <tr><td>Image pushed to Docker Hub (even private)</td><td>Anyone with registry access can <code>docker pull</code> and inspect <code>ENV</code> layers — secrets exposed.</td></tr>
+        <tr><td>Image cached on many nodes</td><td>Every node that ever ran the image has a local copy of your secrets.</td></tr>
+        <tr><td>Same image can't run in dev + staging + prod</td><td>You'd need three different images — defeats the point of containers.</td></tr>
+        <tr><td>Secrets in git history</td><td>Even if you fix the Dockerfile, the old commit with the secret is still in git history forever.</td></tr>
+        <tr><td>No rotation without a rebuild</td><td>Rotating a DB password means rebuilding and redeploying the image — expensive, slow, error-prone.</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout analogy">
+      <strong>Analogy — The blank appliance:</strong> Think of your Docker image as a blank appliance (a laptop with no SIM card, no country-specific power adapter). It should work in any country — the owner plugs in the right adapter for their country. Config is the adapter. The appliance itself is universal. If you weld the UK power adapter onto the appliance at the factory, you can't sell it in the US.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy — The employee badge:</strong> When you hire a new employee, you don't surgically attach their security badge to their wrist at birth (hardcoding). You hand them the badge on arrival at your specific office (injection at start time). If they transfer to another office, they get a different badge — same person, different credential. Same Docker image, different config per environment.
+    </div>
+
+    <h4>The correct pattern</h4>
+    <p>Your application should always read config from environment variables (or a <code>.env</code> file), and should refuse to start if required ones are missing:</p>
+    <pre><code>// CORRECT — crash loudly if a required variable is missing
+const DATABASE_URL = process.env.DATABASE_URL;
+if (!DATABASE_URL) {
+  console.error("FATAL: DATABASE_URL is required but not set. Exiting.");
+  process.exit(1);
+}
+
+// Non-secrets can have defaults:
+const CACHE_SIZE         = process.env.CACHE_SIZE ?? "1000";
+const MAX_CART_ITEMS     = process.env.MAX_CART_ITEMS ?? "20";
+const PAYMENT_GATEWAY_URL= process.env.PAYMENT_GATEWAY_URL ?? "https://api.razorpay.com";</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li>Secrets (DB URL, JWT key, API tokens) have no default — the app must crash if they are absent. This forces whoever is deploying to supply the right config.</li>
+        <li>Non-sensitive tuning parameters can have sensible defaults. This is fine because there's no security risk if they are absent.</li>
+        <li>The <code>process.exit(1)</code> pattern means the pod will enter <code>CrashLoopBackOff</code> if you forget to create the ConfigMap or Secret — a loud, immediate failure rather than silent wrong behaviour.</li>
+      </ol>
+    </details>
+  </article>
+
+  <article class="concept">
+    <h3>The <code>.env</code> file pattern</h3>
+    <p>Many Node.js projects use a top-level <code>.env</code> file (loaded by the <a href="https://www.npmjs.com/package/dotenv" target="_blank">dotenv</a> npm package) to store local development config. This is the <em>same concept</em> as environment variables — just stored in a file instead of exported in the shell.</p>
+    <pre><code># .env (local dev only — NEVER commit this)
+DATABASE_URL=postgres://localhost:5432/myapp_dev
+CACHE_SIZE=100
+PAYMENT_GATEWAY_URL=https://sandbox.razorpay.com
+MAX_CART_ITEMS=10
+SESSION_TIMEOUT=3600</code></pre>
+    <pre><code>// index.ts — add at the very top
+import 'dotenv/config'; // reads .env and populates process.env</code></pre>
+    <div class="callout warn">
+      <strong>Never commit <code>.env</code> to git.</strong> Add it to <code>.gitignore</code>. Provide a <code>.env.example</code> with placeholder values. Similarly, never add <code>.env</code> to your Docker image — add it to <code>.dockerignore</code>. The instructor demonstrated this exact mistake and recovery during the live session.
+    </div>
+    <p>In Kubernetes, the equivalent of a <code>.env</code> file is a <strong>Secret projected as a volume</strong> (covered later in this document). A ConfigMap or Secret provides the key-value pairs; a volume mount places them as a file inside the container's filesystem at a path the app reads from.</p>
+  </article>
+</section>
+
+<section id="configmaps">
+  <h2>ConfigMaps</h2>
+  <article class="concept">
+    <h3>What is a ConfigMap?</h3>
+    <p>A <strong>ConfigMap</strong> is a Kubernetes API resource (first-class citizen since Kubernetes v1.0) that stores <em>non-sensitive</em> configuration as a set of key-value pairs. You think of it as a named dictionary of config that lives in your cluster and that any pod can reference.</p>
+    <p>ConfigMaps are for data you don't mind being visible in plain text in your cluster — feature flags, service URLs that are only internal, tuning parameters, queue names, poll intervals. If the data would be dangerous in the wrong hands (passwords, tokens, private keys), use a <strong>Secret</strong> instead.</p>
+
+    <div class="callout analogy">
+      <strong>Analogy — Settings sheet taped to the machine:</strong> Imagine a vending machine (your container) that needs a coin-slot denomination setting and a temperature setting. Instead of programming these values permanently into the machine's firmware (hardcoding), the factory tapes a settings sheet to the back of the machine — the operator can replace that sheet for each location. The ConfigMap is that settings sheet. It's not secret (anyone in the break room can read it), but it drives the machine's behaviour.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy — Environment-specific address book:</strong> When a call-centre agent starts their shift (pod starts), they're handed a printed address book (ConfigMap) that tells them which phone numbers (service URLs, queue names) to call today. The dev-shift address book has sandbox numbers; the prod-shift has real customer numbers. Same agent, different address book injected at shift start.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>ConfigMap YAML manifest</h3>
+    <p>The instructor created a file <code>cm.yaml</code> in the live session. Here is a complete, copy-pasteable version for the e-commerce backend example:</p>
+    <pre><code>apiVersion: v1            # ConfigMaps are in the core v1 API group
+kind: ConfigMap           # not a Pod, not a Deployment — a ConfigMap
+metadata:
+  name: ecom-backend-config   # the name you reference in Deployments
+  namespace: default          # omit to use the current namespace
+data:                     # the actual key-value pairs (plain text only)
+  CACHE_SIZE: "1000"          # how many items to hold in the in-memory cache
+  PAYMENT_GATEWAY_URL: "https://api.razorpay.com/v1"
+  MAX_CART_ITEMS: "20"        # business rule: max items per shopping cart
+  SESSION_TIMEOUT: "3600"     # seconds before a session expires
+  DATABASE_URL: "postgres://admin:pass@ecom-db:5432/ecomapp"
+  # Note: the above DB URL is non-secret here only because ecom-db is a
+  # ClusterIP service — it is NOT exposed outside the cluster.
+  # If you use an external provider (Neon, RDS), move this to a Secret.</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>apiVersion: v1</code> — ConfigMaps live in the core API group, not in <code>apps/v1</code> like Deployments.</li>
+        <li><code>kind: ConfigMap</code> — tells the Kubernetes API server what type of resource you're creating.</li>
+        <li><code>metadata.name</code> — you'll reference this name in your Deployment's <code>configMapKeyRef.name</code> field.</li>
+        <li><code>data:</code> — a YAML mapping of string keys to string values. All values must be strings (quote numbers like <code>"1000"</code>).</li>
+        <li>Keys here are lowercase because that's what the ConfigMap stores; you can map them to uppercase env var names in the Deployment spec.</li>
+      </ol>
+    </details>
+
+    <h4>Applying and inspecting a ConfigMap</h4>
+    <pre><code>kubectl apply -f cm.yaml
+# configmap/ecom-backend-config created
+
+kubectl get configmaps
+# NAME                   DATA   AGE
+# ecom-backend-config    5      3s
+# kube-root-ca.crt       1      5d  ← do NOT delete this system ConfigMap
+
+kubectl describe configmap ecom-backend-config
+# Name:         ecom-backend-config
+# Namespace:    default
+# Data
+# ====
+# CACHE_SIZE:           1000
+# DATABASE_URL:         postgres://admin:pass@ecom-db:5432/ecomapp
+# MAX_CART_ITEMS:       20
+# PAYMENT_GATEWAY_URL:  https://api.razorpay.com/v1
+# SESSION_TIMEOUT:      3600</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3>Injecting ConfigMap values into a Deployment</h3>
+    <h4>Method 1: Individual key injection (configMapKeyRef)</h4>
+    <p>Reference individual keys from the ConfigMap and map them to specific env var names in the pod. This is the most explicit form — you control the mapping from ConfigMap key to env var name.</p>
+    <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecom-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ecom-backend
+  template:
+    metadata:
+      labels:
+        app: ecom-backend
+    spec:
+      containers:
+        - name: ecom-backend
+          image: 100xdevs/env-backend:latest
+          ports:
+            - containerPort: 3000
+          env:
+            # Env var name in the container (uppercase by convention)
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config   # must match cm.yaml metadata.name
+                  key: DATABASE_URL           # the key inside the ConfigMap's data section
+            - name: CACHE_SIZE
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: CACHE_SIZE
+            - name: PAYMENT_GATEWAY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: PAYMENT_GATEWAY_URL
+            - name: MAX_CART_ITEMS
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: MAX_CART_ITEMS
+            - name: SESSION_TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: SESSION_TIMEOUT</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>env:</code> is a list of environment variable definitions for the container.</li>
+        <li>Each entry has a <code>name:</code> (what the env var is called inside the container) and a <code>valueFrom:</code> block (where to get the value).</li>
+        <li><code>configMapKeyRef.name</code> must exactly match the ConfigMap's <code>metadata.name</code>. If it doesn't, the pod will fail to start with an error like <em>"configmap not found"</em>.</li>
+        <li><code>configMapKeyRef.key</code> must exactly match a key in the ConfigMap's <code>data:</code> section.</li>
+        <li>This is verbose for many keys — see envFrom below for a bulk alternative.</li>
+      </ol>
+    </details>
+
+    <h4>Method 2: Bulk injection (envFrom)</h4>
+    <p>Import the entire ConfigMap as environment variables in one line. The keys in the ConfigMap's <code>data</code> section become env var names directly.</p>
+    <pre><code>    spec:
+      containers:
+        - name: ecom-backend
+          image: 100xdevs/env-backend:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: ecom-backend-config   # ALL keys in the ConfigMap become env vars</code></pre>
+    <div class="callout warn">
+      <strong>Caveat with envFrom:</strong> every key in the ConfigMap becomes an env var. If your ConfigMap has 50 keys and the container only needs 3, you'll inject 47 extra variables. Also, key names must be valid env-var identifiers (no dots). For most cases <code>envFrom</code> is cleaner for a single ConfigMap.
+    </div>
+
+    <h4>Diagram: ConfigMap injection flow</h4>
+    <figure>
+      <div class="mermaid">
+flowchart LR
+    subgraph cluster["Kubernetes Cluster"]
+        CM["ConfigMap<br/>ecom-backend-config<br/>------<br/>CACHE_SIZE: 1000<br/>MAX_CART_ITEMS: 20<br/>SESSION_TIMEOUT: 3600"]
+        DEP["Deployment<br/>ecom-backend"]
+        POD["Pod<br/>env: CACHE_SIZE=1000<br/>env: MAX_CART_ITEMS=20<br/>env: SESSION_TIMEOUT=3600"]
+    end
+    CM -. "configMapKeyRef<br/>or envFrom" .-> DEP
+    DEP --> POD
+      </div>
+      <figcaption>A ConfigMap supplies key-value pairs; the Deployment references them; the running Pod sees them as environment variables.</figcaption>
+    </figure>
+  </article>
+
+  <article class="concept">
+    <h3>Complete working example: apply order matters</h3>
+    <ol class="flow">
+      <li>Create and apply the ConfigMap: <code>kubectl apply -f cm.yaml</code></li>
+      <li>Create and apply the Deployment that references it: <code>kubectl apply -f deployment.yaml</code></li>
+      <li>Create and apply the Service to expose it: <code>kubectl apply -f service.yaml</code></li>
+      <li>Verify the pod is running: <code>kubectl get pods</code></li>
+      <li>Hit the NodePort to confirm env vars are injected: <code>curl http://&lt;node-ip&gt;:30007/</code></li>
+    </ol>
+    <div class="callout danger">
+      <strong>Order matters:</strong> if you apply the Deployment before the ConfigMap exists, the pod will fail to start with <code>configmap not found</code>. Always apply ConfigMaps and Secrets before the Deployments that reference them.
+    </div>
+  </article>
+</section>
+
+<section id="secrets">
+  <h2>Secrets</h2>
+  <article class="concept">
+    <h3>What is a Secret?</h3>
+    <p>A <strong>Secret</strong> is almost identical to a ConfigMap — it's a Kubernetes API resource that stores key-value pairs. The key difference is intended use: Secrets hold <em>sensitive</em> data (database passwords, JWT signing keys, TLS certificates, OAuth tokens, API keys). Kubernetes applies some extra protections to Secrets:</p>
+    <ul>
+      <li>They are stored in <code>etcd</code> (Kubernetes' backing store) separately from ConfigMaps and can be configured for encryption-at-rest.</li>
+      <li>RBAC (role-based access control) can grant access to Secrets and ConfigMaps independently.</li>
+      <li>When a pod mounts a Secret as a volume, the data is stored in <code>tmpfs</code> (memory-backed) on the node, not on disk.</li>
+    </ul>
+
+    <div class="callout analogy">
+      <strong>Analogy — Settings sheet vs. locked drawer:</strong> A ConfigMap is like a settings sheet taped to the machine — anyone in the room can read it. A Secret is the same sheet, but kept in a locked drawer. The lock is not bulletproof (base64 is not encryption), but it signals "this is sensitive" and Kubernetes treats it with extra care.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy — Employee badge vs. PIN:</strong> Your name badge is a ConfigMap — it's public, on your shirt. Your PIN code is a Secret — it's for the same person (pod), but stored separately and accessed only when needed.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Base64 encoding — the most important misconception</h3>
+    <div class="callout danger">
+      <span class="tag adv">Critical misconception</span>
+      <strong>Base64 encoding is NOT encryption.</strong> It is a reversible encoding that converts arbitrary binary data into a safe ASCII character set. Anyone can decode a base64 string in seconds. A Secret's data field uses base64 only so that special characters (binary data, TLS cert bytes, newlines) pass safely through YAML — not for any security purpose.
+    </div>
+
+    <p>The instructor was explicit: <em>"Does doing this mean this is encrypted? The answer is no. This isn't done for any encryption. Converting it to base64 doesn't give you anything extra when it comes to security."</em></p>
+
+    <h4>Encoding a value to base64</h4>
+    <pre><code># On Linux/Mac shell:
+echo -n "postgres://admin:secret123@prod.db.example.com/app" | base64
+# Output: cG9zdGdyZXM6Ly9hZG1pbjpzZWNyZXQxMjNAcHJvZC5kYi5leGFtcGxlLmNvbS9hcHA=
+
+# Decoding:
+echo "cG9zdGdyZXM6Ly9hZG1pbjpzZWNyZXQxMjNAcHJvZC5kYi5leGFtcGxlLmNvbS9hcHA=" | base64 --decode
+# Output: postgres://admin:secret123@prod.db.example.com/app</code></pre>
+    <div class="callout warn">
+      <strong>Use <code>-n</code> with echo</strong> — without it, <code>echo</code> adds a trailing newline, which becomes part of the base64 and will cause your app to get <code>postgres://...\n</code> instead of a clean URL.
+    </div>
+
+    <h4>Why does Kubernetes even require base64?</h4>
+    <p>A TLS certificate, a binary private key, or a JWT token may contain bytes that are not valid UTF-8, have newlines, or include YAML-special characters (<code>:</code>, <code>{</code>, <code>|</code>, etc.). By requiring all Secret values to be base64-encoded, Kubernetes guarantees the YAML always parses correctly regardless of the secret's content. The restriction applies <em>only to the YAML manifest</em>; inside the pod, Kubernetes automatically decodes the value back to raw bytes.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Secret YAML manifest</h3>
+    <pre><code>apiVersion: v1
+kind: Secret
+metadata:
+  name: ecom-backend-secret
+  namespace: default
+type: Opaque        # generic key-value secret (most common type)
+data:
+  # All values MUST be base64-encoded
+  # echo -n "postgres://admin:secret123@prod.db.example.com/ecomapp" | base64
+  DATABASE_URL: cG9zdGdyZXM6Ly9hZG1pbjpzZWNyZXQxMjNAcHJvZC5kYi5leGFtcGxlLmNvbS9lY29tYXBw
+  # echo -n "myjwtsecretkey-very-long-and-random" | base64
+  JWT_SECRET: bXlqd3RzZWNyZXRrZXktdmVyeS1sb25nLWFuZC1yYW5kb20=
+  # echo -n "sk_live_abcdef1234567890" | base64
+  STRIPE_API_KEY: c2tfbGl2ZV9hYmNkZWYxMjM0NTY3ODkw</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>kind: Secret</code> — tells Kubernetes this is a Secret, not a ConfigMap.</li>
+        <li><code>type: Opaque</code> — generic key-value Secret. Other types include <code>kubernetes.io/tls</code> (for TLS certificates) and <code>kubernetes.io/dockerconfigjson</code> (for private registry credentials).</li>
+        <li><code>data:</code> — unlike ConfigMap's <code>data:</code>, all values here <em>must</em> be base64-encoded. If you pass a plain string, Kubernetes will reject it.</li>
+        <li>Alternatively use <code>stringData:</code> instead of <code>data:</code> — Kubernetes will auto-encode plain text values. But this means the plaintext appears in your manifest file, which is usually kept in git — use with caution.</li>
+      </ol>
+    </details>
+
+    <h4>Applying and inspecting a Secret</h4>
+    <pre><code>kubectl apply -f secret.yaml
+# secret/ecom-backend-secret created
+
+kubectl get secrets
+# NAME                   TYPE     DATA   AGE
+# ecom-backend-secret    Opaque   3      2s
+
+# describe shows keys but NOT values (Kubernetes redacts them)
+kubectl describe secret ecom-backend-secret
+# Name:         ecom-backend-secret
+# Namespace:    default
+# Type:  Opaque
+# Data
+# ====
+# DATABASE_URL:  51 bytes    ← value hidden
+# JWT_SECRET:    36 bytes
+# STRIPE_API_KEY: 22 bytes
+
+# If you NEED the value (e.g. for debugging):
+kubectl get secret ecom-backend-secret -o jsonpath='{.data.DATABASE_URL}' | base64 --decode</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3>Injecting Secret values into a Deployment</h3>
+    <h4>Method 1: Individual key injection (secretKeyRef)</h4>
+    <pre><code>    spec:
+      containers:
+        - name: ecom-backend
+          image: 100xdevs/env-backend:latest
+          env:
+            - name: DATABASE_URL       # env var name inside the container
+              valueFrom:
+                secretKeyRef:
+                  name: ecom-backend-secret  # Secret metadata.name
+                  key: DATABASE_URL          # key inside Secret's data section</code></pre>
+
+    <h4>Combined Deployment (ConfigMap + Secret)</h4>
+    <p>This is the complete Deployment from the instructor's live demo — non-secret config from the ConfigMap, sensitive config from the Secret:</p>
+    <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecom-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ecom-backend
+  template:
+    metadata:
+      labels:
+        app: ecom-backend
+    spec:
+      containers:
+        - name: ecom-backend
+          image: 100xdevs/env-backend:latest
+          ports:
+            - containerPort: 3000
+          env:
+            # --- Sensitive config from Secret ---
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ecom-backend-secret
+                  key: DATABASE_URL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ecom-backend-secret
+                  key: JWT_SECRET
+            # --- Non-sensitive config from ConfigMap ---
+            - name: CACHE_SIZE
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: CACHE_SIZE
+            - name: PAYMENT_GATEWAY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: PAYMENT_GATEWAY_URL
+            - name: MAX_CART_ITEMS
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: MAX_CART_ITEMS
+            - name: SESSION_TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: ecom-backend-config
+                  key: SESSION_TIMEOUT</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li>The first two env vars come from the Secret — they're sensitive and should not appear in plain text anywhere in your repo or cluster UI.</li>
+        <li>The remaining env vars come from the ConfigMap — non-sensitive config that's OK to inspect with <code>kubectl describe configmap</code>.</li>
+        <li>Both ConfigMap and Secret must exist in the cluster <em>before</em> you apply this Deployment, or the pod will fail to start.</li>
+        <li>The pod inherits these env vars at container start time. If you update the ConfigMap or Secret, you must roll the Deployment (<code>kubectl rollout restart deployment/ecom-backend</code>) for pods to pick up the new values.</li>
+      </ol>
+    </details>
+
+    <h4>ConfigMap vs Secret — side-by-side comparison</h4>
+    <table>
+      <thead>
+        <tr>
+          <th>Dimension</th>
+          <th>ConfigMap</th>
+          <th>Secret</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Use case</td><td>Non-sensitive config (flags, URLs, tuning)</td><td>Sensitive data (passwords, tokens, certs)</td></tr>
+        <tr><td>Value format in YAML</td><td>Plain text strings</td><td>Base64-encoded strings</td></tr>
+        <tr><td>Encrypted at rest?</td><td>No (by default)</td><td>No by default; can be enabled with KMS</td></tr>
+        <tr><td>Visible in <code>kubectl describe</code>?</td><td>Yes, values shown</td><td>No, values redacted (shows byte count)</td></tr>
+        <tr><td>Volume mount tmpfs?</td><td>No</td><td>Yes (memory-backed, not on disk)</td></tr>
+        <tr><td>RBAC granularity</td><td>Separate resource type</td><td>Separate resource type</td></tr>
+        <tr><td>Reference in Deployment</td><td><code>configMapKeyRef</code></td><td><code>secretKeyRef</code></td></tr>
+        <tr><td>Bulk import</td><td><code>envFrom.configMapRef</code></td><td><code>envFrom.secretRef</code></td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>Mounting a Secret as a file (volume mount)</h3>
+    <p>The instructor went beyond env-var injection and showed how to mount a Secret as a <code>.env</code> file inside the container. This is the more advanced pattern — and it generalises to the full Volumes / PVC system in Part 5.</p>
+
+    <p>The pattern: encode an entire <code>.env</code> file as a single base64-encoded Secret entry. Then mount the Secret as a volume, which projects each Secret key as a file in a directory inside the container.</p>
+
+    <pre><code># Step 1: create the .env file content
+DATABASE_URL=postgres://admin:secret@ecom-db:5432/ecomapp
+JWT_SECRET=myjwtsecret
+CACHE_SIZE=1000
+MAX_CART_ITEMS=20
+SESSION_TIMEOUT=3600
+
+# Step 2: base64-encode it
+cat .env | base64
+# REFUQUJBU0VfVVJMPXBvc3RncmVzOi8vYWRtaW46c2VjcmV0QGVjb20tZGI6NTQzMi9lY29tYXBwCkpXVF9TRUNSRVQubXlqd3RzZWNyZXQKQ0FDSEVfU0laRT0xMDAwCk1BWF9DQVJUX0lURU1TPTIWCVNFU1NJT05fVElNRU9VVD0zNjAwCg==</code></pre>
+
+    <pre><code>## secret.yaml — storing the whole .env file as one Secret key
+apiVersion: v1
+kind: Secret
+metadata:
+  name: env-file-secret
+  namespace: default
+type: Opaque
+data:
+  # The key is literally ".env" — it will become a filename in the volume
+  .env: REFUQUJBU0VfVVJMPXBvc3RncmVzOi8vYWRtaW46c2VjcmV0QGVjb20tZGI6NTQzMi9lY29tYXBwCkpXVF9TRUNSRVQubXlqd3RzZWNyZXQKQ0FDSEVfU0laRT0xMDAwCk1BWF9DQVJUX0lURU1TPTIWCVNFU1NJT05fVElNRU9VVD0zNjAwCg==</code></pre>
+
+    <pre><code>## deployment.yaml — mount the Secret as a file
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecom-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ecom-backend
+  template:
+    metadata:
+      labels:
+        app: ecom-backend
+    spec:
+      volumes:
+        # Declare the volume — where does it come from?
+        - name: env-file-volume        # logical name used in volumeMounts below
+          secret:
+            secretName: env-file-secret  # the Secret whose keys become files
+      containers:
+        - name: ecom-backend
+          image: 100xdevs/env-backend:latest
+          ports:
+            - containerPort: 3000
+          volumeMounts:
+            # Mount the volume into this container at /app/config
+            - name: env-file-volume    # must match volumes[].name above
+              mountPath: /app/config   # directory created inside the container
+              readOnly: true</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>spec.volumes:</code> — a list of volumes available to the pod. Think of this as declaring "I have access to this storage". The volume is not automatically attached to any container.</li>
+        <li><code>secret.secretName: env-file-secret</code> — this volume is backed by a Secret. Each key in the Secret becomes a file in the volume directory. Our Secret has one key (<code>.env</code>), so the volume directory will have one file named <code>.env</code>.</li>
+        <li><code>volumeMounts:</code> — inside the container spec, this says "attach volume <code>env-file-volume</code> at path <code>/app/config</code>".</li>
+        <li>After the pod starts, the container will have a file at <code>/app/config/.env</code> containing the decoded Secret value.</li>
+        <li><strong>Critical:</strong> do NOT mount at the same path as your source code (<code>/app</code>). Mounting <em>replaces</em> the directory's contents with the volume contents. Mount at a subdirectory (<code>/app/config</code>) to avoid deleting your application code. This is the mistake the instructor made live and then fixed.</li>
+        <li>Your application code must then use <code>dotenv.config({ path: '/app/config/.env' })</code> to load from the non-default path.</li>
+      </ol>
+    </details>
+
+    <h4>Verifying the file inside the container</h4>
+    <pre><code># Open a shell inside the running pod (like docker exec but for Kubernetes)
+kubectl exec -it &lt;pod-name&gt; -- /bin/sh
+
+# Inside the container:
+ls /app/config/
+# .env
+
+cat /app/config/.env
+# DATABASE_URL=postgres://admin:secret@ecom-db:5432/ecomapp
+# JWT_SECRET=myjwtsecret
+# CACHE_SIZE=1000
+# ...
+</code></pre>
+
+    <h4>volumes vs volumeMounts — the distinction</h4>
+    <div class="callout">
+      <strong>volumes (pod-level):</strong> declares available storage. It is like a USB drive that exists in the room — it's available but not yet plugged in.<br/>
+      <strong>volumeMounts (container-level):</strong> attaches a specific volume to a specific directory inside a specific container. It is the act of plugging the USB drive into a specific port of a specific laptop.
+    </div>
+
+    <figure>
+      <div class="mermaid">
+flowchart TD
+    SEC["Secret: env-file-secret<br/>.env key → base64(file contents)"]
+    VOL["Pod-level volume<br/>env-file-volume<br/>(backed by the Secret)"]
+    MNT["Container volumeMount<br/>mountPath: /app/config"]
+    CTR["Container filesystem<br/>/app/config/.env"]
+
+    SEC --> VOL
+    VOL -. "volumeMount" .-> MNT
+    MNT --> CTR
+      </div>
+      <figcaption>A Secret is projected through a pod-level volume and then attached to the container at a specific path via a volumeMount.</figcaption>
+    </figure>
+  </article>
+
+  <article class="concept">
+    <h3>Real-world Secret management at scale</h3>
+    <div class="callout warn">
+      <strong>Engineering insight:</strong> Kubernetes Secrets with base64 encoding are suitable for small teams and early-stage products. At scale (FAANG, fintech, healthcare), teams use <strong>external secret managers</strong>:
+      <ul>
+        <li><strong>HashiCorp Vault</strong> — open-source, widely used; integrates with Kubernetes via the Vault Agent Injector or External Secrets Operator.</li>
+        <li><strong>AWS Secrets Manager</strong> — managed service; integrates via AWS Secrets and Configuration Provider (ASCP) or External Secrets Operator.</li>
+        <li><strong>GCP Secret Manager</strong> — similar managed offering from Google Cloud.</li>
+        <li><strong>External Secrets Operator (ESO)</strong> — a Kubernetes operator that syncs secrets from external stores into Kubernetes Secrets automatically.</li>
+      </ul>
+      The core concept is the same: your pod still sees env vars or a mounted file. The difference is that the source of truth is an external, audited, encrypted store — not a YAML file that someone accidentally committed to git.
+    </div>
+
+    <details>
+      <summary>PlantUML: Pod startup reading config (formal UML)</summary>
+      <pre>@startuml
+title Pod Startup — Config &amp; Secret Injection
+
+actor Developer
+participant "kubectl" as K
+participant "Kubernetes API" as API
+participant "etcd" as etcd
+participant "kubelet" as kubelet
+participant "Container" as C
+
+Developer -&gt; K : kubectl apply -f cm.yaml\nkubectl apply -f secret.yaml\nkubectl apply -f deployment.yaml
+K -&gt; API : POST /apis/v1/configmaps\nPOST /apis/v1/secrets\nPOST /apis/apps/v1/deployments
+API -&gt; etcd : persist ConfigMap, Secret, Deployment
+API --&gt; K : 201 Created x3
+
+API -&gt; kubelet : schedule pod on node
+note right of kubelet : kubelet resolves\nconfigMapKeyRef\nand secretKeyRef\nfor each env[] entry
+
+kubelet -&gt; etcd : fetch ConfigMap values
+etcd --&gt; kubelet : CACHE_SIZE=1000, MAX_CART_ITEMS=20 ...
+kubelet -&gt; etcd : fetch Secret values (base64-decoded)
+etcd --&gt; kubelet : DATABASE_URL=postgres://... (decoded)
+
+kubelet -&gt; C : start container with env injected\n(or volume mounted at mountPath)
+C -&gt; C : app reads process.env.DATABASE_URL\n(or dotenv reads /app/config/.env)
+C --&gt; kubelet : container running
+@enduml</pre>
+      <p class="muted">Render at <a href="https://www.plantuml.com/plantuml/" target="_blank">plantuml.com</a>. The diagram below shows the same flow in Mermaid.</p>
+    </details>
+
+    <figure>
+      <div class="mermaid">
+sequenceDiagram
+    participant Dev as "Developer"
+    participant K8s as "Kubernetes API"
+    participant KL as "kubelet"
+    participant CTR as "Container"
+
+    Dev->>K8s: kubectl apply cm.yaml + secret.yaml + deployment.yaml
+    K8s-->>Dev: 201 Created
+    K8s->>KL: Schedule pod on node
+    KL->>K8s: Fetch ConfigMap values
+    K8s-->>KL: CACHE_SIZE=1000, MAX_CART_ITEMS=20
+    KL->>K8s: Fetch Secret values (decoded)
+    K8s-->>KL: DATABASE_URL=postgres://... JWT_SECRET=...
+    KL->>CTR: Start container with env vars injected
+    CTR-->>KL: Container running
+      </div>
+      <figcaption>Sequence diagram: how kubelet resolves ConfigMap and Secret references at pod startup before passing env vars to the container process.</figcaption>
+    </figure>
+  </article>
+</section>
+
+<section id="config-injection-pattern">
+  <h2>Config-Injection Pattern</h2>
+  <p>The complete end-to-end pattern for deploying a config-free, portable image with per-environment config injected at runtime:</p>
+
+  <ol class="flow">
+    <li><strong>Write config-free application code.</strong> Read all config from <code>process.env</code>. Crash loudly if required vars are absent. Provide sane defaults only for non-sensitive, optional params.</li>
+    <li><strong>Write a config-free Dockerfile.</strong> No <code>ENV</code> directives for secrets or environment-specific values. Add <code>.env</code> and any <code>*.local</code> config files to <code>.dockerignore</code>.</li>
+    <li><strong>Build for the right platform.</strong> Use <code>--platform linux/amd64</code> when building on a Mac for deployment to Linux-based cloud VMs (Vultr, AWS, GCP). This is the cross-platform pitfall the instructor debugged live.</li>
+    <li><strong>Push the image to a registry (Docker Hub, ECR, GCR).</strong> The same image will be used in dev, staging, and prod — config is not in the image.</li>
+    <li><strong>Create a ConfigMap per environment</strong> containing non-sensitive config. Apply it: <code>kubectl apply -f cm-prod.yaml</code>.</li>
+    <li><strong>Create a Secret per environment</strong> containing sensitive config (base64-encoded). Apply it: <code>kubectl apply -f secret-prod.yaml</code>. Never commit actual secrets to git — use placeholder values in the repo and real values in a CI/CD secret store.</li>
+    <li><strong>Create a Deployment</strong> referencing the ConfigMap and Secret. Apply it: <code>kubectl apply -f deployment.yaml</code>.</li>
+    <li><strong>Create a Service</strong> to expose the Deployment. Apply it: <code>kubectl apply -f service.yaml</code>.</li>
+    <li><strong>Verify.</strong> <code>kubectl get pods</code> → <code>Running</code>. <code>kubectl exec -it &lt;pod&gt; -- env | grep DATABASE_URL</code> confirms injection.</li>
+  </ol>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    IMG["Docker Image<br/>(config-free, portable)<br/>Push once to registry"]
+    CM["ConfigMap<br/>(non-secret config<br/>per environment)"]
+    SEC["Secret<br/>(sensitive config<br/>per environment)"]
+    DEP["Deployment YAML<br/>(references both)"]
+    POD["Pod<br/>(container gets env vars<br/>at startup)"]
+    SVC["Service<br/>(exposes the pod)"]
+
+    IMG --> DEP
+    CM -. "configMapKeyRef<br/>or envFrom" .-> DEP
+    SEC -. "secretKeyRef<br/>or volumeMount" .-> DEP
+    DEP --> POD
+    POD --> SVC
+    </div>
+    <figcaption>The complete config-injection pattern: one portable image + per-environment ConfigMap + per-environment Secret → Deployment wires them into the pod's environment.</figcaption>
+  </figure>
+
+  <h3>ASCII art: the full picture</h3>
+  <pre class="art">
+  ┌─────────────────────────────────────────────────────────────┐
+  │                   Kubernetes Cluster                        │
+  │                                                             │
+  │  ┌──────────────┐    ┌──────────────────┐                  │
+  │  │  ConfigMap   │    │      Secret      │                  │
+  │  │─────────────-│    │──────────────────│                  │
+  │  │ CACHE_SIZE   │    │ DATABASE_URL     │                  │
+  │  │ MAX_CART...  │    │ JWT_SECRET       │                  │
+  │  │ SESSION_...  │    │ (base64-encoded) │                  │
+  │  └──────┬───────┘    └────────┬─────────┘                  │
+  │         │ configMapKeyRef     │ secretKeyRef               │
+  │         └──────────┬──────────┘                            │
+  │                    ▼                                        │
+  │         ┌──────────────────┐                               │
+  │         │   Deployment     │ ◄── image: 100xdevs/env-bknd  │
+  │         └────────┬─────────┘                               │
+  │                  │ manages                                  │
+  │                  ▼                                          │
+  │         ┌──────────────────┐     ┌─────────────────┐       │
+  │         │      Pod         │────►│    Service      │──►    │
+  │         │ env: DB_URL=...  │     │ NodePort :30007 │       │
+  │         │ env: CACHE=1000  │     └─────────────────┘       │
+  │         └──────────────────┘                               │
+  └─────────────────────────────────────────────────────────────┘
+  </pre>
+
+  <h3>The cross-platform build gotcha</h3>
+  <p>During the live demo, the instructor's Docker image (built on a Mac with Apple Silicon) failed to run on the Vultr cloud VMs with the error: <em>"The requested image's platform (linux/arm64/v8) does not match the detected host platform (linux/amd64)"</em>.</p>
+  <p>The fix: always specify <code>--platform</code> when building for deployment to cloud VMs:</p>
+  <pre><code># Build for Linux AMD64 (the most common cloud VM architecture)
+docker build --platform linux/amd64 -t 100xdevs/env-backend:latest .
+
+# Push to Docker Hub
+docker push 100xdevs/env-backend:latest</code></pre>
+  <div class="callout warn">
+    <strong>Rule:</strong> if you develop on Apple Silicon (M1/M2/M3) and deploy to cloud VMs, always pass <code>--platform linux/amd64</code> to <code>docker build</code>. Alternatively, use Docker Buildx for multi-arch images: <code>docker buildx build --platform linux/amd64,linux/arm64 -t myimage:latest .</code>
+  </div>
+</section>
+
+<section id="volumes-preview">
+  <h2>Volumes Preview (Part 5)</h2>
+  <p>The Secret volume-mount pattern introduced in this lecture is the entry point to the broader <strong>Volumes</strong> system in Kubernetes. Here's a brief orientation — the deep dive comes in Part 5.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — Pod's USB ports:</strong> A pod can declare several "USB ports" (volumes) it supports. Each container in the pod can choose which USB ports to plug into (volumeMounts) and at which folder in its filesystem. What's plugged in can be a Secret, a ConfigMap, a persistent disk, an NFS share, or even an empty scratch space.
+  </div>
+
+  <h3>Volume types you'll encounter</h3>
+  <table>
+    <thead>
+      <tr><th>Volume type</th><th>Backed by</th><th>Use case</th><th>Persistence</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>secret</code></td><td>Kubernetes Secret</td><td>Mount credentials, certs, .env files into containers</td><td>Pod lifetime (tmpfs)</td></tr>
+      <tr><td><code>configMap</code></td><td>Kubernetes ConfigMap</td><td>Mount config files (nginx.conf, app.properties) into containers</td><td>Pod lifetime</td></tr>
+      <tr><td><code>emptyDir</code></td><td>Node local disk</td><td>Scratch space shared between containers in the same pod</td><td>Pod lifetime only</td></tr>
+      <tr><td><code>hostPath</code></td><td>Node filesystem</td><td>Access node-level files (log dirs, device files) — rarely recommended</td><td>Node lifetime</td></tr>
+      <tr><td><strong>PersistentVolumeClaim (PVC)</strong></td><td>Cloud disk (EBS, GCE PD), NFS, Ceph…</td><td>Databases, file storage — survives pod restarts and rescheduling</td><td><strong>Persistent</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Why most stateless apps don't need persistent volumes</h3>
+  <p>The instructor made this point explicitly: if your app is stateless (an API server, a web frontend, a microservice), it should store no data locally. All state lives in the database (PostgreSQL, Redis, etc.), which is usually run <em>outside</em> the Kubernetes cluster (Neon, RDS, ElastiCache) or as a separate StatefulSet with PVCs. Your API pod can be killed and rescheduled onto any node at any time — because it has no local state to lose.</p>
+  <div class="callout">
+    <strong>Rule of thumb:</strong> stateless app → no PVC needed. Stateful app (database) running in Kubernetes → PVC required. Most beginners don't need PVCs until they try to run a database in Kubernetes.
+  </div>
+
+  <h3>What Part 5 will cover</h3>
+  <ul>
+    <li><strong>PersistentVolume (PV)</strong> — a piece of storage provisioned in the cluster (like a physical disk that's been added to the pool).</li>
+    <li><strong>PersistentVolumeClaim (PVC)</strong> — a request for storage by a pod. The pod asks "I need 10Gi of storage with ReadWriteOnce access" and the cluster binds it to a matching PV.</li>
+    <li><strong>StorageClasses</strong> — dynamic provisioning. Instead of manually creating PVs, a StorageClass automatically creates cloud disks (EBS, GCE Persistent Disk) on demand when a PVC is created.</li>
+    <li><strong>StatefulSets</strong> — the workload object for stateful applications (databases). Unlike Deployments, each StatefulSet replica gets its own PVC and a stable network identity.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="mental-models">
+  <h2>Mental Models</h2>
+  <p>Three named mental models that make ConfigMaps, Secrets, and the config-injection pattern stick:</p>
+
+  <article class="concept">
+    <h3>Mental Model 1: The Appliance + Adapter Model</h3>
+    <p><strong>Model:</strong> A Docker image is a universal appliance (a blank laptop). Config is the country-specific power adapter. The appliance must work with any adapter.</p>
+    <p><strong>Explanation:</strong> A good Docker image has zero baked-in assumptions about its environment. When you plug it into "dev" (via a dev ConfigMap/Secret), it behaves like a dev app. When you plug it into "prod" (via a prod ConfigMap/Secret), it behaves like a prod app. Same hardware, different adapters.</p>
+    <p><strong>Why it works:</strong> It makes the mistake of hardcoding config feel physically wrong — you wouldn't weld the power adapter to the laptop at the factory.</p>
+    <p><strong>What it simplifies:</strong> The relationship between image portability and runtime config. It also explains why you can roll out a config change without rebuilding the image — you just swap the adapter.</p>
+    <p><strong>How to remember it:</strong> "Build once, run anywhere" only works if the image carries no adapter.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2: The Lock-Drawer Model (base64 ≠ encryption)</h3>
+    <p><strong>Model:</strong> A ConfigMap is a sticky note on the machine. A Secret is the same sticky note, but put in a drawer with a simple lock. The lock signals "this is sensitive" but doesn't stop a determined adversary — you still need real encryption-at-rest on top.</p>
+    <p><strong>Explanation:</strong> base64 is reversible in one second. Kubernetes Secrets have some extra protections (RBAC, tmpfs, etcd separation) but the values are not encrypted by default. "Using a Secret" is a signal of intent and a mild access control — not a cryptographic guarantee.</p>
+    <p><strong>Why it works:</strong> It prevents the dangerous false confidence that "I put it in a Secret, so it's safe." It pushes engineers to ask: "do I also have encryption-at-rest enabled on etcd? Do I use an external secret manager?"</p>
+    <p><strong>What it simplifies:</strong> The nuanced question of "ConfigMap or Secret?" becomes clear: if you'd be embarrassed if someone on the team read it, use a Secret. If it's truly sensitive (could cause a security incident), use a Secret AND consider an external manager.</p>
+    <p><strong>How to remember it:</strong> "base64 is a translucent envelope, not a safe."</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3: Volumes = USB ports, VolumeMounts = plugging in</h3>
+    <p><strong>Model:</strong> The pod's <code>volumes:</code> section declares which USB drives are available in the room. The container's <code>volumeMounts:</code> says "I want to plug drive X into my slot Y (filesystem path)."</p>
+    <p><strong>Explanation:</strong> A volume existing in the pod spec doesn't mean it's used by every container. The container must explicitly opt in with a volumeMount. Multiple containers in the same pod can mount the same volume at different paths.</p>
+    <p><strong>Why it works:</strong> It explains why the two sections (<code>spec.volumes</code> and <code>spec.containers[].volumeMounts</code>) are at different levels in the YAML and why you need both. Just having <code>volumes:</code> doesn't do anything until a container mounts it.</p>
+    <p><strong>What it simplifies:</strong> The scary YAML for volume mounts becomes a simple two-step: (1) declare the drive at pod level, (2) plug it in at container level.</p>
+    <p><strong>How to remember it:</strong> "Declare in volumes, connect in volumeMounts."</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <article class="concept">
+    <h3>Mistake 1: Baking secrets into the Docker image (or git)</h3>
+    <div class="callout danger">
+      <strong>Wrong:</strong> <code>ENV DATABASE_URL=postgres://admin:secret@prod.db.com/app</code> in Dockerfile, or a hardcoded string in application code.<br/>
+      <strong>Why it's dangerous:</strong> The secret is now in every layer of the image, in the image cache on every node, and potentially in Docker Hub. Anyone who can pull the image gets the secret. Rotation requires a rebuild. It also tends to end up in git history, which is essentially permanent.<br/>
+      <strong>Fix:</strong> Delete the <code>ENV</code> line. Add <code>.env</code> to <code>.dockerignore</code>. Use <code>configMapKeyRef</code> or <code>secretKeyRef</code> in the Deployment. Rotate the compromised secret immediately.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 2: Thinking base64 encoding makes a Secret encrypted</h3>
+    <div class="callout danger">
+      <strong>Wrong:</strong> "I put it in a Kubernetes Secret, so it's encrypted and safe."<br/>
+      <strong>Why it's wrong:</strong> base64 is a trivially reversible encoding. <code>echo "cG9zdGdyZXM6Ly8..." | base64 --decode</code> gives you the plaintext in one second. Kubernetes Secrets are not encrypted at rest by default.<br/>
+      <strong>Fix:</strong> (1) Enable etcd encryption-at-rest in your cluster config. (2) For production, use an external secret manager (HashiCorp Vault, AWS Secrets Manager) that provides real encryption, rotation, auditing. (3) Always apply least-privilege RBAC so only the pods that need a Secret can access it.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 3: Forgetting to apply the ConfigMap or Secret before the Deployment</h3>
+    <div class="callout warn">
+      <strong>Wrong:</strong> <code>kubectl apply -f deployment.yaml</code> before the ConfigMap and Secret exist.<br/>
+      <strong>Why it breaks:</strong> The pod fails to start. Kubernetes reports <code>0/1 nodes are available: configmap not found</code> or the pod enters <code>ContainerCreating</code> and never transitions to <code>Running</code>. The instructor hit this live — applied the Deployment, forgot to apply the Secret, pod crashed.<br/>
+      <strong>Fix:</strong> Apply in dependency order: ConfigMaps → Secrets → Deployments → Services. Or use Helm/Kustomize which handles ordering. Check with <code>kubectl describe pod &lt;name&gt;</code> — the events section will say which resource is missing.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 4: Mounting a volume at the container's root source-code directory</h3>
+    <div class="callout danger">
+      <strong>Wrong:</strong> <code>mountPath: /app</code> when the Docker image's WORKDIR is <code>/app</code> (where all the compiled JS/Python/Go code lives).<br/>
+      <strong>Why it breaks:</strong> Mounting replaces the target directory's contents with the volume's files. Your <code>index.js</code>, <code>package.json</code>, etc. are deleted from the container's view at that path. The app fails to find its own code and crashes.<br/>
+      <strong>Fix:</strong> Mount at a subdirectory: <code>mountPath: /app/config</code>. Update your app to read the <code>.env</code> from <code>/app/config/.env</code> (e.g. <code>dotenv.config({ path: '/app/config/.env' })</code>). The instructor discovered this live and switched from <code>/app</code> to <code>/app/config</code>.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 5: Committing <code>.env</code> to git</h3>
+    <div class="callout danger">
+      <strong>Wrong:</strong> Having <code>.env</code> with real production credentials and not adding it to <code>.gitignore</code>.<br/>
+      <strong>Why it's dangerous:</strong> Once a secret is committed to git — even if you immediately delete the file — it lives in git history forever. Services like GitHub scan for leaked credentials and notify maintainers, but the damage is already done. Attackers actively scan for this.<br/>
+      <strong>Fix:</strong> Add <code>.env</code> to <code>.gitignore</code> before your first commit. Provide <code>.env.example</code> with placeholder values. Run <code>git-secrets</code> or pre-commit hooks to block secret patterns. If you already committed a secret: rotate it immediately, then remove from history with <code>git filter-repo</code>.
+    </div>
+  </article>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <details>
+    <summary>Q: Why does the JSON response show <code>{}</code> even though I set a DATABASE_URL?</summary>
+    <p>This happens when you set the env var in a different shell session than the one running the app. <code>export DATABASE_URL=x</code> sets the variable only in the current shell and its child processes. A new terminal tab starts a fresh shell with no inherited env vars. Solution: set it in the same invocation — <code>DATABASE_URL=x node index.js</code> — or use a <code>.env</code> file with dotenv.</p>
+  </details>
+
+  <details>
+    <summary>Q: What's the difference between a ConfigMap and a Secret if both just store key-value pairs?</summary>
+    <p>Functionally they are nearly identical — both store key-value pairs, both can be injected as env vars or mounted as files. The differences are: (1) Secret values must be base64-encoded in the YAML. (2) <code>kubectl describe</code> redacts Secret values but shows ConfigMap values in plain text. (3) Secrets are stored separately in etcd and can be encrypted at rest independently. (4) RBAC can grant a service account access to Secrets but not ConfigMaps (or vice versa). The distinction is a signal of intent: ConfigMap = "it's OK if the ops team reads this", Secret = "this is sensitive, treat accordingly."</p>
+  </details>
+
+  <details>
+    <summary>Q: I updated my ConfigMap. Why does my app still see the old values?</summary>
+    <p>Environment variables are injected at <em>pod start time</em>. If you update a ConfigMap after the pod is running, the running pod does not see the change — the env vars are baked into the process at startup. You must restart the pods: <code>kubectl rollout restart deployment/my-app</code>. (Volume-mounted ConfigMaps are the exception — Kubernetes can automatically update the mounted file without a pod restart, though there's a sync delay of ~1 minute.)</p>
+  </details>
+
+  <details>
+    <summary>Q: Can I use a Secret for non-sensitive config and a ConfigMap for sensitive config?</summary>
+    <p>Technically yes — Kubernetes won't stop you. But it's bad practice. It confuses the intent: anyone reading your Deployment will assume ConfigMap values are non-sensitive and Secret values are sensitive. If you put a JWT secret in a ConfigMap, someone might later add it to a log statement or expose it in a debug endpoint without realising it's sensitive. Follow the convention: sensitive → Secret, non-sensitive → ConfigMap.</p>
+  </details>
+
+  <details>
+    <summary>Q: My pod shows CrashLoopBackOff and the logs say "exec format error" — what's wrong?</summary>
+    <p>This is the cross-platform Docker build issue the instructor hit live. You built the Docker image on a Mac with Apple Silicon (arm64) and are trying to run it on a Linux cloud VM (amd64). The architectures are incompatible. Fix: rebuild with <code>docker build --platform linux/amd64 -t myimage:latest .</code>. This produces an amd64 image that runs on standard cloud VMs. The image won't run on your Mac without emulation, but it will run in your Kubernetes cluster.</p>
+  </details>
+
+  <details>
+    <summary>Q: What does "base64" actually do and why is it required for Secrets?</summary>
+    <p>Base64 takes arbitrary bytes and encodes them into a safe set of 64 printable ASCII characters (A-Z, a-z, 0-9, +, /). This is needed because a Secret value might be a TLS certificate, a binary private key, or a string with special characters like colons or pipes that would break YAML parsing. By requiring base64, Kubernetes guarantees the YAML always parses correctly. The Kubernetes API server decodes the base64 back to raw bytes before injecting the value into the pod. So inside the container, you always get the plain decoded value — you don't need to base64-decode it in your app code.</p>
+  </details>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3>Beginner</h3>
+  <details>
+    <summary>What is a ConfigMap in Kubernetes and why do we use it?</summary>
+    <p>A ConfigMap is a Kubernetes resource that stores non-sensitive configuration as key-value pairs. We use it to supply environment-specific config (feature flags, service URLs, tuning parameters) to pods without baking the values into the Docker image. The same image can run in dev and prod with different ConfigMaps, keeping the image portable and config externalisable.</p>
+  </details>
+  <details>
+    <summary>What is a Kubernetes Secret and how is it different from a ConfigMap?</summary>
+    <p>A Secret is functionally similar to a ConfigMap but intended for sensitive data (passwords, tokens, TLS certs). Key differences: (1) Secret values are base64-encoded in the YAML manifest. (2) <code>kubectl describe</code> redacts Secret values. (3) Secrets are stored separately in etcd and can be encrypted at rest independently. (4) RBAC can scope access to Secrets independently of ConfigMaps. The encoding is for safe YAML transport, not encryption — Secrets are not encrypted by default.</p>
+  </details>
+  <details>
+    <summary>Why should you never hardcode secrets or config in a Dockerfile?</summary>
+    <p>Because Docker images are often pushed to a registry (Docker Hub) where they can be pulled by many parties. Every layer of the image is stored and cacheable. If a production database password is in the image, anyone who can pull it can read the password. It also prevents running the same image in different environments (dev vs prod would need different images). The correct pattern is to supply all config via environment variables at runtime — in Kubernetes via ConfigMaps and Secrets.</p>
+  </details>
+  <details>
+    <summary>How do you inject a ConfigMap value into a pod as an environment variable?</summary>
+    <p>In the pod's container spec, use the <code>env[].valueFrom.configMapKeyRef</code> field: specify the ConfigMap's name and the key to pull. The value becomes the env var inside the container. For bulk injection of all keys, use <code>envFrom[].configMapRef.name</code>. Both require the ConfigMap to already exist in the cluster when the pod starts.</p>
+  </details>
+
+  <h3>Intermediate</h3>
+  <details>
+    <summary>Is base64 encoding sufficient security for Kubernetes Secrets?</summary>
+    <p>No. base64 is a trivially reversible encoding — anyone can decode it in one command. Kubernetes Secrets have additional protections compared to ConfigMaps: RBAC can restrict access, values are redacted in describe output, and mounted Secret volumes use tmpfs (memory-backed). However, the etcd store is not encrypted by default. For real security: (1) enable etcd encryption-at-rest, (2) use external secret managers (Vault, AWS Secrets Manager), (3) apply strict RBAC so only the pods that need a Secret can access it.</p>
+  </details>
+  <details>
+    <summary>What is the difference between envFrom and env[].valueFrom in a Deployment?</summary>
+    <p><code>envFrom</code> imports all keys from a ConfigMap or Secret as env vars in one line — convenient but means all keys are injected even if only a few are needed. <code>env[].valueFrom</code> imports individual keys and lets you rename them (e.g. map ConfigMap key <code>cache_size</code> to env var <code>CACHE_SIZE</code>). Use <code>env[].valueFrom</code> when you need fine-grained control or want to rename keys; use <code>envFrom</code> for convenience when the ConfigMap/Secret is purpose-built for the app.</p>
+  </details>
+  <details>
+    <summary>What happens if you update a ConfigMap after a pod is already running?</summary>
+    <p>The running pod does not see the change automatically. Environment variables are frozen at pod-start time. To pick up the new values, you must restart the pods: <code>kubectl rollout restart deployment/my-app</code>. Volume-mounted ConfigMaps are an exception — Kubernetes syncs file changes to the container automatically (with ~1 minute latency), but you still need the application to re-read the file.</p>
+  </details>
+
+  <h3>Advanced</h3>
+  <details>
+    <summary>How would you handle secret rotation in a production Kubernetes cluster?</summary>
+    <p>At small scale: update the Kubernetes Secret (<code>kubectl apply -f secret.yaml</code>) then roll the Deployment (<code>kubectl rollout restart deployment/app</code>). The new pods pick up the new secret. At scale: use an external secret manager (HashiCorp Vault, AWS Secrets Manager) with the External Secrets Operator or Vault Agent Injector. The operator syncs the external secret into a Kubernetes Secret automatically, and you configure a rolling restart trigger. This enables rotation without touching Kubernetes YAML or redeploying manually. For zero-downtime rotation, your application must also support accepting a new secret while the old one is still valid (overlap window).</p>
+  </details>
+  <details>
+    <summary>Explain the volumes + volumeMounts relationship and why mounting at the wrong path breaks the app.</summary>
+    <p>The pod-level <code>volumes:</code> section declares storage sources available to any container in the pod. Each source (Secret, ConfigMap, PVC) is given a logical name. The container-level <code>volumeMounts:</code> attaches a declared volume to a specific filesystem path inside that container. <strong>Mounting replaces the target directory's contents</strong> — any files that existed at that path in the image are hidden. If you mount a volume at <code>/app</code> where the app's compiled JS lives, the app code disappears and the container crashes. The fix: mount at a subdirectory (<code>/app/config</code>) and update the app to read config from that path.</p>
+  </details>
+
+  <h3>System Design</h3>
+  <details>
+    <summary>How would you design the config management system for a multi-environment (dev/staging/prod) Kubernetes-based microservices application?</summary>
+    <p>Design goals: no secrets in git; same Docker image across all environments; easy audit trail; fast secret rotation; per-service granularity.</p>
+    <p><strong>Approach:</strong> (1) Use namespaces to isolate environments (dev/staging/prod in separate namespaces or clusters). (2) Store ConfigMaps per-environment in git (they're non-sensitive). (3) Never store real Secret values in git — use placeholder values and a CI/CD pipeline that injects real values from a secret manager at deploy time. (4) Use HashiCorp Vault or AWS Secrets Manager as the source of truth for secrets; the External Secrets Operator syncs them into Kubernetes Secrets. (5) Scope RBAC so each service account can only read the Secrets it needs. (6) Enable etcd encryption-at-rest. (7) Use Helm or Kustomize to manage per-environment overlays (ConfigMaps differ between envs; the Deployment template is the same).</p>
+  </details>
+  <details>
+    <summary>What are the security risks of using Kubernetes Secrets and how do large companies mitigate them?</summary>
+    <p>Risks: (1) etcd not encrypted at rest by default — anyone with etcd access can read all Secrets. (2) base64 is not encryption. (3) RBAC misconfig can expose Secrets cluster-wide. (4) Secret values appear in <code>kubectl get secret -o json</code> for authorised users. (5) CI/CD pipelines that have cluster-admin access can read all Secrets. Mitigations at large companies: (1) Encryption-at-rest for etcd with KMS (AWS KMS, GCP KMS). (2) External secret managers (Vault, AWS Secrets Manager) as the source of truth — Kubernetes Secrets are just ephemeral copies. (3) Strict RBAC — service accounts can only get/list their own Secrets. (4) Audit logging for all Secret access. (5) Secret scanning in CI/CD (GitHub Advanced Security, truffleHog). (6) Short-lived dynamic secrets (Vault generates a time-limited DB credential on demand; no long-lived password to leak).</p>
+  </details>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p>Questions from the live session, cleaned and grouped by theme.</p>
+
+  <h3>ConfigMaps &amp; Secrets basics</h3>
+  <details>
+    <summary>Q: What if there are 20 environment variables? Do I have to list them all individually in the Deployment?</summary>
+    <p>No. You have two options: (1) Use <code>envFrom</code> to bulk-import an entire ConfigMap or Secret — all keys become env vars in one line. (2) Store all vars in a <code>.env</code>-style file, base64-encode it as a single Secret key, and mount it as a file. The app reads it with the <code>dotenv</code> package. The instructor demonstrated both approaches in the live session. For very large sets of env vars, the file approach is often cleaner.</p>
+  </details>
+  <details>
+    <summary>Q: How do I use a <code>.env</code> file in a Docker container (EC2 instance) without a huge CLI invocation?</summary>
+    <p>Use <code>docker run --env-file .env myimage</code>. The <code>--env-file</code> flag reads a file of <code>KEY=VALUE</code> lines and injects them all as env vars. This avoids repeating <code>-e KEY=VAL</code> for each variable. In Kubernetes, the equivalent is using a Secret mounted as a file or using <code>envFrom</code>.</p>
+  </details>
+
+  <h3>Volume mounts</h3>
+  <details>
+    <summary>Q: If I mount my Secret as a volume, will it overwrite all my app code?</summary>
+    <p>Yes, if you mount at the same path as your app's source code. Mounting a volume at a path replaces everything that was there in the container image. The fix (which the instructor discovered and fixed live) is to mount at a subdirectory: <code>mountPath: /app/config</code> instead of <code>mountPath: /app</code>. Then update your app's dotenv call to <code>dotenv.config({ path: '/app/config/.env' })</code>.</p>
+  </details>
+  <details>
+    <summary>Q: What is the difference between volumes and volumeMounts in the Deployment YAML?</summary>
+    <p><code>spec.template.spec.volumes</code> declares what storage sources the pod has access to (like listing available USB drives). <code>spec.template.spec.containers[].volumeMounts</code> says "I, this container, want to plug volume X into my filesystem at path Y". Just declaring a volume doesn't attach it to any container — you also need the volumeMount. Multiple containers in the same pod can mount the same volume, each at a different path.</p>
+  </details>
+
+  <h3>Security</h3>
+  <details>
+    <summary>Q: Is it safe to store a real production database URL in a ConfigMap?</summary>
+    <p>It depends on the URL. If the database is a ClusterIP service inside the cluster (e.g. <code>postgres://admin:pass@ecom-db:5432/app</code> where <code>ecom-db</code> is a Kubernetes Service), the URL is only reachable from inside the cluster — you can arguably store it in a ConfigMap. If the URL includes credentials to an external database (Neon, RDS, e.g. <code>postgres://admin:secret123@prod.neon.tech/app</code>), it must go in a Secret. The instructor addressed this directly: "if you do need a production neon-db URL that's outside the cluster, we wouldn't store it in a ConfigMap."</p>
+  </details>
+  <details>
+    <summary>Q: Should we never commit a <code>.env</code> file to git?</summary>
+    <p>Correct — never commit a <code>.env</code> file containing real credentials. Always add <code>.env</code> to <code>.gitignore</code>. Provide a <code>.env.example</code> with placeholder values so collaborators know what variables to set. The same rule applies to Docker: add <code>.env</code> to <code>.dockerignore</code> so it doesn't get baked into the image.</p>
+  </details>
+
+  <h3>Architecture &amp; Next Steps</h3>
+  <details>
+    <summary>Q: Will we cover autoscaling in Kubernetes?</summary>
+    <p>The instructor confirmed this is coming: Horizontal Pod Autoscaling (HPA) and Node Autoscaling will be covered in upcoming offline videos and/or the next live session. These build on the foundation of Deployments and are directly relevant to scaling the Codeforces-like site the lab deploys.</p>
+  </details>
+  <details>
+    <summary>Q: What about volumes and persistent volumes?</summary>
+    <p>The instructor introduced volume mounts (mounting a Secret as a file) in this session. The deeper dive into Persistent Volumes (PV), PersistentVolumeClaims (PVC), and StorageClasses is planned for Part 5. The instructor noted most stateless apps don't need PVCs, but you still need to understand them before deploying stateful workloads.</p>
+  </details>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <table>
+    <thead>
+      <tr><th>Command</th><th>Purpose</th><th>Syntax</th><th>Example</th><th>Common Errors</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>kubectl apply -f</code></td>
+        <td>Create or update a resource from a manifest file</td>
+        <td><code>kubectl apply -f &lt;file.yaml&gt;</code></td>
+        <td><code>kubectl apply -f cm.yaml</code></td>
+        <td><code>configmap/name already exists</code> — safe, it's an update. <code>invalid type</code> — YAML syntax error.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl get configmaps</code></td>
+        <td>List all ConfigMaps in the current namespace</td>
+        <td><code>kubectl get configmaps</code> or <code>kubectl get cm</code></td>
+        <td><code>kubectl get cm -n production</code></td>
+        <td>Always shows <code>kube-root-ca.crt</code> — do not delete it.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl describe configmap</code></td>
+        <td>Show all keys and values in a ConfigMap</td>
+        <td><code>kubectl describe configmap &lt;name&gt;</code></td>
+        <td><code>kubectl describe configmap ecom-backend-config</code></td>
+        <td><code>Error from server (NotFound)</code> — ConfigMap doesn't exist; check name/namespace.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl get secrets</code></td>
+        <td>List all Secrets in the current namespace</td>
+        <td><code>kubectl get secrets</code></td>
+        <td><code>kubectl get secrets</code></td>
+        <td>Values are redacted — use <code>-o jsonpath</code> to extract a specific value.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl describe secret</code></td>
+        <td>Show Secret metadata (keys + byte counts; values hidden)</td>
+        <td><code>kubectl describe secret &lt;name&gt;</code></td>
+        <td><code>kubectl describe secret ecom-backend-secret</code></td>
+        <td>Values show only byte count, not content. Use jsonpath to extract.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl get secret -o jsonpath</code></td>
+        <td>Extract and base64-decode a specific Secret value</td>
+        <td><code>kubectl get secret &lt;name&gt; -o jsonpath='{.data.&lt;key&gt;}' | base64 --decode</code></td>
+        <td><code>kubectl get secret ecom-backend-secret -o jsonpath='{.data.DATABASE_URL}' | base64 --decode</code></td>
+        <td><code>error: unknown flag: --decode</code> on some systems — use <code>base64 -d</code> instead.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl delete configmap</code></td>
+        <td>Delete a ConfigMap from the cluster</td>
+        <td><code>kubectl delete configmap &lt;name&gt;</code></td>
+        <td><code>kubectl delete cm ecom-backend-config</code></td>
+        <td>Pods referencing the deleted ConfigMap will fail to start (or crash) — update or delete the Deployment first.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl exec -it</code></td>
+        <td>Open an interactive shell inside a running pod (like docker exec)</td>
+        <td><code>kubectl exec -it &lt;pod-name&gt; -- /bin/sh</code></td>
+        <td><code>kubectl exec -it ecom-backend-abc12 -- /bin/sh</code></td>
+        <td><code>OCI runtime exec failed: exec: "/bin/sh": not found</code> — try <code>/bin/bash</code> or <code>/busybox/sh</code>.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl rollout restart</code></td>
+        <td>Rolling restart of all pods in a Deployment (picks up new ConfigMap/Secret values)</td>
+        <td><code>kubectl rollout restart deployment/&lt;name&gt;</code></td>
+        <td><code>kubectl rollout restart deployment/ecom-backend</code></td>
+        <td>If the new pods fail (e.g. wrong Secret key), the rollout pauses — run <code>kubectl rollout undo deployment/ecom-backend</code> to revert.</td>
+      </tr>
+      <tr>
+        <td><code>base64</code></td>
+        <td>Encode or decode a value to/from base64 (for creating Secret values)</td>
+        <td><code>echo -n "&lt;value&gt;" | base64</code><br/><code>echo "&lt;encoded&gt;" | base64 --decode</code></td>
+        <td><code>echo -n "mysecret" | base64</code> → <code>bXlzZWNyZXQ=</code></td>
+        <td>Forgetting <code>-n</code> adds a trailing newline to the encoded value, causing a subtle mismatch when decoded.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>kubectl create configmap / secret (imperative alternatives)</h3>
+  <p>While the instructor recommends YAML manifests for production, you can create ConfigMaps and Secrets imperatively with <code>kubectl create</code>:</p>
+  <pre><code># Create a ConfigMap from literal key-value pairs
+kubectl create configmap ecom-backend-config \
+  --from-literal=CACHE_SIZE=1000 \
+  --from-literal=MAX_CART_ITEMS=20 \
+  --from-literal=SESSION_TIMEOUT=3600
+
+# Create a ConfigMap from a file (key = filename, value = file contents)
+kubectl create configmap nginx-config --from-file=nginx.conf
+
+# Create a Secret from literal values (kubectl handles base64 encoding)
+kubectl create secret generic ecom-backend-secret \
+  --from-literal=DATABASE_URL="postgres://admin:secret@prod.db.com/app" \
+  --from-literal=JWT_SECRET="myjwtsecretkey"
+
+# Create a Secret from a .env file
+kubectl create secret generic env-file-secret --from-env-file=.env</code></pre>
+  <div class="callout warn">
+    <strong>Imperative vs declarative:</strong> Imperative commands (<code>kubectl create</code>) are great for quick experiments but don't give you a manifest file to commit to git (as infrastructure-as-code). Prefer <code>kubectl apply -f manifest.yaml</code> for anything that will be maintained over time.
+  </div>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Concrete lab exercises that build on this lecture, in order of difficulty:</p>
+
+  <h3>Lab 1 — Basic ConfigMap injection (beginner)</h3>
+  <ol class="flow">
+    <li>Write a simple Node.js/TypeScript Express app that reads <code>process.env.GREETING</code> and returns it on <code>GET /</code>. If absent, it should panic with a clear error message.</li>
+    <li>Write a Dockerfile (no <code>ENV GREETING</code> in it). Build with <code>--platform linux/amd64</code>. Push to Docker Hub.</li>
+    <li>Write a ConfigMap YAML with key <code>GREETING</code> set to <code>"Hello from ConfigMap!"</code>.</li>
+    <li>Write a Deployment that references the ConfigMap via <code>configMapKeyRef</code>. Write a NodePort Service.</li>
+    <li>Apply all three: ConfigMap → Deployment → Service.</li>
+    <li>Verify: <code>curl http://&lt;node-ip&gt;:&lt;nodePort&gt;/</code> should return the greeting from the ConfigMap.</li>
+    <li>Update the ConfigMap with a new greeting. Roll the Deployment. Verify the new greeting appears.</li>
+  </ol>
+
+  <h3>Lab 2 — Secret injection (beginner+)</h3>
+  <ol class="flow">
+    <li>Extend the app to also read <code>process.env.API_KEY</code> and return a masked version (<code>"key present: " + apiKey.slice(0, 4) + "****"</code>).</li>
+    <li>Create a Secret YAML with <code>API_KEY</code> base64-encoded. Apply it.</li>
+    <li>Update the Deployment to pull <code>API_KEY</code> from the Secret via <code>secretKeyRef</code>.</li>
+    <li>Verify: the endpoint shows <code>"key present: sk_l****"</code> (first 4 chars of your key).</li>
+    <li>Run <code>kubectl describe secret</code> and confirm the value is redacted. Then use <code>kubectl get secret -o jsonpath | base64 --decode</code> to retrieve it.</li>
+  </ol>
+
+  <h3>Lab 3 — .env file via volume mount (intermediate)</h3>
+  <ol class="flow">
+    <li>Add <code>dotenv</code> to your app. Change the dotenv config call to <code>dotenv.config({ path: '/app/config/.env' })</code>.</li>
+    <li>Create a <code>.env</code> file locally. Base64-encode it: <code>cat .env | base64</code>.</li>
+    <li>Create a Secret with a <code>.env</code> key whose value is the base64-encoded file.</li>
+    <li>Add a <code>volumes:</code> section to the Deployment pointing at the Secret. Add a <code>volumeMounts:</code> entry mounting at <code>/app/config</code>.</li>
+    <li>Apply and verify: <code>kubectl exec -it &lt;pod&gt; -- cat /app/config/.env</code> should show the decoded file.</li>
+    <li>Verify the app still reads the env vars correctly via the HTTP endpoint.</li>
+  </ol>
+
+  <h3>Lab 4 — Multi-environment config (advanced)</h3>
+  <ol class="flow">
+    <li>Create two Kubernetes namespaces: <code>dev</code> and <code>prod</code>.</li>
+    <li>Create a ConfigMap in each namespace with different values (e.g. <code>CACHE_SIZE=10</code> in dev, <code>CACHE_SIZE=10000</code> in prod).</li>
+    <li>Deploy the same Docker image to both namespaces (same image, different config).</li>
+    <li>Verify that hitting the dev NodePort returns cache size 10 and the prod port returns 10000.</li>
+    <li>Bonus: use Kustomize overlays to manage the per-environment ConfigMap differences from a single base Deployment.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="revision">
+  <h2>Revision Notes</h2>
+
+  <h3>Key Concepts</h3>
+  <ul>
+    <li><strong>Environment variable:</strong> a named value injected into a process by whoever starts it. In Node.js: <code>process.env.KEY</code>. Set inline: <code>KEY=val node index.js</code>. Exported in shell: <code>export KEY=val</code>.</li>
+    <li><strong>Config-free image:</strong> a Docker image with no hardcoded secrets or environment-specific values. The same image works in dev, staging, and prod with different injected config.</li>
+    <li><strong>ConfigMap:</strong> Kubernetes resource (kind: ConfigMap, apiVersion: v1) storing non-sensitive config as string key-value pairs. Values visible in <code>kubectl describe</code>.</li>
+    <li><strong>Secret:</strong> Kubernetes resource (kind: Secret, apiVersion: v1, type: Opaque) storing sensitive config as base64-encoded key-value pairs. Values redacted in <code>kubectl describe</code>.</li>
+    <li><strong>base64:</strong> a reversible encoding (not encryption) that converts arbitrary bytes to ASCII. Required for Secret values so YAML always parses. Decoded automatically by Kubernetes before injection.</li>
+    <li><strong>configMapKeyRef:</strong> reference a specific key from a ConfigMap as an env var in a pod.</li>
+    <li><strong>secretKeyRef:</strong> reference a specific key from a Secret as an env var in a pod.</li>
+    <li><strong>envFrom:</strong> import all keys from a ConfigMap or Secret as env vars in one block.</li>
+    <li><strong>volumes + volumeMounts:</strong> mount a Secret or ConfigMap as a file inside the container. volumes (pod-level) = declare available storage. volumeMounts (container-level) = attach to a filesystem path.</li>
+    <li><strong>Volume mount caveat:</strong> mounting replaces the target directory's contents — mount at a subdirectory, not at the app's root.</li>
+    <li><strong>Cross-platform build:</strong> build with <code>--platform linux/amd64</code> on Apple Silicon when deploying to Linux cloud VMs.</li>
+  </ul>
+
+  <h3>Key Commands</h3>
+  <pre><code>kubectl apply -f cm.yaml                    # create/update ConfigMap
+kubectl apply -f secret.yaml                # create/update Secret
+kubectl apply -f deployment.yaml            # create/update Deployment
+kubectl get configmaps                      # list ConfigMaps
+kubectl describe configmap &lt;name&gt;          # show ConfigMap values
+kubectl get secrets                         # list Secrets (values redacted)
+kubectl describe secret &lt;name&gt;             # show Secret keys (values hidden)
+kubectl get secret &lt;name&gt; -o jsonpath='{.data.KEY}' | base64 --decode  # decode a value
+kubectl exec -it &lt;pod&gt; -- /bin/sh          # open shell in container
+kubectl rollout restart deployment/&lt;name&gt;  # restart pods to pick up config changes
+echo -n "plaintext" | base64               # encode a value
+echo "encoded" | base64 --decode           # decode a value</code></pre>
+
+  <h3>Key Diagrams</h3>
+  <p>Refer to the diagrams in the document:</p>
+  <ul>
+    <li>Dependency graph (dep-graph section) — learning order</li>
+    <li>ConfigMap injection flowchart (configmaps section)</li>
+    <li>Secret volume mount flowchart (secrets section)</li>
+    <li>End-to-end config injection pattern flowchart + ASCII art (config-injection-pattern section)</li>
+    <li>Pod startup sequence diagram (secrets section)</li>
+  </ul>
+
+  <h3>Key Definitions</h3>
+  <table>
+    <thead><tr><th>Term</th><th>One-line definition</th></tr></thead>
+    <tbody>
+      <tr><td>ConfigMap</td><td>Kubernetes key-value store for non-sensitive config; values in plain text</td></tr>
+      <tr><td>Secret</td><td>Kubernetes key-value store for sensitive data; values base64-encoded</td></tr>
+      <tr><td>base64</td><td>Reversible ASCII encoding; NOT encryption</td></tr>
+      <tr><td>configMapKeyRef</td><td>Deployment field that pulls one ConfigMap key as an env var</td></tr>
+      <tr><td>secretKeyRef</td><td>Deployment field that pulls one Secret key as an env var</td></tr>
+      <tr><td>envFrom</td><td>Bulk-import all keys from a ConfigMap or Secret as env vars</td></tr>
+      <tr><td>volumes</td><td>Pod-level declaration of available storage sources</td></tr>
+      <tr><td>volumeMounts</td><td>Container-level attachment of a volume to a filesystem path</td></tr>
+      <tr><td>dotenv</td><td>npm package that reads a <code>.env</code> file into <code>process.env</code></td></tr>
+      <tr><td>--platform linux/amd64</td><td>Docker build flag to target Linux AMD64 from Mac Apple Silicon</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1: ConfigMap</h4>
+      <pre><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: my-config
+data:
+  KEY_ONE: "value1"
+  KEY_TWO: "value2"</code></pre>
+      <pre><code># Apply
+kubectl apply -f cm.yaml
+# Inspect
+kubectl describe configmap my-config
+# Delete
+kubectl delete configmap my-config</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 2: Secret</h4>
+      <pre><code>apiVersion: v1
+kind: Secret
+metadata:
+  name: my-secret
+type: Opaque
+data:
+  # echo -n "plaintext" | base64
+  DB_PASS: cGxhaW50ZXh0</code></pre>
+      <pre><code># Apply
+kubectl apply -f secret.yaml
+# Decode a value
+kubectl get secret my-secret \
+  -o jsonpath='{.data.DB_PASS}' \
+  | base64 --decode</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 3: Inject into Deployment</h4>
+      <pre><code>env:
+  # From ConfigMap:
+  - name: KEY_ONE
+    valueFrom:
+      configMapKeyRef:
+        name: my-config
+        key: KEY_ONE
+  # From Secret:
+  - name: DB_PASS
+    valueFrom:
+      secretKeyRef:
+        name: my-secret
+        key: DB_PASS
+# Bulk (all keys):
+envFrom:
+  - configMapRef:
+      name: my-config</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 4: Volume mount (.env file)</h4>
+      <pre><code>spec:
+  volumes:
+    - name: env-vol
+      secret:
+        secretName: my-secret
+  containers:
+    - name: app
+      volumeMounts:
+        - name: env-vol
+          mountPath: /app/config
+          readOnly: true
+# Secret key ".env" appears as
+# /app/config/.env in container</code></pre>
+      <pre><code># Verify inside pod:
+kubectl exec -it &lt;pod&gt; -- \
+  cat /app/config/.env</code></pre>
+    </div>
+  </div>
+
+  <h3>ConfigMap vs Secret — quick decision</h3>
+  <table>
+    <thead><tr><th>Question</th><th>Answer → Use</th></tr></thead>
+    <tbody>
+      <tr><td>Would you be OK if a dev team member read this in the Kubernetes dashboard?</td><td>Yes → ConfigMap | No → Secret</td></tr>
+      <tr><td>Is this a password, token, private key, or TLS cert?</td><td>Yes → Secret</td></tr>
+      <tr><td>Is this a feature flag, URL, tuning param, or integer?</td><td>Usually → ConfigMap</td></tr>
+      <tr><td>Is this an external DB URL with credentials?</td><td>Secret (+ consider external manager)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>If you only have time to master a subset of this content, prioritise in this order:</p>
+
+  <table>
+    <thead>
+      <tr><th>Rank</th><th>Concept</th><th>Why it's high-ROI</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="rank">1</span></td>
+        <td>Never bake secrets into Docker images</td>
+        <td>This is the foundational rule. Getting it wrong causes security incidents. It's asked in every DevOps interview and is a prerequisite for everything else.</td>
+      </tr>
+      <tr>
+        <td><span class="rank">2</span></td>
+        <td>Write and apply a ConfigMap; inject values via configMapKeyRef</td>
+        <td>The bread-and-butter pattern for 90% of real Kubernetes deployments. Every app needs config.</td>
+      </tr>
+      <tr>
+        <td><span class="rank">3</span></td>
+        <td>Write and apply a Secret; understand base64 ≠ encryption</td>
+        <td>Required for any real application with a database. The base64 misconception is one of the most common interview traps.</td>
+      </tr>
+      <tr>
+        <td><span class="rank">4</span></td>
+        <td>The volumes / volumeMounts relationship</td>
+        <td>Needed for the .env file pattern and is the foundation for Part 5 (PV/PVC). Understanding this unlocks advanced Kubernetes config patterns.</td>
+      </tr>
+      <tr>
+        <td><span class="rank">5</span></td>
+        <td>kubectl rollout restart after config changes</td>
+        <td>A common operational mistake — forgetting to restart pods after updating a ConfigMap or Secret is a frustrating debugging experience.</td>
+      </tr>
+      <tr>
+        <td><span class="rank">6</span></td>
+        <td>envFrom bulk injection</td>
+        <td>Cleaner than per-key injection when ConfigMap/Secret is purpose-built for the app. Used heavily in production.</td>
+      </tr>
+      <tr>
+        <td><span class="rank">7</span></td>
+        <td>Cross-platform Docker build (--platform linux/amd64)</td>
+        <td>A practical gotcha that blocks everyone who develops on Apple Silicon. Quick fix, important to know.</td>
+      </tr>
+      <tr>
+        <td><span class="rank">8</span></td>
+        <td>External secret managers (Vault, AWS Secrets Manager)</td>
+        <td>Not needed for small projects but essential for production at any company with security requirements. High value for senior-level interviews.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Engineering Insights — Config at Scale</h3>
+  <div class="callout">
+    <strong>12-factor config:</strong> The 12-factor app methodology's Factor III says: "An app's config is everything that is likely to vary between deploys (staging, production, developer environments, etc.). Apps sometimes store config as constants in the code. This is a violation of twelve-factor, which requires strict separation of config from code." Kubernetes ConfigMaps and Secrets are the native implementation of this principle.
+  </div>
+  <div class="callout warn">
+    <strong>Secret sprawl at scale:</strong> As you add microservices, you end up with dozens of Secrets per namespace, per environment. Without tooling, they become impossible to audit and rotate. The engineering solution is GitOps + external secret managers: secret definitions are in git (without real values); the CI/CD pipeline or an operator populates real values from a managed store (Vault, AWS Secrets Manager). Rotation becomes a pipeline step, not a manual <code>kubectl apply</code>.
+  </div>
+  <div class="callout">
+    <strong>Defense in depth for secrets:</strong> No single mechanism is sufficient. Production-grade secret management requires: (1) No secrets in code or Docker images. (2) Kubernetes Secrets with RBAC limiting access per service account. (3) Encryption-at-rest for etcd. (4) External secret manager as the source of truth. (5) Audit logs for all secret access. (6) Regular rotation. (7) Pre-commit hooks / CI scanning to catch leaks early. Layers of defense, not a single lock.
+  </div>
+  <div class="callout analogy">
+    <strong>The onion model:</strong> Think of secret security like an onion — many layers. The Docker image is the outer skin (no secrets). Kubernetes RBAC is the next layer. Etcd encryption is another layer. External secret manager + HSM is the core. Peeling one layer (getting access to a running container) still doesn't give you the next layer (the etcd store) or the one after that (the Vault with HSM).
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Kubernetes Part 4 Knowledge Base &mdash; Environment Variables, ConfigMaps &amp; Secrets</p>
+  <p>Instructor: Riddhi Datta &middot; Part of the Kubernetes series (Parts 1&ndash;5) &middot; Compiled from lecture transcript</p>
+  <p class="muted">Code snippets are illustrative and not runtime-verified. YAML manifests follow Kubernetes 1.29+ API conventions.</p>
+</footer>
+
+</body>
+</html>

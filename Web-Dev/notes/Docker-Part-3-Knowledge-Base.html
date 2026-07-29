@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Docker Part 3 — Compose, exec &amp; push — Knowledge Base</title>
+<meta name="description" content="Docker Part 3: docker exec, docker kill/rm/rmi, Docker Compose multi-container orchestration, docker tag/login/push — concepts, diagrams, worked examples, mental models, interview questions, and cheatsheet." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Docker Knowledge Base &middot; Part 3 &middot; Compose, exec &amp; push</div>
+  <h1>Docker Part 3 — Compose, exec &amp; push</h1>
+  <p class="sub">Mastering container lifecycle commands (kill, rm, rmi), inspecting live containers with docker exec, orchestrating multi-service apps with Docker Compose, and publishing images to a registry with docker tag / login / push. Prerequisite: <a href="Docker-Part-2-Knowledge-Base.html">Docker Part 2</a>. Next: Docker Part 4 (bind mounts).</p>
+  <div class="badges">
+    <span class="badge">Series: Docker Parts 1–4</span>
+    <span class="badge">Tools: docker exec, kill, rm, rmi, compose, tag, push</span>
+    <span class="badge">Prereq: Docker Part 2 (images, networks, volumes)</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#recap">Recap: Parts 1 &amp; 2</a>
+  <a href="#container-commands">Container Commands</a>
+  <a href="#docker-exec">docker exec</a>
+  <a href="#docker-compose">Docker Compose</a>
+  <a href="#docker-push">docker push</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers Docker Part 3: the final set of container lifecycle commands, interactive container inspection with <code>docker exec</code>, multi-container orchestration via Docker Compose, and publishing images to Docker Hub (or any registry) using <code>docker tag</code>, <code>docker login</code>, and <code>docker push</code>. These three topics together complete the local-development-to-deployment workflow that real engineering teams use daily.</p>
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All CLI commands and YAML/config samples in this KB are illustrative and syntactically faithful to the lecture. They have not been executed in the build environment — treat them as reference material you can copy-paste into your own Docker setup.
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>What you will master</h4>
+    <ul>
+      <li>Stop &amp; remove containers/images: <code>docker kill</code>, <code>docker rm</code>, <code>docker rmi</code></li>
+      <li>Enter a running container for debugging: <code>docker exec -it &lt;id&gt; /bin/bash</code></li>
+      <li>Describe a full multi-service app in one YAML file with Docker Compose</li>
+      <li>Launch everything with a single <code>docker compose up</code> command</li>
+      <li>Tag, authenticate, and push your image to Docker Hub</li>
+      <li>Understand CI/CD image tagging patterns (commit SHA vs semantic version vs <code>latest</code>)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Where this fits</h4>
+    <ul>
+      <li><a href="Docker-Part-2-Knowledge-Base.html">Part 2</a> — images, Dockerfile, networks, volumes (prerequisite)</li>
+      <li><strong>Part 3 (this KB)</strong> — exec, kill/rm/rmi, Compose, push</li>
+      <li>Part 4 — bind mounts, advanced volumes (coming next)</li>
+    </ul>
+    <p>Instructor: <strong>Harkirat Singh (100xDevs)</strong>. Source: lecture recorded 24 Jun 2026, transcript auto-transcribed (ASR artifacts corrected).</p>
+  </div>
+</div>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>By the end of this knowledge base you should be able to:</p>
+<ol>
+  <li>Explain the difference between <strong>killing</strong>, <strong>removing</strong>, and <strong>deleting an image</strong> — and choose the right command for each situation.</li>
+  <li>Use <code>docker exec -it &lt;container_id&gt; /bin/bash</code> to open an interactive shell inside a running container for live debugging.</li>
+  <li>Run a one-off command inside a container without entering an interactive shell (<code>docker exec &lt;id&gt; ls</code>).</li>
+  <li>Write a complete <code>docker-compose.yml</code> that defines services, ports, environment variables, volumes, and service dependencies.</li>
+  <li>Start and stop a multi-container application with <code>docker compose up</code> / <code>docker compose down</code>.</li>
+  <li>Use <code>build:</code> in Compose to have Docker build your image automatically instead of requiring a pre-built image.</li>
+  <li>Tag an image with a registry-namespaced name (<code>username/repo:tag</code>) and push it to Docker Hub.</li>
+  <li>Explain CI/CD tagging conventions: <code>latest</code>, semantic version tags, and git-commit-SHA tags.</li>
+  <li>Describe the full company CI/CD pipeline: code commit → GitHub Actions → Docker build → push to registry → deploy target pulls &amp; runs.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<p>This KB assumes you have completed <a href="Docker-Part-2-Knowledge-Base.html">Docker Part 2</a>. You should be comfortable with:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>From Part 1 &amp; 2</h4>
+    <ul>
+      <li>What a Docker image is and how it differs from a container</li>
+      <li>Writing a basic <code>Dockerfile</code> (FROM, WORKDIR, COPY, RUN, EXPOSE, CMD)</li>
+      <li>Building an image with <code>docker build -t name .</code></li>
+      <li>Running a container with <code>docker run -d -p host:container image</code></li>
+      <li>Docker volumes (<code>docker volume create</code>, <code>-v vol:/path</code>)</li>
+      <li>Docker networks (<code>docker network create</code>, <code>--network name</code>)</li>
+      <li>How containers on the same bridge network resolve each other by container name</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Assumed general knowledge</h4>
+    <ul>
+      <li>Basic Linux shell commands (<code>ls</code>, <code>cd</code>, <code>pwd</code>, <code>rm</code>)</li>
+      <li>YAML key-value syntax (discussed in the compose section if unfamiliar)</li>
+      <li>Node.js project structure (the worked example is a Node.js + MongoDB app)</li>
+      <li>Git concepts: commits, commit SHA, branches (for the CI/CD tagging discussion)</li>
+    </ul>
+  </div>
+</div>
+<div class="callout analogy">
+  <strong>Analogy check:</strong> If you understand that a Docker image is like a <em>frozen recipe card</em> and a container is the <em>live meal being cooked from that card</em>, you are ready for Part 3. If not, revisit Part 2 first — the concepts here build directly on top.
+</div>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p class="lead">Docker's workflow has three distinct phases. Parts 1 and 2 covered the <strong>build</strong> and <strong>run locally</strong> phases. Part 3 completes the picture by adding <strong>inspect</strong>, <strong>orchestrate</strong>, and <strong>publish</strong>.</p>
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Write code<br/>(Dockerfile)"] --> B["docker build<br/>(create image)"]
+  B --> C["docker run<br/>(start container)"]
+  C --> D["docker exec<br/>(inspect/debug)"]
+  C --> E["docker kill<br/>docker rm<br/>(lifecycle)"]
+  B --> F["docker tag<br/>(name for registry)"]
+  F --> G["docker login<br/>docker push<br/>(publish to hub)"]
+  G --> H["Registry<br/>(Docker Hub / AWS ECR)"]
+  H --> I["Deploy target<br/>pulls &amp; runs"]
+  subgraph WT["Part 3 Focus"]
+    D
+    E
+    F
+    G
+  end
+</div>
+<figcaption>The full Docker workflow. Part 3 covers the inspection, lifecycle management, publish pipeline, and Docker Compose orchestration (not shown here — see the Compose section).</figcaption>
+</figure>
+
+<h3>The Three Problems Docker Part 3 Solves</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Problem 1 — Debugging a live container</h4>
+    <p>Your container is running but behaving unexpectedly. You want to look inside — check the file system, run a query, read a log — without stopping it. <code>docker exec</code> solves this.</p>
+  </div>
+  <div class="card">
+    <h4>Problem 2 — Starting a multi-service app</h4>
+    <p>Your app needs MongoDB, a Node.js backend, maybe a Redis cache. Running five separate <code>docker run</code> commands in the right order, wiring up networks and volumes manually, is error-prone for new team members. Docker Compose solves this.</p>
+  </div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>Problem 3 — Sharing your image</h4>
+    <p>You have a working Docker image. Your teammate, your cloud server, or your CI/CD pipeline needs to run it. You cannot just send a <code>.tar</code> file. <code>docker push</code> to a registry solves this — just like <code>git push</code> lets you share code.</p>
+  </div>
+  <div class="card">
+    <h4>Lifecycle hygiene</h4>
+    <p>Containers and images accumulate on your machine, consuming disk. <code>docker kill</code>, <code>docker rm</code>, and <code>docker rmi</code> give you fine-grained control over what stays and what goes.</p>
+  </div>
+</div>
+</section>
+
+<section id="dep-graph">
+<h2>Concept Dependency Graph</h2>
+<p>The concepts in this lecture build on each other in a specific order. Understanding the graph prevents confusion when a later concept references an earlier one.</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Docker image<br/>(Part 2)"] --> B["docker build -t name .<br/>(creates the image)"]
+  B --> C["docker run<br/>(running container)"]
+  C --> D["docker kill<br/>(stop running container)"]
+  D --> E["docker rm<br/>(remove stopped container)"]
+  B --> F["docker rmi<br/>(remove image — no deps)"]
+  C --> G["docker exec -it<br/>(enter container)"]
+  B --> H["docker tag<br/>(name for registry push)"]
+  H --> I["docker login<br/>(authenticate)"]
+  I --> J["docker push<br/>(upload to registry)"]
+  subgraph CM["Docker Compose"]
+    K["docker-compose.yml<br/>(describes services)"] --> L["docker compose up<br/>(start all services)"]
+    L --> M["docker compose down<br/>(stop &amp; clean up)"]
+  end
+  B --> K
+  C --> K
+</div>
+<figcaption>Concept dependency graph for Docker Part 3. Each arrow means "you need to understand A before B makes sense."</figcaption>
+</figure>
+
+<table>
+  <thead><tr><th>Concept</th><th>Depends on</th><th>Required by</th></tr></thead>
+  <tbody>
+    <tr><td><code>docker kill</code></td><td>running container</td><td><code>docker rm</code></td></tr>
+    <tr><td><code>docker rm</code></td><td><code>docker kill</code> (stopped container)</td><td>clean environment for <code>docker rmi</code></td></tr>
+    <tr><td><code>docker rmi</code></td><td>image exists, no running containers using it</td><td>disk reclamation</td></tr>
+    <tr><td><code>docker exec -it</code></td><td>running container</td><td>debugging, live inspection</td></tr>
+    <tr><td><code>docker tag</code></td><td>local image built with <code>docker build</code></td><td><code>docker push</code></td></tr>
+    <tr><td><code>docker push</code></td><td><code>docker login</code>, properly tagged image</td><td>CI/CD, team sharing, deployment</td></tr>
+    <tr><td><code>docker-compose.yml</code></td><td>understanding of images, networks, volumes</td><td><code>docker compose up/down</code></td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="recap">
+<h2>Recap: Docker Parts 1 &amp; 2</h2>
+<p>Before diving into Part 3 concepts, here is a rapid recap of the foundational knowledge this lecture assumes. If anything here is fuzzy, revisit <a href="Docker-Part-2-Knowledge-Base.html">Docker Part 2</a>.</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Images vs Containers</h4>
+    <p>An <strong>image</strong> is a read-only blueprint — a layered snapshot of a filesystem plus metadata (which command to run at startup). A <strong>container</strong> is a running (or stopped) instance of that image. The same image can spawn hundreds of containers simultaneously.</p>
+    <p>Analogy: an image is a class definition in OOP; a container is an object (instance) of that class.</p>
+  </div>
+  <div class="card">
+    <h4>docker build &amp; docker run</h4>
+    <pre><code># Build image from Dockerfile in current folder
+docker build -t my-app:latest .
+
+# Run a container, map host port 3000 to container port 3000
+docker run -d -p 3000:3000 --name my-app-c my-app:latest</code></pre>
+  </div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>Networks</h4>
+    <p>Containers on the same Docker bridge network can communicate by <strong>container name</strong> (Docker's built-in DNS). You create a network with <code>docker network create net-name</code> and attach containers with <code>--network net-name</code>. This is why a Node.js container can reach MongoDB via <code>mongodb://mongodb:27017</code> — the name <code>mongodb</code> resolves to the container's internal IP.</p>
+  </div>
+  <div class="card">
+    <h4>Volumes</h4>
+    <p>Volumes persist data beyond a container's lifetime. Without a volume, data inside a container disappears when it is removed. Create with <code>docker volume create vol-name</code>, attach with <code>-v vol-name:/data/db</code>. Commonly used with databases (MongoDB, PostgreSQL) so data survives container restarts.</p>
+  </div>
+</div>
+<div class="callout analogy">
+  <strong>Recap mental hook:</strong> Think of Docker networking as <em>putting phones in the same group chat</em> — every container on the same network can "call" any other by name. Volumes are like <em>a shared external hard drive</em> — the drive persists even if the laptop (container) is thrown away and replaced.
+</div>
+<h3>The "before Docker Compose" manual workflow</h3>
+<p>The instructor demonstrated this workflow in the lecture to show why Compose is valuable. Here is the five-command setup for a Node.js + MongoDB app <em>without</em> Compose:</p>
+<pre><code># 1. Create network
+docker network create harkirat_network
+
+# 2. Create volume
+docker volume create harkirat_volume
+
+# 3. Start MongoDB (attached to volume + network)
+docker run -d \
+  -v harkirat_volume:/data/db \
+  --name harkirat_mongo \
+  --network harkirat_network \
+  mongo
+
+# 4. Build your Node.js image
+docker build -t harkirat_image .
+
+# 5. Start Node.js app (connected to same network, port mapped for users)
+docker run -d \
+  -p 3000:3000 \
+  --network harkirat_network \
+  harkirat_image</code></pre>
+<details>
+<summary>Walkthrough — what each command does</summary>
+<ol>
+  <li><strong>docker network create harkirat_network</strong> — creates an isolated bridge network. Any container joined to this network can reach others by their <code>--name</code>.</li>
+  <li><strong>docker volume create harkirat_volume</strong> — creates a named volume on the host. MongoDB will store its data files here so they survive container restarts.</li>
+  <li><strong>docker run -d … mongo</strong> — starts MongoDB in detached mode (<code>-d</code>), mounts the volume to <code>/data/db</code> (where Mongo writes data), names the container <code>harkirat_mongo</code> so others can find it, and joins <code>harkirat_network</code>. No port mapping needed — only internal containers will talk to it.</li>
+  <li><strong>docker build -t harkirat_image .</strong> — builds the Node.js image from the Dockerfile in the current directory, tagging it <code>harkirat_image</code>.</li>
+  <li><strong>docker run -d -p 3000:3000 …</strong> — starts the Node.js container, maps host port 3000 to container port 3000 (so end users can reach the API), and joins the same network so it can reach MongoDB by name.</li>
+</ol>
+<p><strong>Key insight from the lecture:</strong> The MongoDB URL in Node.js code must be <code>mongodb://harkirat_mongo:27017</code> — NOT <code>localhost</code>. Two separate containers can never use <code>localhost</code> to talk to each other; they must use the <em>container name</em> as the hostname.</p>
+</details>
+<p>This works, but it means any new developer must run five commands in order, remember the names, and understand the wiring. Docker Compose replaces all of this with a single file and one command.</p>
+</section>
+
+<section id="container-commands">
+<h2>More Container Commands — kill, rm, rmi</h2>
+<p class="lead">Docker gives you three commands for cleaning up: <code>docker kill</code> stops a running container, <code>docker rm</code> removes a stopped container from your machine, and <code>docker rmi</code> deletes an image (freeing disk space).</p>
+
+<article class="concept">
+<h3>docker kill — stopping a running container</h3>
+<h4>Beginner definition</h4>
+<p><code>docker kill &lt;container_id_or_name&gt;</code> sends a <strong>SIGKILL</strong> signal to the main process inside the container, forcing it to stop immediately. The container transitions from <em>running</em> to <em>stopped</em> (or <em>exited</em>) state. It does <em>not</em> delete the container — the container still exists on disk; it is simply no longer running.</p>
+<h4>Why it exists — what problem it solves</h4>
+<p>Before you had a dedicated stop command, you would need to find the process ID inside the container and send signals manually. <code>docker kill</code> wraps that into one convenient command. It is also faster than <code>docker stop</code> (which sends SIGTERM first and waits for a graceful shutdown period) — useful when you want to forcibly terminate a misbehaving container.</p>
+<div class="callout analogy">
+  <strong>Analogy 1 — The Power Button:</strong> <code>docker kill</code> is like holding the power button on a laptop until it cuts out. No graceful save, no cleanup — instant off. Compare to <code>docker stop</code>, which is like clicking "Shut Down" and waiting for the OS to close apps cleanly.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — Pulling the plug:</strong> Imagine the container is a machine on a factory floor. <code>docker stop</code> tells the operator "please stop when you finish this batch." <code>docker kill</code> physically pulls the power cord. Useful when the machine is stuck in an infinite loop and will never stop gracefully.
+</div>
+<h4>Syntax and worked example</h4>
+<pre><code># List running containers to find IDs
+docker ps
+
+# Kill by container ID (first few chars enough)
+docker kill a3f8b1c9e027
+
+# Kill by container name
+docker kill my-mongo-container
+
+# Verify it stopped
+docker ps   # should no longer appear</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>docker ps</code> shows all <em>running</em> containers with their IDs, names, and uptime.</li>
+  <li><code>docker kill a3f8...</code> sends SIGKILL to the container's PID 1. The container state changes to <em>Exited</em>.</li>
+  <li><code>docker ps</code> again confirms it is gone from the running list. <code>docker ps -a</code> would still show it as <em>Exited</em>.</li>
+</ol>
+</details>
+<p>In the lecture the instructor had two containers running simultaneously — a <code>mongo_app</code> container and a raw <code>mongo</code> container — and killed them one at a time, confirming with <code>docker ps</code> after each kill.</p>
+<h4>docker kill vs docker stop</h4>
+<table>
+  <thead><tr><th></th><th>docker stop</th><th>docker kill</th></tr></thead>
+  <tbody>
+    <tr><td>Signal sent</td><td>SIGTERM (then SIGKILL after timeout)</td><td>SIGKILL immediately</td></tr>
+    <tr><td>Graceful shutdown?</td><td>Yes — app can clean up</td><td>No — instant termination</td></tr>
+    <tr><td>Use when</td><td>Normal shutdown</td><td>Container stuck / unresponsive</td></tr>
+    <tr><td>Container state after</td><td>Exited</td><td>Exited</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker rm — removing a stopped container</h3>
+<h4>Beginner definition</h4>
+<p>Once a container is stopped (Exited), it still occupies a small amount of disk space (its writable layer). <code>docker rm &lt;id_or_name&gt;</code> permanently deletes that stopped container from your system.</p>
+<div class="callout analogy">
+  <strong>Analogy — Empty box on the shelf:</strong> A stopped container is like an empty cardboard box sitting on your shelf. It is not doing anything, but it takes up space. <code>docker rm</code> collapses and recycles the box.
+</div>
+<pre><code># Remove a stopped container
+docker rm a3f8b1c9e027
+
+# Force-remove even if running (equivalent to kill + rm)
+docker rm -f a3f8b1c9e027
+
+# Remove ALL stopped containers at once
+docker container prune</code></pre>
+<div class="callout warn">
+  <strong>Common mistake:</strong> Running <code>docker rm</code> on a <em>running</em> container will fail with "cannot remove a running container." You must either <code>docker kill</code> it first, or use <code>docker rm -f</code> (force).
+</div>
+</article>
+
+<article class="concept">
+<h3>docker rmi — removing an image</h3>
+<h4>Beginner definition</h4>
+<p><code>docker rmi &lt;image_name_or_id&gt;</code> deletes a Docker image from your local machine, freeing the disk space the image layers occupied. This is different from removing a container — you are removing the <em>blueprint</em>, not just a running instance of it.</p>
+<h4>Why it exists</h4>
+<p>Docker images can be large (hundreds of MB to a few GB each). If you downloaded several versions of MongoDB, Node.js, or your own application image and no longer need some of them, <code>docker rmi</code> reclaims that disk. In the lecture, the instructor demonstrated removing a 721 MB Mongo image that was no longer needed.</p>
+<div class="callout analogy">
+  <strong>Analogy — Deleting the recipe card:</strong> Removing a container with <code>docker rm</code> is like throwing out the cooked meal. <code>docker rmi</code> is like shredding the recipe card itself — the meal is gone <em>and</em> you can no longer cook that dish unless you download the recipe again.
+</div>
+<pre><code># Remove the mongo image (frees 721 MB in the lecture example)
+docker rmi mongo
+
+# If a running container uses this image, Docker refuses:
+# Error: image is being used by running container ...
+# Force-remove (dangerous — container will break)
+docker rmi -f mongo
+
+# After removal, docker run mongo will re-pull from Docker Hub
+docker run mongo
+# Output: Unable to find image 'mongo:latest' locally
+# Pulling from library/mongo ...</code></pre>
+<details>
+<summary>Walkthrough — what happens step by step</summary>
+<ol>
+  <li>You run <code>docker rmi mongo</code>.</li>
+  <li>Docker checks whether any <em>running or stopped</em> container was created from this image.</li>
+  <li>If a container exists (even stopped), Docker refuses unless you use <code>-f</code>.</li>
+  <li>If no container references it, Docker removes all the image layers from local storage.</li>
+  <li>Next time you <code>docker run mongo</code>, Docker detects the image is missing locally and pulls it from Docker Hub automatically.</li>
+</ol>
+</details>
+<h4>Summary of the three cleanup commands</h4>
+<table>
+  <thead><tr><th>Command</th><th>What it removes</th><th>Prerequisite</th><th>Disk freed?</th></tr></thead>
+  <tbody>
+    <tr><td><code>docker kill</code></td><td>Stops a running container (does not delete)</td><td>Container must be running</td><td>No (container still on disk)</td></tr>
+    <tr><td><code>docker rm</code></td><td>Deletes a stopped container's writable layer</td><td>Container must be stopped</td><td>Minimal (writable layer only)</td></tr>
+    <tr><td><code>docker rmi</code></td><td>Deletes an image and its layers</td><td>No containers using the image</td><td>Yes — potentially hundreds of MB</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Mental model — the three-step teardown:</strong> Think of a running container as a <em>hotel room in use</em>. <code>docker kill</code> = guest checks out (room empty). <code>docker rm</code> = housekeeping removes all the guest's belongings (room reset). <code>docker rmi</code> = the entire room is demolished and the floor reclaimed.
+</div>
+</article>
+</section>
+
+<section id="docker-exec">
+<h2>docker exec — Running Commands Inside a Container</h2>
+<p class="lead"><code>docker exec</code> lets you execute a command inside an <strong>already running</strong> container. The most powerful form opens a full interactive Bash shell so you can explore, debug, and inspect the container's filesystem and processes as if you had SSH'd into a remote machine.</p>
+
+<article class="concept">
+<h3>Beginner Definition &amp; Why It Exists</h3>
+<p>When a container starts, it runs one process (the <code>CMD</code> from the Dockerfile). <code>docker exec</code> injects an <em>additional</em> process into that already-running container's namespace. The container keeps running; you just get a side-door in.</p>
+<p><strong>Why you need it:</strong> Before <code>docker exec</code>, if your container was misbehaving you had to either add debug logging to the code, rebuild the image, and restart — a slow cycle — or accept that containers were opaque black boxes. <code>docker exec</code> makes containers transparent: you can look inside without disturbing the running workload.</p>
+<div class="callout analogy">
+  <strong>Analogy 1 — Climbing inside a running machine:</strong> Imagine a running car engine with a transparent hood. <code>docker exec</code> is like opening that hood and poking at the engine while the car is still moving down the highway. The car (container) doesn't stop; you just get access to its internals.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — Boardroom with a side entrance:</strong> The container is a boardroom meeting in progress. <code>docker exec</code> is the side door that lets you slip in, observe, and even hand someone a note — without disrupting the meeting or requiring it to restart.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 3 — SSH into a virtual machine:</strong> If you used raw Linux VMs before Docker, you would SSH into the machine to debug. <code>docker exec -it container /bin/bash</code> is the container equivalent of <code>ssh user@vm-ip</code>.
+</div>
+</article>
+
+<article class="concept">
+<h3>Command Syntax — One-off vs Interactive</h3>
+
+<h4>Form 1: Run a single command (non-interactive)</h4>
+<pre><code># Run 'ls' inside a running mongo container
+docker exec a3f8b1c9e027 ls
+
+# Check the working directory
+docker exec a3f8b1c9e027 pwd
+# Output: /
+
+# List env variables
+docker exec a3f8b1c9e027 env</code></pre>
+<p>This is useful for quick one-shot inspections. The command runs, prints output, and then the exec process exits. The container itself keeps running.</p>
+
+<h4>Form 2: Interactive shell (most common use)</h4>
+<pre><code># Open a bash shell inside the running container
+docker exec -it a3f8b1c9e027 /bin/bash
+
+# Now you ARE inside the container:
+ls          # list files in container's working dir
+cd /etc     # navigate container's filesystem
+cat /etc/hosts  # read container's network config
+pwd         # shows container's path, e.g. /etc
+
+# When done
+exit        # returns you to your host shell</code></pre>
+<details>
+<summary>Walkthrough — what -it means and what happens</summary>
+<ol>
+  <li><code>-i</code> stands for <strong>interactive</strong> — keeps STDIN open so you can type commands.</li>
+  <li><code>-t</code> stands for <strong>TTY</strong> — allocates a pseudo-terminal, which makes the shell behave like a real terminal (prompts, ANSI colors, line editing work correctly).</li>
+  <li>Together, <code>-it</code> is almost always what you want for any interactive shell session.</li>
+  <li><code>/bin/bash</code> is the shell to run. Some minimal images (Alpine-based) only have <code>/bin/sh</code> — use that if bash is not available.</li>
+  <li>Once inside, every command you run executes in the container's filesystem and network namespace. Your host machine is completely untouched.</li>
+  <li><code>exit</code> (or Ctrl+D) closes the bash process. Your exec session ends, but the container's main process (PID 1) keeps running — the container stays up.</li>
+</ol>
+</details>
+
+<h4>Lecture worked example — exploring a MongoDB container</h4>
+<p>The instructor started a MongoDB container in detached mode, then entered it interactively:</p>
+<pre><code># Start MongoDB in detached mode
+docker run -d mongo
+
+# Confirm it's running
+docker ps
+# CONTAINER ID   IMAGE   COMMAND   STATUS        NAMES
+# b7c2d3e4f5a6   mongo   ...       Up 12 seconds ...
+
+# Enter the container
+docker exec -it b7c2d3e4f5a6 /bin/bash
+
+# Inside the container:
+ls
+# bin  boot  data  dev  etc  home  lib  ...
+
+cd data
+ls
+# db  ...
+
+# You can even delete files inside the container
+# (dangerous in production — illustrative only)
+cd /bin
+rm -rf some-file
+# Deleted INSIDE the container only
+# Host machine unchanged
+
+exit
+# Back on host machine
+ls  # host filesystem, completely untouched</code></pre>
+<div class="callout warn">
+  <strong>Important:</strong> Changes made inside a container via <code>docker exec</code> (deleting files, creating files) affect <em>only that container instance</em>. They do not affect the image the container was built from. If you remove the container and start a new one from the same image, those changes are gone.
+</div>
+</article>
+
+<article class="concept">
+<h3>exec vs run — a critical distinction</h3>
+<table>
+  <thead><tr><th></th><th>docker run</th><th>docker exec</th></tr></thead>
+  <tbody>
+    <tr><td>Starts a new container?</td><td>Yes</td><td>No — uses an existing one</td></tr>
+    <tr><td>Container must be running?</td><td>No (run creates + starts)</td><td>Yes — container must already be up</td></tr>
+    <tr><td>Use case</td><td>Launch a new workload</td><td>Inspect / debug a running container</td></tr>
+    <tr><td>Example</td><td><code>docker run -d mongo</code></td><td><code>docker exec -it &lt;id&gt; /bin/bash</code></td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Mental model:</strong> <code>docker run</code> is the <em>front door</em> — you open it to walk into a new room (container). <code>docker exec</code> is the <em>window</em> you open to look into a room that is already occupied and in use.
+</div>
+</article>
+
+<article class="concept">
+<h3>Real-world debugging use cases</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Check if your code is inside</h4>
+    <pre><code>docker exec -it my-app /bin/bash
+ls /app       # is dist/ present?
+cat /app/package.json</code></pre>
+  </div>
+  <div class="card">
+    <h4>Inspect network from inside</h4>
+    <pre><code>docker exec -it my-app /bin/bash
+ping mongodb  # can it reach mongo container?
+curl http://mongodb:27017</code></pre>
+  </div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>Check environment variables</h4>
+    <pre><code>docker exec my-app env | grep MONGO
+# MONGO_URL=mongodb://mongodb:27017</code></pre>
+  </div>
+  <div class="card">
+    <h4>Read a log file</h4>
+    <pre><code>docker exec -it my-app /bin/bash
+cat /var/log/app.log
+tail -f /var/log/app.log</code></pre>
+  </div>
+</div>
+</article>
+
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant H as ["Host Terminal"]
+  participant D as ["Docker Daemon"]
+  participant C as ["Running Container<br/>(PID 1: mongod)"]
+  H->>D: docker exec -it &lt;id&gt; /bin/bash
+  D->>C: inject new process into container namespace
+  C-->>H: bash prompt (you are now inside)
+  H->>C: ls / pwd / cat file
+  C-->>H: output from container filesystem
+  H->>C: exit
+  C-->>H: exec process ends, container keeps running
+  Note over C: PID 1 (mongod) still running
+</div>
+<figcaption>Sequence: docker exec injects a new process (bash) into an existing running container. The container's main process (mongod) is unaffected. Exit closes only the injected process.</figcaption>
+</figure>
+</section>
+
+<section id="docker-compose">
+<h2>Docker Compose — Orchestrating Multi-Container Applications</h2>
+<p class="lead">Docker Compose is a tool that lets you define and run a <strong>multi-container application from a single YAML file</strong>. Instead of running five separate <code>docker run</code> commands with carefully crafted flags, you describe all services, networks, and volumes declaratively in <code>docker-compose.yml</code> — then start everything with <code>docker compose up</code>.</p>
+
+<article class="concept">
+<h3>Beginner definition &amp; the problem it solves</h3>
+<p>Modern applications almost always consist of multiple services: a database (MongoDB, PostgreSQL, Redis), an API server (Node.js, Python), possibly a message queue (Kafka), a reverse proxy (nginx), etc. Each of these runs in its own container. Without Compose:</p>
+<ul>
+  <li>A new developer joining the team must run 5–10 commands in exactly the right order.</li>
+  <li>They must remember container names, network names, volume names, port mappings, and environment variables — all from memory or documentation.</li>
+  <li>They can easily make a mistake (wrong network, typo in the volume mount) that causes a mysterious connection error.</li>
+</ul>
+<p>With Compose, the entire setup lives in one version-controlled YAML file. Onboarding becomes: <code>git clone &lt;repo&gt;</code> → <code>docker compose up</code>. Done.</p>
+<div class="callout analogy">
+  <strong>Analogy 1 — The stage director:</strong> Docker Compose is a one-command stage director for your whole cast of containers. Instead of calling each actor individually ("you, go to stage left; you, enter from stage right"), you hand the director a script (<code>docker-compose.yml</code>) and say "action!" The director cues everyone in the right order.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — A recipe book vs individual ingredients:</strong> Running containers manually is like gathering each ingredient one by one from five different shops in the right order. Docker Compose is a single meal-kit delivery that arrives with everything pre-portioned and instructions for assembly.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 3 — A Makefile or npm scripts:</strong> Just as a <code>Makefile</code> or <code>package.json</code> "scripts" section encodes the steps to build, test, and run your project so others don't have to figure it out, <code>docker-compose.yml</code> encodes how to spin up the full infrastructure stack.
+</div>
+</article>
+
+<article class="concept">
+<h3>YAML primer — understanding the file format</h3>
+<p>Docker Compose files are written in YAML. YAML and JSON carry the same information — they are both key-value pair formats. YAML just uses indentation instead of braces and brackets. If you understand JSON, you can understand YAML:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>YAML</h4>
+    <pre><code>version: "3.8"
+services:
+  mongodb:
+    image: mongo
+    ports:
+      - "27017:27017"</code></pre>
+  </div>
+  <div class="card">
+    <h4>Equivalent JSON</h4>
+    <pre><code>{
+  "version": "3.8",
+  "services": {
+    "mongodb": {
+      "image": "mongo",
+      "ports": ["27017:27017"]
+    }
+  }
+}</code></pre>
+  </div>
+</div>
+<p>Key YAML rules you need for Compose files:</p>
+<ul>
+  <li>Indentation (2 spaces) defines nesting — do NOT use tabs.</li>
+  <li>A key followed by <code>:</code> and then indented keys below = an object/map.</li>
+  <li>A <code>-</code> at the start of a line = an array item.</li>
+  <li>Strings do not need quotes (but use them for port mappings like <code>"3000:3000"</code> to avoid YAML parsing issues).</li>
+</ul>
+</article>
+
+<article class="concept">
+<h3>Complete docker-compose.yml — Node.js + MongoDB</h3>
+<p>Below is the complete, copy-pasteable Docker Compose file built during the lecture for a Node.js backend + MongoDB setup:</p>
+<pre><code>version: "3.8"                     # Compose file format version
+
+services:                          # Top-level key: define your containers here
+
+  mongodb:                         # Service name (also becomes container's DNS name)
+    image: mongo                   # Use the official mongo image from Docker Hub
+    container_name: mongodb        # Explicit container name (used by other containers to connect)
+    ports:
+      - "27017:27017"              # host_port:container_port mapping
+    volumes:
+      - mongodb_data:/data/db      # Persist MongoDB data in a named volume
+
+  backend:                         # Second service: your Node.js application
+    build: .                       # Build image from Dockerfile in current directory
+    # image: backend-app           # Alt: use a pre-built local image instead of building
+    container_name: backend_app    # Human-readable container name
+    ports:
+      - "3000:3000"                # Expose Node.js API to host port 3000
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017/mydb  # Env var injected into the container
+                                   # "mongodb" here = container_name of the MongoDB service
+    depends_on:
+      - mongodb                    # Wait for mongodb to be running before starting backend
+
+volumes:                           # Top-level key: declare named volumes
+  mongodb_data:                    # Docker will run "docker volume create mongodb_data"</code></pre>
+<details>
+<summary>Walkthrough — every section explained</summary>
+<ol>
+  <li><strong>version: "3.8"</strong> — specifies the Compose file format version. This controls which features are available. 3.8 is a widely supported stable version.</li>
+  <li><strong>services:</strong> — the heart of the file. Each key under <code>services</code> defines one container. The key name (e.g., <code>mongodb</code>, <code>backend</code>) is both a logical name and the DNS hostname by which other containers on the same Compose network can reach it.</li>
+  <li><strong>image: mongo</strong> — tells Compose to use the <code>mongo</code> image from Docker Hub (equivalent to <code>docker run mongo</code>). If you specify a tag, use <code>image: mongo:6.0</code>.</li>
+  <li><strong>build: .</strong> — instead of a pre-built image, tells Compose to run <code>docker build .</code> in the current directory before starting the container. This is how you avoid manually running <code>docker build</code> separately.</li>
+  <li><strong>container_name:</strong> — gives the container a predictable name. Without this, Compose generates a name like <code>week15live22-backend-1</code>. For internal communication you can still use the service name (e.g., <code>mongodb</code>), but container_name is useful for <code>docker exec</code>, logs, etc.</li>
+  <li><strong>ports:</strong> — an array of <code>"host:container"</code> mappings. <code>"3000:3000"</code> means traffic hitting the host on port 3000 is forwarded to the container's port 3000. MongoDB does not need this if only your backend talks to it — but adding it is useful for local tools like MongoDB Compass.</li>
+  <li><strong>environment:</strong> — injects environment variables. In Node.js, <code>process.env.MONGO_URL</code> reads this. The critical value is <code>mongodb://mongodb:27017</code> — the hostname <code>mongodb</code> resolves to the MongoDB container because Compose puts all services on the same network and uses service names for DNS.</li>
+  <li><strong>depends_on:</strong> — ensures the listed services are started <em>before</em> this one. In this case, <code>backend</code> waits for <code>mongodb</code> to start. Note: <code>depends_on</code> waits for the container to be <em>running</em>, not necessarily for the application inside (like MongoDB) to be <em>ready</em>. For production, use health checks.</li>
+  <li><strong>volumes: (under a service)</strong> — array of <code>volume_name:/path/inside/container</code> mounts. Mounts the named volume <code>mongodb_data</code> to <code>/data/db</code> inside the MongoDB container (where MongoDB stores data files).</li>
+  <li><strong>volumes: (top-level)</strong> — this is how you tell Compose to <em>create</em> the named volumes. Just listing <code>mongodb_data:</code> with no value (null) causes Compose to run <code>docker volume create mongodb_data</code> on startup. If you skip this, Compose will error when it tries to mount a volume that does not exist.</li>
+</ol>
+</details>
+
+<h4>Automatic network creation</h4>
+<p>Notice that the Compose file above has <em>no</em> explicit <code>networks:</code> section. Docker Compose automatically creates a default bridge network named <code>&lt;folder-name&gt;_default</code> and attaches all services to it. This means every service in the file can reach every other service by its service name, with no extra configuration. The instructor confirmed this during the lecture: the volume and network that Compose creates are prefixed with the folder name (e.g., <code>week15live22_mongodb_data</code>, <code>week15live22_default</code>).</p>
+
+<h4>When to use image: vs build:</h4>
+<table>
+  <thead><tr><th>Approach</th><th>Use when</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><code>image: mongo</code></td><td>Using a third-party published image</td><td><code>image: redis:7</code></td></tr>
+    <tr><td><code>image: my-app</code> (pre-built local)</td><td>You ran <code>docker build -t my-app .</code> beforehand</td><td><code>image: harkirat_image</code></td></tr>
+    <tr><td><code>build: .</code></td><td>You want Compose to build the image for you</td><td><code>build: .</code> or <code>build: ./backend</code></td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker compose up / down — starting and stopping</h3>
+<pre><code># Start all services (run from the folder containing docker-compose.yml)
+docker compose up
+
+# Start in detached mode (runs in background)
+docker compose up -d
+
+# Rebuild images before starting (if Dockerfile changed)
+docker compose up --build
+
+# Stop all services and remove containers (keeps volumes)
+docker compose down
+
+# Stop AND remove volumes (careful — data loss!)
+docker compose down -v
+
+# View logs from all services
+docker compose logs -f</code></pre>
+<div class="callout analogy">
+  <strong>Mental model — docker compose up vs docker compose down:</strong> <code>docker compose up</code> is raising the curtain on a play — all actors take their positions and the show begins. <code>docker compose down</code> is the curtain call — the show ends, actors leave, and the stage is reset. The audience (your data in volumes) stays in their seats unless you use <code>-v</code>.
+</div>
+<div class="callout warn">
+  <strong>A common gotcha:</strong> The environment variable syntax in YAML can be either an array (<code>- KEY=value</code>) or a map (<code>KEY: value</code>). If you mix them up, Compose will error with "must be a string." The instructor hit this exact error live in the lecture — the fix is to use consistent syntax throughout the <code>environment:</code> block.
+</div>
+</article>
+
+<article class="concept">
+<h3>Compose with more services — adding Kafka, Redis, etc.</h3>
+<pre><code>version: "3.8"
+
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: mongodb
+    volumes:
+      - mongodb_data:/data/db
+
+  redis:
+    image: redis:7-alpine        # lightweight Alpine variant
+    container_name: redis_cache
+    ports:
+      - "6379:6379"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka_broker
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
+    depends_on:
+      - zookeeper
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    environment:
+      - ZOOKEEPER_CLIENT_PORT=2181
+
+  backend:
+    build: .
+    container_name: backend_app
+    ports:
+      - "3000:3000"
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017/mydb
+      - REDIS_URL=redis://redis_cache:6379
+      - KAFKA_BROKER=kafka_broker:9092
+    depends_on:
+      - mongodb
+      - redis
+      - kafka
+
+volumes:
+  mongodb_data:</code></pre>
+<p>This five-service stack would have required dozens of manual commands. With Compose, it starts with one command. Adding a new service is as simple as adding another YAML block.</p>
+</article>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  CLI["docker compose up<br/>(single command)"] --> NET["Create default<br/>bridge network"]
+  NET --> MONGO["Start mongodb<br/>(image: mongo)"]
+  NET --> BACK["Start backend<br/>(build: .)"]
+  MONGO --> VOL["Mount mongodb_data<br/>&rarr; /data/db"]
+  BACK --> ENV["Inject MONGO_URL<br/>mongodb://mongodb:27017"]
+  BACK -. "depends_on" .-> MONGO
+  MONGO -. "DNS name: mongodb" .-> BACK
+  BACK --> PORT["Host port 3000<br/>&rarr; container port 3000"]
+  subgraph DCNET["Compose network (auto-created)"]
+    MONGO
+    BACK
+  end
+</div>
+<figcaption>Docker Compose orchestrates the full stack from one command. All services share an auto-created network; service names are DNS hostnames within that network. The dashed arrow shows <code>depends_on</code> ordering; the solid arrow shows the MONGO_URL env var using the service name as hostname.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML companion — Compose service dependency state machine</summary>
+<pre><code>@startuml
+[*] --> Parsing : docker compose up
+
+state Parsing {
+  [*] --> ReadYAML : read docker-compose.yml
+  ReadYAML --> ValidateServices : parse services, volumes, networks
+  ValidateServices --> BuildImages : if build: directive present
+  BuildImages --> PullImages : pull image: directives
+  PullImages --> CreateNetwork : create default bridge network
+  CreateNetwork --> CreateVolumes : create named volumes
+}
+
+CreateVolumes --> StartServices
+
+state StartServices {
+  [*] --> StartDependencies : resolve depends_on order
+  StartDependencies --> StartMongoDB : no deps
+  StartMongoDB --> MongoRunning : container healthy / running
+  MongoRunning --> StartBackend : depends_on satisfied
+  StartBackend --> BackendRunning
+}
+
+BackendRunning --> AllRunning : all services up
+AllRunning --> [*] : docker compose down
+
+@enduml
+</code></pre>
+<p><em>Caption:</em> State machine showing the phases Docker Compose goes through from <code>docker compose up</code> to all services running. It parses the YAML, builds/pulls images, creates infrastructure, then starts services respecting <code>depends_on</code> ordering.</p>
+</details>
+</section>
+
+<section id="docker-push">
+<h2>docker push — Publishing Images to a Registry</h2>
+<p class="lead">Once you have a working Docker image, you want others to be able to run it — teammates, cloud servers, CI/CD pipelines. <code>docker push</code> uploads your image to a <strong>container registry</strong> (Docker Hub, AWS ECR, GCP Artifact Registry, etc.) where anyone with access can <code>docker pull</code> or <code>docker run</code> it by name. This is the container equivalent of <code>git push</code>.</p>
+
+<article class="concept">
+<h3>Beginner Definition — What is a Container Registry?</h3>
+<p>A <strong>container registry</strong> is a hosted storage service for Docker images — exactly like GitHub is a hosted storage service for code repositories. The default and most popular public registry is <a href="https://hub.docker.com" target="_blank">Docker Hub</a>. Every time you <code>docker run mongo</code> or <code>docker run node:20</code>, Docker is pulling that image from Docker Hub.</p>
+<div class="callout analogy">
+  <strong>Analogy 1 — App Store shelf:</strong> Pushing an image to Docker Hub is like uploading your app to an app store. You package your application (<code>docker build</code>), give it a name and version tag, and upload it to the shelf (<code>docker push</code>). Anyone can then search the store and download and run your app (<code>docker pull</code> / <code>docker run</code>) without needing your source code or knowing how to build it.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — npm publish:</strong> If you have published an npm package, the workflow is identical. <code>npm login</code> → <code>npm publish</code> → anyone can <code>npm install your-package</code>. With Docker: <code>docker login</code> → <code>docker push username/image:tag</code> → anyone can <code>docker run username/image:tag</code>.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 3 — Shipping a pre-configured appliance:</strong> Sharing source code is like giving someone a kit of components and a manual — they have to assemble it themselves. Pushing an image is like shipping a fully assembled appliance — plug it in and it works. The recipient runs one command; Docker handles everything else.
+</div>
+</article>
+
+<article class="concept">
+<h3>The Four-Step Push Workflow</h3>
+<ol class="flow">
+  <li><strong>Create a repository on Docker Hub</strong><br/>
+  Go to <a href="https://hub.docker.com" target="_blank">hub.docker.com</a> → Create Repository → give it a name. Your images will be pushed to <code>your_username/repository_name</code>. In the lecture, the instructor created <code>100xdevs/week15plus</code>.
+  </li>
+  <li><strong>Build and tag the image with the correct namespace</strong><br/>
+  The image name must match <code>username/repo:tag</code>. Use <code>-t</code> during build:
+  <pre><code># Build and name it with your Docker Hub username/repo
+docker build -t 100xdevs/week15plus:latest .
+
+# Or tag an existing local image
+docker tag local-image-name 100xdevs/week15plus:latest</code></pre>
+  </li>
+  <li><strong>Authenticate with the registry</strong><br/>
+  <pre><code># Log in to Docker Hub
+docker login
+# Enter your username and password when prompted
+
+# If you used SSO (login with Google), create an access token:
+# hub.docker.com → My Account → Security → New Access Token
+# Use the token as your password</code></pre>
+  </li>
+  <li><strong>Push the image</strong><br/>
+  <pre><code># Push latest tag
+docker push 100xdevs/week15plus:latest
+
+# Push a specific version tag
+docker push 100xdevs/week15plus:v1.2.0
+
+# Push a commit-SHA tag (common in CI/CD)
+docker push 100xdevs/week15plus:a3f8b1c</code></pre>
+  </li>
+</ol>
+
+<h4>After pushing — anyone can run your app</h4>
+<pre><code># On any machine with Docker installed:
+docker run -p 3000:3000 100xdevs/week15plus:latest
+# Docker pulls the image if not cached locally, then runs it
+# The full Node.js app starts without needing Node.js installed on the host!</code></pre>
+</article>
+
+<article class="concept">
+<h3>Image Tags — naming your versions</h3>
+<p>A <strong>tag</strong> is a label attached to a specific image version within a repository. The repository is the "drawer" (<code>username/repo</code>); the tag is the "label on the item inside the drawer" (<code>:latest</code>, <code>:v2.1.0</code>, <code>:abc123f</code>).</p>
+
+<h4>The default: latest</h4>
+<p>If you don't specify a tag, Docker uses <code>:latest</code> automatically. When you <code>docker build -t my-app .</code> without a version, the resulting image has tag <code>latest</code>. When you <code>docker run mongo</code> without a tag, Docker fetches <code>mongo:latest</code>.</p>
+
+<h4>Semantic version tags</h4>
+<p>Projects like MongoDB tag each stable release: <code>mongo:6.0</code>, <code>mongo:5.0.25</code>, <code>mongo:4.4.29</code>. This lets users pin a specific version for stability: <code>docker run mongo:4.4.29</code> gets exactly that version even if <code>mongo:latest</code> has moved to 7.0.</p>
+
+<h4>Commit-SHA tags (CI/CD pattern)</h4>
+<p>In a typical CI/CD pipeline, <em>every git commit</em> triggers a build that pushes an image tagged with the commit SHA:</p>
+<pre><code># In GitHub Actions or equivalent:
+GIT_SHA=$(git rev-parse --short HEAD)   # e.g., a3f8b1c
+docker build -t 100xdevs/week15plus:$GIT_SHA .
+docker push 100xdevs/week15plus:$GIT_SHA
+
+# Also push a latest tag pointing to the same image:
+docker tag 100xdevs/week15plus:$GIT_SHA 100xdevs/week15plus:latest
+docker push 100xdevs/week15plus:latest</code></pre>
+<p>This pattern means every deployed version is fully traceable back to a commit. If a bug is introduced in commit <code>a3f8b1c</code>, you can roll back by deploying image tag <code>a3f8b1c</code>. The instructor highlighted this as standard practice at real companies.</p>
+
+<h4>Multiple tags on the same image</h4>
+<pre><code># Build once
+docker build -t 100xdevs/week15plus:v1-dev .
+
+# Tag the SAME image with 'latest' as well
+docker tag 100xdevs/week15plus:v1-dev 100xdevs/week15plus:latest
+
+# Push both
+docker push 100xdevs/week15plus:v1-dev
+docker push 100xdevs/week15plus:latest</code></pre>
+<p>The image data is stored once; the tags are just pointers. This is efficient and allows both "latest always works" and "pin a version for stability."</p>
+
+<table>
+  <thead><tr><th>Tag strategy</th><th>Used by</th><th>Example</th><th>Use case</th></tr></thead>
+  <tbody>
+    <tr><td><code>latest</code></td><td>Everyone</td><td><code>mongo:latest</code></td><td>Quick local dev, always fresh</td></tr>
+    <tr><td>Semantic version</td><td>OSS projects, databases</td><td><code>node:20</code>, <code>mongo:6.0</code></td><td>Production pinning, stability</td></tr>
+    <tr><td>Commit SHA</td><td>CI/CD pipelines, company apps</td><td><code>myapp:a3f8b1c</code></td><td>Full traceability, rollback</td></tr>
+    <tr><td>Environment</td><td>Some teams</td><td><code>myapp:prod</code>, <code>myapp:staging</code></td><td>Promote through environments</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>Multiple registries — not just Docker Hub</h3>
+<table>
+  <thead><tr><th>Registry</th><th>Provider</th><th>URL format</th><th>Use case</th></tr></thead>
+  <tbody>
+    <tr><td>Docker Hub</td><td>Docker Inc.</td><td><code>username/repo:tag</code></td><td>Open source, personal, public images</td></tr>
+    <tr><td>Amazon ECR</td><td>AWS</td><td><code>123456789.dkr.ecr.us-east-1.amazonaws.com/repo:tag</code></td><td>Private, integrated with ECS/EKS</td></tr>
+    <tr><td>Google Artifact Registry</td><td>GCP</td><td><code>us-docker.pkg.dev/project/repo/image:tag</code></td><td>Integrated with GKE</td></tr>
+    <tr><td>GitHub Container Registry</td><td>GitHub</td><td><code>ghcr.io/username/repo:tag</code></td><td>Co-located with source code, Actions integration</td></tr>
+  </tbody>
+</table>
+<p>The push/pull commands are the same regardless of registry — you just change the image name prefix and use <code>docker login &lt;registry_url&gt;</code> to authenticate.</p>
+</article>
+</section>
+
+<section id="mental-models">
+<h2>Named Mental Models</h2>
+<p>Three enduring mental models that will help you reason about Docker Part 3 concepts long after the lecture details fade.</p>
+
+<article class="concept">
+<h3>Mental Model 1: The Container as a Mini-Machine</h3>
+<p>A running container is a <strong>fully isolated mini-machine</strong> running inside your real machine. It has its own:</p>
+<ul>
+  <li>Filesystem (separate from the host)</li>
+  <li>Process tree (PID 1 is the container's main process)</li>
+  <li>Network interfaces</li>
+  <li>Environment variables</li>
+</ul>
+<p><code>docker exec -it &lt;id&gt; /bin/bash</code> is you <em>climbing inside that mini-machine</em> through a maintenance hatch. You can look around, run commands, read files — all without stopping the machine or affecting the host. When you <code>exit</code>, the hatch closes but the machine keeps running.</p>
+<p><strong>Implication:</strong> A file you delete inside the container is deleted only inside that container's writable layer. The image it was built from is untouched. Start a new container from the same image and the file is back.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2: The Registry as GitHub for Images</h3>
+<p>Every workflow step in pushing an image has a direct parallel to git/GitHub:</p>
+<table>
+  <thead><tr><th>Code workflow</th><th>Image workflow</th></tr></thead>
+  <tbody>
+    <tr><td><code>git init / mkdir project</code></td><td>Write Dockerfile</td></tr>
+    <tr><td><code>git add &amp;&amp; git commit</code></td><td><code>docker build -t name:tag .</code></td></tr>
+    <tr><td>Create GitHub repo</td><td>Create Docker Hub repository</td></tr>
+    <tr><td><code>git remote add origin url</code></td><td><code>docker tag local-name hub-username/repo:tag</code></td></tr>
+    <tr><td><code>git push origin main</code></td><td><code>docker push hub-username/repo:tag</code></td></tr>
+    <tr><td><code>git clone repo-url</code></td><td><code>docker pull hub-username/repo:tag</code></td></tr>
+    <tr><td>Git branch / tag for version</td><td>Docker image tag for version</td></tr>
+    <tr><td>npm package for a library</td><td>Docker Hub image for an app</td></tr>
+  </tbody>
+</table>
+<p><strong>Implication:</strong> Everything you know about managing code versions with git applies to Docker images. Tags are like git tags. The registry is like GitHub. <code>latest</code> is like the default branch (main).</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3: Compose as a Declarative Infrastructure Script</h3>
+<p>Without Compose, you write an <em>imperative</em> script (step 1: create network; step 2: start mongo; step 3: start backend). With Compose, you write a <em>declarative</em> specification (I want: a mongodb service, a backend service, a volume). Compose figures out the steps.</p>
+<p>This mirrors the broader trend in DevOps: Infrastructure as Code (IaC). The same idea powers Kubernetes YAML manifests, Terraform configs, and CloudFormation templates. <code>docker-compose.yml</code> is your first taste of declarative infrastructure.</p>
+<p><strong>Implication:</strong> When you encounter Kubernetes YAML later, it will feel familiar. The philosophy is the same: <em>describe the desired state, let the tool figure out how to get there</em>.</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+<p>These are the four most frequent errors learners make with the concepts in this lecture. Each follows the pattern: wrong thing → why it happens → how to fix it.</p>
+
+<article class="concept">
+<h3>Mistake 1 — Forgetting <code>-it</code> on docker exec so the shell exits immediately</h3>
+<p><strong>Wrong:</strong> <code>docker exec a3f8b1 /bin/bash</code></p>
+<p><strong>What happens:</strong> The shell starts but immediately exits with no output. You are back at your host prompt, confused.</p>
+<p><strong>Why:</strong> Without <code>-i</code> (interactive), Docker does not keep STDIN open. The bash process has nothing to read and exits instantly. Without <code>-t</code>, there is no pseudo-terminal allocated, so the shell has no prompt environment.</p>
+<p><strong>Fix:</strong> Always use <code>-it</code> together for interactive sessions: <code>docker exec -it a3f8b1 /bin/bash</code>. If bash is not installed (Alpine images), try <code>/bin/sh</code>.</p>
+<div class="callout danger">
+  <strong>Quick rule:</strong> If you intend to type commands interactively, use <code>-it</code>. If you are running a one-shot command that produces output and exits, you do NOT need <code>-it</code>: <code>docker exec a3f8b1 ls /app</code>.
+</div>
+</article>
+
+<article class="concept">
+<h3>Mistake 2 — Pushing without the correct username/repo namespace</h3>
+<p><strong>Wrong:</strong> <code>docker build -t my-app . &amp;&amp; docker push my-app</code></p>
+<p><strong>What happens:</strong> <code>docker push</code> fails with "requested access to the resource is denied" or "repository does not exist."</p>
+<p><strong>Why:</strong> Docker Hub images must be namespaced under your username: <code>yourusername/repo-name</code>. Pushing <code>my-app</code> (without a username prefix) implies you want to push to the root Docker Hub namespace, which is reserved for official images (like <code>mongo</code>, <code>node</code>). You don't have permission to do that.</p>
+<p><strong>Fix:</strong> Build with the full namespaced name from the start:</p>
+<pre><code>docker build -t yourusername/my-app:latest .
+docker push yourusername/my-app:latest</code></pre>
+<p>Or, retag an existing image:</p>
+<pre><code>docker tag my-app yourusername/my-app:latest
+docker push yourusername/my-app:latest</code></pre>
+</article>
+
+<article class="concept">
+<h3>Mistake 3 — Not logging in before docker push</h3>
+<p><strong>Wrong:</strong> Running <code>docker push yourusername/my-app</code> without ever running <code>docker login</code>.</p>
+<p><strong>What happens:</strong> Error: "denied: requested access to the resource is denied" or "unauthorized: authentication required."</p>
+<p><strong>Why:</strong> Docker Hub is a public pull but requires authentication for push. Your local Docker CLI has no credentials stored unless you explicitly log in. If you signed up via Google/Facebook (SSO), you have no password — you must create a Personal Access Token.</p>
+<p><strong>Fix:</strong></p>
+<pre><code># For password-based accounts:
+docker login
+# Enter your Docker Hub username and password
+
+# For SSO accounts (Google, GitHub login):
+# 1. Go to hub.docker.com → My Account → Security → New Access Token
+# 2. Create a token with Read/Write/Delete permissions
+# 3. Use token as password:
+docker login --username yourusername
+# Password: paste your access token here</code></pre>
+</article>
+
+<article class="concept">
+<h3>Mistake 4 — Using <code>docker rm</code> on a running container without -f</h3>
+<p><strong>Wrong:</strong> <code>docker rm container-id</code> when the container is still running.</p>
+<p><strong>What happens:</strong> Error: "cannot remove a running container … stop the container before attempting removal or force remove."</p>
+<p><strong>Why:</strong> <code>docker rm</code> only works on stopped containers. Docker protects you from accidentally deleting a live container.</p>
+<p><strong>Fix:</strong> Either stop first, then remove:</p>
+<pre><code>docker kill container-id
+docker rm container-id</code></pre>
+<p>Or force-remove in one step (use carefully — no graceful shutdown):</p>
+<pre><code>docker rm -f container-id</code></pre>
+<p>To remove all stopped containers at once:</p>
+<pre><code>docker container prune</code></pre>
+</article>
+
+<article class="concept">
+<h3>Mistake 5 — Using localhost as the MongoDB URL inside a container</h3>
+<p><strong>Wrong:</strong> <code>const mongoUrl = "mongodb://localhost:27017"</code> in your Node.js app inside a Docker container.</p>
+<p><strong>What happens:</strong> The backend container starts, tries to connect to MongoDB, fails with "connection refused" or "ECONNREFUSED 127.0.0.1:27017."</p>
+<p><strong>Why:</strong> Inside a container, <code>localhost</code> refers to that container itself — not to another container. The MongoDB container is a completely separate network namespace. <code>localhost</code> inside the Node.js container has nothing listening on port 27017.</p>
+<p><strong>Fix:</strong> Use the MongoDB container's name (or Compose service name) as the hostname. If your MongoDB container is named <code>mongodb</code>:</p>
+<pre><code>const mongoUrl = process.env.MONGO_URL || "mongodb://mongodb:27017/mydb";
+// Docker's internal DNS resolves "mongodb" to the container's IP</code></pre>
+<div class="callout analogy">
+  <strong>Key insight:</strong> In Docker networking, container names are DNS hostnames. <code>mongodb://mongodb:27017</code> is as correct inside Docker as <code>mongodb://localhost:27017</code> is on your bare-metal machine. The container name IS the hostname.
+</div>
+</article>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+<p>Four conceptual distinctions that trip up nearly every beginner. Understanding these prevents hours of debugging.</p>
+
+<article class="concept">
+<h3>Confusion 1 — docker exec vs docker run</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>docker run</h4>
+    <ul>
+      <li>Creates a <strong>new container</strong> from an image</li>
+      <li>The container does not need to exist yet</li>
+      <li>Starts a new process as PID 1</li>
+      <li>Example: <code>docker run -d mongo</code></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>docker exec</h4>
+    <ul>
+      <li>Runs a command in an <strong>already running container</strong></li>
+      <li>The container must already be up</li>
+      <li>Injects an additional process alongside PID 1</li>
+      <li>Example: <code>docker exec -it &lt;id&gt; /bin/bash</code></li>
+    </ul>
+  </div>
+</div>
+<p><strong>When you mix them up:</strong> You try <code>docker exec my-image /bin/bash</code> using an <em>image name</em> instead of a <em>container ID</em>. Docker errors with "no such container." exec requires a running container, not an image.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 2 — kill vs rm vs rmi</h3>
+<p>These three commands sound similar but operate at completely different levels:</p>
+<table>
+  <thead><tr><th>Command</th><th>Operates on</th><th>Effect</th><th>Data lost?</th></tr></thead>
+  <tbody>
+    <tr><td><code>docker kill</code></td><td>Running container</td><td>Stops it (still exists as Exited)</td><td>No</td></tr>
+    <tr><td><code>docker rm</code></td><td>Stopped container</td><td>Deletes container (writable layer)</td><td>Yes (container data, not volumes)</td></tr>
+    <tr><td><code>docker rmi</code></td><td>Image</td><td>Deletes image layers from disk</td><td>Yes (image — must re-pull)</td></tr>
+  </tbody>
+</table>
+<p><strong>Memory aid:</strong> "rm" removes containers (like <code>rm file</code> in Linux). "rmi" removes images (the extra "i" = image). "kill" only stops, never removes.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 3 — Docker Compose vs Docker Swarm vs Kubernetes</h3>
+<p>Beginners often wonder: if Compose runs multiple containers, why do people use Kubernetes?</p>
+<table>
+  <thead><tr><th>Tool</th><th>Purpose</th><th>Scale</th><th>When to use</th></tr></thead>
+  <tbody>
+    <tr><td>Docker Compose</td><td>Multi-container local dev / simple deploys</td><td>Single machine</td><td>Local development, simple single-host setups</td></tr>
+    <tr><td>Docker Swarm</td><td>Multi-container across multiple machines</td><td>Multiple machines</td><td>Simple production cluster, not widely used now</td></tr>
+    <tr><td>Kubernetes</td><td>Orchestration at scale: auto-healing, scaling, rolling deploys</td><td>Large clusters</td><td>Production at scale, cloud-native deployments</td></tr>
+  </tbody>
+</table>
+<p>Docker Compose is perfect for <em>local development</em> and <em>simple single-host deployments</em>. Kubernetes is for <em>production scale</em>. The CMS codebase the instructor references uses a Compose file at the project root for local dev — this is standard practice.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 4 — The image tag vs the repository name</h3>
+<p>Beginners confuse the repository namespace with the version tag:</p>
+<ul>
+  <li><code>100xdevs/week15plus</code> — this is the <strong>repository</strong> (namespace + repo name)</li>
+  <li><code>:latest</code> or <code>:v1</code> or <code>:abc123</code> — this is the <strong>tag</strong> (version label within the repo)</li>
+  <li><code>100xdevs/week15plus:v1-dev</code> — full image reference: repository + tag</li>
+</ul>
+<p>The instructor clarified this live after a student asked "I didn't tag it with latest, why does it say latest?" — the answer is that the tag defaults to <code>latest</code> if you do not specify one. The <em>repository name</em> is what you put after <code>-t</code> in <code>docker build</code>; the <em>tag</em> is what comes after the colon.</p>
+</article>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+<p>These questions are commonly asked in backend / DevOps / full-stack engineering interviews. Answers are written at the appropriate level for each tier.</p>
+
+<h3><span class="tag beg">Beginner</span> Questions</h3>
+<div class="qa">
+  <div class="q">Q1: What does <code>docker exec -it &lt;id&gt; /bin/bash</code> do? What do -i and -t mean?</div>
+  <div class="a">A: It opens an interactive Bash shell inside a running container. <code>-i</code> keeps STDIN open (interactive mode), and <code>-t</code> allocates a pseudo-TTY (terminal), making the shell behave like a real terminal with a prompt, colors, and line editing. Together, <code>-it</code> is the standard way to start a shell session inside a container.</div>
+</div>
+<div class="qa">
+  <div class="q">Q2: What is the difference between <code>docker kill</code>, <code>docker rm</code>, and <code>docker rmi</code>?</div>
+  <div class="a">A: <code>docker kill</code> stops a running container (sends SIGKILL). <code>docker rm</code> deletes a stopped container from disk. <code>docker rmi</code> removes an image. They operate at different levels: kill changes container state, rm deletes the container, rmi deletes the blueprint (image).</div>
+</div>
+<div class="qa">
+  <div class="q">Q3: What is Docker Hub and what is it used for?</div>
+  <div class="a">A: Docker Hub is a public container registry — a hosted storage service for Docker images. When you run <code>docker run mongo</code> and don't have the image locally, Docker automatically pulls it from Docker Hub. You can also push your own images there so others can run them.</div>
+</div>
+
+<h3><span class="tag tech">Intermediate</span> Questions</h3>
+<div class="qa">
+  <div class="q">Q4: What is Docker Compose and why is it useful compared to running containers manually?</div>
+  <div class="a">A: Docker Compose is a tool that lets you define a multi-container application in a single YAML file and start everything with <code>docker compose up</code>. Without it, you need to run multiple <code>docker run</code>, <code>docker network create</code>, and <code>docker volume create</code> commands in the correct order. Compose eliminates this by letting you declare the desired infrastructure state declaratively. It also creates a default bridge network automatically, so all services can reach each other by service name.</div>
+</div>
+<div class="qa">
+  <div class="q">Q5: Why must a Node.js container use the container name (e.g., "mongodb") as the hostname instead of "localhost" to connect to a MongoDB container?</div>
+  <div class="a">A: In Docker networking, each container has its own network namespace. <code>localhost</code> inside a container refers to that container itself — there is nothing listening on localhost:27017 inside the Node.js container. Containers on the same bridge network communicate by container name, which Docker's internal DNS resolves to the target container's IP. So the correct URL is <code>mongodb://mongodb:27017</code>, not <code>mongodb://localhost:27017</code>.</div>
+</div>
+<div class="qa">
+  <div class="q">Q6: What is the difference between <code>image:</code> and <code>build:</code> in a docker-compose.yml?</div>
+  <div class="a">A: <code>image: mongo</code> tells Compose to pull/use an existing image (from Docker Hub or local cache). <code>build: .</code> tells Compose to build an image from the Dockerfile in the specified directory before starting the container. Use <code>image:</code> for third-party services and <code>build:</code> for your own application where you want Compose to handle the build step automatically.</div>
+</div>
+
+<h3><span class="tag adv">Advanced</span> Questions</h3>
+<div class="qa">
+  <div class="q">Q7: What are Docker image tags, and why do CI/CD pipelines typically tag images with the git commit SHA?</div>
+  <div class="a">A: A tag is a pointer to a specific image version within a repository. CI/CD pipelines use git commit SHAs as tags because it creates a 1:1 mapping between a deployed image and the exact code commit that produced it. This makes debugging trivial — if a bug appears in production, you can identify exactly which commit introduced it and roll back to the previous SHA tag. Using only <code>latest</code> would lose this traceability because <code>latest</code> always points to the most recent push.</div>
+</div>
+<div class="qa">
+  <div class="q">Q8: What does <code>depends_on</code> do in Docker Compose, and what are its limitations?</div>
+  <div class="a">A: <code>depends_on</code> controls startup order — the listed services start before the dependent service. However, it only waits for the container to be <em>running</em>, not for the application inside to be <em>ready</em>. For example, MongoDB may be running but still initializing its storage engine when the backend tries to connect. For production, combine <code>depends_on</code> with <code>healthcheck</code> — wait for the container to pass a health check before starting dependent services.</div>
+</div>
+
+<h3><span class="tag adv">System Design</span> Questions</h3>
+<div class="qa">
+  <div class="q">Q9: Describe a typical CI/CD pipeline for a containerized application from code commit to production deployment.</div>
+  <div class="a">A: Developer commits code and pushes to GitHub. GitHub Actions (or equivalent CI) triggers a workflow: (1) checks out code, (2) runs tests, (3) runs <code>docker build -t registry/app:$GIT_SHA .</code>, (4) runs <code>docker push registry/app:$GIT_SHA</code> and also pushes the <code>latest</code> tag. The deploy step (5) notifies the deployment target (Kubernetes cluster, ECS, etc.) to pull the new image tag and perform a rolling update. Every deployed version is traceable to a commit; rollback is a re-deploy of a previous SHA tag.</div>
+</div>
+<div class="qa">
+  <div class="q">Q10: Why might a company use AWS ECR instead of Docker Hub for their production image registry?</div>
+  <div class="a">A: AWS ECR (Elastic Container Registry) is private by default, integrates natively with IAM roles (no separate credentials for EC2/ECS/EKS to pull images), is co-located in the same AWS region as the deployment target (lower latency, no egress costs), and supports image scanning for vulnerabilities. Docker Hub imposes rate limits on pulls from public repositories. For company code (which should not be public), a private registry with proper access control, auditability, and no rate-limiting is preferable.</div>
+</div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A — Questions from the Lecture</h2>
+<p>The following questions were raised during the lecture session (cleaned from ASR transcript). They are grouped by theme.</p>
+
+<h3>Theme: docker exec and container inspection</h3>
+<div class="qa">
+  <div class="q">Q: Can I run any command inside a container, not just bash?</div>
+  <div class="a">A: Yes. <code>docker exec &lt;id&gt; &lt;any-command&gt;</code> runs any command available inside the container. For example: <code>docker exec &lt;id&gt; ls</code>, <code>docker exec &lt;id&gt; pwd</code>, <code>docker exec &lt;id&gt; env</code>. The command must exist inside the container's filesystem — if a tool is not installed in the image, you cannot run it via exec.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: If I delete files inside a container with exec, does it affect my Mac / host machine?</div>
+  <div class="a">A: No. Everything you do inside the container (via exec) is sandboxed to that container's writable layer. Your host filesystem is completely untouched. The instructor demonstrated this explicitly — ran <code>rm -rf</code> on a folder inside the Mongo container, confirmed the deletion was inside the container only, then exited and showed the host was unaffected.</div>
+</div>
+
+<h3>Theme: docker push and tags</h3>
+<div class="qa">
+  <div class="q">Q: Harkirat, I didn't tag the image with "latest" — why does Docker Hub show tag "latest"?</div>
+  <div class="a">A: When you build an image without specifying a tag (e.g., <code>docker build -t 100xdevs/week15plus .</code>), Docker automatically applies the tag <code>latest</code>. The name after <code>-t</code> is the repository name; the tag (the part after the colon) defaults to <code>latest</code> if omitted. The instructor clarified this directly in the lecture when a student pointed this out.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: What does the "20" in <code>FROM node:20</code> mean in a Dockerfile?</div>
+  <div class="a">A: It is the image tag — it pulls the <code>node</code> image from Docker Hub with tag <code>20</code>. If you search Docker Hub for the <code>node</code> repository and filter by tag "20", you will find this exact image. So <code>FROM node:20</code> means "use the Node.js 20.x LTS base image." Similarly, <code>FROM node:20-alpine</code> would pull the Alpine Linux variant of Node.js 20.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: I logged in with Google on Docker Hub. How do I use docker login in the CLI?</div>
+  <div class="a">A: Since Google SSO means you have no password, go to hub.docker.com → Account → Security → New Access Token. Create a token with Read/Write/Delete access. In the CLI: <code>docker login --username your-dockerhub-username</code>. When prompted for a password, paste the access token. The instructor walked through this in the lecture for exactly this scenario.</div>
+</div>
+
+<h3>Theme: Docker Compose</h3>
+<div class="qa">
+  <div class="q">Q: Where does Compose create the network? I don't see a networks section in the YAML.</div>
+  <div class="a">A: Docker Compose automatically creates a default bridge network named <code>&lt;folder_name&gt;_default</code> and attaches all services to it. You do not need to declare it. This is confirmed by running <code>docker network ls</code> after <code>docker compose up</code> — you will see the auto-created network. The instructor verified this live in the lecture, noting the network was named <code>week15live22_default</code>.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: Do I need to run docker build before docker compose up if I use build: . in the YAML?</div>
+  <div class="a">A: No. When you specify <code>build: .</code> in the Compose service, <code>docker compose up</code> automatically runs <code>docker build</code> for you before starting the container. If you have already run <code>docker build</code> manually and created a local image with a specific name, you can reference it with <code>image: my-local-image-name</code> instead.</div>
+</div>
+</section>
+
+<section id="commands-tools">
+<h2>Commands &amp; Tools Reference</h2>
+<p>Complete reference for every command covered in this lecture. Use this as a lookup table when you can not remember syntax or flags.</p>
+
+<article class="concept">
+<h3>docker kill</h3>
+<table>
+  <thead><tr><th>Field</th><th>Details</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Immediately stop one or more running containers (sends SIGKILL)</td></tr>
+    <tr><td>Syntax</td><td><code>docker kill [OPTIONS] CONTAINER [CONTAINER...]</code></td></tr>
+    <tr><td>Common flags</td><td><code>-s, --signal</code> — send a different signal (default SIGKILL; use SIGTERM for graceful)</td></tr>
+    <tr><td>Example</td><td><code>docker kill a3f8b1c9e027</code> or <code>docker kill my-app-container</code></td></tr>
+    <tr><td>Common errors</td><td>"no such container" — wrong ID or container already stopped; "permission denied" — run with sudo</td></tr>
+    <tr><td>After use</td><td>Container state is Exited. Still visible in <code>docker ps -a</code>. Use <code>docker rm</code> to fully delete.</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker rm</h3>
+<table>
+  <thead><tr><th>Field</th><th>Details</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Remove one or more stopped containers from disk</td></tr>
+    <tr><td>Syntax</td><td><code>docker rm [OPTIONS] CONTAINER [CONTAINER...]</code></td></tr>
+    <tr><td>Common flags</td><td><code>-f, --force</code> — force remove even if running (kills first). <code>-v</code> — also remove associated anonymous volumes.</td></tr>
+    <tr><td>Example</td><td><code>docker rm a3f8b1c9e027</code>; <code>docker rm -f running-container</code>; <code>docker container prune</code> (remove all stopped)</td></tr>
+    <tr><td>Common errors</td><td>"cannot remove a running container" — must stop first, or use <code>-f</code></td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker rmi</h3>
+<table>
+  <thead><tr><th>Field</th><th>Details</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Remove one or more images from local storage, freeing disk space</td></tr>
+    <tr><td>Syntax</td><td><code>docker rmi [OPTIONS] IMAGE [IMAGE...]</code></td></tr>
+    <tr><td>Common flags</td><td><code>-f, --force</code> — force removal even if containers reference it (dangerous)</td></tr>
+    <tr><td>Example</td><td><code>docker rmi mongo</code>; <code>docker rmi 100xdevs/week15plus:v1</code></td></tr>
+    <tr><td>Common errors</td><td>"image is being used by running container" — kill &amp; rm the container first, or use <code>-f</code></td></tr>
+    <tr><td>Disk freed</td><td>Removes all layers not shared with other images. Can free hundreds of MB.</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker exec</h3>
+<table>
+  <thead><tr><th>Field</th><th>Details</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Run a command inside a running container</td></tr>
+    <tr><td>Syntax</td><td><code>docker exec [OPTIONS] CONTAINER COMMAND [ARG...]</code></td></tr>
+    <tr><td>Key flags</td><td><code>-i</code> interactive (keep STDIN open); <code>-t</code> allocate pseudo-TTY; <code>-e KEY=val</code> set env var; <code>-w /path</code> set working directory; <code>-u user</code> run as user</td></tr>
+    <tr><td>One-shot example</td><td><code>docker exec a3f8b1 ls /app</code></td></tr>
+    <tr><td>Interactive shell</td><td><code>docker exec -it a3f8b1 /bin/bash</code> or <code>/bin/sh</code> for Alpine</td></tr>
+    <tr><td>Common errors</td><td>"no such container" — container not running; "exec format error" — wrong architecture or path; shell exits immediately — forgot <code>-it</code></td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker tag</h3>
+<table>
+  <thead><tr><th>Field</th><th>Details</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Create a new name/tag alias for an existing local image (does not copy data)</td></tr>
+    <tr><td>Syntax</td><td><code>docker tag SOURCE_IMAGE[:TAG] TARGET_IMAGE[:TAG]</code></td></tr>
+    <tr><td>Example</td><td><code>docker tag my-local-app 100xdevs/week15plus:v1.0</code></td></tr>
+    <tr><td>Notes</td><td>Required before pushing to a namespaced registry if the image was built with a bare name. Both source and target point to the same image layers — no duplication.</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker login / docker logout</h3>
+<table>
+  <thead><tr><th>Field</th><th>Details</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Authenticate Docker CLI with a registry</td></tr>
+    <tr><td>Syntax</td><td><code>docker login [SERVER]</code> — default: Docker Hub. For others: <code>docker login 123456789.dkr.ecr.us-east-1.amazonaws.com</code></td></tr>
+    <tr><td>Example</td><td><code>docker login</code> → enter username and password (or PAT for SSO)</td></tr>
+    <tr><td>Credentials stored</td><td>In <code>~/.docker/config.json</code> (or system keychain on Mac/Windows). Persists across sessions.</td></tr>
+    <tr><td>Common errors</td><td>"unauthorized" — wrong credentials or expired token. "denied" — account has no push permission to that repo.</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker push</h3>
+<table>
+  <thead><tr><th>Field</th><th>Details</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Upload a local image to a container registry</td></tr>
+    <tr><td>Syntax</td><td><code>docker push [OPTIONS] NAME[:TAG]</code></td></tr>
+    <tr><td>Example</td><td><code>docker push 100xdevs/week15plus:latest</code>; <code>docker push 100xdevs/week15plus:v1-dev</code></td></tr>
+    <tr><td>Prerequisite</td><td>Must be logged in (<code>docker login</code>) and image must be tagged with namespace matching your account</td></tr>
+    <tr><td>Common errors</td><td>"denied: requested access to the resource is denied" — not logged in or wrong namespace; "tag does not exist" — build/tag first</td></tr>
+    <tr><td>Performance</td><td>Only uploads changed layers (deduplication). Subsequent pushes of the same base are fast.</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>docker compose up / down</h3>
+<table>
+  <thead><tr><th>Command</th><th>Purpose</th><th>Key flags</th></tr></thead>
+  <tbody>
+    <tr><td><code>docker compose up</code></td><td>Build images (if build:), create network/volumes, start all services</td><td><code>-d</code> detached; <code>--build</code> rebuild images</td></tr>
+    <tr><td><code>docker compose down</code></td><td>Stop &amp; remove all containers and the default network</td><td><code>-v</code> also remove named volumes (data loss!)</td></tr>
+    <tr><td><code>docker compose logs</code></td><td>Show logs from all services</td><td><code>-f</code> follow (stream); <code>service-name</code> filter to one service</td></tr>
+    <tr><td><code>docker compose ps</code></td><td>List containers managed by this Compose project</td><td>—</td></tr>
+    <tr><td><code>docker compose exec</code></td><td>Run a command in a Compose-managed service container</td><td><code>docker compose exec backend /bin/bash</code></td></tr>
+    <tr><td><code>docker compose build</code></td><td>Build/rebuild images without starting containers</td><td><code>--no-cache</code> force full rebuild</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <strong>Note:</strong> Modern Docker includes Compose as a subcommand: <code>docker compose up</code> (with a space). The legacy standalone tool used a hyphen: <code>docker-compose up</code>. Both work if Docker Compose V2 is installed; the space version is preferred going forward.
+</div>
+</article>
+</section>
+
+<section id="action-items">
+<h2>Action Items — Mini Lab</h2>
+<p>These three hands-on exercises will solidify your understanding of the concepts in this lecture. Each exercise has a goal, the commands to run, and a verification step.</p>
+
+<article class="concept">
+<h3>Action Item 1 — Exec into a running container</h3>
+<p><strong>Goal:</strong> Start a MongoDB container and use <code>docker exec</code> to explore it from the inside.</p>
+<ol class="flow">
+  <li>Start MongoDB in detached mode: <code>docker run -d --name my-mongo mongo</code></li>
+  <li>Confirm it is running: <code>docker ps</code></li>
+  <li>Run a one-shot command: <code>docker exec my-mongo ls /data</code></li>
+  <li>Open an interactive shell: <code>docker exec -it my-mongo /bin/bash</code></li>
+  <li>Inside the container: run <code>ls</code>, <code>pwd</code>, <code>cat /etc/os-release</code></li>
+  <li>Type <code>exit</code> to return to your host shell</li>
+  <li>Confirm the container is still running: <code>docker ps</code></li>
+  <li>Clean up: <code>docker kill my-mongo &amp;&amp; docker rm my-mongo</code></li>
+</ol>
+<p><strong>Verify:</strong> You should see that <code>exit</code>ing the shell did not stop the container — it kept running. Only <code>docker kill</code> stopped it.</p>
+</article>
+
+<article class="concept">
+<h3>Action Item 2 — Tag and push an image to Docker Hub</h3>
+<p><strong>Goal:</strong> Build a simple Node.js image and publish it to your Docker Hub account.</p>
+<ol class="flow">
+  <li>Create a minimal Dockerfile:
+    <pre><code>FROM node:20-alpine
+WORKDIR /app
+RUN echo 'console.log("hello from Docker Hub!")' &gt; index.js
+CMD ["node", "index.js"]</code></pre>
+  </li>
+  <li>Build and tag with your Docker Hub username:
+    <pre><code>docker build -t YOUR_USERNAME/hello-docker:v1 .</code></pre>
+  </li>
+  <li>Log in to Docker Hub: <code>docker login</code></li>
+  <li>Push: <code>docker push YOUR_USERNAME/hello-docker:v1</code></li>
+  <li>Also push as latest: <code>docker tag YOUR_USERNAME/hello-docker:v1 YOUR_USERNAME/hello-docker:latest &amp;&amp; docker push YOUR_USERNAME/hello-docker:latest</code></li>
+  <li>Open hub.docker.com in your browser and verify the repository + tags are visible</li>
+  <li>On another machine (or after <code>docker rmi YOUR_USERNAME/hello-docker:v1</code>): <code>docker run YOUR_USERNAME/hello-docker:v1</code></li>
+</ol>
+<p><strong>Verify:</strong> The image appears on Docker Hub with both <code>v1</code> and <code>latest</code> tags. Running it from anywhere prints "hello from Docker Hub!"</p>
+</article>
+
+<article class="concept">
+<h3>Action Item 3 — Build a multi-service app with Docker Compose</h3>
+<p><strong>Goal:</strong> Use Docker Compose to start a Node.js + MongoDB app with a single command.</p>
+<ol class="flow">
+  <li>Create a project directory with: <code>Dockerfile</code> (Node.js app), <code>index.js</code> (simple Express server that uses MongoDB), and <code>docker-compose.yml</code>.</li>
+  <li>Use the complete Compose file from the <a href="#docker-compose">Docker Compose section</a> of this KB as a starting template.</li>
+  <li>Run: <code>docker compose up</code></li>
+  <li>Verify both containers are running: <code>docker ps</code></li>
+  <li>Check the auto-created network: <code>docker network ls</code></li>
+  <li>Check the auto-created volume: <code>docker volume ls</code></li>
+  <li>Open <code>localhost:3000</code> in a browser — the app should work with MongoDB connected</li>
+  <li>Stop everything: <code>docker compose down</code></li>
+</ol>
+<p><strong>Verify:</strong> The entire stack starts and stops with one command. Inspect the <code>docker ps</code> output while running — you should see two containers, both named as specified in the Compose file, on the same network.</p>
+</article>
+</section>
+
+<section id="revision">
+<h2>Revision Notes</h2>
+<p>Quick-recall summaries for each major topic. Read these 24 hours and 1 week after the lecture for spaced repetition.</p>
+
+<h3>docker kill / rm / rmi — 3-line recap</h3>
+<ul>
+  <li><code>kill</code> = power off a running container (stays on disk as Exited)</li>
+  <li><code>rm</code> = delete the stopped container from disk</li>
+  <li><code>rmi</code> = delete the image from disk (requires no running containers)</li>
+</ul>
+
+<h3>docker exec — 3-line recap</h3>
+<ul>
+  <li>Runs a new command inside an already-running container</li>
+  <li><code>-it</code> flags are mandatory for interactive shell (<code>-i</code> = STDIN open, <code>-t</code> = TTY)</li>
+  <li>Exit the shell; the container keeps running. Changes inside are container-only, not host.</li>
+</ul>
+
+<h3>Docker Compose — 5-line recap</h3>
+<ul>
+  <li>One YAML file describes all services, networks, volumes</li>
+  <li><code>docker compose up</code> creates everything; <code>docker compose down</code> destroys containers (not volumes)</li>
+  <li>Services communicate by service name (auto-created network + DNS)</li>
+  <li><code>depends_on</code> sets start order; <code>build: .</code> builds image on the fly; <code>image:</code> uses existing</li>
+  <li>Top-level <code>volumes:</code> key tells Compose to create the named volume</li>
+</ul>
+
+<h3>docker push — 4-line recap</h3>
+<ul>
+  <li>Image must be tagged as <code>username/repo:tag</code> to push to Docker Hub</li>
+  <li><code>docker login</code> first (use PAT if you used SSO sign-up)</li>
+  <li>Tags are version labels: <code>latest</code>, semantic version, or git commit SHA in CI/CD</li>
+  <li>Anyone can pull and run your image: <code>docker run username/repo:tag</code></li>
+</ul>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Part A — Key Concepts</h4>
+    <ul>
+      <li><strong>docker exec</strong> — enter / inspect a running container without stopping it</li>
+      <li><strong>docker kill</strong> — SIGKILL a running container (still exists as Exited)</li>
+      <li><strong>docker rm</strong> — delete a stopped container</li>
+      <li><strong>docker rmi</strong> — delete an image (frees disk)</li>
+      <li><strong>Docker Compose</strong> — YAML-based declarative multi-service orchestration</li>
+      <li><strong>docker push</strong> — publish an image to a registry</li>
+      <li><strong>image tag</strong> — a version label on a registry image (<code>:latest</code>, <code>:v2.0</code>, <code>:abc123</code>)</li>
+      <li><strong>Registry</strong> — hosted image storage (Docker Hub, AWS ECR, GCR, GHCR)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Part B — Key Commands</h4>
+    <pre><code># Lifecycle
+docker kill &lt;id&gt;          # stop
+docker rm &lt;id&gt;            # delete container
+docker rmi &lt;image&gt;        # delete image
+
+# Exec
+docker exec &lt;id&gt; ls       # one-shot
+docker exec -it &lt;id&gt; /bin/bash  # shell
+
+# Compose
+docker compose up [-d]    # start all
+docker compose down [-v]  # stop all
+docker compose logs -f    # stream logs
+
+# Push
+docker build -t user/repo:tag .
+docker login
+docker push user/repo:tag</code></pre>
+  </div>
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>Part C — Key Diagrams</h4>
+    <p><strong>Container lifecycle:</strong> Image → (docker run) → Running → (docker kill) → Exited → (docker rm) → Gone. (docker rmi removes the Image itself.)</p>
+    <p><strong>Compose network:</strong> All services in docker-compose.yml share an auto-created bridge network. Service name = DNS hostname.</p>
+    <p><strong>Push pipeline:</strong> Build → Tag (username/repo:tag) → Login → Push → Registry → Pull (deploy target)</p>
+  </div>
+  <div class="card">
+    <h4>Part D — Key Definitions</h4>
+    <ul>
+      <li><strong>-it flags</strong>: -i (interactive STDIN) + -t (pseudo-TTY) — needed for any interactive shell via exec</li>
+      <li><strong>depends_on</strong>: Compose startup order — wait for listed services before starting this one</li>
+      <li><strong>build: .</strong>: Tells Compose to build from local Dockerfile instead of pulling an image</li>
+      <li><strong>namespace</strong>: The <code>username/</code> prefix required on all Docker Hub image pushes</li>
+      <li><strong>latest</strong>: The default tag applied when no tag is specified; always points to most recently pushed</li>
+      <li><strong>PAT</strong>: Personal Access Token — required for docker login if you used SSO sign-up on Docker Hub</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="8020">
+<h2>80/20 Priorities</h2>
+<p>If you only have time to master a subset of this material, these are the highest-leverage items — the 20% of concepts that cover 80% of your daily Docker usage and 80% of interview coverage.</p>
+
+<table>
+  <thead><tr><th>Rank</th><th>Concept</th><th>Why it matters</th><th>Key thing to know</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><span class="rank">1</span></td>
+      <td>docker exec -it &lt;id&gt; /bin/bash</td>
+      <td>Used every time you debug a container in dev or production. Eliminates the "I can't see inside" problem.</td>
+      <td>-it is mandatory for shells; container keeps running after exit</td>
+    </tr>
+    <tr>
+      <td><span class="rank">2</span></td>
+      <td>docker compose up / down</td>
+      <td>Used every day in development to start/stop the full stack. Understanding the YAML structure is required for any team project.</td>
+      <td>One command starts all services; service names are DNS hostnames on the auto-network</td>
+    </tr>
+    <tr>
+      <td><span class="rank">3</span></td>
+      <td>docker-compose.yml structure (services, ports, env, depends_on, volumes)</td>
+      <td>You will read and write these files constantly. Every project that uses Docker Compose has this file.</td>
+      <td>image vs build, depends_on for ordering, top-level volumes: to create</td>
+    </tr>
+    <tr>
+      <td><span class="rank">4</span></td>
+      <td>docker tag + docker push + docker login</td>
+      <td>Required to share images with your team, CI/CD pipeline, or cloud deployment target. The GitHub analogy makes it intuitive.</td>
+      <td>Tag must include username/repo; always login before push; login with PAT if SSO</td>
+    </tr>
+    <tr>
+      <td><span class="rank">5</span></td>
+      <td>Image tagging conventions (latest vs SHA vs semver)</td>
+      <td>Understanding why CI/CD uses commit SHA tags is a common interview question and critical for operational safety (traceability + rollback).</td>
+      <td>latest = convenience; SHA = traceability; semver = stability for OSS users</td>
+    </tr>
+    <tr>
+      <td><span class="rank">6</span></td>
+      <td>Container name as DNS hostname in Docker networks</td>
+      <td>The #1 source of "connection refused" bugs in container apps. localhost does not work across containers.</td>
+      <td>In Compose, service name = hostname; in manual Docker, container --name = hostname</td>
+    </tr>
+    <tr>
+      <td><span class="rank">7</span></td>
+      <td>docker kill vs docker rm vs docker rmi</td>
+      <td>Three-level cleanup hierarchy. Getting the order wrong causes confusing errors.</td>
+      <td>kill → rm → rmi (in order: stop → delete container → delete image)</td>
+    </tr>
+    <tr>
+      <td><span class="rank">8</span></td>
+      <td>CI/CD image pipeline (commit → build → push → deploy)</td>
+      <td>System design interviews and senior engineering discussions require this knowledge. It's how all cloud companies deploy.</td>
+      <td>GitHub Actions or equivalent builds image on every commit, pushes to ECR/Hub, cluster pulls and deploys</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Engineering Insights — going beyond the lecture</h3>
+<article class="concept">
+<h3>CI/CD Image Pipeline Design</h3>
+<p>The full production CI/CD container pipeline that the instructor described has several important engineering details worth understanding deeply:</p>
+<div class="callout analogy">
+  <strong>The complete pipeline:</strong> Every git push triggers a CI job (GitHub Actions, GitLab CI, Jenkins). The job checks out the code, runs tests, then runs <code>docker build</code>, tags the image with both the commit SHA and <code>latest</code>, and pushes both tags to the registry. The deploy stage then either triggers a Kubernetes rolling update (update the Deployment image reference) or sends a webhook to ECS/Cloud Run. The deployed version is always traceable to a specific commit.
+</div>
+<pre><code># Example GitHub Actions step (simplified)
+- name: Build and push Docker image
+  run: |
+    GIT_SHA=$(echo $GITHUB_SHA | head -c 7)
+    docker build -t $REGISTRY/$REPO:$GIT_SHA .
+    docker tag $REGISTRY/$REPO:$GIT_SHA $REGISTRY/$REPO:latest
+    docker push $REGISTRY/$REPO:$GIT_SHA
+    docker push $REGISTRY/$REPO:latest</code></pre>
+<p>The instructor emphasized: <em>"On every commit, you push an image"</em> — this sounds aggressive but registries have expiry policies that automatically clean up old images. The disk cost is managed; the traceability benefit is enormous.</p>
+</article>
+
+<article class="concept">
+<h3>Registry Security — tags vs latest in production</h3>
+<p>Two important security and reliability principles for production registries:</p>
+<ol>
+  <li><strong>Never deploy :latest in production.</strong> The <code>latest</code> tag is a moving target — it changes every time someone pushes. A container that was working at 9am might fail at 9:01am if a new push changed what <code>latest</code> points to. Always deploy pinned tags (commit SHA or semantic version) in production.</li>
+  <li><strong>Use private registries for company code.</strong> Docker Hub repositories are public by default. Company source code built into images should go to a private registry (AWS ECR, GCP Artifact Registry, GHCR private repos) with IAM-controlled access. This prevents competitors from pulling your app image and reverse-engineering it.</li>
+</ol>
+<div class="callout warn">
+  <strong>Avoid the :latest trap in Kubernetes:</strong> Kubernetes by default pulls <code>:latest</code> with <code>imagePullPolicy: Always</code>. This can cause a newly deployed pod to pull a different image than the one that was tested in staging. Set <code>imagePullPolicy: IfNotPresent</code> or use pinned tags to avoid this class of bug.
+</div>
+</article>
+
+<h3>The CI/CD Pipeline — visual summary</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Developer<br/>git push"] --> B["GitHub Actions<br/>(Ubuntu container)"]
+  B --> C["docker build<br/>-t registry/app:SHA ."]
+  C --> D["docker push<br/>registry/app:SHA"]
+  D --> E["Docker Hub /<br/>AWS ECR"]
+  E --> F["Kubernetes cluster<br/>kubectl set image"]
+  F --> G["Pods pull<br/>registry/app:SHA"]
+  G --> H["Rolling deploy<br/>to production"]
+  B -. "also tag" .-> I["docker push<br/>registry/app:latest"]
+  I --> E
+</div>
+<figcaption>Full CI/CD container image pipeline: every git commit triggers a build, push, and deploy. The commit SHA tag provides full traceability and rollback capability.</figcaption>
+</figure>
+</article>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Docker Part 3 Knowledge Base &mdash; Compose, exec &amp; push &mdash; Built 2026-06-24 &mdash; Part of the Docker lecture series. <a href="Docker-Part-2-Knowledge-Base.html">← Part 2</a> | Part 4 (bind mounts) coming next.</p>
+</footer>
+</body>
+</html>

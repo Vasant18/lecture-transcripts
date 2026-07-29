@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kubernetes Part 2 — Deployments, ReplicaSets &amp; Services — Knowledge Base</title>
+<meta name="description" content="Kubernetes Part 2 KB: Deployments, ReplicaSets, Services — KIND clusters, self-healing, rolling updates, scaling, and deploying to the internet. Concept-centric deep-dive." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Kubernetes Knowledge Base &middot; Part 2 &middot; Deployments, ReplicaSets &amp; Services</div>
+  <h1>Kubernetes Part 2 &mdash; Deployments, ReplicaSets &amp; Services</h1>
+  <p class="sub">Deep-dive into Deployments, ReplicaSets, and Services: self-healing, scaling, rolling updates, KIND local clusters, and deploying an application to the internet. Concept-centric with full YAML manifests and kubectl workflows.</p>
+  <div class="badges">
+    <span class="badge">Series: Kubernetes Part 2</span>
+    <span class="badge">Tools: KIND &middot; kubectl</span>
+    <span class="badge">Concepts: Deployments &middot; ReplicaSets &middot; Services</span>
+    <span class="badge">Part 1: <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes Part 1</a></span>
+    <span class="badge">Part 3: Services deep-dive &amp; Ingress (next)</span>
+    <span class="badge">Reading time: ~70 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#recap">Recap &amp; Framing</a>
+  <a href="#kind-cluster">KIND Local Cluster</a>
+  <a href="#pods-kubectl-run">Pods &amp; kubectl run</a>
+  <a href="#replicasets">ReplicaSets</a>
+  <a href="#deployments">Deployments</a>
+  <a href="#services">Services</a>
+  <a href="#deploy-to-internet">Deploying to the Internet</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranking</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>&#x1F4CB; Executive Summary</h2>
+<p class="lead">This is <strong>Part 2</strong> of the Kubernetes series. Part 1 introduced clusters, nodes, pods, and the <code>kubectl</code> CLI. Part 2 dives deep into the three abstractions that make Kubernetes production-worthy: <strong>Deployments</strong>, <strong>ReplicaSets</strong>, and <strong>Services</strong>. By the end you will understand how to take a Docker image all the way to a resilient, internet-reachable application — with self-healing, scaling, and zero-downtime rollouts built in.</p>
+<div class="callout warn">
+  <strong>Note on snippets:</strong> All YAML manifests and <code>kubectl</code> commands in this KB are illustrative and syntactically correct, but are not executed in the build environment. They match the lecture's live demonstration exactly. Treat them as copy-pasteable starting points that you verify on your own cluster.
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>What this document covers</h4>
+    <ul>
+      <li>KIND: spinning up a local multi-node cluster</li>
+      <li>Bare pods via <code>kubectl run</code> and their limitations</li>
+      <li>ReplicaSets: the self-healing primitive</li>
+      <li>Deployments: scaling + rolling updates + rollbacks</li>
+      <li>Services: stable network endpoints in front of ephemeral pods</li>
+      <li>End-to-end: image &rarr; Deployment &rarr; Service &rarr; public URL</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>The instructor's key framing</h4>
+    <p>The instructor opened Part 2 with a crisp hierarchy of importance:</p>
+    <ol>
+      <li><strong>Clusters, nodes, pods</strong> — covered in Part 1, briefly recapped here</li>
+      <li><strong>Services</strong> — the <em>one jargon you really need</em> to expose an app</li>
+      <li><strong>Deployments &amp; ReplicaSets</strong> — the extra power on top (scaling, self-healing, rollouts)</li>
+    </ol>
+    <p class="muted">You can run an application on the internet with just clusters + nodes + pods + a Service. Deployments and ReplicaSets are the upgrade that makes it production-grade.</p>
+  </div>
+</div>
+<h3>Cross-links</h3>
+<ul>
+  <li><a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes Part 1</a> — images/containers, Docker Hub, cluster architecture, control-plane components, bare pod creation (<code>kubectl run</code>), and the full master/worker-node internals.</li>
+  <li>Kubernetes Part 3 (coming) — Services deep-dive (ClusterIP / NodePort / LoadBalancer), Ingress, DNS, and networking internals.</li>
+</ul>
+</section>
+
+<section id="objectives">
+<h2>&#x1F3AF; Learning Objectives</h2>
+<p>After studying this document you should be able to:</p>
+<ol>
+  <li>Spin up a multi-node local Kubernetes cluster with KIND using a YAML config file.</li>
+  <li>Explain why a bare pod is <em>not</em> production-safe and what problem Deployments and ReplicaSets solve.</li>
+  <li>Write a complete Deployment YAML manifest from memory, explaining every field (apiVersion, kind, metadata, spec.replicas, spec.selector.matchLabels, spec.template).</li>
+  <li>Describe the three-layer hierarchy: Deployment &rarr; ReplicaSet &rarr; Pods — and explain why each layer exists.</li>
+  <li>Demonstrate self-healing: delete a pod managed by a Deployment and explain why it gets recreated.</li>
+  <li>Explain what a rolling update is and how a Deployment performs one without downtime.</li>
+  <li>Explain what a rollback is and when you would need it.</li>
+  <li>Define a Kubernetes Service and explain why pods cannot be addressed directly over the network.</li>
+  <li>Distinguish ClusterIP, NodePort, and LoadBalancer Service types at a conceptual level.</li>
+  <li>Describe the end-to-end path from a Docker image on Docker Hub to a URL reachable on the public internet.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>&#x1F511; Prerequisites</h2>
+<p>Before this document will make full sense, you should already understand the following. Follow the links if any are unfamiliar.</p>
+<table>
+  <thead><tr><th>Concept</th><th>Why you need it</th><th>Where to learn</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Docker images &amp; containers</strong></td><td>Kubernetes runs containers; you package code as Docker images and push them to Docker Hub before Kubernetes can pull them.</td><td><a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1 §&nbsp;Images &amp; Containers</a></td></tr>
+    <tr><td><strong>Kubernetes clusters &amp; nodes</strong></td><td>Deployments and Services live <em>inside</em> a cluster. You must know what a cluster, master node, and worker node are.</td><td><a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1 §&nbsp;Cluster Architecture</a></td></tr>
+    <tr><td><strong>Pods</strong></td><td>Deployments manage pods. You must understand a pod as the atomic scheduling unit.</td><td><a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1 §&nbsp;Pods</a></td></tr>
+    <tr><td><strong>kubectl basics</strong></td><td>All cluster interaction goes through <code>kubectl</code>. You need to know <code>get</code>, <code>apply</code>, <code>delete</code>.</td><td><a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1 §&nbsp;kubectl</a></td></tr>
+    <tr><td><strong>YAML syntax</strong></td><td>Every Kubernetes manifest is YAML. Indentation matters.</td><td>Any YAML primer</td></tr>
+    <tr><td><strong>KIND tool installed</strong></td><td>The local cluster tool used in this lecture. Install: <code>brew install kind</code> (macOS) or see <a href="https://kind.sigs.k8s.io/">kind.sigs.k8s.io</a>.</td><td>KIND docs</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="big-picture">
+<h2>&#x1F5FA; Big Picture</h2>
+<p>The fundamental promise of Kubernetes is: <em>you declare what you want; Kubernetes makes it happen and keeps it that way</em>. This is called <strong>declarative infrastructure</strong>. Part 1 showed you the lowest-level piece — the Pod. But pods alone are fragile:</p>
+<ul>
+  <li>If a pod crashes, it stays dead. Nothing brings it back.</li>
+  <li>If you need three copies of your API server for load, you have to manually create three pods with different names.</li>
+  <li>When you ship v2 of your application, you have to manually stop the old pods and start new ones — risking downtime.</li>
+</ul>
+<p>Part 2 introduces the higher-level abstractions that fix these three problems:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>ReplicaSet — self-healing</h4>
+    <p>A ReplicaSet watches over a set of pods and ensures a specific number always exists. Delete one — it creates a replacement. It is the guardian of your desired replica count.</p>
+  </div>
+  <div class="card">
+    <h4>Deployment — the full manager</h4>
+    <p>A Deployment manages ReplicaSets. When you change your image (deploy v2), it creates a <em>new</em> ReplicaSet for v2, gradually scales it up, and scales down the old one — giving you rolling updates and instant rollbacks.</p>
+  </div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h4>Service — stable network address</h4>
+  <p>Pods are ephemeral — they get new IP addresses every time they restart. A Service sits in front of a set of pods and provides a <em>stable</em> IP and DNS name. Traffic to the Service is load-balanced across healthy pods. This is how the outside world (or other services inside the cluster) reaches your application.</p>
+</div>
+<div class="callout analogy">
+  <strong>The Netflix analogy:</strong> Think of your application as a Netflix show. Individual actors (pods) can drop out, get replaced, or be swapped for a new season's cast. The show's title on the Netflix homepage (the Service) stays constant — you always find it in the same place regardless of which actors are currently on stage.
+</div>
+<h3>Industry context</h3>
+<p>Kubernetes was open-sourced by Google in 2014, based on internal systems (Borg/Omega) that Google had used for a decade to manage billions of containers. Today every major cloud provider offers a managed Kubernetes service (AWS EKS, Google GKE, Azure AKS, DigitalOcean DOKS, Vultr VKE). The concepts in this lecture — Deployments, ReplicaSets, Services — are not cloud-specific. They work identically on every conformant Kubernetes distribution.</p>
+<p>At a startup, a single engineer uses Deployments to ship new features without downtime and to recover instantly from crashes. At Google-scale, the same primitives manage tens of thousands of microservices across millions of machines. The abstraction scales because the <em>interface</em> is the same; only the cluster size changes.</p>
+</section>
+
+<section id="dep-graph">
+<h2>&#x1F9EC; Dependency Graph</h2>
+<p>Concepts build on each other in a strict order. Understand each layer before the next.</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Docker Images &amp; Containers"] --> B["Kubernetes Cluster"]
+  B --> C["Nodes (master + worker)"]
+  C --> D["Pods"]
+  D --> E["kubectl run / pod manifest"]
+  E --> F["ReplicaSet<br/>(maintains N replicas)"]
+  F --> G["Deployment<br/>(manages ReplicaSets)"]
+  G --> H["Rolling Update / Rollback"]
+  G --> I["Service<br/>(stable network endpoint)"]
+  I --> J["ClusterIP / NodePort /<br/>LoadBalancer"]
+  J --> K["App reachable on internet"]
+</div>
+<figcaption>Concept dependency graph — each node requires the one(s) above it. Part 1 covers Docker through Pods; Part 2 covers ReplicaSet through internet deployment.</figcaption>
+</figure>
+<pre class="art">
+Docker Hub
+    |
+    v  (docker pull / Kubernetes image pull)
+[ Image ]
+    |
+    v  (kubectl run / Deployment manifest)
+[ Pod ] --- managed by ---> [ ReplicaSet ] --- owned by ---> [ Deployment ]
+    |                                                              |
+    | (self-healing: delete pod -> recreated)         (rolling update: new RS for v2)
+    |                                                              |
+    v                                                              v
+[ Service ] &lt;-- stable IP, label selector --&gt; [ Load-balanced traffic ]
+    |
+    v
+Public Internet (via NodePort or LoadBalancer)
+</pre>
+</section>
+
+<section id="recap">
+<h2>&#x1F504; Recap &amp; Framing</h2>
+<p>This section is intentionally brief — full treatment is in <a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1</a>. Read that first if anything here feels unfamiliar.</p>
+
+<article class="concept">
+<h3>Images &amp; Containers (non-Kubernetes)</h3>
+<p>An <strong>image</strong> is a frozen, versioned snapshot of your application code + all its dependencies. You push images to a registry such as <a href="https://hub.docker.com">Docker Hub</a>. A <strong>container</strong> is that image brought to life — it is the running process. The relationship is like a recipe (image) vs the actual cooked meal (container).</p>
+<p>In a typical CI/CD pipeline: a commit lands on <code>main</code> &rarr; GitHub Actions builds a new Docker image &rarr; pushes it to Docker Hub &rarr; the cluster pulls and runs it. This pipeline is identical whether the runtime is EC2, an auto-scaling group, or Kubernetes.</p>
+<div class="callout analogy">
+  <strong>Analogy:</strong> An image is a stamp; a container is every impression that stamp makes. One stamp can make thousands of identical impressions. One image can spawn thousands of identical containers.
+</div>
+</article>
+
+<article class="concept">
+<h3>Clusters, Nodes &amp; Pods (the three core jargon words)</h3>
+<p>When your team says "we deploy on Kubernetes," three words are non-negotiable:</p>
+<ul>
+  <li><strong>Cluster</strong> — a group of machines (physical or virtual) that Kubernetes manages as a single unit. Every cloud provider (AWS, GCP, Azure, Vultr, DigitalOcean) has a "Create Kubernetes cluster" button that provisions these machines for you.</li>
+  <li><strong>Node</strong> — one machine inside the cluster. There are two roles: the <em>master/control-plane node</em> (runs the Kubernetes brain — API server, scheduler, controller manager) and <em>worker nodes</em> (run your application pods). You should not schedule user workloads on the master node because it is already doing ten coordination jobs.</li>
+  <li><strong>Pod</strong> — the smallest deployable unit in Kubernetes. A pod wraps one or more containers that share a network namespace and storage. When you "deploy an app" in Kubernetes you are actually creating pods.</li>
+</ul>
+<div class="callout analogy">
+  <strong>Cluster = apartment building. Node = individual apartment. Pod = the tenant(s) living in one apartment.</strong> The building manager (Kubernetes control plane) decides which apartment each tenant goes into and moves them if their current apartment floods (node failure).
+</div>
+</article>
+
+<article class="concept">
+<h3>The instructor's framing: what is strictly necessary?</h3>
+<p>The instructor made an important point to avoid overwhelm:</p>
+<blockquote style="border-left:3px solid var(--warn);padding:8px 16px;margin:10px 0;color:var(--ink)">
+  "The three jargon you need to know before you proceed at all is clusters, nodes, and pods. The other jargon you need to know is Services. Deployments and ReplicaSets are something extra. You can have a fully functioning running application on the internet with just clusters, nodes, pods, and Services."
+</blockquote>
+<p>This is a useful mental partition: <strong>Services are mandatory</strong> (you need a stable entry point); <strong>Deployments and ReplicaSets are power-ups</strong> (self-healing, scaling, zero-downtime updates). Both power-ups are what Part 2 is all about.</p>
+</article>
+</section>
+
+<section id="kind-cluster">
+<h2>&#x2699;&#xFE0F; Creating a Local Cluster with KIND</h2>
+<p><strong>KIND</strong> stands for <em>Kubernetes IN Docker</em>. Instead of provisioning real virtual machines, KIND runs each Kubernetes node as a Docker container on your laptop. This gives you a fully functional multi-node cluster for local development and learning in under two minutes — at zero cloud cost.</p>
+
+<article class="concept">
+<h3>Why KIND exists</h3>
+<p>Before tools like KIND and minikube, testing Kubernetes locally meant either paying for a cloud cluster or running a heavy VM. KIND solves this by exploiting the fact that Docker containers are lightweight, isolated, and fast to start. Each "node" is a container that acts as a VM from Kubernetes's perspective. Part 1 used a simpler single-node setup; Part 2 uses a three-node cluster (1 control-plane + 2 workers) to better mirror a real deployment.</p>
+<div class="callout analogy">
+  <strong>Analogy:</strong> KIND is to a real Kubernetes cluster what a flight simulator is to a real aircraft. The controls are identical; you learn the same skills; the only difference is the stakes (and cost) are zero. You can crash the simulator and restart in seconds.
+</div>
+</article>
+
+<h3>The KIND cluster config YAML</h3>
+<p>To create a multi-node cluster, write a YAML config file. The instructor named it <code>clusters2.yaml</code>:</p>
+<pre><code># clusters2.yaml — KIND cluster with 1 control-plane + 2 workers
+kind: Cluster                     # the KIND resource type (not a Kubernetes object)
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane           # master node — runs API server, scheduler, etcd
+  - role: worker                  # worker node 1 — runs your app pods
+  - role: worker                  # worker node 2 — runs your app pods</code></pre>
+<details>
+<summary>Walkthrough — every line explained</summary>
+<ol>
+  <li><code>kind: Cluster</code> — tells the KIND CLI this file describes a cluster topology. Note: this is a KIND-level "kind", not a Kubernetes object kind like Pod or Deployment.</li>
+  <li><code>apiVersion: kind.x-k8s.io/v1alpha4</code> — the version of the KIND config schema. Use this exact string for current KIND releases.</li>
+  <li><code>nodes:</code> — a YAML list of node definitions.</li>
+  <li><code>- role: control-plane</code> — declares one master node. KIND maps this to a Docker container that runs <code>kube-apiserver</code>, <code>kube-scheduler</code>, <code>kube-controller-manager</code>, and <code>etcd</code>.</li>
+  <li><code>- role: worker</code> (×2) — two worker nodes. Each is a Docker container running <code>kubelet</code> and <code>kube-proxy</code>. Your application pods will land here.</li>
+</ol>
+</details>
+
+<h3>Creating and managing the cluster</h3>
+<pre><code># Create the cluster (takes ~1-2 min on first run — downloads node images)
+kind create cluster --config clusters2.yaml --name sunday
+
+# Verify the cluster nodes are up
+kubectl get nodes
+# NAME                   STATUS   ROLES           AGE   VERSION
+# sunday-control-plane   Ready    control-plane   60s   v1.27.3
+# sunday-worker          Ready    &lt;none&gt;          45s   v1.27.3
+# sunday-worker2         Ready    &lt;none&gt;          45s   v1.27.3
+
+# List all KIND clusters on this machine
+kind get clusters
+
+# Delete a specific cluster
+kind delete cluster --name sunday
+
+# Verify Docker containers behind the scenes (3 containers = 3 nodes)
+docker ps
+# CONTAINER ID   IMAGE                  COMMAND   ...   NAMES
+# abc123         kindest/node:v1.27.3   ...             sunday-worker2
+# def456         kindest/node:v1.27.3   ...             sunday-worker
+# ghi789         kindest/node:v1.27.3   ...             sunday-control-plane</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>kind create cluster --config clusters2.yaml --name sunday</code> — reads the YAML, creates three Docker containers (one per node), bootstraps Kubernetes inside them, and wires up a <code>kubeconfig</code> so <code>kubectl</code> talks to this cluster automatically.</li>
+  <li><code>kubectl get nodes</code> — hits the API server of the new cluster and lists all nodes. <code>STATUS=Ready</code> means the node is healthy and ready to schedule pods.</li>
+  <li><code>kind get clusters</code> — lists all clusters KIND is managing. During the lecture the instructor had two clusters running (an old "local" one + the new "sunday" one) and deleted the old one.</li>
+  <li><code>docker ps</code> — proves that KIND nodes are just Docker containers. Three containers = three Kubernetes nodes. This is the "Kubernetes IN Docker" trick.</li>
+</ol>
+</details>
+
+<div class="callout warn">
+  <strong>Do not run production workloads on KIND.</strong> It is a development/learning tool. KIND clusters are ephemeral — they disappear when Docker stops. For production, use a managed cluster (EKS, GKE, AKS, or a cloud provider's Kubernetes offering).
+</div>
+
+<h3>Why multi-node matters even for learning</h3>
+<p>Running two worker nodes locally teaches you the behaviour you will see in production: if one worker node goes down, pods scheduled on it get rescheduled onto the remaining worker. A single-node cluster hides this fundamental Kubernetes property. The instructor's choice of 1 control-plane + 2 workers is the minimum setup that demonstrates genuine workload distribution and failover.</p>
+</section>
+
+<section id="pods-kubectl-run">
+<h2>&#x1F4E6; Pods &amp; kubectl run</h2>
+<p>A <strong>Pod</strong> is the smallest unit Kubernetes can schedule. It wraps one or more containers, giving them a shared network interface and optional shared storage. When you deploy your Node.js API to Kubernetes, you are creating a pod that contains your application container. (For a deep dive, see <a href="Kubernetes-Part-1-Knowledge-Base.html#pods">Part 1 §&nbsp;Pods</a>.)</p>
+
+<article class="concept">
+<h3>Creating a pod with kubectl run</h3>
+<p>The imperative way to start a pod is <code>kubectl run</code>:</p>
+<pre><code># Start a single nginx pod named "nginx" exposing port 80
+kubectl run nginx --image=nginx --port=80
+
+# Confirm it is running
+kubectl get pods
+# NAME    READY   STATUS    RESTARTS   AGE
+# nginx   1/1     Running   0          10s</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>kubectl run nginx</code> — name of the pod to create. Must be unique within the namespace.</li>
+  <li><code>--image=nginx</code> — the Docker image to pull. If just <code>nginx</code> (no registry prefix), Kubernetes pulls from Docker Hub (<code>docker.io/library/nginx:latest</code>).</li>
+  <li><code>--port=80</code> — declares that the container listens on port 80. This is informational metadata; it does not actually open a port externally. To expose externally you need a Service.</li>
+  <li><code>kubectl get pods</code> — lists pods in the current namespace. <code>READY 1/1</code> means 1 out of 1 containers in the pod is running.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>The fundamental limitation of a bare pod</h3>
+<p>Here is the critical insight that motivates Deployments:</p>
+<div class="callout danger">
+  <strong>If you delete a bare pod, it is gone permanently.</strong> Kubernetes will not recreate it. There is no guardian watching over it.
+</div>
+<pre><code># Delete the nginx pod
+kubectl delete pod nginx
+
+# Check — nothing comes back
+kubectl get pods
+# No resources found in default namespace.</code></pre>
+<p>In production, pods crash for many reasons: memory pressure, an application bug, a node failure, a bad image. A bare pod that crashes is simply dead. This is not acceptable for any real service — you need something that watches your pods and restores the desired count automatically. That something is a <strong>ReplicaSet</strong> (or, more practically, a <strong>Deployment</strong> that creates one for you).</p>
+<div class="callout analogy">
+  <strong>Analogy:</strong> A bare pod is like hiring a single freelancer for a critical project. If they quit (crash), the work stops. A Deployment is like hiring through a staffing agency that <em>guarantees</em> N people on the job at all times — the moment one leaves, the agency sends a replacement automatically.
+</div>
+</article>
+
+<article class="concept">
+<h3>What happens internally when you run kubectl run</h3>
+<ol class="flow">
+  <li>Your <code>kubectl run</code> command is an HTTP POST to the <strong>API server</strong> running on the master node.</li>
+  <li>The API server stores the desired state ("I want a pod running nginx") in <strong>etcd</strong>.</li>
+  <li>The <strong>kube-scheduler</strong> watches for unscheduled pods, picks a healthy worker node, and updates etcd with the assignment.</li>
+  <li>The <strong>kubelet</strong> on the chosen worker node notices the assignment, pulls the image from Docker Hub, and starts the container.</li>
+  <li>The pod is now <code>Running</code>. If the container crashes, the kubelet restarts it (container restarts are handled by the pod's <code>restartPolicy</code>, default <code>Always</code>). But if the pod itself is deleted from etcd, nothing recreates it — there is no higher-level controller watching.</li>
+</ol>
+</article>
+</section>
+
+<section id="replicasets">
+<h2>&#x267E;&#xFE0F; ReplicaSets</h2>
+<p>A <strong>ReplicaSet</strong> is a Kubernetes controller that ensures a specified number of pod replicas are running at any given time. It is the self-healing primitive at the heart of Kubernetes's reliability story.</p>
+
+<article class="concept">
+<h3>Why ReplicaSets exist</h3>
+<p>The bare-pod problem is real: a deleted or crashed pod does not come back. The ReplicaSet solves this by continuously reconciling the <em>current state</em> (how many pods with matching labels exist) against the <em>desired state</em> (the <code>replicas</code> field). If current &lt; desired, it creates new pods. If current &gt; desired, it deletes pods.</p>
+<div class="callout analogy">
+  <strong>Analogy 1 — The Staffing Agency:</strong> A ReplicaSet is a staffing agency with a contract: "There must always be exactly three engineers on this project." The moment an engineer quits (pod deleted/crashes), the agency finds a replacement. You never call the agency to re-hire manually — the contract enforces it.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — The Thermostat:</strong> A thermostat keeps the room at 22°C. If the temperature drops (a pod dies), it fires the heater (creates a new pod). If it gets too hot (extra pods somehow appear), it opens a window (deletes surplus pods). The thermostat never sleeps.
+</div>
+</article>
+
+<article class="concept">
+<h3>ReplicaSet YAML manifest</h3>
+<pre><code># replicaset-class.yaml
+apiVersion: apps/v1          # ReplicaSets are in the apps/v1 API group
+kind: ReplicaSet             # resource type
+metadata:
+  name: nginx-replicaset     # name of this ReplicaSet
+spec:
+  replicas: 3                # desired number of pods
+  selector:
+    matchLabels:
+      app: nginx             # find pods with this label — they belong to this RS
+  template:                  # blueprint for each pod the RS creates
+    metadata:
+      labels:
+        app: nginx           # MUST match selector.matchLabels above
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:latest
+          ports:
+            - containerPort: 80</code></pre>
+<details>
+<summary>Walkthrough — every field explained</summary>
+<ol>
+  <li><code>apiVersion: apps/v1</code> — ReplicaSets were added in the <code>apps</code> API group (same as Deployments), not in the core <code>v1</code> group. This is different from a Pod manifest which uses just <code>v1</code>.</li>
+  <li><code>kind: ReplicaSet</code> — tells the API server this is a ReplicaSet resource.</li>
+  <li><code>metadata.name: nginx-replicaset</code> — the name you use to reference this ReplicaSet with <code>kubectl</code>.</li>
+  <li><code>spec.replicas: 3</code> — desired pod count. The ReplicaSet will fight to maintain this number forever.</li>
+  <li><code>spec.selector.matchLabels</code> — a label query. The ReplicaSet owns all pods whose labels match this. This is how it counts "how many of my pods are alive?" If any pods with <code>app=nginx</code> exist that were NOT created by this RS, the RS will count them as its own and may delete the surplus.</li>
+  <li><code>spec.template</code> — the pod blueprint. Every pod the ReplicaSet creates will have this exact spec. The labels in <code>template.metadata.labels</code> MUST match <code>selector.matchLabels</code> or Kubernetes rejects the manifest.</li>
+  <li><code>containers[0].image: nginx:latest</code> — the container image. Pull from Docker Hub unless a registry prefix is given.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>ReplicaSet in action — live demonstration</h3>
+<pre><code># Apply the ReplicaSet manifest
+kubectl apply -f replicaset-class.yaml
+# replicaset.apps/nginx-replicaset created
+
+# Verify the ReplicaSet
+kubectl get rs
+# NAME               DESIRED   CURRENT   READY   AGE
+# nginx-replicaset   3         3         3       12s
+
+# Verify three pods were created automatically
+kubectl get pods
+# NAME                     READY   STATUS    RESTARTS   AGE
+# nginx-replicaset-5xk2p   1/1     Running   0          12s
+# nginx-replicaset-9qt7m   1/1     Running   0          12s
+# nginx-replicaset-b4v8n   1/1     Running   0          12s
+
+# --- Self-healing demo ---
+# Delete one pod manually
+kubectl delete pod nginx-replicaset-5xk2p
+
+# Check again — a replacement was created immediately
+kubectl get pods
+# NAME                     READY   STATUS    RESTARTS   AGE
+# nginx-replicaset-9qt7m   1/1     Running   0          45s
+# nginx-replicaset-b4v8n   1/1     Running   0          45s
+# nginx-replicaset-xr2a9   1/1     Running   0          3s  &lt;-- new replacement</code></pre>
+<p>The ReplicaSet noticed the count dropped to 2, compared against desired 3, and immediately scheduled a new pod. The replacement pod has a new auto-generated name suffix.</p>
+</article>
+
+<article class="concept">
+<h3>The label selector trick — and why labels matter</h3>
+<p>Labels are the "ownership" mechanism in Kubernetes. The ReplicaSet does not track pod names — it tracks pods by their labels. This has an important consequence the instructor highlighted:</p>
+<div class="callout warn">
+  <strong>If you manually create a pod with <code>app=nginx</code> and the ReplicaSet already has 3 pods, it will delete your new pod to bring the count back to 3. The ReplicaSet owns all pods matching its selector, regardless of how they were created.</strong>
+</div>
+<p>This bidirectional enforcement is exactly the thermostat behaviour: too few &rarr; create; too many &rarr; delete; always converge to the desired count.</p>
+</article>
+
+<article class="concept">
+<h3>ReplicaSet vs Deployment — why Deployment wins</h3>
+<p>The instructor posed the question students always ask: "If ReplicaSet gives me self-healing, why do I need Deployment at all?"</p>
+<p>The answer is: <strong>ReplicaSets cannot do rolling updates</strong>. When you change the image in a ReplicaSet manifest and re-apply, Kubernetes updates the template but does NOT replace running pods. All old pods keep running with the old image. The only way to get new pods is to delete the old ones manually — causing downtime.</p>
+<p>A <strong>Deployment</strong> solves this by managing ReplicaSets as versioned objects:</p>
+<ul>
+  <li>v1 deployment: creates RS-1 with 3 pods running <code>nginx:1.24</code>.</li>
+  <li>You update image to <code>nginx:1.25</code>: Deployment creates RS-2, scales it up from 0 to 3 one pod at a time, while scaling RS-1 down from 3 to 0 one pod at a time. No downtime.</li>
+  <li>If RS-2 pods are crashing: Deployment rolls back — scales RS-2 to 0, RS-1 back to 3. One command.</li>
+</ul>
+<div class="callout">
+  <strong>Mental model:</strong> A ReplicaSet is a car. A Deployment is a fleet management system. You can drive one car manually, but you need the fleet manager for scheduled maintenance, upgrades, and instant swap-outs.
+</div>
+<figure>
+<div class="mermaid">
+flowchart LR
+  D["Deployment<br/>(nginx-deployment)"] --> RS1["ReplicaSet v1<br/>(nginx:1.24 | 0 pods)"]
+  D --> RS2["ReplicaSet v2<br/>(nginx:1.25 | 3 pods)"]
+  RS2 --> P1["Pod<br/>(nginx:1.25)"]
+  RS2 --> P2["Pod<br/>(nginx:1.25)"]
+  RS2 --> P3["Pod<br/>(nginx:1.25)"]
+</div>
+<figcaption>After a successful rolling update: Deployment has two ReplicaSets — old RS-v1 (scaled to 0, kept for rollback) and new RS-v2 (running 3 pods with the new image).</figcaption>
+</figure>
+</article>
+</section>
+
+<section id="deployments">
+<h2>&#x1F680; Deployments</h2>
+<p>A <strong>Deployment</strong> is the standard way to run stateless applications in Kubernetes. It is a higher-level abstraction that manages ReplicaSets (and through them, pods), providing scaling, rolling updates, and rollbacks in a single, declarative resource. In production, you almost never create raw pods or raw ReplicaSets — you always use a Deployment.</p>
+
+<article class="concept">
+<h3>What a Deployment gives you</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>1. Scaling</h4>
+    <p>Set <code>replicas: 10</code> and the Deployment creates 10 pods. Set it to <code>replicas: 3</code> and it terminates 7. No manual arithmetic, no individual pod management.</p>
+  </div>
+  <div class="card">
+    <h4>2. Self-healing</h4>
+    <p>Identical to a ReplicaSet: if a pod crashes or gets deleted, the Deployment's underlying ReplicaSet recreates it. Your desired replica count is always maintained.</p>
+  </div>
+  <div class="card">
+    <h4>3. Rolling updates</h4>
+    <p>Update the container image and the Deployment brings up new pods <em>before</em> terminating old ones, so availability is never interrupted. No downtime.</p>
+  </div>
+  <div class="card">
+    <h4>4. Rollbacks</h4>
+    <p>If the new image is broken (pods crash), one command rolls back to the previous known-good ReplicaSet.</p>
+  </div>
+</div>
+</article>
+
+<article class="concept">
+<h3>Complete Deployment YAML manifest</h3>
+<pre><code># deployment-class.yaml
+apiVersion: apps/v1           # Deployments are in the apps/v1 API group
+kind: Deployment
+metadata:
+  name: nginx-deployment      # name of this Deployment resource
+  labels:
+    app: nginx
+spec:
+  replicas: 3                 # keep exactly 3 pods running at all times
+  selector:
+    matchLabels:
+      app: nginx              # manage pods that have this label
+  template:                   # pod blueprint — every pod created by this deployment will have this spec
+    metadata:
+      labels:
+        app: nginx            # MUST match spec.selector.matchLabels
+    spec:
+      containers:
+        - name: nginx                 # name of the container within the pod
+          image: nginx:latest         # Docker image to run
+          ports:
+            - containerPort: 80      # port the container listens on (informational)</code></pre>
+<details>
+<summary>Field-by-field walkthrough</summary>
+<ol>
+  <li><code>apiVersion: apps/v1</code> — Deployments are part of the "apps" API extension group. The core <code>v1</code> group only covers Pods, Services, ConfigMaps, and Secrets. Everything workload-related (Deployments, ReplicaSets, StatefulSets, DaemonSets) is in <code>apps/v1</code>.</li>
+  <li><code>kind: Deployment</code> — tells the API server which controller should handle this resource (the Deployment controller inside kube-controller-manager).</li>
+  <li><code>metadata.name: nginx-deployment</code> — the stable identifier you use in all <code>kubectl</code> commands referencing this Deployment.</li>
+  <li><code>spec.replicas: 3</code> — the contract: "at all times, there must be 3 running pods matching the selector." The Deployment controller watches this continuously via a reconcile loop.</li>
+  <li><code>spec.selector.matchLabels: app: nginx</code> — the label query that identifies "my pods." The Deployment owns and manages all pods bearing this label. Labels are key-value pairs attached to any Kubernetes object.</li>
+  <li><code>spec.template.metadata.labels: app: nginx</code> — labels applied to every pod this Deployment creates. <em>Must match</em> <code>selector.matchLabels</code>. If they differ, Kubernetes rejects the manifest with a validation error.</li>
+  <li><code>spec.template.spec.containers</code> — the list of containers in each pod. For a standard web service, this is one container. Multi-container pods are used for sidecar patterns (logging agents, service mesh proxies).</li>
+  <li><code>image: nginx:latest</code> — using <code>:latest</code> is convenient for learning but is a production anti-pattern. Pin to a specific version (e.g., <code>nginx:1.25.3</code>) so deployments are deterministic.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>Applying and observing the Deployment</h3>
+<pre><code># Apply the manifest (idempotent — run again to update)
+kubectl apply -f deployment-class.yaml
+# deployment.apps/nginx-deployment created
+
+# Check the Deployment resource
+kubectl get deployment
+# NAME               READY   UP-TO-DATE   AVAILABLE   AGE
+# nginx-deployment   3/3     3            3           8s
+# 3/3 means: 3 desired, 3 running
+
+# Check the ReplicaSet that was created automatically
+kubectl get rs
+# NAME                          DESIRED   CURRENT   READY   AGE
+# nginx-deployment-7d4b9c8f4b   3         3         3       8s
+
+# Check the pods
+kubectl get pods
+# NAME                                READY   STATUS    RESTARTS   AGE
+# nginx-deployment-7d4b9c8f4b-abc12   1/1     Running   0          8s
+# nginx-deployment-7d4b9c8f4b-def34   1/1     Running   0          8s
+# nginx-deployment-7d4b9c8f4b-ghi56   1/1     Running   0          8s
+
+# --- Self-healing demo ---
+kubectl delete pod nginx-deployment-7d4b9c8f4b-abc12
+# pod "nginx-deployment-7d4b9c8f4b-abc12" deleted
+
+kubectl get pods
+# NAME                                READY   STATUS    RESTARTS   AGE
+# nginx-deployment-7d4b9c8f4b-def34   1/1     Running   0          25s
+# nginx-deployment-7d4b9c8f4b-ghi56   1/1     Running   0          25s
+# nginx-deployment-7d4b9c8f4b-xyz99   1/1     Running   0          2s  &lt;-- recreated!
+
+# View the labels on a pod to see the selector at work
+kubectl describe pod nginx-deployment-7d4b9c8f4b-def34
+# Labels: app=nginx
+#         pod-template-hash=7d4b9c8f4b</code></pre>
+<div class="callout analogy">
+  <strong>Analogy — the Deployment as a thermostat:</strong> You set the Deployment to <code>replicas: 3</code> just as you set a thermostat to 22°C. The moment the temperature (pod count) drops below 3, the Deployment heats the room (creates a new pod). The moment it exceeds 3 (e.g., if you accidentally create an extra pod with the right label), it cools the room (deletes the surplus). You never manually fan or heat — the Deployment reconciles continuously.
+</div>
+</article>
+
+<article class="concept">
+<h3>Rolling updates — zero-downtime image upgrades</h3>
+<p>The instructor's original experiment: "update the Deployment's image from <code>nginx</code> to <code>nginx2</code> (a non-existent image)." This demonstrates both rolling updates and rollbacks.</p>
+<pre><code># Update the image in the manifest (change nginx:latest to nginx:1.25)
+# Then re-apply:
+kubectl apply -f deployment-class.yaml
+
+# OR use imperative update:
+kubectl set image deployment/nginx-deployment nginx=nginx:1.25
+
+# Watch the rolling update in real time
+kubectl rollout status deployment/nginx-deployment
+# Waiting for deployment "nginx-deployment" rollout to finish: 1 out of 3 new replicas have been updated...
+# Waiting for deployment "nginx-deployment" rollout to finish: 2 out of 3 new replicas have been updated...
+# deployment "nginx-deployment" successfully rolled out
+
+# After the rollout, you will see two ReplicaSets:
+kubectl get rs
+# NAME                          DESIRED   CURRENT   READY
+# nginx-deployment-7d4b9c8f4b   0         0         0     &lt;-- old RS, scaled to 0 (kept for rollback)
+# nginx-deployment-9f8c7a6e5d   3         3         3     &lt;-- new RS with nginx:1.25</code></pre>
+<p>By default Kubernetes uses a <strong>RollingUpdate</strong> strategy with <code>maxUnavailable: 1</code> and <code>maxSurge: 1</code>. This means: at any point during the rollout, at most 1 pod can be unavailable and at most 1 extra pod can exist above the desired count. The result: the application stays live throughout the update.</p>
+<div class="callout analogy">
+  <strong>Analogy — tyre rotation on a moving car:</strong> A rolling update is like replacing the tyres of a car while it is still driving. You swap one tyre at a time, always keeping at least three on the ground. The car never stops.
+</div>
+</article>
+
+<article class="concept">
+<h3>Rollbacks</h3>
+<p>If the new image is broken (e.g., you accidentally set <code>image: nginx2</code> which does not exist on Docker Hub), pods will enter <code>ImagePullBackOff</code> state. The Deployment notices pods are not becoming Ready and halts the rollout, keeping the old pods running. You can instantly revert:</p>
+<pre><code># Check rollout history
+kubectl rollout history deployment/nginx-deployment
+# REVISION  CHANGE-CAUSE
+# 1         initial deployment
+# 2         updated to nginx:1.25 (or the broken image)
+
+# Roll back to the previous revision
+kubectl rollout undo deployment/nginx-deployment
+
+# Roll back to a specific revision number
+kubectl rollout undo deployment/nginx-deployment --to-revision=1</code></pre>
+<p>Under the hood, rollback simply scales the old ReplicaSet back up and the new one back to zero — it reuses the already-built ReplicaSet objects rather than creating anything new. This is why Kubernetes keeps the old ReplicaSet around after a rollout (scaled to 0 but preserved).</p>
+</article>
+
+<article class="concept">
+<h3>Blue-green deployment strategy (context)</h3>
+<p>The instructor mentioned "red-green / blue-green deployments" as the conceptual underpinning of rolling updates. In a blue-green deployment:</p>
+<ul>
+  <li><strong>Blue</strong> = current production (nginx v1, RS-1 with 3 pods).</li>
+  <li><strong>Green</strong> = new version (nginx v2, RS-2 starting with 0 pods).</li>
+  <li>You gradually shift traffic from blue to green (by scaling RS-2 up and RS-1 down).</li>
+  <li>If green is healthy, you complete the switch. If green is broken, you instantly route all traffic back to blue.</li>
+</ul>
+<p>Kubernetes's built-in rolling update is an automated, pod-by-pod implementation of this pattern. More sophisticated blue-green and canary strategies (routing 5% of traffic to v2, then 10%, then 100%) require an Ingress controller or a service mesh (Istio, Linkerd) — covered in future parts.</p>
+</article>
+
+<article class="concept">
+<h3>Deleting a Deployment (cascading delete)</h3>
+<p>One of the power features of Deployments is cascading deletion. When you delete a Deployment, it automatically deletes the ReplicaSet it owns, which automatically deletes all the pods. You do not have to manage 10 individual pod deletions:</p>
+<pre><code>kubectl delete deployment nginx-deployment
+# deployment.apps "nginx-deployment" deleted
+
+kubectl get pods
+# No resources found in default namespace.</code></pre>
+<p>This is the declarative model at its best: you created one thing (the Deployment), and deleting one thing removes the entire stack it managed.</p>
+</article>
+
+<h3>PlantUML: Deployment Rollout State Machine</h3>
+<details>
+<summary>PlantUML — Deployment rolling update state diagram (formal UML)</summary>
+<pre class="uml">
+@startuml
+title Deployment Rolling Update State Machine
+
+[*] --> Stable : kubectl apply (initial)
+
+Stable : 3 pods running (RS-v1)
+Stable --> Progressing : kubectl apply new image
+
+Progressing : RS-v2 created, pods starting
+Progressing --> Progressing : (new pod ready) scale down RS-v1 by 1
+Progressing --> Complete : all 3 new pods Ready, RS-v1 at 0
+Progressing --> Failed : new pod ImagePullBackOff / CrashLoopBackOff
+
+Complete : RS-v2 = 3 pods, RS-v1 = 0 (preserved for rollback)
+Complete --> Stable : no further changes
+
+Failed : rollout halted, old pods still running
+Failed --> Stable : kubectl rollout undo (RS-v1 scaled back to 3)
+
+@enduml
+</pre>
+<p><em>Caption: Each state represents the deployment's reconciliation phase. The Deployment controller loops through Progressing until either Complete or Failed. On Failed, rollback immediately re-activates the old ReplicaSet.</em></p>
+</details>
+
+<figure>
+<div class="mermaid">
+stateDiagram-v2
+  [*] --> Stable
+  Stable --> Progressing : "new image applied"
+  Progressing --> Progressing : "one pod replaced"
+  Progressing --> Complete : "all pods updated"
+  Progressing --> Failed : "pod crash / image error"
+  Complete --> Stable : "no more changes"
+  Failed --> Stable : "kubectl rollout undo"
+</div>
+<figcaption>Mermaid mirror of the Deployment rollout state machine. Progressing loops until every pod is replaced (Complete) or a pod fails (Failed).</figcaption>
+</figure>
+</section>
+
+<section id="services">
+<h2>&#x1F310; Services</h2>
+<p>A Kubernetes <strong>Service</strong> is a stable network endpoint that exposes a set of pods as a single addressable entity. Services are the networking layer that makes pods accessible — to other pods inside the cluster, or to the outside world.</p>
+
+<article class="concept">
+<h3>The problem Services solve</h3>
+<p>Pods are ephemeral. Every time a pod restarts, crashes, or gets rescheduled to a different node, it gets a new IP address. If service A directly connects to the IP address of service B's pod, service A breaks every time B's pod restarts. This is fundamentally unreliable.</p>
+<div class="callout analogy">
+  <strong>Analogy 1 — The Reception Desk:</strong> Imagine your office has a backend engineering team of three people. Clients don't call individual engineers directly — they call the main office number (the Service). The receptionist (kube-proxy) answers and routes the call to whichever engineer is available. When an engineer quits (pod dies) and a new hire starts (new pod), the main number never changes. Clients are unaffected.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — DNS for a business:</strong> You do not memorise the IP address of google.com. You use the domain name, which always resolves to a current server. A Kubernetes Service IS the domain name for your pods — a stable name that always resolves to a currently-healthy pod's IP.
+</div>
+<p>A Service uses the same <strong>label selector</strong> mechanism as ReplicaSets. It finds pods by their labels and load-balances traffic across all matching, healthy pods. When a pod dies and a replacement comes up with the same labels, the Service automatically starts routing to the new pod — with zero configuration changes.</p>
+</article>
+
+<article class="concept">
+<h3>The three Service types</h3>
+<table>
+  <thead>
+    <tr><th>Type</th><th>Accessible From</th><th>Use Case</th><th>IP/Port</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>ClusterIP</strong> (default)</td>
+      <td>Inside the cluster only</td>
+      <td>Internal microservice-to-microservice communication. E.g., frontend pod calling backend pod.</td>
+      <td>Gets a stable virtual IP inside the cluster. Not reachable from outside.</td>
+    </tr>
+    <tr>
+      <td><strong>NodePort</strong></td>
+      <td>Anywhere, via any node's IP + a fixed port</td>
+      <td>Development / testing. Exposes the service on a static port (30000-32767) on every node. Externally reachable but awkward for production.</td>
+      <td><code>&lt;NodeIP&gt;:&lt;NodePort&gt;</code></td>
+    </tr>
+    <tr>
+      <td><strong>LoadBalancer</strong></td>
+      <td>Anywhere, via a cloud load balancer's public IP</td>
+      <td>Production exposure. Tells the cloud provider (AWS, GCP, etc.) to provision an external load balancer that forwards traffic to the NodePort.</td>
+      <td>Cloud LB public IP + port 80/443</td>
+    </tr>
+  </tbody>
+</table>
+<div class="callout">
+  <strong>Deep-dive note:</strong> ClusterIP vs NodePort vs LoadBalancer mechanics, Ingress, DNS, and network policies are the subject of Kubernetes Part 3. This section introduces the concepts; Part 3 goes deep.
+</div>
+</article>
+
+<article class="concept">
+<h3>Service YAML manifest</h3>
+<pre><code># service-class.yaml
+apiVersion: v1               # Services are in the core v1 API group
+kind: Service
+metadata:
+  name: nginx-service        # stable name — other pods use this to reach the service
+spec:
+  selector:
+    app: nginx               # route traffic to ALL pods with this label
+  ports:
+    - protocol: TCP
+      port: 80               # port the Service listens on (inside the cluster)
+      targetPort: 80         # port the pod's container actually listens on
+  type: ClusterIP            # default; change to NodePort or LoadBalancer for external access</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>apiVersion: v1</code> — Services are a core Kubernetes primitive, so they live in the <code>v1</code> API group (no "apps/" prefix), same as Pods.</li>
+  <li><code>kind: Service</code> — tells the API server to create a Service resource, managed by kube-proxy on every node.</li>
+  <li><code>metadata.name: nginx-service</code> — other pods in the cluster can reach this service at <code>nginx-service.default.svc.cluster.local</code> (or just <code>nginx-service</code> within the same namespace).</li>
+  <li><code>spec.selector: app: nginx</code> — the Service continuously watches for pods matching this label. As pods come and go, the Service's endpoint list updates automatically.</li>
+  <li><code>spec.ports[0].port: 80</code> — the port that <em>clients</em> connect to when calling the Service.</li>
+  <li><code>spec.ports[0].targetPort: 80</code> — the port on the <em>pod container</em> that the traffic is forwarded to. Can differ from <code>port</code> (e.g., Service on port 80, container on port 3000).</li>
+  <li><code>spec.type: ClusterIP</code> — this Service is internal-only. Change to <code>NodePort</code> or <code>LoadBalancer</code> to expose externally.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>NodePort Service for external access</h3>
+<pre><code># service-nodeport.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-nodeport
+spec:
+  selector:
+    app: nginx
+  ports:
+    - protocol: TCP
+      port: 80           # cluster-internal port
+      targetPort: 80     # container port
+      nodePort: 30080    # port exposed on every node (must be 30000-32767)
+  type: NodePort</code></pre>
+<p>With this Service, you can reach your nginx pods at <code>http://&lt;any-node-ip&gt;:30080</code>. In a KIND cluster, the node IPs are Docker container IPs. In a cloud cluster, they are the VMs' public (or private) IP addresses.</p>
+</article>
+
+<article class="concept">
+<h3>How kube-proxy implements a Service</h3>
+<p>When you create a Service, the following happens internally:</p>
+<ol class="flow">
+  <li>The API server stores the Service object in etcd and assigns it a <strong>ClusterIP</strong> (a virtual IP from the cluster's service CIDR range).</li>
+  <li>The <strong>Endpoints controller</strong> (inside kube-controller-manager) watches for pods matching the Service's label selector and creates an <strong>Endpoints object</strong> — a list of current pod IPs and ports.</li>
+  <li><strong>kube-proxy</strong> runs on every node. It watches the Endpoints object and programs <strong>iptables rules</strong> (or eBPF rules in newer setups) that redirect traffic destined for the ClusterIP to one of the pod IPs.</li>
+  <li>When a pod dies, the Endpoints controller removes its IP from the Endpoints list, and kube-proxy updates the iptables rules — the dead pod stops receiving traffic within seconds.</li>
+  <li>Load balancing is done at the iptables level: each rule randomly selects one of the available pod IPs, achieving roughly uniform distribution.</li>
+</ol>
+</article>
+</section>
+
+<section id="deploy-to-internet">
+<h2>&#x1F4E1; Deploying to the Internet</h2>
+<p>The full journey from a Docker image on your laptop to a URL on the internet is the goal the instructor built toward throughout the lecture. This section assembles all the pieces into one end-to-end workflow.</p>
+
+<article class="concept">
+<h3>End-to-end deployment workflow</h3>
+<ol class="flow">
+  <li><strong>Write and test your application locally.</strong> Your Node.js API, your Python service, whatever. Confirm it runs correctly on localhost.</li>
+  <li><strong>Create a Dockerfile.</strong> Package the application and its dependencies into a Docker image.</li>
+  <li><strong>Build and push the image to Docker Hub.</strong> <code>docker build -t yourusername/myapp:v1 .</code> then <code>docker push yourusername/myapp:v1</code>. The Kubernetes cluster will pull from here.</li>
+  <li><strong>Provision a Kubernetes cluster.</strong> On a cloud provider (Vultr, AWS, GCP) or locally with KIND. The cluster must have internet access to pull the image.</li>
+  <li><strong>Write a Deployment manifest.</strong> Reference your Docker Hub image (<code>image: yourusername/myapp:v1</code>), set <code>replicas</code>, set the label selector.</li>
+  <li><strong>Apply the Deployment.</strong> <code>kubectl apply -f deployment.yaml</code>. Watch pods come up with <code>kubectl get pods</code>.</li>
+  <li><strong>Write a LoadBalancer Service manifest.</strong> Set <code>type: LoadBalancer</code> and the selector matching your pods.</li>
+  <li><strong>Apply the Service.</strong> <code>kubectl apply -f service.yaml</code>. The cloud provider provisions an external load balancer. The Service gets an <code>EXTERNAL-IP</code>.</li>
+  <li><strong>Access your application.</strong> <code>http://&lt;EXTERNAL-IP&gt;:&lt;port&gt;</code> — the application is live on the internet.</li>
+</ol>
+</article>
+
+<article class="concept">
+<h3>Complete example — app deployment to internet</h3>
+<pre><code># --- Step 1: Deployment ---
+# app-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: myapp-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: myapp
+  template:
+    metadata:
+      labels:
+        app: myapp
+    spec:
+      containers:
+        - name: myapp
+          image: 100xdevs/week18class:latest  # the image from the lecture
+          ports:
+            - containerPort: 3000             # the app listens on port 3000</code></pre>
+<pre><code># --- Step 2: Service ---
+# app-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: myapp-service
+spec:
+  selector:
+    app: myapp                # must match Deployment's pod labels
+  ports:
+    - protocol: TCP
+      port: 80                # external users access port 80
+      targetPort: 3000        # traffic forwarded to pod's port 3000
+  type: LoadBalancer          # cloud provider creates an external LB</code></pre>
+<pre><code># --- Step 3: Apply both ---
+kubectl apply -f app-deployment.yaml
+kubectl apply -f app-service.yaml
+
+# --- Step 4: Wait for the external IP ---
+kubectl get service myapp-service --watch
+# NAME           TYPE           CLUSTER-IP     EXTERNAL-IP      PORT(S)        AGE
+# myapp-service  LoadBalancer   10.96.134.21   &lt;pending&gt;        80:31234/TCP   5s
+# myapp-service  LoadBalancer   10.96.134.21   203.0.113.45     80:31234/TCP   30s
+#                                              ^^^^^^^^^^^
+#                                              Cloud LB assigned — visit http://203.0.113.45</code></pre>
+<details>
+<summary>Walkthrough — the full journey</summary>
+<ol>
+  <li><code>kubectl apply -f app-deployment.yaml</code> — sends the Deployment spec to the API server. The Deployment controller creates a ReplicaSet, which creates 3 pods. Each pod pulls <code>100xdevs/week18class:latest</code> from Docker Hub and starts the container.</li>
+  <li><code>kubectl apply -f app-service.yaml</code> — creates the Service. kube-proxy sets up routing rules. Because the type is <code>LoadBalancer</code>, the cluster also sends a request to the cloud provider's API to provision an external LB.</li>
+  <li><code>kubectl get service --watch</code> — polls the Service until the cloud LB is ready and an <code>EXTERNAL-IP</code> is assigned. This usually takes 30-60 seconds on managed cloud providers.</li>
+  <li>Once the EXTERNAL-IP appears, your application is live. Kubernetes is routing <code>internet → LB → Service → pods</code>. Self-healing is active: if any pod crashes, the Deployment recreates it without any change to the external IP or the URL.</li>
+</ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>Architecture diagram — full deployment to internet</h3>
+<figure>
+<div class="mermaid">
+flowchart TD
+  DEV["Developer laptop"] -. "docker push" .-> DH["Docker Hub<br/>(image registry)"]
+  DEV -. "kubectl apply" .-> API["API Server<br/>(master node)"]
+  API --> DC["Deployment Controller"]
+  DC --> RS["ReplicaSet"]
+  RS --> P1["Pod 1<br/>(Worker Node 1)"]
+  RS --> P2["Pod 2<br/>(Worker Node 2)"]
+  RS --> P3["Pod 3<br/>(Worker Node 2)"]
+  P1 -. "docker pull" .-> DH
+  P2 -. "docker pull" .-> DH
+  P3 -. "docker pull" .-> DH
+  SVC["Service<br/>(LoadBalancer)"] --> P1
+  SVC --> P2
+  SVC --> P3
+  LB["Cloud Load Balancer<br/>(public IP)"] --> SVC
+  USER["Internet Users"] --> LB
+</div>
+<figcaption>End-to-end deployment: developer pushes an image to Docker Hub, applies manifests via kubectl, Deployment creates pods that pull the image, Service exposes them via a cloud load balancer reachable from the internet.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML — component diagram (formal UML)</summary>
+<pre class="uml">
+@startuml
+title Kubernetes App Deployment — Component View
+
+package "Developer Workstation" {
+  [Dockerfile / Source Code] as SRC
+  [kubectl] as KUBECTL
+}
+
+package "Docker Hub (Registry)" {
+  [Image: myapp:v1] as IMG
+}
+
+package "Kubernetes Cluster" {
+  package "Control Plane (Master Node)" {
+    [API Server] as API
+    [Deployment Controller] as DEPCTRL
+    [Endpoints Controller] as EPCTRL
+    database "etcd" as ETCD
+  }
+  package "Worker Node 1" {
+    [kubelet] as KBL1
+    [kube-proxy] as KPX1
+    [Pod 1] as POD1
+  }
+  package "Worker Node 2" {
+    [kubelet] as KBL2
+    [kube-proxy] as KPX2
+    [Pod 2] as POD2
+    [Pod 3] as POD3
+  }
+  [Service (LoadBalancer)] as SVC
+}
+
+cloud "Cloud Provider" {
+  [External Load Balancer] as ELB
+}
+
+actor "Internet User" as USER
+
+SRC --> IMG : docker build + push
+KUBECTL --> API : kubectl apply (Deployment + Service)
+API --> ETCD : store desired state
+DEPCTRL --> KBL1 : schedule Pod 1
+DEPCTRL --> KBL2 : schedule Pod 2, Pod 3
+KBL1 --> IMG : docker pull
+KBL2 --> IMG : docker pull
+KBL1 --> POD1 : start container
+KBL2 --> POD2 : start container
+KBL2 --> POD3 : start container
+EPCTRL --> SVC : update endpoints (Pod IPs)
+SVC --> ELB : request cloud LB
+USER --> ELB : HTTP request
+ELB --> SVC : forward traffic
+SVC --> POD1 : load balanced
+SVC --> POD2 : load balanced
+SVC --> POD3 : load balanced
+
+@enduml
+</pre>
+<p><em>Caption: Full deployment pipeline. The developer pushes an image and applies manifests; the control plane schedules pods; the Service + cloud LB makes the app internet-reachable.</em></p>
+</details>
+</article>
+
+<article class="concept">
+<h3>Sequence diagram — a user HTTP request through the stack</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant U as "Internet User"
+  participant LB as "Cloud Load Balancer"
+  participant SVC as "Kubernetes Service<br/>(kube-proxy)"
+  participant P1 as "Pod 1<br/>(myapp:v1)"
+  participant P2 as "Pod 2<br/>(myapp:v1)"
+  U->>LB: GET / (HTTP request)
+  LB->>SVC: forward to NodePort
+  SVC->>P1: route to Pod 1 (iptables)
+  P1-->>SVC: HTTP 200 response
+  SVC-->>LB: response
+  LB-->>U: HTTP 200
+  Note over SVC,P2: Next request may go to Pod 2
+</div>
+<figcaption>A single HTTP request traverses: internet user &rarr; cloud LB &rarr; kube-proxy (Service) &rarr; one of the pods (load-balanced). The user never knows which pod they hit.</figcaption>
+</figure>
+</article>
+</section>
+
+<section id="mental-models">
+<h2>&#x1F9E0; Mental Models</h2>
+<p>Great engineers do not memorise every Kubernetes flag — they hold a small set of precise mental models that let them derive the right answer from first principles. Here are the three most powerful ones from this lecture.</p>
+
+<article class="concept">
+<h3>Mental Model 1: "Desired State vs Current State" (The Reconciliation Loop)</h3>
+<p>Every Kubernetes controller — the Deployment controller, the ReplicaSet controller, kube-proxy — runs an infinite loop that asks one question: "Does the current state of the world match the desired state recorded in etcd?" If not, take the minimum action necessary to close the gap.</p>
+<ul>
+  <li>Desired: 3 pods. Current: 2 pods. Action: create 1 pod.</li>
+  <li>Desired: 3 pods. Current: 4 pods. Action: delete 1 pod.</li>
+  <li>Desired: Service with 3 endpoints. Pod dies. Action: remove dead IP from endpoints, kube-proxy removes the iptables rule.</li>
+</ul>
+<div class="callout analogy">
+  This is the <strong>thermostat model</strong>: you declare the desired temperature (state); the controller constantly measures the actual temperature and adjusts. You never manually manage individual heating/cooling cycles — you just adjust the setpoint.
+</div>
+<p><strong>Why this model works:</strong> It explains why Kubernetes is self-healing. You don't need a separate "watchdog" process — the controllers ARE the watchdog. It also explains why <code>kubectl apply</code> is idempotent: applying a manifest just updates the desired state; the controllers handle the rest.</p>
+<p><strong>How to remember it:</strong> "I declare what I want. Kubernetes makes it so and keeps it so."</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2: "The Management Layer Cake" (Pod / ReplicaSet / Deployment)</h3>
+<p>Kubernetes abstractions are layered. Each layer adds capabilities to the one below:</p>
+<pre class="art">
++--------------------------------------------+
+|              DEPLOYMENT                    |
+|   (rolling updates, rollbacks, history)    |
+|  +-----------------------------------------+
+|  |          REPLICASET                     |
+|  |  (ensures N identical pods exist)       |
+|  |  +--------------------------------------+
+|  |  |       POD                           |
+|  |  |  (runs your containers)             |
+|  |  |  +-------+  +-------+  +-------+   |
+|  |  |  | Ctr 1 |  | Ctr 2 |  | Ctr 3 |   |
+|  |  |  +-------+  +-------+  +-------+   |
+|  |  +--------------------------------------+
+|  +-----------------------------------------+
++--------------------------------------------+
+</pre>
+<ul>
+  <li>Pod: can run. Cannot self-heal. Cannot scale automatically.</li>
+  <li>ReplicaSet: adds self-healing + automatic scaling. Cannot update images without downtime.</li>
+  <li>Deployment: adds zero-downtime image updates + rollback history.</li>
+</ul>
+<div class="callout analogy">
+  <strong>The staffing agency analogy:</strong> A Pod is a single employee. A ReplicaSet is a staffing contract guaranteeing N employees at all times. A Deployment is a project manager who can upgrade the team (new skills = new image) one person at a time without halting the project.
+</div>
+<p><strong>Practical rule:</strong> In production, always use Deployments. Direct pod creation is for debugging and experimentation. Direct ReplicaSet creation is almost never the right choice.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3: "Label Selector = Ownership" (How Kubernetes knows what belongs to what)</h3>
+<p>Kubernetes objects do not have hard ownership pointers (like parent-child references in a database). Instead, ownership is established through <strong>label selectors</strong>. A ReplicaSet's <code>selector.matchLabels</code> defines: "I own all pods whose labels match this query." A Service's <code>selector</code> defines: "I route traffic to all pods whose labels match this query."</p>
+<p>This design has three consequences:</p>
+<ol>
+  <li><strong>Dynamic membership:</strong> A Service can pick up a pod that was created after the Service — as long as it has the right label.</li>
+  <li><strong>Accidental ownership:</strong> If you manually create a pod with <code>app=nginx</code> and a ReplicaSet targeting the same label already has 3/3 pods, it will delete your pod to maintain the desired count. Labels mean ownership.</li>
+  <li><strong>Multi-service routing:</strong> A single pod can belong to multiple Services simultaneously (if it has multiple labels). You can expose the same pod set internally (ClusterIP) and externally (NodePort) with two separate Services both selecting <code>app=nginx</code>.</li>
+</ol>
+<div class="callout analogy">
+  <strong>Staff badge analogy:</strong> Labels are coloured badges. The ReplicaSet is a manager who says "keep 3 people with a red badge in this room." The Service is a receptionist who routes calls to anyone wearing a red badge. Badges, not names, determine who belongs where.
+</div>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>&#x26A0;&#xFE0F; Common Mistakes</h2>
+
+<article class="concept">
+<h3>Mistake 1: Using kubectl run in production (bare pods)</h3>
+<p><strong>What it looks like:</strong> <code>kubectl run myapp --image=myimage --port=3000</code> to deploy a production service.</p>
+<p><strong>Why it happens:</strong> It feels like <code>docker run</code> — quick, familiar, works immediately. Beginners often use it because it produces a running pod in one command.</p>
+<p><strong>Why it's wrong:</strong> The pod has no guardian. If it crashes, it stays dead. If you scale to 3 instances, you have to manually name and run 3 separate commands. If you update the image, you have to manually delete the old pod and create a new one — with downtime.</p>
+<p><strong>Fix:</strong> Always use <code>kubectl apply -f deployment.yaml</code>. Use <code>kubectl run</code> only for debugging or ephemeral one-off tasks (<code>kubectl run -it debug-pod --image=busybox --rm -- sh</code>).</p>
+</article>
+
+<article class="concept">
+<h3>Mistake 2: Mismatching selector.matchLabels and template.metadata.labels</h3>
+<p><strong>What it looks like:</strong></p>
+<pre><code>spec:
+  selector:
+    matchLabels:
+      app: myapp        # &lt;-- selector looks for "app: myapp"
+  template:
+    metadata:
+      labels:
+        app: my-app     # &lt;-- pod gets "app: my-app" (hyphen vs no hyphen)</code></pre>
+<p><strong>Why it happens:</strong> Copy-paste error, or editing one field without updating the other.</p>
+<p><strong>Why it's wrong:</strong> Kubernetes validates this at apply time and rejects the manifest with: <code>The Deployment "myapp" is invalid: spec.template.metadata.labels: Invalid value: map[string]string{"app":"my-app"}: `selector` does not match template `labels`</code>. The Deployment will not be created.</p>
+<p><strong>Fix:</strong> Always ensure <code>selector.matchLabels</code> values are an exact subset of <code>template.metadata.labels</code>. A good practice: copy the selector block, paste it as the template labels, and only add extra labels to the template (never remove or change values).</p>
+</article>
+
+<article class="concept">
+<h3>Mistake 3: Updating a ReplicaSet image expecting a rolling update</h3>
+<p><strong>What it looks like:</strong> Editing the <code>image</code> field in a raw ReplicaSet manifest and re-applying with <code>kubectl apply</code>.</p>
+<p><strong>Why it happens:</strong> Beginners reason that "I changed the spec, so Kubernetes should update the pods."</p>
+<p><strong>Why it's wrong:</strong> A ReplicaSet only creates pods — it does not replace running pods when the template changes. The running pods continue with the old image. Only new pods (created when old ones are deleted) will use the new image. This leads to mixed versions running simultaneously, with no guarantee of a clean rollout.</p>
+<p><strong>Fix:</strong> Use a Deployment. A Deployment detects that the pod template has changed and performs a controlled rolling update, replacing pods one at a time and tracking history for rollback.</p>
+</article>
+
+<article class="concept">
+<h3>Mistake 4: Forgetting that kubectl delete pod on a Deployment-managed pod is a no-op (for the replica count)</h3>
+<p><strong>What it looks like:</strong> Running <code>kubectl delete pod nginx-deployment-abc123</code> expecting to "shut down" the application, then being surprised to see a new pod appear immediately.</p>
+<p><strong>Why it happens:</strong> Intuition from working with bare processes — killing a process stops it. But Kubernetes has a different model.</p>
+<p><strong>Why it's wrong (or misleading):</strong> Deleting a pod that is owned by a Deployment/ReplicaSet is not a shutdown — it is a replacement trigger. The ReplicaSet immediately creates a new pod to satisfy the desired replica count. The application stays running.</p>
+<p><strong>Fix:</strong> To truly shut down an application, delete the <em>Deployment</em>: <code>kubectl delete deployment nginx-deployment</code>. This removes the Deployment, which removes the ReplicaSet, which removes all pods. To scale to zero temporarily (without deleting the Deployment): <code>kubectl scale deployment nginx-deployment --replicas=0</code>.</p>
+</article>
+
+<article class="concept">
+<h3>Mistake 5: Using :latest image tag in production</h3>
+<p><strong>What it looks like:</strong> <code>image: myapp:latest</code> in a Deployment manifest.</p>
+<p><strong>Why it happens:</strong> Convenient for development — you just push a new image and it will be pulled.</p>
+<p><strong>Why it's wrong:</strong> <code>:latest</code> makes deployments non-deterministic. Different nodes may pull at different times and end up with different versions of "latest." Rollbacks become ambiguous — what is the previous "latest"? CI/CD best practice: every build produces a unique, immutable tag (e.g., the git commit SHA: <code>myapp:a3f8b92</code>).</p>
+<p><strong>Fix:</strong> Pin to explicit version tags. Use a CI/CD pipeline that builds <code>myapp:&lt;git-sha&gt;</code> and updates the Deployment manifest automatically.</p>
+</article>
+</section>
+
+<section id="confusions">
+<h2>&#x2753; Beginner Confusions</h2>
+
+<details>
+<summary>Confusion 1: "A Deployment is just a fancy way to start pods. Why not always use ReplicaSets directly?"</summary>
+<p>A ReplicaSet gives you self-healing (maintains N pods). But it cannot perform rolling updates. If you change the container image in a ReplicaSet and re-apply, running pods are NOT replaced — they keep running the old image until manually deleted. A Deployment adds the update management layer: it creates a new ReplicaSet for the new version, scales it up gradually, and scales the old one down — zero downtime, full history, instant rollback. In production, there is almost never a reason to create a raw ReplicaSet. Use Deployments.</p>
+</details>
+
+<details>
+<summary>Confusion 2: "I see both a Deployment and a ReplicaSet after I apply my Deployment manifest. Which one is doing the work?"</summary>
+<p>Both, at different layers. The Deployment manages ReplicaSets (creates them, scales them, deletes them during rollouts). The ReplicaSet manages pods (creates them, deletes them to maintain the desired count). The Deployment itself never directly creates or deletes pods — it always goes through a ReplicaSet. Think of it as: Deployment is the project manager, ReplicaSet is the team lead, Pods are the individual workers.</p>
+</details>
+
+<details>
+<summary>Confusion 3: "If I delete a pod managed by a Deployment, won't the application go down?"</summary>
+<p>No — and this is one of the most important things to understand about Kubernetes. When you delete a pod owned by a Deployment (via its ReplicaSet), the ReplicaSet detects the count dropped below desired and immediately creates a replacement. The new pod starts in seconds. The application briefly has N-1 pods (still serving traffic via the Service load balancer) until the replacement is ready. For the application to go down, you must delete the Deployment itself.</p>
+</details>
+
+<details>
+<summary>Confusion 4: "What is the difference between a Service port, containerPort, and targetPort?"</summary>
+<p>These three port fields are frequently confused:
+<ul>
+  <li><code>containerPort</code> in the pod spec: purely informational metadata. Declaring it does NOT actually open or expose any port. It documents which port the container's process listens on.</li>
+  <li><code>targetPort</code> in the Service: the actual port on the pod's container that traffic should be forwarded to. This MUST match what the container is actually listening on.</li>
+  <li><code>port</code> in the Service: the port that clients (other pods, or external traffic via NodePort/LB) use to reach the Service. Can be different from targetPort (e.g., clients call port 80, container listens on 3000).</li>
+</ul>
+The most common beginner error: setting <code>targetPort: 80</code> when the container actually listens on port 3000 — then traffic arrives at the container on the wrong port and gets refused.</p>
+</details>
+
+<details>
+<summary>Confusion 5: "KIND is Kubernetes — so do I use kubectl or kind to manage my pods?"</summary>
+<p>KIND (Kubernetes IN Docker) creates the cluster infrastructure. After <code>kind create cluster</code>, KIND's job is done — it just keeps the cluster running as Docker containers. All subsequent cluster operations (creating pods, deployments, services, checking status) go through <code>kubectl</code>, which talks to the Kubernetes API server running inside the KIND cluster. KIND and kubectl are two separate tools: KIND manages the cluster lifecycle; kubectl manages workloads on any cluster (KIND, cloud, or otherwise).</p>
+</details>
+
+<details>
+<summary>Confusion 6: "If pods get new IPs on restart, how does the Service know the new IP?"</summary>
+<p>The Service doesn't track IPs directly — it tracks <strong>labels</strong>. The Endpoints controller watches for pods matching the Service's label selector. When a pod dies and a new one starts (with the same labels), the Endpoints controller adds the new pod's IP to the Endpoints object and removes the old IP. kube-proxy then updates its routing rules. The Service's ClusterIP never changes — only the underlying pod IPs it routes to change, and this is managed automatically. You as the developer never touch IP addresses for services.</p>
+</details>
+</section>
+
+<section id="interview">
+<h2>&#x1F4BC; Interview Questions</h2>
+<p>These are synthetic, exam-style questions. For real student Q&amp;A from the lecture, see <a href="#qna">Live Q&amp;A</a>.</p>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<details>
+<summary>What is a Kubernetes Deployment and why would you use it instead of creating pods directly?</summary>
+<p>A Deployment is a higher-level Kubernetes resource that manages a set of pods. Unlike bare pods, a Deployment provides: (1) <strong>self-healing</strong> — if a pod crashes or is deleted, the Deployment recreates it automatically; (2) <strong>scaling</strong> — set <code>replicas: N</code> and N pods are created; (3) <strong>rolling updates</strong> — change the container image and pods are replaced one at a time without downtime; (4) <strong>rollbacks</strong> — revert to a previous pod template in a single command. In production, you almost never create pods directly — you always use a Deployment.</p>
+</details>
+<details>
+<summary>What is a Kubernetes Service and what problem does it solve?</summary>
+<p>A Service provides a stable network endpoint (IP address and DNS name) for a set of pods. Pods are ephemeral — they get new IPs every time they restart. If client code hard-coded a pod's IP, it would break every restart. A Service solves this by using a label selector to find current pods and load-balance traffic across them. The Service's IP never changes regardless of pod restarts. Types include ClusterIP (internal), NodePort (external on a fixed port), and LoadBalancer (cloud-provisioned external LB).</p>
+</details>
+<details>
+<summary>What does KIND stand for and why is it used?</summary>
+<p>KIND stands for Kubernetes IN Docker. It runs each Kubernetes node as a Docker container on your laptop, giving you a full multi-node Kubernetes cluster for local development without needing a cloud account or a VM. It is used for learning, testing manifests, and CI pipelines. It is not suitable for production because it is ephemeral and has no persistent storage or real node isolation.</p>
+</details>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<details>
+<summary>Explain the relationship between a Deployment, a ReplicaSet, and Pods. How do they interact during a rolling update?</summary>
+<p>A Deployment manages ReplicaSets. A ReplicaSet manages Pods. During normal operation: Deployment has 1 active ReplicaSet (RS-v1) with N pods. During a rolling update (new image applied): the Deployment creates a new ReplicaSet (RS-v2) with 0 pods, then incrementally scales RS-v2 up (+1 pod) and RS-v1 down (-1 pod), alternating until RS-v2 has N pods and RS-v1 has 0. RS-v1 is kept at 0 (not deleted) for rollback purposes. Each step of scaling up RS-v2 waits for the new pod to become Ready before terminating a pod from RS-v1 — this is what ensures zero downtime.</p>
+</details>
+<details>
+<summary>What happens when you update the image in a raw ReplicaSet manifest and re-apply? How is this different from a Deployment?</summary>
+<p>Updating a ReplicaSet's pod template and re-applying does NOT replace running pods. The ReplicaSet only creates pods when the current count is below desired — existing pods are unaffected. This means you end up with old pods running the old image indefinitely (until they crash naturally and are replaced by new pods using the updated template). A Deployment, by contrast, detects that the pod template has changed and executes a controlled rolling update — replacing pods proactively, one at a time, tracking the transition as a named "rollout" with full history and rollback capability.</p>
+</details>
+<details>
+<summary>How does a Service find the pods it should route traffic to? What happens when a pod is deleted and a new one comes up?</summary>
+<p>A Service uses its <code>spec.selector</code> label query. The Endpoints controller continuously watches for pods in the cluster and maintains an Endpoints object listing the IP:port of every pod matching the Service's selector. kube-proxy reads this Endpoints list and programs iptables (or eBPF) rules on every node. When a pod dies: the Endpoints controller removes its IP from the Endpoints list; kube-proxy removes the corresponding iptables rule — that IP stops receiving traffic within seconds. When a new pod comes up with the right labels: its IP is added to Endpoints; kube-proxy adds a new iptables rule — the new pod starts receiving traffic. The Service's own IP never changes.</p>
+</details>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<details>
+<summary>A rolling update has maxUnavailable=1 and maxSurge=1. Walk through a deployment of v2 when you have 4 replicas of v1. How many pods exist at each step?</summary>
+<p>Start: 4 v1 pods. Desired: 4 v2 pods.<br/>
+Step 1: Create 1 v2 pod (surge). Total: 5 pods (4v1 + 1v2). Wait for v2 pod to be Ready.<br/>
+Step 2: Terminate 1 v1 pod (unavailable). Total: 4 pods (3v1 + 1v2). Create next v2 pod (surge). Total: 5 (3v1 + 2v2).<br/>
+Step 3: Terminate 1 v1 pod. Total: 4 (2v1 + 2v2). Create v2 pod. Total: 5 (2v1 + 3v2).<br/>
+Step 4: Terminate 1 v1 pod. Total: 4 (1v1 + 3v2). Create v2 pod. Total: 5 (1v1 + 4v2).<br/>
+Step 5: Terminate last v1 pod. Total: 4 (0v1 + 4v2). Rollout complete.<br/>
+At no step are more than 1 pod unavailable, and at no step are there more than 5 pods (4 + 1 surge). The application stays live throughout.</p>
+</details>
+<details>
+<summary>What does kubectl rollout undo actually do under the hood? Is it creating a new ReplicaSet?</summary>
+<p><code>kubectl rollout undo</code> does NOT create a new ReplicaSet. It finds the previous ReplicaSet (the one that was scaled to 0 after the last rollout) and scales it back up, while scaling the current ReplicaSet back down. This is functionally another rolling update, but in reverse — using an already-existing, already-built ReplicaSet. This is why rollbacks are fast: no new image pull is required (the old image layers are already cached on the nodes), and no new ReplicaSet needs to be created.</p>
+</details>
+
+<h3><span class="tag adv">System Design</span></h3>
+<details>
+<summary>Your team has a Node.js API at 100 req/s average but 2000 req/s on peak hours. How would you architect the Kubernetes deployment to handle this cost-efficiently?</summary>
+<p>Use a Deployment with a Horizontal Pod Autoscaler (HPA). The HPA watches CPU or custom metrics (via Prometheus) and automatically adjusts <code>spec.replicas</code> between a min and max. Set <code>minReplicas: 3</code> (for baseline HA) and <code>maxReplicas: 20</code> (for peak). At 100 req/s, 3 pods handle the load; at 2000 req/s, the HPA scales up to ~15-20 pods. Combine with Cluster Autoscaler (CA) — the CA watches for pods stuck in Pending state (not enough node capacity) and provisions new nodes from the cloud, then de-provisions them when load drops. This two-level autoscaling (pod-level via HPA, node-level via CA) is the standard production pattern for cost-efficient variable-load services.</p>
+</details>
+<details>
+<summary>You need zero-downtime deployments AND the ability to instantly roll back if a new version is bad. What Kubernetes features give you this, and what are their limits?</summary>
+<p>Built-in tools: (1) Deployment rolling update strategy (maxUnavailable=0 for pure zero-downtime); (2) <code>kubectl rollout undo</code> for instant rollback to previous ReplicaSet; (3) <code>revisionHistoryLimit</code> to control how many old ReplicaSets are kept for rollback. Limits: the built-in strategy cannot do traffic-weighted canary (e.g., send 5% of traffic to v2, verify, then ramp up). For that you need an Ingress controller (NGINX, Traefik, ALB Ingress) or a service mesh (Istio, Linkerd) that can split traffic at the L7 layer by header, weight, or header-matching rules. Also: if a new version is subtly broken (e.g., correct HTTP 200 responses but wrong data), Kubernetes' pod-level health checks (liveness/readiness probes) won't catch it — you need application-level monitoring and manual rollback.</p>
+</details>
+</section>
+
+<section id="qna">
+<h2>&#x1F4AC; Live Q&amp;A</h2>
+<p>Real questions students asked during the lecture, cleaned and grouped by theme. The instructor's answers are rewritten into clear prose.</p>
+
+<h3>Theme: Cluster Architecture &amp; Nodes</h3>
+<details>
+<summary>Q: Can we start pods on the master (control-plane) node?</summary>
+<p><strong>A:</strong> Technically yes — there is no hard block. However, you should not do it. The master node is already running 10+ critical Kubernetes processes (API server, scheduler, controller manager, etcd). Scheduling user workloads there risks starving the control plane of resources, which can destabilise the entire cluster. The standard practice is to <strong>taint</strong> the master node with <code>node-role.kubernetes.io/master:NoSchedule</code> (Kubernetes does this automatically for many cluster setups) so the scheduler skips it for user pods by default.</p>
+</details>
+
+<h3>Theme: Deployments vs Pods</h3>
+<details>
+<summary>Q: What is the difference between a pod and a deployment?</summary>
+<p><strong>A:</strong> A Pod is the smallest unit in Kubernetes — it runs your containers. A Deployment manages pods. A Deployment lets you create multiple pods (replicas), delete pods, and replace them. The instructor's direct answer from the lecture: "A pod is the smallest unit in the Kubernetes object. It is something that you start that is running your containers inside it. A deployment manages pods. A deployment lets you create various pods and delete various pods." The practical difference: a deleted pod stays dead; a pod deleted from a Deployment is immediately recreated.</p>
+</details>
+<details>
+<summary>Q: If a deployment creates a replica set and a replica set creates pods, why do you need a deployment? Why can't I just create a replica set?</summary>
+<p><strong>A:</strong> A ReplicaSet will maintain N pods and restart crashed ones — it gives you self-healing. But it cannot update running pods when you change the image. If you edit a ReplicaSet's pod template and re-apply, running pods are unaffected — only new pods (created when old ones crash) use the new template. A Deployment wraps the ReplicaSet and adds update management: it creates a new ReplicaSet for the new version, gradually scales it up while scaling the old one down (rolling update), and keeps the old ReplicaSet around for instant rollback. In short: ReplicaSet = self-healing. Deployment = self-healing + zero-downtime updates + rollback.</p>
+</details>
+
+<h3>Theme: Labels &amp; Selectors</h3>
+<details>
+<summary>Q: What happens if I manually create a pod with the same label as a Deployment's selector?</summary>
+<p><strong>A:</strong> The Deployment's ReplicaSet will count your manually-created pod as one of its own (because it matches the label selector). If the ReplicaSet already has 3/3 pods and you add a fourth with the matching label, the ReplicaSet will delete one pod (either yours or one of the originals) to bring the count back to 3. It enforces the desired count regardless of how a pod was created. Lesson: labels mean ownership in Kubernetes. Do not manually create pods with labels that belong to a Deployment.</p>
+</details>
+
+<h3>Theme: Commands &amp; kubectl</h3>
+<details>
+<summary>Q: What is the correct command to create a pod — kubectl create or kubectl run?</summary>
+<p><strong>A:</strong> <code>kubectl run</code> is the correct imperative command for creating a pod from an image directly. <code>kubectl create</code> is used with a resource type and is more appropriate for declarative creation (e.g., <code>kubectl create deployment</code>, <code>kubectl create service</code>). The instructor caught this mistake live in the lecture: "The command is incorrect because... it's kubectl run and not kubectl create. So the command to run is kubectl run, give it a name, give it an image to pull and the port that needs to be exposed."</p>
+</details>
+
+<h3>Theme: Deployment Lifecycle</h3>
+<details>
+<summary>Q: When a Deployment is deleted, what happens to the ReplicaSet and pods?</summary>
+<p><strong>A:</strong> Deletion cascades: deleting a Deployment deletes the ReplicaSet it owns, which deletes all the pods it owns. You do not need to manually clean up individual pods. The instructor demonstrated this live: "Another amazing thing you will see here is if I delete the deployment, the deployment will delete the replica set it created. When the replica set is deleted, it will delete all the pods that are created. So it makes your life much easier if you use these higher level constructs." This cascading delete is a major convenience advantage of using Deployments over raw pods.</p>
+</details>
+
+<h3>Theme: Class meta / instructor signals</h3>
+<p class="muted">The instructor polled students at multiple points during the lecture. After the initial recap, 93% indicated they had attended Part 1. After the Deployment YAML walkthrough, ~70% said they understood "sort of." The instructor explicitly said: "That is fine. We will take a breather. Let me maybe start it really quickly. And then I will ask again" — showing the approach of live-demo before re-explanation for difficult concepts. The instructor's recurring message: "Take it slow. Yesterday's class was a little fast."</p>
+</section>
+
+<section id="commands-tools">
+<h2>&#x1F6E0;&#xFE0F; Commands &amp; Tools</h2>
+<p>Every tool and command used in this lecture, with full reference documentation.</p>
+
+<h3>Tool: KIND (Kubernetes IN Docker)</h3>
+<table>
+  <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Purpose</strong></td><td>Create and manage local Kubernetes clusters using Docker containers as nodes. Useful for development, CI/CD, and learning.</td></tr>
+    <tr><td><strong>Install</strong></td><td><code>brew install kind</code> (macOS) or see <a href="https://kind.sigs.k8s.io/docs/user/quick-start/">kind.sigs.k8s.io</a></td></tr>
+    <tr><td><strong>Create cluster</strong></td><td><code>kind create cluster --name &lt;name&gt;</code> (single node) or <code>kind create cluster --config clusters.yaml --name &lt;name&gt;</code> (multi-node)</td></tr>
+    <tr><td><strong>List clusters</strong></td><td><code>kind get clusters</code></td></tr>
+    <tr><td><strong>Delete cluster</strong></td><td><code>kind delete cluster --name &lt;name&gt;</code></td></tr>
+    <tr><td><strong>Common error</strong></td><td><code>ERROR: failed to create cluster: node(s) already exist for a cluster with the name "..."</code> — you already have a cluster with that name. Delete it first or use a different name.</td></tr>
+    <tr><td><strong>Troubleshooting</strong></td><td>If Docker is not running, KIND will fail with a connection error. Always ensure Docker Desktop (or Docker daemon) is running before running <code>kind</code> commands.</td></tr>
+  </tbody>
+</table>
+
+<h3>Tool: kubectl</h3>
+<p>The Kubernetes command-line interface. All cluster operations go through <code>kubectl</code>.</p>
+
+<table>
+  <thead><tr><th>Command</th><th>Purpose</th><th>Syntax</th><th>Example</th><th>Common Errors</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>kubectl run</code></td>
+      <td>Create a bare pod imperatively from an image</td>
+      <td><code>kubectl run &lt;name&gt; --image=&lt;img&gt; --port=&lt;p&gt;</code></td>
+      <td><code>kubectl run nginx --image=nginx --port=80</code></td>
+      <td>Forgetting <code>--image</code>; using <code>kubectl create</code> instead (which needs a subresource)</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get pods</code></td>
+      <td>List all pods in current namespace</td>
+      <td><code>kubectl get pods [-n &lt;ns&gt;] [-w]</code></td>
+      <td><code>kubectl get pods --watch</code> (live updates)</td>
+      <td><code>No resources found</code> — no pods in the namespace; check you're in the right namespace with <code>kubectl config get-contexts</code></td>
+    </tr>
+    <tr>
+      <td><code>kubectl get deployment</code></td>
+      <td>List Deployments</td>
+      <td><code>kubectl get deployment [name]</code></td>
+      <td><code>kubectl get deployment nginx-deployment</code></td>
+      <td>N/A</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get rs</code></td>
+      <td>List ReplicaSets</td>
+      <td><code>kubectl get rs</code></td>
+      <td><code>kubectl get rs</code></td>
+      <td>N/A</td>
+    </tr>
+    <tr>
+      <td><code>kubectl get nodes</code></td>
+      <td>List cluster nodes (machines)</td>
+      <td><code>kubectl get nodes</code></td>
+      <td><code>kubectl get nodes</code></td>
+      <td><code>Unable to connect to server</code> — cluster is not running or kubeconfig is wrong</td>
+    </tr>
+    <tr>
+      <td><code>kubectl apply -f</code></td>
+      <td>Create or update resources from a YAML manifest (idempotent)</td>
+      <td><code>kubectl apply -f &lt;file.yaml&gt;</code></td>
+      <td><code>kubectl apply -f deployment.yaml</code></td>
+      <td><code>error: error validating ...</code> — YAML syntax error or mismatched labels; validate with <code>kubectl apply --dry-run=client -f file.yaml</code></td>
+    </tr>
+    <tr>
+      <td><code>kubectl delete pod</code></td>
+      <td>Delete a specific pod (permanent for bare pods; triggers recreation for Deployment-managed pods)</td>
+      <td><code>kubectl delete pod &lt;name&gt;</code></td>
+      <td><code>kubectl delete pod nginx-abc12</code></td>
+      <td><code>pod not found</code> — pod already terminated; check <code>kubectl get pods</code></td>
+    </tr>
+    <tr>
+      <td><code>kubectl delete deployment</code></td>
+      <td>Delete a Deployment (cascades to ReplicaSet + all pods)</td>
+      <td><code>kubectl delete deployment &lt;name&gt;</code></td>
+      <td><code>kubectl delete deployment nginx-deployment</code></td>
+      <td>N/A</td>
+    </tr>
+    <tr>
+      <td><code>kubectl describe pod</code></td>
+      <td>Show detailed info about a pod (labels, events, conditions)</td>
+      <td><code>kubectl describe pod &lt;name&gt;</code></td>
+      <td><code>kubectl describe pod nginx-abc12</code></td>
+      <td>Look at the <code>Events</code> section for scheduling failures, image pull errors, etc.</td>
+    </tr>
+    <tr>
+      <td><code>kubectl scale</code></td>
+      <td>Imperatively change the number of replicas</td>
+      <td><code>kubectl scale deployment &lt;name&gt; --replicas=&lt;n&gt;</code></td>
+      <td><code>kubectl scale deployment nginx-deployment --replicas=6</code></td>
+      <td>Does not persist if the manifest is re-applied; update <code>replicas</code> in the YAML for a permanent change</td>
+    </tr>
+    <tr>
+      <td><code>kubectl rollout status</code></td>
+      <td>Watch the progress of a rolling update</td>
+      <td><code>kubectl rollout status deployment/&lt;name&gt;</code></td>
+      <td><code>kubectl rollout status deployment/nginx-deployment</code></td>
+      <td>Hangs indefinitely if a pod cannot start (ImagePullBackOff, CrashLoopBackOff) — check <code>kubectl describe pod</code> for the failing pod</td>
+    </tr>
+    <tr>
+      <td><code>kubectl rollout undo</code></td>
+      <td>Roll back a Deployment to the previous revision</td>
+      <td><code>kubectl rollout undo deployment/&lt;name&gt; [--to-revision=N]</code></td>
+      <td><code>kubectl rollout undo deployment/nginx-deployment</code></td>
+      <td>If <code>revisionHistoryLimit</code> is 0, there is no history to roll back to</td>
+    </tr>
+    <tr>
+      <td><code>kubectl set image</code></td>
+      <td>Imperatively update a container image (triggers rolling update)</td>
+      <td><code>kubectl set image deployment/&lt;name&gt; &lt;container&gt;=&lt;newimage&gt;</code></td>
+      <td><code>kubectl set image deployment/nginx nginx=nginx:1.25</code></td>
+      <td>Container name must match the name in the Deployment manifest; check with <code>kubectl describe deployment &lt;name&gt;</code></td>
+    </tr>
+    <tr>
+      <td><code>kubectl get service</code></td>
+      <td>List Services (and their ClusterIPs / ExternalIPs)</td>
+      <td><code>kubectl get service [--watch]</code></td>
+      <td><code>kubectl get service myapp-service --watch</code></td>
+      <td><code>EXTERNAL-IP &lt;pending&gt;</code> forever — cloud provider integration not set up; for KIND use NodePort instead of LoadBalancer</td>
+    </tr>
+  </tbody>
+</table>
+</section>
+
+<section id="action-items">
+<h2>&#x2705; Action Items</h2>
+<p>Concrete hands-on tasks to solidify the concepts from this lecture. Complete them in order — each builds on the previous.</p>
+
+<h3>Lab 1: Spin up a KIND cluster (15 min)</h3>
+<ol class="flow">
+  <li>Install KIND: <code>brew install kind</code> (macOS) or follow the Linux instructions at kind.sigs.k8s.io.</li>
+  <li>Create the <code>clusters.yaml</code> config file with 1 control-plane + 2 worker nodes (exact YAML from the <a href="#kind-cluster">KIND section</a>).</li>
+  <li>Run <code>kind create cluster --config clusters.yaml --name mylab</code>.</li>
+  <li>Verify with <code>kubectl get nodes</code> — confirm 3 nodes, all in Ready status.</li>
+  <li>Run <code>docker ps</code> — confirm 3 Docker containers backing the cluster.</li>
+</ol>
+
+<h3>Lab 2: Bare pod — observe the limitation (10 min)</h3>
+<ol class="flow">
+  <li>Run <code>kubectl run nginx --image=nginx --port=80</code>.</li>
+  <li>Confirm with <code>kubectl get pods</code>.</li>
+  <li>Delete the pod: <code>kubectl delete pod nginx</code>.</li>
+  <li>Check again with <code>kubectl get pods</code> — confirm the pod is gone and NOT recreated.</li>
+  <li>Write in your notes: "A bare pod does not self-heal. That's why we need Deployments."</li>
+</ol>
+
+<h3>Lab 3: Deploy with a ReplicaSet — observe self-healing (15 min)</h3>
+<ol class="flow">
+  <li>Create <code>replicaset.yaml</code> from the template in the <a href="#replicasets">ReplicaSets section</a>. Use <code>replicas: 3</code>.</li>
+  <li>Apply: <code>kubectl apply -f replicaset.yaml</code>.</li>
+  <li>Confirm 3 pods: <code>kubectl get pods</code>.</li>
+  <li>Delete one pod: <code>kubectl delete pod &lt;name-of-one-pod&gt;</code>.</li>
+  <li>Immediately run <code>kubectl get pods</code> — observe the replacement pod starting.</li>
+  <li>Clean up: <code>kubectl delete rs nginx-replicaset</code>.</li>
+</ol>
+
+<h3>Lab 4: Create a Deployment — experience rolling updates and rollbacks (30 min)</h3>
+<ol class="flow">
+  <li>Create <code>deployment.yaml</code> with image <code>nginx:1.24</code> and <code>replicas: 3</code> (use the template from the <a href="#deployments">Deployments section</a>).</li>
+  <li>Apply and confirm 3 pods running <code>nginx:1.24</code>.</li>
+  <li>Update the image to <code>nginx:1.25</code> in the manifest. Re-apply. Watch the rolling update: <code>kubectl rollout status deployment/nginx-deployment</code>.</li>
+  <li>After the rollout, verify with <code>kubectl get rs</code> — confirm two ReplicaSets exist (old one at 0).</li>
+  <li>Now break the deployment: update image to <code>nginx:this-image-does-not-exist</code>. Apply. Watch pods fail with <code>kubectl get pods</code>.</li>
+  <li>Roll back: <code>kubectl rollout undo deployment/nginx-deployment</code>. Confirm recovery.</li>
+  <li>Scale to 6 replicas: <code>kubectl scale deployment nginx-deployment --replicas=6</code>.</li>
+  <li>Clean up: <code>kubectl delete deployment nginx-deployment</code>. Confirm all pods are gone.</li>
+</ol>
+
+<h3>Lab 5: Expose with a Service (20 min)</h3>
+<ol class="flow">
+  <li>Re-create the Deployment from Lab 4.</li>
+  <li>Create <code>service.yaml</code> with type <code>NodePort</code> (use the template from the <a href="#services">Services section</a>). Set <code>nodePort: 30080</code>.</li>
+  <li>Apply: <code>kubectl apply -f service.yaml</code>.</li>
+  <li>Get the KIND node IP: <code>kubectl get nodes -o wide</code>. Note the INTERNAL-IP.</li>
+  <li>Access the service: <code>curl http://&lt;node-ip&gt;:30080</code> — you should see the nginx welcome page.</li>
+  <li>Delete one pod from the Deployment. Confirm the Service keeps working (it routes to the remaining pods).</li>
+</ol>
+
+<h3>Advanced Lab: Full end-to-end deployment (60 min)</h3>
+<p>Build and deploy your own application:</p>
+<ol>
+  <li>Write a simple Node.js Express app that responds to <code>GET /</code> with <code>{"status": "ok", "version": "v1"}</code>.</li>
+  <li>Write a <code>Dockerfile</code> for it.</li>
+  <li>Build and push to Docker Hub: <code>docker build -t yourusername/myapp:v1 .</code> and <code>docker push yourusername/myapp:v1</code>.</li>
+  <li>Create a Deployment manifest referencing <code>yourusername/myapp:v1</code>.</li>
+  <li>Create a NodePort Service manifest.</li>
+  <li>Apply both to your KIND cluster. Access via NodePort. Confirm it works.</li>
+  <li>Modify the app to return <code>"version": "v2"</code>. Build and push <code>yourusername/myapp:v2</code>. Update the Deployment manifest and roll it out. Confirm the rolling update.</li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>&#x1F4D6; Revision Notes</h2>
+<p>Quick-review material for consolidation before interviews or exams.</p>
+
+<h3>Key Concepts</h3>
+<ul>
+  <li><strong>Deployment</strong>: manages ReplicaSets; provides scaling, rolling updates, rollbacks. The standard way to deploy stateless apps.</li>
+  <li><strong>ReplicaSet</strong>: maintains exactly N pod replicas at all times. Self-heals but cannot do rolling updates. Always created automatically by a Deployment.</li>
+  <li><strong>Pod</strong>: smallest deployable unit; wraps containers; dies permanently if deleted when not managed by a ReplicaSet/Deployment.</li>
+  <li><strong>Service</strong>: stable virtual IP + DNS name in front of pods; uses label selectors; load-balances traffic; does not change IP when pods restart.</li>
+  <li><strong>KIND</strong>: local Kubernetes cluster in Docker containers. Great for learning and CI; not for production.</li>
+  <li><strong>Rolling update</strong>: replace pods one at a time during an image update; no downtime; default Kubernetes strategy.</li>
+  <li><strong>Rollback</strong>: revert to previous ReplicaSet; one command; instant because no new image pull needed.</li>
+  <li><strong>Label selector</strong>: the ownership mechanism; ReplicaSets and Services find their pods via matching labels.</li>
+</ul>
+
+<h3>Key Commands</h3>
+<pre><code># Cluster (KIND)
+kind create cluster --config clusters.yaml --name mylab
+kind get clusters
+kind delete cluster --name mylab
+
+# Pods
+kubectl run nginx --image=nginx --port=80
+kubectl get pods
+kubectl delete pod &lt;name&gt;
+kubectl describe pod &lt;name&gt;
+
+# Deployments
+kubectl apply -f deployment.yaml
+kubectl get deployment
+kubectl delete deployment &lt;name&gt;
+kubectl scale deployment &lt;name&gt; --replicas=N
+kubectl set image deployment/&lt;name&gt; &lt;container&gt;=&lt;new-image&gt;
+kubectl rollout status deployment/&lt;name&gt;
+kubectl rollout undo deployment/&lt;name&gt;
+
+# ReplicaSets
+kubectl get rs
+kubectl apply -f replicaset.yaml
+kubectl delete rs &lt;name&gt;
+
+# Services
+kubectl apply -f service.yaml
+kubectl get service
+kubectl get service &lt;name&gt; --watch
+
+# Nodes
+kubectl get nodes
+kubectl get nodes -o wide</code></pre>
+
+<h3>Key Diagrams</h3>
+<p>See the following diagrams in this document:</p>
+<ul>
+  <li><a href="#dep-graph">Dependency Graph</a> — concept learning order</li>
+  <li><a href="#replicasets">ReplicaSet &rarr; Deployment comparison flowchart</a></li>
+  <li><a href="#deployments">Rolling update state machine</a> (Mermaid + PlantUML)</li>
+  <li><a href="#deploy-to-internet">End-to-end deployment architecture</a> (Mermaid + PlantUML component diagram)</li>
+  <li><a href="#deploy-to-internet">HTTP request sequence diagram</a></li>
+</ul>
+
+<h3>Key Definitions</h3>
+<table>
+  <thead><tr><th>Term</th><th>One-line definition</th></tr></thead>
+  <tbody>
+    <tr><td>Pod</td><td>Smallest Kubernetes unit; wraps 1+ containers with shared network + storage.</td></tr>
+    <tr><td>ReplicaSet</td><td>Controller that ensures exactly N pods matching a label selector are always running.</td></tr>
+    <tr><td>Deployment</td><td>Higher-level controller managing ReplicaSets; adds rolling updates and rollbacks.</td></tr>
+    <tr><td>Service</td><td>Stable virtual IP + DNS name that load-balances traffic to pods via label selector.</td></tr>
+    <tr><td>ClusterIP</td><td>Service type accessible only within the cluster (default).</td></tr>
+    <tr><td>NodePort</td><td>Service type accessible externally via &lt;any-node-ip&gt;:&lt;fixed-port&gt;.</td></tr>
+    <tr><td>LoadBalancer</td><td>Service type that provisions a cloud-managed external load balancer.</td></tr>
+    <tr><td>KIND</td><td>Kubernetes IN Docker — local cluster using Docker containers as nodes.</td></tr>
+    <tr><td>kubectl</td><td>CLI to manage any Kubernetes cluster; translates commands to API server calls.</td></tr>
+    <tr><td>Rolling update</td><td>Replacing pods one at a time during a Deployment image change; no downtime.</td></tr>
+    <tr><td>Label selector</td><td>Key-value label query used by ReplicaSets and Services to find their pods.</td></tr>
+    <tr><td>Reconcile loop</td><td>The control pattern where a controller continuously compares desired vs actual state and acts to close the gap.</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="cheatsheet">
+<h2>&#x1F4CB; Cheat Sheet</h2>
+<p>One-page quick-reference for Kubernetes Part 2.</p>
+
+<div class="grid2">
+<div class="card">
+<h4>Part A: Key Concepts</h4>
+<ul>
+  <li><strong>Hierarchy:</strong> Deployment &rarr; ReplicaSet &rarr; Pods &rarr; Containers</li>
+  <li><strong>Self-healing:</strong> ReplicaSet watches pod count; recreates on deletion/crash</li>
+  <li><strong>Rolling update:</strong> Deployment creates new RS, scales up &amp; scales down old — zero downtime</li>
+  <li><strong>Rollback:</strong> Reactivates previous RS; instant; no new image pull</li>
+  <li><strong>Service:</strong> stable IP + DNS; label selector picks pods; kube-proxy implements routing</li>
+  <li><strong>ClusterIP:</strong> internal only | <strong>NodePort:</strong> external via fixed port | <strong>LoadBalancer:</strong> cloud LB</li>
+  <li><strong>KIND:</strong> Kubernetes IN Docker; each node = Docker container; for learning only</li>
+  <li><strong>Reconcile loop:</strong> current != desired → act (create/delete)</li>
+</ul>
+</div>
+<div class="card">
+<h4>Part B: Key Commands</h4>
+<pre style="font-size:.78rem;margin:0"><code># KIND cluster
+kind create cluster --config c.yaml --name lab
+kind delete cluster --name lab
+
+# Pod (bare — avoid in production)
+kubectl run nginx --image=nginx --port=80
+
+# Deployment (production way)
+kubectl apply -f deployment.yaml
+kubectl scale deployment &lt;n&gt; --replicas=5
+kubectl set image deployment/&lt;n&gt; c=image:v2
+kubectl rollout status deployment/&lt;n&gt;
+kubectl rollout undo deployment/&lt;n&gt;
+kubectl delete deployment &lt;n&gt;
+
+# Service
+kubectl apply -f service.yaml
+kubectl get service --watch
+
+# Inspect
+kubectl get pods / rs / deployment / nodes
+kubectl describe pod &lt;name&gt;</code></pre>
+</div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="card">
+<h4>Part C: Key Diagrams (text form)</h4>
+<pre class="art" style="font-size:.78rem">
+  Deployment (nginx-deployment)
+       |
+       +-- ReplicaSet v1 (image:1.24, 0 pods) [rollback]
+       |
+       +-- ReplicaSet v2 (image:1.25, 3 pods) [active]
+                |      |      |
+               Pod1   Pod2   Pod3
+                |      |      |
+              [app=nginx label on all]
+
+  Service (nginx-svc) --[selector: app=nginx]--> Pod1,2,3
+       |
+  kube-proxy: iptables rules on every node
+       |
+  Cloud LB (LoadBalancer type)
+       |
+  Internet Users
+</pre>
+</div>
+<div class="card">
+<h4>Part D: Key Definitions</h4>
+<ul style="font-size:.9rem">
+  <li><strong>Pod:</strong> smallest unit; wraps containers; ephemeral IP</li>
+  <li><strong>ReplicaSet:</strong> maintains N pods via label selector</li>
+  <li><strong>Deployment:</strong> manages RS; rolling updates + rollbacks</li>
+  <li><strong>Service ClusterIP:</strong> in-cluster stable IP</li>
+  <li><strong>Service NodePort:</strong> &lt;nodeIP&gt;:&lt;30000-32767&gt;</li>
+  <li><strong>Service LoadBalancer:</strong> cloud LB; EXTERNAL-IP</li>
+  <li><strong>Label selector:</strong> ownership mechanism</li>
+  <li><strong>maxSurge:</strong> extra pods allowed during rollout</li>
+  <li><strong>maxUnavailable:</strong> pods that can be down during rollout</li>
+  <li><strong>revisionHistoryLimit:</strong> how many old RSes to keep</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section id="8020">
+<h2>&#x26A1; 80/20 Ranking</h2>
+<p>80% of value comes from 20% of the material. Ranked by importance: interview frequency, production relevance, and conceptual leverage.</p>
+
+<table>
+  <thead>
+    <tr><th>Rank</th><th>Concept / Skill</th><th>Why it's high priority</th><th>Effort</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="rank">1</span></td>
+      <td><strong>Write a Deployment YAML from memory</strong></td>
+      <td>The core production skill. Every Kubernetes job test asks this. Every real deployment starts here.</td>
+      <td>Medium</td>
+    </tr>
+    <tr>
+      <td><span class="rank">2</span></td>
+      <td><strong>Understand Deployment &rarr; ReplicaSet &rarr; Pod hierarchy</strong></td>
+      <td>The #1 interview question ("what's the difference between a pod and a deployment?"). Without this mental model everything else is memorisation.</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td><span class="rank">3</span></td>
+      <td><strong>Rolling updates and rollbacks (how they work)</strong></td>
+      <td>Every production deploy uses rolling updates. Rollbacks are the emergency procedure you must know cold. High interview value.</td>
+      <td>Medium</td>
+    </tr>
+    <tr>
+      <td><span class="rank">4</span></td>
+      <td><strong>Services: what they solve and ClusterIP vs NodePort vs LoadBalancer</strong></td>
+      <td>Without Services, your pods are unreachable. This is the mandatory networking layer. Frequent interview topic.</td>
+      <td>Medium</td>
+    </tr>
+    <tr>
+      <td><span class="rank">5</span></td>
+      <td><strong>Label selectors and why they matter</strong></td>
+      <td>Labels are the ownership mechanism for both ReplicaSets and Services. Mismatched labels are a top-3 beginner bug source.</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td><span class="rank">6</span></td>
+      <td><strong>kubectl apply, get, delete, scale, rollout commands</strong></td>
+      <td>Daily tools. You will use these hundreds of times. Muscle memory is the goal.</td>
+      <td>Low (just practice)</td>
+    </tr>
+    <tr>
+      <td><span class="rank">7</span></td>
+      <td><strong>Self-healing demo: delete pod, watch it recreate</strong></td>
+      <td>The first "wow moment" of Kubernetes. Demonstrates the reconcile loop concretely. Helps retention of the whole model.</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td><span class="rank">8</span></td>
+      <td><strong>KIND cluster setup</strong></td>
+      <td>Prerequisite for all hands-on practice. One-time setup; medium payoff because you only set it up once.</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td><span class="rank">9</span></td>
+      <td><strong>End-to-end deployment (image → Deployment → Service → URL)</strong></td>
+      <td>The capstone skill of this Part. Ties everything together into a real deployment. Important for portfolio projects.</td>
+      <td>High</td>
+    </tr>
+    <tr>
+      <td><span class="rank">10</span></td>
+      <td><strong>ReplicaSet internals (why it doesn't do rolling updates)</strong></td>
+      <td>Needed to answer the "why deployment over replicaset?" interview question correctly. Medium value compared to Deployment knowledge.</td>
+      <td>Low</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Engineering Insights</h3>
+<div class="callout">
+  <h4>Scaling insight</h4>
+  <p>The Deployment abstraction makes horizontal scaling trivial: change one number (<code>replicas</code>) and Kubernetes handles provisioning, scheduling, and load distribution. But scaling pods is only half the picture — you also need the cluster nodes to have capacity. When pods cannot be scheduled (insufficient CPU/memory on all nodes), they sit in <code>Pending</code> state. The Cluster Autoscaler (CA) watches for this and provisions new nodes automatically. Pod-level scaling (HPA) + node-level scaling (CA) is the production pattern.</p>
+</div>
+<div class="callout">
+  <h4>Self-healing and reliability</h4>
+  <p>Kubernetes's self-healing is not magic — it is the reconcile loop applied continuously. Every 15 seconds (by default), the ReplicaSet controller checks: are my pods healthy? If not, create replacements. This means your mean time to recovery (MTTR) for a pod crash is approximately the pod startup time (typically 5-30 seconds for a pre-pulled image). For node failures, Kubernetes waits for the node to be marked unhealthy (by default, 5 minutes of unresponsiveness) before rescheduling pods. This 5-minute gap is a known risk for stateful services; you can tune it with node lifecycle settings.</p>
+</div>
+<div class="callout">
+  <h4>Rollout safety</h4>
+  <p>The default rolling update strategy (<code>maxUnavailable: 25%</code>, <code>maxSurge: 25%</code>) balances speed and safety. For mission-critical services, set <code>maxUnavailable: 0</code> — this guarantees zero downtime but requires more resources (all old pods stay up until new ones are Ready). Always configure readiness probes on your containers so Kubernetes knows when a new pod is actually ready to serve traffic (not just "started"). Without a readiness probe, Kubernetes considers the pod Ready as soon as the container starts, which may be before the app finishes its startup (database connections, cache warm-up, etc.), causing traffic to hit an unready pod.</p>
+</div>
+<div class="callout">
+  <h4>Operational insight: declarative over imperative</h4>
+  <p>Always use <code>kubectl apply -f manifest.yaml</code> over imperative commands like <code>kubectl run</code> or <code>kubectl scale</code> in production. Manifests are version-controlled (stored in Git), auditable, and reproducible. An imperative command leaves no record of what was done. The Kubernetes GitOps pattern — where the cluster state is driven purely from Git merges, never from manual <code>kubectl</code> commands — is the standard at mature engineering organisations.</p>
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Kubernetes Part 2 Knowledge Base &mdash; Deployments, ReplicaSets &amp; Services &mdash; Part of the Kubernetes series.<br/>
+  &larr; <a href="Kubernetes-Part-1-Knowledge-Base.html">Part 1: Intro to Kubernetes</a> &nbsp;|&nbsp; Part 3: Services Deep-Dive &amp; Ingress (coming) &rarr;</p>
+</footer>
+</body>
+</html>

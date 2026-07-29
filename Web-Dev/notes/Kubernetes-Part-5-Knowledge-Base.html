@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kubernetes Part 5 — Volumes, Persistent Volumes &amp; PVCs — Knowledge Base</title>
+<meta name="description" content="Kubernetes Part 5: Volumes, PersistentVolumes, PersistentVolumeClaims, StorageClasses, and Resource Limits. Concept-centric deep dive with diagrams, YAML, mental models, and interview prep." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Kubernetes Knowledge Base &middot; Part 5 &middot; Storage</div>
+  <h1>Kubernetes Part 5 &mdash; Volumes, Persistent Volumes &amp; PVCs</h1>
+  <p class="sub">How Kubernetes manages storage: from ephemeral in-pod volumes (emptyDir, hostPath) through cluster-wide PersistentVolumes and PersistentVolumeClaims to dynamic provisioning via StorageClasses &mdash; plus CPU/memory resource requests and limits for noisy-neighbor protection.</p>
+  <div class="badges">
+    <span class="badge">Series: Kubernetes Part 5</span>
+    <span class="badge">Topic: Storage &amp; Resource Management</span>
+    <span class="badge">Prereq: <a href="Kubernetes-Part-4-Knowledge-Base.html">Part 4</a></span>
+    <span class="badge">Next: Part 6 &mdash; HPA / Autoscaling</span>
+    <span class="badge">Config: illustrative YAML (not runtime-verified)</span>
+    <span class="badge">Reading time: ~60 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#why-volumes">Why Volumes?</a>
+  <a href="#volumes">Volumes (in-pod)</a>
+  <a href="#persistent-volumes">Persistent Volumes (PV)</a>
+  <a href="#pvc">PersistentVolumeClaims (PVC)</a>
+  <a href="#storageclasses">StorageClasses &amp; Dynamic Provisioning</a>
+  <a href="#resource-limits">Resource Requests &amp; Limits</a>
+  <h2>Synthesis</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Practice</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <h2>Reference</h2>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<!-- ============================================================ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>Kubernetes Part 5</strong> — the lecture that teaches how to make data survive beyond the lifecycle of a pod. By default every container's filesystem is ephemeral: when the pod dies, all files inside die with it. This is fine for stateless web servers but fatal for databases. Kubernetes provides a layered storage model to solve this.</p>
+  <div class="callout analogy">
+    <strong>Core idea in one sentence:</strong> Pods are disposable; storage must outlive them — Kubernetes decouples <em>what you need</em> (PVC) from <em>where it lives</em> (PV) so developers and infrastructure admins can work independently.
+  </div>
+  <p>The lecture walks through three storage tiers in order of persistence: <strong>in-pod volumes</strong> (emptyDir, hostPath — die with the pod), <strong>PersistentVolumes / PVCs</strong> (cluster-level, survive pod restarts), and <strong>StorageClasses + dynamic provisioning</strong> (cloud creates the PV automatically). It then covers <strong>Resource Requests &amp; Limits</strong> — the CPU/memory guardrails that prevent any one pod from starving its neighbors.</p>
+  <div class="callout warn">
+    <strong>Config note:</strong> All YAML and <code>kubectl</code> snippets in this KB are illustrative and match the live-coding shown in class. They are NOT runtime-verified in the build environment — always validate against your cluster version before applying.
+  </div>
+  <h3>What this lecture covers</h3>
+  <ul>
+    <li>Why container filesystems are ephemeral and when that matters</li>
+    <li>emptyDir volumes for inter-container scratch space within a pod</li>
+    <li>hostPath volumes and why production avoids them</li>
+    <li>PersistentVolumes (PV) — cluster resources provisioned by admins (NFS, EBS, block storage)</li>
+    <li>PersistentVolumeClaims (PVC) — developer-facing storage requests that bind to PVs</li>
+    <li>StorageClasses and dynamic provisioning — the cloud automatically creates PVs on demand</li>
+    <li>Resource Requests vs Limits — guaranteed floor vs enforced ceiling for CPU and memory</li>
+  </ul>
+  <h3>Key instructor demo</h3>
+  <p>Instructor Harkirat Singh ran a live NFS server on an AWS EC2 machine (exposed on port 2049), created a PV in a Vultr Kubernetes cluster pointing to that NFS, created a PVC that bound to it, then started a MongoDB pod whose <code>/data/db</code> was mounted to the PVC. Even after deleting and recreating the pod, all MongoDB data persisted in the NFS folder on EC2. He then showed dynamic provisioning where just creating a PVC with <code>storageClassName: vultr-block-storage-hdd</code> caused Vultr to automatically create a 40 GB block volume and bind it.</p>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>By the end of this KB you should be able to:</p>
+  <ol>
+    <li>Explain why container filesystems are ephemeral and list three scenarios where you need persistent storage in Kubernetes.</li>
+    <li>Write a Deployment manifest with an <strong>emptyDir</strong> volume shared between two containers (writer + reader pattern).</li>
+    <li>Distinguish the three actors in the PV/PVC model: <em>cluster admin</em> (creates PV), <em>developer</em> (creates PVC + pod), <em>Kubernetes control plane</em> (binds them).</li>
+    <li>Create a PersistentVolume manifest backed by NFS (specifying server IP, path, capacity, access mode, storageClassName).</li>
+    <li>Create a PVC that requests a specific size and storage class, and understand the binding lifecycle (Pending → Bound).</li>
+    <li>Use a PVC in a pod by referencing it as a volume and mounting it into a container path.</li>
+    <li>Explain dynamic provisioning: how a StorageClass enables auto-creation of PVs, and list the four StorageClasses Vultr provides out of the box.</li>
+    <li>Set CPU and memory <code>requests</code> and <code>limits</code> on a container and explain the difference (requests = scheduling guarantee; limits = enforced ceiling).</li>
+    <li>Run <code>kubectl get pv</code>, <code>kubectl get pvc</code>, <code>kubectl describe pvc</code>, and interpret the Bound / Available / Released states.</li>
+    <li>Understand the Metrics Server role in HPA (preview for Part 6).</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <p>This lecture builds directly on <a href="Kubernetes-Part-4-Knowledge-Base.html">Kubernetes Part 4</a>. You need solid familiarity with:</p>
+  <ul>
+    <li><strong>Pods, Deployments, ReplicaSets</strong> — manifest syntax, <code>kubectl apply</code>, <code>kubectl get pods</code></li>
+    <li><strong>Namespaces</strong> — resource isolation, <code>-n kube-system</code> flag</li>
+    <li><strong>Services &amp; Ingress</strong> — how traffic reaches pods (helpful context for why stateful services need stable storage)</li>
+    <li><strong>ConfigMaps &amp; Secrets as volumes</strong> — the volume/volumeMount syntax was first introduced via secrets; the same pattern is reused for PVCs</li>
+    <li><strong>Docker volumes</strong> — bind mounts and named volumes; Kubernetes volumes extend the same concept cluster-wide</li>
+  </ul>
+  <div class="callout">
+    <strong>Minimal prerequisite for this lecture:</strong> At minimum understand namespaces. ConfigMaps, Secrets, and Ingress are optional context but helpful.
+  </div>
+  <p>Coming up next: <strong>Kubernetes Part 6 — HPA / Autoscaling</strong>, which uses the Metrics Server set up at the end of this lecture.</p>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>Kubernetes separates <em>compute</em> (nodes/pods) from <em>storage</em> (volumes/PVs) so that the two can scale, fail, and be managed independently. The full storage stack has five layers:</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    A["Cloud / NFS / EBS<br/>(physical storage)"] --> B["PersistentVolume (PV)<br/>cluster-level resource<br/>created by admin"]
+    B --> C["PersistentVolumeClaim (PVC)<br/>developer's storage request<br/>binds 1:1 to a PV"]
+    C --> D["Volume spec inside Pod<br/>references the PVC by name"]
+    D --> E["VolumeMount in Container<br/>mounts the volume at a path<br/>e.g. /data/db"]
+    style A fill:#e7e8ea,stroke:#7e848c
+    style B fill:#e7e8ea,stroke:#7e848c
+    style C fill:#e7e8ea,stroke:#7e848c
+    style D fill:#e7e8ea,stroke:#7e848c
+    style E fill:#e7e8ea,stroke:#7e848c
+    </div>
+    <figcaption>The five-layer Kubernetes storage stack. Each layer maps a concern: cloud infrastructure (admin) → cluster resource (admin) → developer claim (developer) → pod wiring (developer) → container path (developer).</figcaption>
+  </figure>
+  <h3>The two-role model</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Cluster / DevOps Admin</h4>
+      <ul>
+        <li>Provisions the Kubernetes cluster (nodes)</li>
+        <li>Creates PersistentVolumes (or sets up StorageClasses for dynamic provisioning)</li>
+        <li>Manages NFS servers, EBS volumes, block storage</li>
+        <li>Does NOT care about which app uses which storage</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Application Developer</h4>
+      <ul>
+        <li>Creates PersistentVolumeClaims (declares "I need 10 GB")</li>
+        <li>Writes Pod/Deployment manifests that reference PVCs</li>
+        <li>Does NOT care if the underlying storage is AWS EBS, NFS, or Vultr block</li>
+        <li>Pod won't start until its PVC is bound</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Ephemeral vs Persistent — the fundamental split</h3>
+  <table>
+    <thead><tr><th>Property</th><th>emptyDir (ephemeral)</th><th>PV / PVC (persistent)</th></tr></thead>
+    <tbody>
+      <tr><td>Lifecycle</td><td>Tied to the pod — dies when pod dies</td><td>Independent of any pod</td></tr>
+      <tr><td>Scope</td><td>Shared between containers in one pod</td><td>Cluster-wide; any pod can claim it</td></tr>
+      <tr><td>Backing</td><td>Node's local RAM or disk</td><td>NFS, EBS, block storage, GCP disk…</td></tr>
+      <tr><td>Use case</td><td>Inter-container scratch space, temp caches</td><td>Databases, file uploads, ML model weights</td></tr>
+      <tr><td>Survives pod restart?</td><td>No</td><td>Yes</td></tr>
+      <tr><td>Survives node failure?</td><td>No</td><td>Yes (if backed by remote storage)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>How the Kubernetes storage concepts build on each other and what they depend on:</p>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+    Docker["Docker volumes<br/>(bind mount / named volume)"] --> EmptyDir["emptyDir<br/>(in-pod ephemeral)"]
+    Docker --> HostPath["hostPath<br/>(node disk)"]
+    EmptyDir --> PV["PersistentVolume (PV)<br/>cluster resource"]
+    HostPath --> PV
+    PV --> PVC["PersistentVolumeClaim (PVC)<br/>developer request"]
+    StorageClass["StorageClass<br/>(dynamic provisioner)"] -. "auto-creates" .-> PV
+    PVC --> PodVolume["Pod Volume spec<br/>(references PVC)"]
+    PodVolume --> VolumeMount["VolumeMount<br/>(container path)"]
+    VolumeMount --> MongoDB["Stateful app<br/>(e.g. MongoDB)"]
+    ResourceReq["Resource Requests &amp; Limits<br/>(CPU / Memory)"] --> PodVolume
+    style StorageClass fill:#dddfe2,stroke:#7e848c
+    style PV fill:#e7e8ea,stroke:#7e848c
+    style PVC fill:#e7e8ea,stroke:#7e848c
+    </div>
+    <figcaption>Concept dependency graph: Docker volumes are the conceptual foundation; emptyDir and hostPath are the simplest Kubernetes volumes; PV/PVC/StorageClass form the production storage layer; Resource Limits are orthogonal but applied at the same pod level.</figcaption>
+  </figure>
+  <h3>Binding lifecycle state machine</h3>
+  <figure>
+    <div class="mermaid">
+stateDiagram-v2
+    [*] --> Available : Admin creates PV
+    Available --> Bound : PVC matches and binds
+    Bound --> Released : Pod deleted, PVC deleted
+    Released --> Available : Admin reclaims (Retain policy)
+    Released --> [*] : Delete policy — PV destroyed
+    Available --> Pending : PVC waiting, no PV matches
+    Pending --> Bound : Matching PV appears or StorageClass creates one
+    </div>
+    <figcaption>PersistentVolume lifecycle states. A PVC that cannot find a matching PV stays Pending — the pod will not schedule until the PVC is Bound.</figcaption>
+  </figure>
+  <details>
+    <summary>PlantUML: PV/PVC Binding Sequence (formal UML companion)</summary>
+    <pre><code>@startuml
+actor Admin
+actor Developer
+participant "Kubernetes API" as K8s
+participant "PersistentVolume" as PV
+participant "PersistentVolumeClaim" as PVC
+participant "Pod" as Pod
+participant "NFS Server" as NFS
+
+Admin -&gt; K8s : kubectl apply pv.yaml
+K8s -&gt; PV : Create PV (state: Available)
+note right of PV : 10 Gi, RWM, storageClass=nfs\nserver=1.2.3.4, path=/week-30
+
+Developer -&gt; K8s : kubectl apply pvc.yaml
+K8s -&gt; PVC : Create PVC (state: Pending)
+K8s -&gt; PV : Find matching PV (size, accessMode, class)
+PV -&gt; K8s : Match found
+K8s -&gt; PVC : Bind PVC -&gt; PV (state: Bound)
+K8s -&gt; PV : Mark PV as Bound
+
+Developer -&gt; K8s : kubectl apply pod.yaml (references PVC)
+K8s -&gt; Pod : Schedule pod on node
+Pod -&gt; NFS : Mount /week-30 at /data/db
+Pod -&gt; Developer : Pod Running
+@enduml</code></pre>
+    <p class="muted">Shows the two-actor flow: admin provisions PV, developer creates PVC + pod, Kubernetes control plane handles the binding. The Mermaid state diagram above is the primary visual.</p>
+  </details>
+</section>
+
+<section id="why-volumes">
+  <h2>Why Volumes?</h2>
+  <article class="concept">
+    <h3>The ephemeral filesystem problem</h3>
+    <p>Every container has its own writable layer on top of the image layers. When a process inside the container creates files — writes data to a database, logs an event, caches a computation — those files live in that writable layer. The instant the container is removed, the writable layer is garbage-collected. Kubernetes replaces crashed pods all the time; that is one of its core value propositions. But for stateful workloads, "replace and restart" is useless if the replacement pod starts with an empty filesystem.</p>
+    <div class="callout analogy">
+      <strong>Analogy 1 — Whiteboard that gets erased:</strong> Imagine a classroom whiteboard. A student writes all their work there. The teacher (Kubernetes) erases the board and brings in a new student whenever the first one gets stuck. Starting fresh is fine for math problems (stateless), but catastrophic if the board held the only copy of your database schema.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy 2 — Hotel room vs apartment:</strong> A container's filesystem is like a hotel room. You check out, the room is reset for the next guest. A volume is like an apartment you own — you can check into any hotel (pod), but your furniture (data) is always there when you get back.
+    </div>
+    <h3>Three use cases the instructor called out</h3>
+    <ol class="flow">
+      <li><strong>Databases inside Kubernetes:</strong> If you run MongoDB, Redis, or Postgres as a pod without a volume, every pod restart wipes the database. The instructor showed that running <code>docker run mongodb</code> without a volume mount means all data evaporates when the container dies — same in Kubernetes.</li>
+      <li><strong>Inter-container data sharing (same pod):</strong> A single pod can run multiple containers. Container A (writer) and Container B (reader) each have their own isolated filesystem — they cannot read each other's files unless they share a volume. emptyDir solves this.</li>
+      <li><strong>Overflow / scratch storage:</strong> Some pods need more disk than the image provides — for example, a pod that backs up images or caches large files during execution. An external volume provides that extra space without bloating the image.</li>
+    </ol>
+    <h3>The philosophical point: pods are stateless by design</h3>
+    <p>Kubernetes pods are <em>meant</em> to be stateless. The architecture of a cloud-native app is: stateless application pods (can be freely created, killed, scaled) + stateful storage (lives outside or at least separately from pods). This is why the instructor keeps saying "don't store data in a pod" — not because it's technically impossible but because it defeats the auto-healing, auto-scaling design.</p>
+    <div class="callout story">
+      <strong>Instructor real-world example — RazorPay-level paranoia:</strong> "If you're building something like RazorPay for a bank, you need to be sure — even if Amazon as a company goes down, even if there is an attack on all AWS data centers — your data is persisted somewhere else." The solution: replicate data across multiple cloud providers and maintain regular PG dumps on your own data center. Pods are ephemeral; data is not.
+    </div>
+  </article>
+
+  <h3>Docker volumes — the conceptual foundation</h3>
+  <p>The instructor started with a Docker demo to show the exact same problem at a smaller scale. A Node.js app (<code>100xdevs/write-random</code>) wrote random text to <code>/usr/src/app/generated/random-data.txt</code> inside a container every 10 seconds. Without a volume, killing the container killed the file. With a bind mount:</p>
+  <pre><code># Bind mount: container's /usr/src/app/generated → host's ~/projects/week28-mount
+docker run -v ~/projects/week28-mount:/usr/src/app/generated 100xdevs/write-random</code></pre>
+  <p>Now <code>random-data.txt</code> appeared on the host machine and survived container restarts. Kubernetes volumes do the same thing — just across a cluster, with cloud-backed storage instead of a local directory.</p>
+</section>
+
+<section id="volumes">
+  <h2>Volumes (in-pod)</h2>
+  <article class="concept">
+    <h3>How Kubernetes volumes work</h3>
+    <p>A Kubernetes volume is defined at the <em>pod</em> level (not the container level) and then <em>mounted</em> by one or more containers inside that pod. The pod spec has two relevant fields:</p>
+    <ul>
+      <li><code>spec.volumes</code> — declares all volumes available to containers in this pod (name + type + type-specific config)</li>
+      <li><code>spec.containers[].volumeMounts</code> — mounts one of those volumes into a specific path inside that container</li>
+    </ul>
+    <div class="callout">
+      <strong>Key insight:</strong> The same volume can be mounted by multiple containers in the same pod at the same or different paths. This is how inter-container sharing works.
+    </div>
+  </article>
+
+  <h3>emptyDir — ephemeral shared scratch space</h3>
+  <article class="concept">
+    <p><code>emptyDir</code> is the simplest volume type. When a pod is scheduled to a node, Kubernetes creates an empty directory on that node. All containers in the pod can read and write to it. When the pod is deleted (or dies), the directory is deleted too.</p>
+    <div class="callout analogy">
+      <strong>Analogy — office whiteboard:</strong> An emptyDir is like a shared whiteboard in a conference room. Everyone in the meeting (containers in the pod) can write on it and read it. When the meeting ends (pod dies), the whiteboard is wiped. If you have a second meeting (new pod replica), it gets its own empty whiteboard.
+    </div>
+    <h4>Complete emptyDir YAML — two-container writer/reader</h4>
+    <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shared-volume-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shared-volume-app
+  template:
+    metadata:
+      labels:
+        app: shared-volume-app
+    spec:
+      containers:
+        - name: writer            # Container 1: writes a message every 5s
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                echo "hello from writer pod" &gt; /data/hello.txt
+                sleep 5
+              done
+          volumeMounts:
+            - name: shared-data   # Mount the shared volume here
+              mountPath: /data    # writer writes to /data/hello.txt
+
+        - name: reader            # Container 2: reads what writer wrote
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                cat /data/hello.txt
+                sleep 5
+              done
+          volumeMounts:
+            - name: shared-data   # Same volume, same path
+              mountPath: /data    # reader reads /data/hello.txt
+
+      volumes:
+        - name: shared-data       # Declare the emptyDir volume once
+          emptyDir: {}            # Empty object = default emptyDir</code></pre>
+    <details>
+      <summary>Walkthrough — emptyDir two-container deployment</summary>
+      <ol>
+        <li><strong>volumes section (bottom):</strong> Declares one volume named <code>shared-data</code> of type <code>emptyDir</code>. Kubernetes creates an empty dir on the node when the pod starts.</li>
+        <li><strong>writer container:</strong> Runs a busybox shell in an infinite loop. Every 5 seconds it overwrites <code>/data/hello.txt</code> with "hello from writer pod".</li>
+        <li><strong>volumeMounts in writer:</strong> The <code>shared-data</code> volume is mounted at <code>/data</code> inside the writer container. So <code>/data/hello.txt</code> points to the emptyDir on the node.</li>
+        <li><strong>reader container:</strong> Also mounts the same <code>shared-data</code> volume at <code>/data</code>. When it reads <code>/data/hello.txt</code>, it is reading the same underlying directory the writer wrote to.</li>
+        <li><strong>Instructor verification:</strong> <code>kubectl logs &lt;pod&gt; -c reader</code> showed "hello from writer pod" — confirming the reader got data the writer produced, even though they're separate Docker containers.</li>
+        <li><strong>Ephemeral proof:</strong> Delete the pod, and both <code>/data</code> directories vanish. Start a new pod, and it gets a fresh empty directory.</li>
+      </ol>
+    </details>
+    <div class="callout warn">
+      <strong>emptyDir limits:</strong> Does not survive pod deletion. Does not persist across replicas (each pod replica gets its own emptyDir). Not suitable for databases. Good for: sidecar patterns (log shippers reading app logs), multi-step pipelines sharing intermediate files, init containers populating config for the main container.
+    </div>
+    <h4>kubectl commands to verify</h4>
+    <pre><code># Apply the deployment
+kubectl apply -f deployment.yaml
+
+# Watch pod come up
+kubectl get pods -w
+
+# See logs from the reader container (verifies shared volume works)
+kubectl logs &lt;pod-name&gt; -c reader
+
+# Exec into the reader to browse the shared volume
+kubectl exec -it &lt;pod-name&gt; -c reader -- sh
+# then: cat /data/hello.txt</code></pre>
+  </article>
+
+  <h3>hostPath — mounting a node's filesystem</h3>
+  <article class="concept">
+    <p><code>hostPath</code> mounts a directory from the <em>node</em> where the pod is running into the container. Data persists as long as the node is alive, even if the pod restarts. However:</p>
+    <div class="callout danger">
+      <strong>Why hostPath is dangerous in production:</strong>
+      <ul>
+        <li>Pods can be rescheduled to a different node — the new node has no data.</li>
+        <li>Gives the container access to node-level filesystem paths — security risk.</li>
+        <li>Multiple replicas on different nodes each see different data — no consistency.</li>
+      </ul>
+      <p>Use hostPath only for node-level tooling (log collectors, monitoring agents that need to read <code>/var/log</code> or Docker sockets). Never for application data.</p>
+    </div>
+    <table>
+      <thead><tr><th>Volume type</th><th>Survives pod restart</th><th>Survives pod reschedule</th><th>Survives node failure</th><th>Shared across replicas</th></tr></thead>
+      <tbody>
+        <tr><td>emptyDir</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+        <tr><td>hostPath</td><td>Yes</td><td>No (different node)</td><td>No</td><td>No</td></tr>
+        <tr><td>PV / PVC</td><td>Yes</td><td>Yes</td><td>Yes (if remote)</td><td>Depends on access mode</td></tr>
+      </tbody>
+    </table>
+  </article>
+</section>
+
+<section id="persistent-volumes">
+  <h2>Persistent Volumes (PV)</h2>
+  <article class="concept">
+    <h3>Beginner definition</h3>
+    <p>A PersistentVolume (PV) is a Kubernetes API object that represents a piece of storage in the cluster. Think of it as a network-attached hard drive that the cluster knows about. It is provisioned by a cluster administrator — not by developers. It has a lifecycle completely independent of any pod: even if every pod in the cluster is deleted, the PV keeps existing.</p>
+    <div class="callout analogy">
+      <strong>Analogy 1 — A warehouse the cluster owns:</strong> The cluster admin is like a warehouse manager. They provision physical storage units (PVs) and register them in an inventory. Developers then file a storage request (PVC) to claim one of those units. The manager decides which unit to assign; the developer just gets access to "a 10 GB unit" without caring which physical shelf it's on.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy 2 — Cluster nodes vs cluster storage:</strong> Just as the admin provisions <em>nodes</em> (compute) and developers deploy <em>pods</em> (workloads) onto those nodes, the admin provisions <em>PersistentVolumes</em> (storage) and developers create <em>PVCs</em> (storage workloads) that claim space on those PVs. Exact same separation-of-concern pattern, applied to storage.
+    </div>
+    <h3>What backs a PV?</h3>
+    <p>A PV is just a Kubernetes object that <em>points to</em> real storage elsewhere. Common backends:</p>
+    <table>
+      <thead><tr><th>Backend</th><th>What it is</th><th>Self-hosted?</th><th>Example cloud</th></tr></thead>
+      <tbody>
+        <tr><td>NFS (Network File System)</td><td>A file server exposing directories over a network protocol</td><td>Yes — run your own on EC2/VM</td><td>Any (protocol-level)</td></tr>
+        <tr><td>EBS (Elastic Block Store)</td><td>AWS managed block device, like a USB drive over the network</td><td>No — AWS manages</td><td>AWS</td></tr>
+        <tr><td>Block Storage (Vultr / DigitalOcean)</td><td>Cloud-managed block device</td><td>No</td><td>Vultr, DigitalOcean</td></tr>
+        <tr><td>GCE Persistent Disk</td><td>Google Cloud block storage</td><td>No</td><td>GCP</td></tr>
+        <tr><td>Azure Disk / Azure File</td><td>Microsoft Azure block/file storage</td><td>No</td><td>Azure</td></tr>
+        <tr><td>hostPath (dev only)</td><td>Node's local disk (dangerous in prod)</td><td>Yes</td><td>Any — local only</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The instructor's NFS setup (live demo)</h3>
+    <p>The instructor ran a Docker container on an AWS EC2 machine that served an NFS server on port 2049:</p>
+    <pre><code># docker-compose.yml on EC2 — runs networkstatic/nfs-ganesha-alpine
+version: "3"
+services:
+  nfs:
+    image: networkstatic/nfs-ganesha
+    ports:
+      - "2049:2049"     # NFS protocol port, must be open in security group
+    volumes:
+      - ./data:/data    # Host EC2 folder mounted into the NFS container
+    cap_add:
+      - SYS_ADMIN</code></pre>
+    <p>He created a folder <code>/data/week-30</code> on the EC2 machine and pointed the PV at that path. Note: the EC2 security group must have TCP port 2049 open so the Vultr Kubernetes cluster can reach it.</p>
+
+    <h3>Complete PersistentVolume manifest (NFS-backed)</h3>
+    <pre><code>apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: nfs-pv                    # Cluster-unique name for this PV
+spec:
+  capacity:
+    storage: 10Gi                 # Total size of this PV
+  accessModes:
+    - ReadWriteMany               # Multiple pods can read+write simultaneously
+  storageClassName: nfs           # Must match the storageClassName in the PVC
+  nfs:
+    server: 1.2.3.4               # IP of the NFS server (EC2 public IP)
+    path: /data/week-30           # Exported directory on the NFS server</code></pre>
+    <details>
+      <summary>Walkthrough — PersistentVolume fields</summary>
+      <ol>
+        <li><strong>kind: PersistentVolume:</strong> This is a cluster-level object, not namespaced. It exists at the same level as nodes.</li>
+        <li><strong>capacity.storage:</strong> Declares how much space this PV represents. Kubernetes uses this to match PVCs — a PVC asking for 10 Gi will only bind to a PV with at least 10 Gi.</li>
+        <li><strong>accessModes:</strong> Three modes exist: <code>ReadWriteOnce</code> (RWO) — one node at a time; <code>ReadOnlyMany</code> (ROX) — many nodes, read only; <code>ReadWriteMany</code> (RWX) — many nodes read+write. NFS supports RWX; EBS typically only supports RWO.</li>
+        <li><strong>storageClassName:</strong> A label that groups PVs and PVCs. A PVC with <code>storageClassName: nfs</code> will only bind to a PV that also has <code>storageClassName: nfs</code>.</li>
+        <li><strong>nfs block:</strong> The actual connection details — server IP and exported path. This tells Kubernetes how to actually mount the network filesystem on a node when a pod requests it.</li>
+      </ol>
+    </details>
+
+    <h3>Applying the PV and verifying</h3>
+    <pre><code># Create the PV (admin action)
+kubectl apply -f pv.yaml
+
+# Inspect the PV — should show STATUS: Available
+kubectl get pv
+# NAME     CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS      CLAIM   STORAGECLASS   AGE
+# nfs-pv   10Gi       RWX            Retain           Available           nfs            5s
+
+# No one has claimed it yet — STATUS is Available</code></pre>
+
+    <h3>Access Modes — a critical detail</h3>
+    <div class="callout warn">
+      <strong>RWO vs RWX confusion:</strong> <code>ReadWriteOnce</code> means the volume can be mounted read-write by only <em>one node</em> at a time (not one pod — one node). For most cloud block storage (EBS, GCE PD, Vultr block), RWO is the only supported mode. If you try to run a Deployment with 3 replicas all writing to an RWO PV, only pods on the same node as the first mount will work — others will fail. For databases, this usually means you use StatefulSets (one pod per PV) or a distributed database that handles its own replication.
+    </div>
+  </article>
+</section>
+
+<section id="pvc">
+  <h2>PersistentVolumeClaims (PVC)</h2>
+  <article class="concept">
+    <h3>Beginner definition</h3>
+    <p>A PersistentVolumeClaim (PVC) is a developer's request for storage. It is an API object like a pod — you create it with <code>kubectl apply</code>. The developer says "I need 10 Gi of NFS storage with read-write-many access." Kubernetes searches all available PVs, finds one that matches, and <em>binds</em> the PVC to that PV. The pod then references the PVC (not the PV directly) — this is the key indirection that decouples developer from infrastructure.</p>
+    <div class="callout analogy">
+      <strong>Analogy — a storage request form:</strong> The PVC is like filling out a work order: "I need a storage cabinet, at least 10 cubic feet, must have a lock (read-write-many access)." The facilities team (Kubernetes control plane) checks the available cabinets (PVs) and assigns the best match. You don't specify <em>which</em> cabinet by serial number — you describe your requirements and trust the system.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy — hotel room booking:</strong> You book a "queen bed, non-smoking, at least 20 sqm" (PVC). The hotel (Kubernetes) assigns you a specific room (PV). You don't pick room 412 explicitly; you just state constraints and the hotel handles the rest.
+    </div>
+
+    <h3>The full three-file flow from the lecture</h3>
+    <figure>
+      <div class="mermaid">
+sequenceDiagram
+    participant Admin as "Admin (kubectl apply pv.yaml)"
+    participant K8s as "Kubernetes Control Plane"
+    participant Dev as "Developer (kubectl apply mongo.yaml)"
+    participant NFS as "NFS Server on EC2"
+
+    Admin->>K8s: Create PersistentVolume (10Gi, NFS, Available)
+    K8s-->>Admin: PV created, STATUS=Available
+
+    Dev->>K8s: Create PersistentVolumeClaim (10Gi, NFS)
+    K8s->>K8s: Find matching PV
+    K8s-->>Dev: PVC STATUS=Bound (bound to nfs-pv)
+    K8s-->>Admin: PV STATUS=Bound (claimed by nfs-pvc)
+
+    Dev->>K8s: Create Pod (references nfs-pvc as volume)
+    K8s->>K8s: Schedule pod to node
+    K8s->>NFS: Mount /data/week-30 at node
+    K8s-->>Dev: Pod STATUS=Running
+    </div>
+      <figcaption>The three-step flow: admin creates PV → developer creates PVC (Kubernetes binds them) → developer creates pod (Kubernetes mounts the NFS path).</figcaption>
+    </figure>
+
+    <h3>PersistentVolumeClaim manifest</h3>
+    <pre><code>apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nfs-pvc                  # Developer-chosen name; pod will reference this
+spec:
+  accessModes:
+    - ReadWriteMany              # Must match (or be subset of) the PV's accessModes
+  storageClassName: nfs          # Must match the PV's storageClassName
+  resources:
+    requests:
+      storage: 10Gi              # Request at least 10Gi; PV must have &gt;= this</code></pre>
+    <details>
+      <summary>Walkthrough — PVC fields</summary>
+      <ol>
+        <li><strong>accessModes:</strong> Must be compatible with the PV's access modes. Kubernetes won't bind a PVC to a PV whose accessModes don't match.</li>
+        <li><strong>storageClassName:</strong> The label that filters which PVs this PVC can bind to. If you request <code>storageClassName: nfs</code> but all available PVs are <code>storageClassName: ebs</code>, the PVC stays <code>Pending</code> forever.</li>
+        <li><strong>resources.requests.storage:</strong> The minimum size needed. Kubernetes will only bind this PVC to a PV that has at least this much capacity. If a 10 Gi PVC tries to bind to a 5 Gi PV, it will not match. The PVC will bind to the smallest PV that satisfies the request (Kubernetes tries to avoid wasting space).</li>
+      </ol>
+    </details>
+
+    <h3>Pod manifest referencing the PVC</h3>
+    <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: mongopod
+spec:
+  containers:
+    - name: mongodb
+      image: mongo           # Official MongoDB image
+      ports:
+        - containerPort: 27017  # Default MongoDB port
+      volumeMounts:
+        - name: nfs-volume
+          mountPath: /data/db  # MongoDB stores its data here — must be persisted
+
+  volumes:
+    - name: nfs-volume
+      persistentVolumeClaim:
+        claimName: nfs-pvc    # Reference the PVC by name — NOT the PV directly</code></pre>
+    <details>
+      <summary>Walkthrough — Pod mounting a PVC</summary>
+      <ol>
+        <li><strong>volumes section:</strong> Declares a volume named <code>nfs-volume</code> of type <code>persistentVolumeClaim</code>. The <code>claimName</code> is the name of the PVC object — the pod does not reference the PV directly, maintaining the abstraction.</li>
+        <li><strong>volumeMounts.mountPath: /data/db:</strong> MongoDB stores all its data files in <code>/data/db</code> by default. By mounting the NFS-backed volume here, every write MongoDB makes goes to the NFS server on EC2 — not the container's ephemeral layer.</li>
+        <li><strong>Pod scheduling:</strong> The pod will NOT be scheduled until the PVC is in <code>Bound</code> state. If the PVC is still <code>Pending</code> (no matching PV), the pod stays in <code>Pending</code> too.</li>
+        <li><strong>Data persistence proof:</strong> Delete the pod (<code>kubectl delete pod mongopod</code>), recreate it, and all MongoDB data is still there — because it never lived in the container; it lived in <code>/data/week-30</code> on the EC2 NFS machine.</li>
+      </ol>
+    </details>
+
+    <h3>Verifying the binding lifecycle</h3>
+    <pre><code># After applying pvc.yaml — check PVC status
+kubectl get pvc
+# NAME      STATUS   VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+# nfs-pvc   Bound    nfs-pv   10Gi       RWX            nfs            2s
+
+# Check that the PV is now marked as Bound (no longer Available)
+kubectl get pv
+# NAME     CAPACITY   ACCESS MODES   STATUS   CLAIM             STORAGECLASS
+# nfs-pv   10Gi       RWX            Bound    default/nfs-pvc   nfs
+
+# If PVC is Pending, describe it to see why
+kubectl describe pvc nfs-pvc
+# Look for: "no persistent volumes available for this claim and no storage class is set"
+# or: "storageclass.storage.k8s.io ... not found"</code></pre>
+
+    <h3>1:1 PV to PVC binding</h3>
+    <p>By default, a PV can be claimed by exactly one PVC at a time. Once bound, no other PVC can claim that PV until the first PVC is deleted and the PV is reclaimed. However, <em>multiple pods</em> can reference the same PVC (as long as the access mode allows it). The instructor clarified this when a student asked: two pods from different Kubernetes clusters pointing at the same NFS server are a different matter — they each have their own PV + PVC pairing pointing to the same network directory, but from their cluster's perspective each PVC is bound to its own PV.</p>
+    <div class="callout warn">
+      <strong>What happens when PV storage fills up?</strong> The instructor shared a production war story: "One time [our website] went down. Why? Because the thing got full." When the PV disk fills up, the database stops being able to write, which typically surfaces as application errors. The fix: increase the PVC's storage request (e.g., from 40 Gi to 80 Gi) and reapply. With dynamic provisioning on cloud providers, this typically auto-extends the underlying volume.
+    </div>
+  </article>
+</section>
+
+<section id="storageclasses">
+  <h2>StorageClasses &amp; Dynamic Provisioning</h2>
+  <article class="concept">
+    <h3>The problem with static provisioning</h3>
+    <p>Static provisioning requires the admin to pre-create PVs. Every time a developer needs storage, the admin has to: go to the cloud console, create a block device, write a PV manifest, apply it. This is tedious and creates a bottleneck. Dynamic provisioning automates the PV creation step: when a developer creates a PVC, Kubernetes automatically provisions a real storage backend and creates the corresponding PV.</p>
+    <div class="callout analogy">
+      <strong>Analogy — valet parking vs self-parking:</strong> Static provisioning is self-parking: you find a space yourself (admin finds/creates storage). Dynamic provisioning is valet parking: you hand over your keys (create a PVC) and a valet (the StorageClass provisioner) finds and assigns a spot automatically.
+    </div>
+
+    <h3>What is a StorageClass?</h3>
+    <p>A StorageClass is a Kubernetes object that defines a category of storage with a specific provisioner (the plugin that can create volumes) and parameters. When a PVC references a StorageClass, Kubernetes uses that class's provisioner to automatically create a PV.</p>
+    <pre><code># List StorageClasses available in your cluster
+kubectl get storageclass
+# Example output on a Vultr cluster:
+# NAME                          PROVISIONER                 RECLAIMPOLICY   VOLUMEBINDINGMODE
+# vultr-block-storage           block.csi.vultr.com         Delete          Immediate
+# vultr-block-storage-hdd       block.csi.vultr.com         Delete          Immediate
+# vultr-block-storage-hdd-wait  block.csi.vultr.com         Delete          WaitForFirstConsumer
+# vultr-block-storage-wait      block.csi.vultr.com         Delete          WaitForFirstConsumer</code></pre>
+    <p>The instructor noted: when you start a Vultr Kubernetes cluster, it automatically creates four StorageClasses. AWS creates different ones (<code>gp2</code>, <code>gp3</code>). If you want EBS on AWS you need to install the EBS CSI driver and its StorageClass.</p>
+
+    <h3>Dynamic provisioning in action</h3>
+    <p>With dynamic provisioning, the developer only needs two manifest files — no PV manifest needed:</p>
+    <pre><code># --- PVC for dynamic provisioning (no PV.yaml needed!) ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: auto-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce              # Vultr block storage only supports RWO
+  storageClassName: vultr-block-storage-hdd  # This triggers auto-PV creation
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+# --- MongoDB pod using the dynamic PVC ---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mongopod
+spec:
+  containers:
+    - name: mongodb
+      image: mongo
+      ports:
+        - containerPort: 27017
+      volumeMounts:
+        - name: mongo-storage
+          mountPath: /data/db
+  volumes:
+    - name: mongo-storage
+      persistentVolumeClaim:
+        claimName: auto-pvc      # Reference the PVC by name</code></pre>
+    <details>
+      <summary>Walkthrough — dynamic provisioning flow</summary>
+      <ol>
+        <li>Developer applies the PVC manifest. Kubernetes sees <code>storageClassName: vultr-block-storage-hdd</code>.</li>
+        <li>Kubernetes calls the Vultr CSI (Container Storage Interface) provisioner plugin.</li>
+        <li>The provisioner calls the Vultr API to create a new 10 Gi block storage volume.</li>
+        <li>Kubernetes automatically creates a PersistentVolume object representing that new block device.</li>
+        <li>Kubernetes binds the PVC to the newly created PV — PVC transitions from Pending to Bound.</li>
+        <li>Developer applies the Pod manifest. Kubernetes schedules the pod, mounts the PVC, and the pod starts running.</li>
+        <li>Instructor verification: after applying, <code>kubectl get pv</code> showed a 40 Gi block volume had been automatically provisioned (Vultr rounds up to its minimum block size).</li>
+      </ol>
+    </details>
+    <div class="callout">
+      <strong>Reclaim Policy:</strong> The <code>RECLAIMPOLICY</code> in the StorageClass output above is <code>Delete</code>. This means when you delete the PVC, Kubernetes will also delete the underlying cloud block volume — and all data on it. For production databases you may want <code>Retain</code> (data persists, you reclaim manually). The default for dynamically provisioned volumes is usually <code>Delete</code> — be aware.
+    </div>
+
+    <h3>Static vs Dynamic — when to use each</h3>
+    <table>
+      <thead><tr><th>Scenario</th><th>Recommended approach</th></tr></thead>
+      <tbody>
+        <tr><td>Dev/test cluster on any cloud</td><td>Dynamic provisioning with cloud StorageClass</td></tr>
+        <tr><td>Self-hosted cluster, NFS server available</td><td>Static — admin creates PVs pointing to NFS</td></tr>
+        <tr><td>Production DB with specific performance tier (e.g. gp3 SSD with IOPS)</td><td>Dynamic with custom StorageClass parameters for IOPS/throughput</td></tr>
+        <tr><td>Local dev (KIND, Minikube)</td><td>Dynamic with the built-in <code>standard</code> StorageClass (hostPath provisioner)</td></tr>
+        <tr><td>Multi-cloud / hybrid</td><td>Static PVs or cloud-agnostic CSI driver (Rook/Ceph)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Why most companies use managed databases instead</h3>
+    <div class="callout story">
+      <strong>Instructor's perspective (95% rule):</strong> "95% of companies don't do in-house databases. If they do, they probably don't do it on Kubernetes." The recommended path: use a managed database like Neon (serverless Postgres), PlanetScale, AWS RDS, Crunchy Data, or Avian. They handle backups, replication, storage scaling, and failover for you. The in-cluster PV approach is valuable to understand architecturally, but the operational overhead is significant — PV fills up, you get production outages (the instructor's own company has experienced this). Keep it simple; let the cloud manage your database storage unless you have very specific reasons not to.
+    </div>
+  </article>
+</section>
+
+<section id="resource-limits">
+  <h2>Resource Requests &amp; Limits</h2>
+  <article class="concept">
+    <h3>Beginner definition</h3>
+    <p>Kubernetes lets you specify how much CPU and memory each container should receive. There are two distinct numbers:</p>
+    <ul>
+      <li><strong>requests</strong> — the <em>minimum guaranteed</em> resources. The scheduler uses this to decide which node to place the pod on. If a node doesn't have this much available, the pod will not be scheduled there.</li>
+      <li><strong>limits</strong> — the <em>maximum ceiling</em>. The container is not allowed to use more than this. If it tries, for CPU it is throttled; for memory it is killed with OOMKilled (Out Of Memory).</li>
+    </ul>
+    <div class="callout analogy">
+      <strong>Analogy 1 — Power strip amp rating:</strong> A power strip says "max 15 amps." Each socket can reserve some amps (requests) and has a fuse (limits). If a device draws too much, the fuse blows for that device only — not the whole strip. Without limits, one device (container) can use all the amps and starve the others.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy 2 — LeetCode sandbox:</strong> The instructor described this exact use case: "If someone submits code on our website and they write a <code>while(true)</code> loop, their pod should only get 2 GB max memory and 1 CPU max. Minimum also should be as much — so we guarantee each submission has equal resources." Without limits, one malicious or buggy submission can take down all code execution pods on a node.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy 3 — Hotel conference rooms:</strong> Requests are like booking a meeting room (guaranteed available for you). Limits are the fire code maximum occupancy (you cannot exceed it regardless). Without booking (no requests), you might show up and the room is full (pod gets evicted or not scheduled). Without the occupancy rule (no limits), one team can pack 500 people into a 50-person room and collapse it.
+    </div>
+
+    <h3>CPU and memory units</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Unit</th><th>Examples</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>CPU</td><td>cores or millicores (m)</td><td><code>1</code> = 1 vCPU; <code>500m</code> = 0.5 vCPU; <code>100m</code> = 10%</td><td>Fractional CPUs are fine; CPU limits cause throttling, not kill</td></tr>
+        <tr><td>Memory</td><td>bytes with SI suffixes</td><td><code>128Mi</code> = 128 MiB; <code>2Gi</code> = 2 GiB; <code>256M</code> = 256 MB</td><td>Exceeding memory limit → OOMKilled</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Complete Deployment with resource limits (the LeetCode judge scenario)</h3>
+    <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: code-runner
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: code-runner
+  template:
+    metadata:
+      labels:
+        app: code-runner
+    spec:
+      containers:
+        - name: judge
+          image: 100xdevs/week28        # CPU-intensive code execution image
+          resources:
+            requests:
+              cpu: "1"                  # Scheduler: needs 1 full vCPU available on the node
+              memory: "2Gi"             # Scheduler: needs 2 GiB available on the node
+            limits:
+              cpu: "1"                  # Hard ceiling: throttled if exceeded (not killed)
+              memory: "2Gi"             # Hard ceiling: OOMKilled if exceeded
+          ports:
+            - containerPort: 3000</code></pre>
+    <details>
+      <summary>Walkthrough — resource requests and limits</summary>
+      <ol>
+        <li><strong>requests.cpu: "1":</strong> The scheduler will only place this pod on a node that has at least 1 vCPU of <em>unallocated</em> capacity (i.e., not already promised to other pods via their requests). This guarantees the container gets 1 CPU's worth of time.</li>
+        <li><strong>requests.memory: "2Gi":</strong> Node must have 2 GiB of unallocated memory. If the node is memory-pressured, the pod will be scheduled elsewhere or stay Pending if no node has capacity.</li>
+        <li><strong>limits.cpu: "1":</strong> Even if the node is idle, this container cannot burst beyond 1 CPU. Kubernetes throttles it. This prevents a busy-loop or CPU-intensive submission from starving other pods on the same node.</li>
+        <li><strong>limits.memory: "2Gi":</strong> If the container tries to allocate more than 2 GiB, the Linux OOM killer terminates the container process and Kubernetes marks the pod as OOMKilled. The ReplicaSet then restarts it.</li>
+        <li><strong>Why requests == limits here:</strong> For a code judge, you want consistent, predictable performance — every submission gets the same resources. Setting requests = limits gives each pod a "Guaranteed" Quality of Service (QoS) class, which means it is the last to be evicted under pressure.</li>
+      </ol>
+    </details>
+
+    <h3>Three QoS classes in Kubernetes</h3>
+    <table>
+      <thead><tr><th>QoS Class</th><th>Condition</th><th>Eviction priority (evicted first)</th></tr></thead>
+      <tbody>
+        <tr><td>BestEffort</td><td>No requests or limits set</td><td>1st (evicted first under pressure)</td></tr>
+        <tr><td>Burstable</td><td>requests set but limits &gt; requests (or limits not set)</td><td>2nd</td></tr>
+        <tr><td>Guaranteed</td><td>requests == limits for all containers</td><td>Last (never evicted unless it violates limits)</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn">
+      <strong>Noisy-neighbor problem without limits:</strong> If you run 10 pods on a 4-vCPU node and none have limits, a single misbehaving pod can saturate all 4 CPUs, causing the other 9 to become unresponsive. This is why limits are especially important in multi-tenant scenarios (shared clusters, code execution platforms, SaaS with one node per customer tier).
+    </div>
+
+    <h3>Commands to inspect resource usage</h3>
+    <p>The Metrics Server (installed separately) exposes live usage:</p>
+    <pre><code># Node-level resource usage
+kubectl top nodes
+# NAME          CPU(cores)   CPU%   MEMORY(bytes)   MEMORY%
+# node-pool-1   198m         5%     1821Mi          58%
+
+# Pod-level resource usage
+kubectl top pods
+# NAME                       CPU(cores)   MEMORY(bytes)
+# code-runner-xxx-yyy        1002m        1876Mi
+
+# If Metrics Server is not installed, you get:
+# error: Metrics API not available — install metrics-server first</code></pre>
+  </article>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+  <div class="callout">
+    <strong>Mental Model 1 — The Three-Layer Cake of Kubernetes Storage</strong>
+    <p>Think of Kubernetes storage as a three-layer cake where each layer serves a different audience:</p>
+    <ul>
+      <li><strong>Bottom layer (Infrastructure):</strong> Real physical/virtual storage — NFS drives, AWS EBS volumes, Vultr block devices. Only the cloud provider and DevOps admin know this layer exists.</li>
+      <li><strong>Middle layer (PersistentVolume):</strong> Kubernetes abstracts the infrastructure layer into a PV object. Admins write PV manifests. Developers never write PV manifests.</li>
+      <li><strong>Top layer (PVC + Pod):</strong> Developers create PVCs and pods. They describe what they need; Kubernetes finds the right middle layer to satisfy it. Developers never know if they're on EBS or NFS.</li>
+    </ul>
+    <p>This layering is intentional: it lets the infrastructure team change the backend (migrate from NFS to EBS) without the developer changing a single line of their application code.</p>
+  </div>
+  <div class="callout analogy">
+    <strong>Mental Model 2 — Stateless pods + stateful data = separate lifecycles</strong>
+    <p>The fundamental design principle is: <em>treat pods like cattle, not pets</em>. Cattle are interchangeable — if one falls ill, you replace it with another. Pets are unique — you nurse them back to health. Pods are cattle. Data is what's precious. Volumes let you attach the precious thing (data) to a disposable thing (pod). When the pod is replaced, the new pod re-attaches to the same data. This mental model clarifies every design decision in Kubernetes storage: why emptyDir dies with the pod (it's also cattle), why PVs outlive pods (data is a pet), why StatefulSets give pods stable identities (because stateful apps need to know which storage is "theirs").</p>
+  </div>
+  <div class="callout story">
+    <strong>Mental Model 3 — PVC as a storage interface, PV as implementation</strong>
+    <p>In object-oriented terms: a PVC is an <em>interface</em> (contract: "give me 10 Gi of NFS-class storage, read-write-many"). A PV is an <em>implementation</em> (concrete: "here's 10 Gi on this specific NFS server at this IP"). StorageClasses are <em>factories</em> that can manufacture new implementations on demand. This maps directly to the dependency inversion principle: the pod (high-level module) depends on the PVC (interface), not the PV (implementation). You can swap NFS for EBS by changing which PV gets bound — without touching the pod or PVC. For developers who think in code, this is the most familiar framing.</p>
+  </div>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <h3>Mistake 1 — Expecting emptyDir to persist across pod deletion</h3>
+  <div class="card">
+    <p><span class="tag beg">Wrong</span> "I deployed a MongoDB pod with an emptyDir volume. I deleted the pod and restarted it and all my data is gone."</p>
+    <p><strong>Why:</strong> emptyDir is explicitly ephemeral. Its entire purpose is scratch space for the duration of the pod. When Kubernetes deletes the pod, it deletes the underlying directory on the node. The next pod gets a fresh empty directory. The word "empty" in emptyDir is the clue — it starts empty and ends empty (from the pod's perspective the data is gone).</p>
+    <p><strong>Fix:</strong> Use a PVC backed by a PV or StorageClass for any data you care about across restarts. Use emptyDir only for inter-container scratch space within a single pod lifetime (e.g., sidecar log shipping, init container populating config, in-pod caching).</p>
+  </div>
+
+  <h3>Mistake 2 — PVC stuck in Pending — no matching PV or StorageClass</h3>
+  <div class="card">
+    <p><span class="tag beg">Wrong</span> Applying a PVC with <code>storageClassName: nfs</code> but no PV with that class exists, or applying a PVC with <code>storageClassName: gp2</code> on a Vultr cluster where the class <code>gp2</code> doesn't exist.</p>
+    <p><strong>Why:</strong> Kubernetes cannot bind a PVC unless a PV matches on all three dimensions: storageClassName, accessModes, and capacity. If no PV satisfies all three (and no StorageClass can dynamically provision one), the PVC stays <code>Pending</code> indefinitely. The pod referencing it will also stay <code>Pending</code>.</p>
+    <p><strong>Fix:</strong> Run <code>kubectl describe pvc &lt;name&gt;</code> — it will say exactly why it can't bind, e.g., "no persistent volumes available" or "storageclass not found." Then either: (a) create a PV with matching fields, (b) use a StorageClass that exists in your cluster (<code>kubectl get storageclass</code> to see what's available), or (c) set <code>storageClassName: ""</code> for manual binding to a specific PV.</p>
+  </div>
+
+  <h3>Mistake 3 — No resource limits → noisy neighbor / OOM death</h3>
+  <div class="card">
+    <p><span class="tag adv">Wrong</span> Deploying pods without any resource limits in a shared cluster (or a code execution platform).</p>
+    <p><strong>Why:</strong> A pod without limits has BestEffort QoS. If it consumes excessive memory, the kernel's OOM killer may terminate it unpredictably. More dangerously, it can consume all CPU/memory on the node, starving every other pod. In multi-tenant scenarios (many customers sharing a cluster, or a LeetCode-style platform where anyone can submit code), this is a critical security and reliability issue.</p>
+    <p><strong>Fix:</strong> Always set both <code>requests</code> and <code>limits</code>. For predictable performance, set them equal (Guaranteed QoS). For burstable workloads, set requests low and limits at the safety ceiling. Use LimitRange objects at the namespace level to enforce minimum limits on all pods in a namespace.</p>
+  </div>
+
+  <h3>Mistake 4 — Using ReadWriteOnce with a multi-replica Deployment</h3>
+  <div class="card">
+    <p><span class="tag adv">Wrong</span> Setting <code>accessModes: [ReadWriteOnce]</code> on a PVC and then using it in a Deployment with <code>replicas: 3</code>, expecting all three pods to share the volume.</p>
+    <p><strong>Why:</strong> ReadWriteOnce means the volume can be mounted by one <em>node</em> at a time. If all three replicas happen to land on the same node, it works. If they land on different nodes, two pods will fail to mount the volume. EBS and most cloud block storage only supports RWO. This catches many developers by surprise because the Deployment appears to work in dev (single-node clusters) but fails in production (multi-node).</p>
+    <p><strong>Fix:</strong> For truly shared storage across replicas, use a volume type that supports <code>ReadWriteMany</code> (NFS, Azure File, CephFS). Or — the more correct solution — design the app to not share a volume across replicas at all: use a real database for shared state, not a shared filesystem. If you need per-pod persistence with Deployments, use StatefulSets which give each replica its own PVC.</p>
+  </div>
+
+  <h3>Mistake 5 — Running a database pod without a PV in production</h3>
+  <div class="card">
+    <p><span class="tag danger">Wrong</span> Deploying a Postgres pod using a generic Deployment without any volumes, assuming "the container will keep data."</p>
+    <p><strong>Why:</strong> The pod is ephemeral. Kubernetes will happily reschedule, restart, or replace it. Every restart = fresh database = all data gone. The instructor showed this exact scenario with MongoDB locally using Docker.</p>
+    <p><strong>Fix:</strong> Either (a) use a PVC so data lives outside the pod, (b) use a managed database service (Neon, RDS, PlanetScale, Crunchy) — strongly preferred in production — or (c) use a StatefulSet with volume claim templates if you truly need in-cluster databases.</p>
+  </div>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <h3>Confusion 1 — "PV and PVC sound the same — why two objects?"</h3>
+  <p>The PV/PVC split models the real-world separation between <em>infrastructure teams</em> (who provision hardware) and <em>development teams</em> (who consume it). A developer shouldn't need to know your company uses AWS EBS in us-east-1 on a gp3 volume with 3000 IOPS — they should just say "I need 10 Gi of block storage." The PVC is that abstraction. The PV is the infrastructure-level implementation detail. Keeping them separate also enables dynamic provisioning (StorageClasses) which automatically creates PVs — without that separation there'd be no clean place to put the provisioner logic.</p>
+
+  <h3>Confusion 2 — "The pod references the PVC, not the PV — shouldn't it reference the actual storage?"</h3>
+  <p>Intentionally indirect. The pod references the PVC (a request), not the PV (a specific implementation). This means you can change the underlying storage without changing the pod manifest. If your company migrates from NFS to EBS, the admin creates new PVs and the old PVC gets rebound to the new PV — no pod YAML changes. If the pod referenced the PV directly, every migration would require touching application manifests.</p>
+
+  <h3>Confusion 3 — "If I have two PVs that both match a PVC, which one gets chosen?"</h3>
+  <p>Kubernetes picks the smallest PV that satisfies the PVC's constraints (storageClassName, accessModes, capacity). This minimizes wasted storage. If you have a 10 Gi PV and a 40 Gi PV, and your PVC requests 10 Gi, it will bind to the 10 Gi PV. If you want a PVC to bind to a specific PV, use labels on the PV and a selector on the PVC, or set the PVC's <code>volumeName</code> field to the exact PV name.</p>
+
+  <h3>Confusion 4 — "emptyDir says empty — does it delete what I put in it immediately?"</h3>
+  <p>"Empty" refers to its initial state — it starts empty when the pod is created. You can write freely to it during the pod's life. It only becomes "empty again" when the pod is deleted (the directory is cleaned up by Kubernetes). Within a pod, the emptyDir is a fully functional directory. The instructor's demo showed the reader container successfully reading data the writer wrote — the volume works normally during pod lifetime.</p>
+
+  <h3>Confusion 5 — "Why did my PVC that was Bound go back to Pending when I deleted the pod?"</h3>
+  <p>It didn't. PVCs are independent of pods. Deleting the pod does not delete the PVC or change its state — it remains Bound to its PV. You can recreate the pod and it will reuse the same PVC and all the data is still there. The PVC only changes state if you explicitly delete it (<code>kubectl delete pvc</code>). This is the core value proposition of persistent volumes — pod deletion does not mean data deletion.</p>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">Q: What happens to data inside a container when the pod it belongs to is deleted?</p>
+    <p class="a">A: The container's writable layer — and all files created inside it — is deleted along with the pod. Kubernetes cleans up the pod's filesystem. Any data that was not stored in a persistent volume is permanently lost. This is called ephemeral storage.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is an emptyDir volume? Give a practical use case.</p>
+    <p class="a">A: An emptyDir is a temporary directory Kubernetes creates on the node when a pod starts. All containers in that pod can read and write to it. It is deleted when the pod is deleted. Use cases: two containers in a pod sharing intermediate files (e.g., a writer container generates logs, a sidecar container ships them); an init container populating config files for the main container; short-lived caching.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is the difference between a PersistentVolume and a PersistentVolumeClaim?</p>
+    <p class="a">A: A PersistentVolume (PV) is a cluster-level storage resource created by an administrator. It represents real storage (NFS, EBS, block device) and has a lifecycle independent of any pod. A PersistentVolumeClaim (PVC) is a developer's request for storage — it specifies how much storage is needed and what access mode is required. Kubernetes binds the PVC to a suitable PV. The pod references the PVC, not the PV directly.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What does it mean for a PVC to be in Pending state?</p>
+    <p class="a">A: The PVC cannot find a matching PV to bind to. Common reasons: no PV with matching storageClassName exists; no PV has sufficient capacity; no PV with the required accessMode is available; the StorageClass referenced does not exist in the cluster. A pod referencing a Pending PVC will also stay in Pending state and will not start.</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">Q: Explain the binding lifecycle of a PersistentVolume.</p>
+    <p class="a">A: States: (1) <strong>Available</strong> — PV exists, no PVC has claimed it. (2) <strong>Bound</strong> — A PVC has been matched and bound to the PV. They are now exclusively paired; no other PVC can claim this PV. (3) <strong>Released</strong> — The PVC was deleted, but the PV still exists. The data may still be on the underlying storage. (4) <strong>Failed</strong> — Automatic reclamation failed. Admin intervention required. The Reclaim Policy (Retain vs Delete) governs what happens in the Released state: Retain keeps the PV (admin must manually clean and re-create it); Delete removes both the PV object and the underlying storage.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is a StorageClass and what problem does it solve?</p>
+    <p class="a">A: A StorageClass is a Kubernetes object that defines a category of storage with a specific provisioner plugin and parameters. It solves the problem of static provisioning (admins manually creating PVs before developers need them). With a StorageClass, when a developer creates a PVC that references the class, Kubernetes automatically calls the cloud provider's API to create the underlying storage and then creates the PV object — all without admin intervention. Different StorageClasses can represent different storage tiers (SSD vs HDD, standard vs high-IOPS).</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is the difference between resource requests and resource limits in Kubernetes?</p>
+    <p class="a">A: Requests are the minimum guaranteed resources used by the scheduler to determine where to place the pod — a pod only lands on a node that has at least this much unallocated capacity. Limits are enforced ceilings: a container cannot exceed its CPU limit (it gets throttled) or memory limit (it gets OOMKilled). A container's actual usage can be anywhere between 0 and the limit; requests are just the scheduling guarantee. Setting requests = limits gives "Guaranteed" QoS class, which is the last to be evicted under node pressure.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why would you use ReadWriteOnce vs ReadWriteMany for a PVC's accessMode?</p>
+    <p class="a">A: ReadWriteOnce (RWO) restricts the volume to be mounted read-write by only one node at a time — this is what most cloud block storage (EBS, Vultr block) supports. Use it for single-pod stateful workloads like a database where only one writer is expected. ReadWriteMany (RWX) allows multiple nodes to mount the volume read-write simultaneously — requires a storage backend that supports concurrent access (NFS, Azure File, CephFS). Use RWX when multiple pods on different nodes need to read/write the same data, e.g., a shared content filesystem. Using RWO with a multi-node Deployment will cause pods on different nodes to fail to mount the volume.</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">Q: How does a StatefulSet differ from a Deployment when it comes to persistent storage?</p>
+    <p class="a">A: A Deployment gives all replicas the same PVC (one PVC, potentially multiple pods sharing it — problematic for most databases). A StatefulSet uses <em>volumeClaimTemplates</em> — it automatically creates a separate PVC for each replica, with a stable name (e.g., <code>data-mysql-0</code>, <code>data-mysql-1</code>). Each pod gets its own persistent volume and retains its identity (stable DNS, stable storage) across restarts. This is the correct way to run stateful applications like MySQL, Cassandra, or Kafka in Kubernetes where each instance needs its own data.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is the CSI (Container Storage Interface) and why does it matter?</p>
+    <p class="a">A: CSI is a standardized interface between Kubernetes and storage vendors. Before CSI, each storage plugin was compiled directly into the Kubernetes binary (in-tree plugins). Adding a new storage type required a Kubernetes release. CSI moved storage plugins out-of-tree: vendors (AWS, GCP, Vultr, Ceph) ship their own CSI driver as a pod that runs in the cluster. Kubernetes just calls the standardized CSI RPCs (CreateVolume, DeleteVolume, NodePublishVolume, etc.). This means faster innovation, easier upgrades, and the ability to use third-party storage without modifying Kubernetes itself. StorageClasses reference CSI provisioners (e.g., <code>block.csi.vultr.com</code>).</p>
+  </div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Q: Design the storage architecture for a code execution platform (like LeetCode) running on Kubernetes. What storage types would you use and why?</p>
+    <p class="a">A: (1) <strong>Submitted code / queue</strong> — use Redis or a message queue (not persistent volumes) for short-lived job data. (2) <strong>Test cases (read-only, shared)</strong> — store in S3/GCS and fetch at runtime, or use a ReadOnlyMany PVC backed by NFS. (3) <strong>Execution sandbox</strong> — emptyDir per pod; it's scratch space that should be wiped when the pod dies. (4) <strong>Results database</strong> — use a managed database (RDS/Neon) outside the cluster. (5) <strong>User uploads (contest files)</strong> — S3 for durability and scale. Resource limits are critical: each code runner pod must have CPU and memory limits to prevent any submission from starving others. QoS: Guaranteed class (requests == limits) so the scheduler places pods deterministically and never evicts them mid-execution.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How would you handle a Kubernetes-hosted database that's running out of disk space in production?</p>
+    <p class="a">A: Prevention: set up monitoring (Prometheus + Grafana) on PV disk usage and alert at 70%/85%/95% thresholds. Also set up regular PG dumps to S3 for disaster recovery. Detection: pod logs will show "cannot write to filesystem, filesystem full." Mitigation: for dynamically provisioned PVs on cloud providers, increasing the PVC's storage request (edit and re-apply the PVC with a larger <code>spec.resources.requests.storage</code>) typically triggers the CSI driver to expand the underlying cloud volume online — no downtime. For statically provisioned PVs, you may need to provision a new larger PV, migrate data, and re-bind the PVC. Long-term: prefer managed databases (RDS, Neon) where storage scaling is handled automatically and transparently.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p>These are real questions from the live lecture, cleaned and organized by theme.</p>
+
+  <h3>Theme A — NFS and External Storage</h3>
+  <div class="qa">
+    <p class="q">Q: "NFS is not working locally — it says it can't write."</p>
+    <p class="a">A: Your Kubernetes cluster (running on Vultr/AWS) cannot connect to an NFS server on your local laptop. The cluster is in the cloud; your laptop is behind NAT. You must run the NFS server on a machine with a public IP (e.g., an EC2 instance or VM). The cluster then connects to that public IP on port 2049. Also ensure the EC2 security group has TCP 2049 open.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Can I consider creating a PV and attaching to an EC2 NFS as similar to creating a volume and attaching a host bind mount?"</p>
+    <p class="a">A: Conceptually yes — both mount an external directory into a container. A hostPath bind mount uses the local node's filesystem. A PV backed by an EC2 NFS uses a remote filesystem over the network. The key difference is that NFS is accessible from any node in the cluster (the volume travels with the pod), while hostPath is node-local (if the pod reschedules to another node, it won't find the data).</p>
+  </div>
+
+  <h3>Theme B — PV/PVC binding questions</h3>
+  <div class="qa">
+    <p class="q">Q: "If you have multiple PVs available in storage, which one gets chosen by the PVC? How do you keep track of which was selected?"</p>
+    <p class="a">A: Kubernetes selects the smallest PV that satisfies all three constraints: storageClassName, accessModes, and capacity. The developer doesn't need to track which specific PV was chosen — that's the whole point of the abstraction. After binding, <code>kubectl get pvc</code> shows the <code>VOLUME</code> column with the bound PV name. <code>kubectl get pv</code> shows the <code>CLAIM</code> column with the bound PVC name. As long as the PVC is Bound and the pod starts, the developer has what they asked for.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Can the PVC request more than the available created PersistentVolume?"</p>
+    <p class="a">A: No. If you have a PV of 10 Gi and a PVC requests 15 Gi, the PVC will NOT bind to that PV — the PV doesn't have enough capacity. The PVC stays Pending until a PV with at least 15 Gi becomes available (or the StorageClass creates one dynamically).</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Can a single PVC be connected to multiple pods?"</p>
+    <p class="a">A: Yes, if the underlying PV's access mode supports it. With ReadWriteMany (NFS), multiple pods on multiple nodes can all mount the same PVC simultaneously. With ReadWriteOnce, multiple pods on the <em>same node</em> can mount it (Kubernetes binds per-node, not per-pod), but this is fragile and generally not recommended. For per-pod storage, use StatefulSets with volumeClaimTemplates.</p>
+  </div>
+
+  <h3>Theme C — Databases and managed services</h3>
+  <div class="qa">
+    <p class="q">Q: "What happens when the database becomes full in prod? How do you solve it?"</p>
+    <p class="a">A: You'll see database errors like "cannot write to filesystem, filesystem full." For dynamically provisioned cloud PVs, increase the storage request in the PVC manifest and re-apply. For managed databases like Neon.tech, they're serverless and scale storage automatically — you don't need to worry about this manually. For self-hosted, you also need to perform regular PG dumps and store them on S3 for disaster recovery. The instructor shared that their own production system has hit this issue and the fix was increasing PVC capacity from 40 to 80 Gi and reapplying.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Are there benefits of PVs over something like RDS or PlanetScale?"</p>
+    <p class="a">A: Mostly no for typical use cases. The main benefit of in-cluster PVs is lower network latency (the pod and the database are in the same VPC or even the same node). The downsides are significant: you own the operational complexity (storage filling up, backups, upgrades, failover). Managed databases handle this for you. The instructor's recommendation: "95% of companies don't do in-house databases in Kubernetes" — use RDS, Neon, PlanetScale, or Crunchy Data in production.</p>
+  </div>
+
+  <h3>Theme D — Resource limits and LeetCode assignment</h3>
+  <div class="qa">
+    <p class="q">Q: "How do we decide beforehand how many nodes should be there in my cluster?"</p>
+    <p class="a">A: Start with the minimum (1-2 nodes) and configure a node pool with auto-scaling (min: 1, max: 10 or whatever your budget allows). As load increases, the Cluster Autoscaler will automatically add nodes; as load decreases, it removes them. This means you pay for what you use. The HPA (covered in Part 6) handles pod-level scaling; the Cluster Autoscaler handles node-level scaling. Covered in detail next class.</p>
+  </div>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <table>
+    <thead>
+      <tr><th>Command</th><th>Purpose</th><th>Syntax</th><th>Example</th><th>Common errors</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>kubectl get pv</code></td>
+        <td>List all PersistentVolumes in the cluster</td>
+        <td><code>kubectl get pv</code></td>
+        <td><code>kubectl get pv -o wide</code></td>
+        <td>Empty output: no PVs exist yet. Check STATUS column: Available/Bound/Released.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl get pvc</code></td>
+        <td>List all PVCs in the current namespace</td>
+        <td><code>kubectl get pvc [-n namespace]</code></td>
+        <td><code>kubectl get pvc -n production</code></td>
+        <td>Pending status: no matching PV. Bound: everything is fine.</td>
+      </tr>
+      <tr>
+        <td><code>kubectl describe pvc</code></td>
+        <td>Diagnose why a PVC is Pending</td>
+        <td><code>kubectl describe pvc &lt;name&gt;</code></td>
+        <td><code>kubectl describe pvc nfs-pvc</code></td>
+        <td>Look for Events section: "no persistent volumes available" or "storageclass not found"</td>
+      </tr>
+      <tr>
+        <td><code>kubectl describe pv</code></td>
+        <td>Inspect a PV's configuration and binding</td>
+        <td><code>kubectl describe pv &lt;name&gt;</code></td>
+        <td><code>kubectl describe pv nfs-pv</code></td>
+        <td>Check Claim field to see which PVC is bound to it</td>
+      </tr>
+      <tr>
+        <td><code>kubectl apply -f</code></td>
+        <td>Create or update any Kubernetes object from a manifest</td>
+        <td><code>kubectl apply -f &lt;file.yaml&gt;</code></td>
+        <td><code>kubectl apply -f pv.yaml &amp;&amp; kubectl apply -f mongo.yaml</code></td>
+        <td>"error: no match for kind" — check API version; "forbidden" — check RBAC</td>
+      </tr>
+      <tr>
+        <td><code>kubectl delete pvc</code></td>
+        <td>Delete a PVC (may delete underlying storage if ReclaimPolicy=Delete)</td>
+        <td><code>kubectl delete pvc &lt;name&gt;</code></td>
+        <td><code>kubectl delete pvc nfs-pvc</code></td>
+        <td>PVC stuck Terminating: a pod is still using it — delete the pod first</td>
+      </tr>
+      <tr>
+        <td><code>kubectl get storageclass</code></td>
+        <td>List available StorageClasses (dynamic provisioners)</td>
+        <td><code>kubectl get storageclass</code></td>
+        <td><code>kubectl get sc</code> (short form)</td>
+        <td>If empty, dynamic provisioning is not configured for this cluster</td>
+      </tr>
+      <tr>
+        <td><code>kubectl top pods</code></td>
+        <td>Show live CPU and memory usage per pod</td>
+        <td><code>kubectl top pods [-n namespace]</code></td>
+        <td><code>kubectl top pods --all-namespaces</code></td>
+        <td>"Metrics API not available" — install metrics-server first</td>
+      </tr>
+      <tr>
+        <td><code>kubectl top nodes</code></td>
+        <td>Show live CPU and memory usage per node</td>
+        <td><code>kubectl top nodes</code></td>
+        <td><code>kubectl top nodes --sort-by=memory</code></td>
+        <td>Same as above — requires metrics-server</td>
+      </tr>
+      <tr>
+        <td><code>kubectl exec -it</code></td>
+        <td>Open a shell inside a running container to inspect mounted volumes</td>
+        <td><code>kubectl exec -it &lt;pod&gt; [-c &lt;container&gt;] -- sh</code></td>
+        <td><code>kubectl exec -it mongopod -- sh</code><br/><code># then: ls /data/db</code></td>
+        <td>"must specify at least one container" — use <code>-c &lt;name&gt;</code> for multi-container pods</td>
+      </tr>
+      <tr>
+        <td><code>kubectl logs</code></td>
+        <td>View container logs; specify container for multi-container pods</td>
+        <td><code>kubectl logs &lt;pod&gt; [-c &lt;container&gt;] [-f]</code></td>
+        <td><code>kubectl logs shared-pod -c reader -f</code></td>
+        <td>"a container name must be specified" — add <code>-c reader</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Installing the Metrics Server (required for HPA)</h3>
+  <pre><code># Apply the upstream components.yaml (install metrics-server)
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+
+# Verify it's running in kube-system namespace
+kubectl get pods -n kube-system | grep metrics-server
+
+# If it fails on cloud providers, use the modified version with extra flags:
+# --kubelet-preferred-address-types=InternalIP
+# --kubelet-insecure-tls
+# These are needed on Vultr/AWS where certificate validation for kubelet may fail</code></pre>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <h3>Lab 1 — emptyDir writer/reader (15 min)</h3>
+  <ol>
+    <li>Create a KIND or Minikube cluster locally: <code>kind create cluster</code></li>
+    <li>Apply the two-container Deployment from the "volumes" section of this KB.</li>
+    <li>Run <code>kubectl logs &lt;pod&gt; -c reader</code> and confirm the reader sees the writer's output.</li>
+    <li>Delete the pod with <code>kubectl delete pod &lt;name&gt;</code>. Watch the Deployment create a replacement. Run logs again — the reader sees fresh output but the old data is gone, confirming ephemeral behavior.</li>
+  </ol>
+
+  <h3>Lab 2 — Static PV + PVC + MongoDB (30 min)</h3>
+  <ol>
+    <li>Spin up a Vultr or AWS EC2 machine and run the NFS Docker container (docker-compose from the instructor's demo).</li>
+    <li>Open port 2049 in the security group. Create a folder <code>/data/mydb</code> in the NFS data directory.</li>
+    <li>Apply a PV manifest pointing to your NFS server and the <code>/data/mydb</code> path.</li>
+    <li>Apply the PVC manifest (10 Gi, ReadWriteMany, storageClassName: nfs).</li>
+    <li>Verify PVC is Bound: <code>kubectl get pvc</code>.</li>
+    <li>Apply the MongoDB pod manifest with <code>/data/db</code> mounted to the PVC.</li>
+    <li>Exec into the pod, insert a MongoDB document. Delete the pod. Re-apply. Confirm the document still exists.</li>
+  </ol>
+
+  <h3>Lab 3 — Dynamic provisioning (10 min)</h3>
+  <ol>
+    <li>On your cloud cluster, run <code>kubectl get storageclass</code> to see available classes.</li>
+    <li>Create a PVC using one of the available classes (no PV manifest required).</li>
+    <li>Watch <code>kubectl get pvc -w</code> transition from Pending to Bound.</li>
+    <li>Run <code>kubectl get pv</code> and observe the automatically created PV.</li>
+    <li>Check the cloud dashboard to see the block volume was created.</li>
+  </ol>
+
+  <h3>Lab 4 — Resource limits (10 min)</h3>
+  <ol>
+    <li>Deploy the CPU-intensive image <code>100xdevs/week28</code> with <code>requests: cpu: 200m, memory: 128Mi</code> and <code>limits: cpu: 500m, memory: 256Mi</code>.</li>
+    <li>Install metrics-server on your cluster.</li>
+    <li>Run <code>kubectl top pods</code> to see live CPU and memory usage.</li>
+    <li>Try setting limits lower than the app's natural usage and observe OOMKilled or CPU throttling.</li>
+  </ol>
+
+  <h3>Assignment (instructor's challenge — $100 prize)</h3>
+  <p>Deploy the open-source algorithmic arena (like LeetCode) on Kubernetes with:</p>
+  <ul>
+    <li>Judge pods with CPU/memory limits (1 vCPU, 2 Gi each)</li>
+    <li>A Redis queue for submissions</li>
+    <li>Horizontal Pod Autoscaler that scales based on Redis queue length (event-based autoscaling with KEDA)</li>
+    <li>All manifest files checked into a GitHub repository</li>
+  </ul>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+  <h3>Key facts to memorize</h3>
+  <ul>
+    <li>emptyDir: dies with the pod. PV: lives independently of any pod.</li>
+    <li>PVC binds to PV on: same storageClassName + compatible accessMode + sufficient capacity.</li>
+    <li>Pod won't start if its PVC is Pending (no bound PV).</li>
+    <li>RWO = one node; RWX = many nodes. Most cloud block storage = RWO only.</li>
+    <li>Dynamic provisioning: PVC → StorageClass → provisioner API → auto-creates PV.</li>
+    <li>Requests = scheduling guarantee. Limits = enforced ceiling. CPU throttled; memory OOMKilled.</li>
+    <li>Guaranteed QoS = requests == limits. Last to be evicted.</li>
+    <li>Metrics Server must be installed separately for <code>kubectl top</code> and HPA to work.</li>
+  </ul>
+
+  <h3>The three-step PV/PVC workflow</h3>
+  <ol>
+    <li><strong>Admin:</strong> <code>kubectl apply -f pv.yaml</code> → PV STATUS: Available</li>
+    <li><strong>Developer:</strong> <code>kubectl apply -f pvc.yaml</code> → PVC binds → PV STATUS: Bound</li>
+    <li><strong>Developer:</strong> <code>kubectl apply -f pod.yaml</code> (references PVC) → Pod Running</li>
+  </ol>
+
+  <h3>What's coming in Part 6 (HPA)</h3>
+  <p>The Metrics Server installed at the end of this lecture feeds data to the Horizontal Pod Autoscaler (HPA). HPA watches CPU/memory usage of pods (via Metrics Server) and adjusts the replica count of a Deployment. Custom metrics (e.g., Redis queue length) require KEDA or a custom metrics adapter. Node autoscaling (Cluster Autoscaler) works at the node level — when no node has capacity for a pending pod, the CA adds a node.</p>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <h3>Part A — Key Concepts</h3>
+  <table>
+    <thead><tr><th>Concept</th><th>One-line description</th><th>Lifecycle</th></tr></thead>
+    <tbody>
+      <tr><td>emptyDir</td><td>Temp dir shared by containers in one pod</td><td>Dies with the pod</td></tr>
+      <tr><td>hostPath</td><td>Node's local disk mounted into container</td><td>Dies with the node / pod reschedule</td></tr>
+      <tr><td>PersistentVolume (PV)</td><td>Cluster-level storage resource (NFS, EBS…)</td><td>Independent of pods</td></tr>
+      <tr><td>PersistentVolumeClaim (PVC)</td><td>Developer's storage request (size + class)</td><td>Binds 1:1 to a PV; survives pod delete</td></tr>
+      <tr><td>StorageClass</td><td>Dynamic PV provisioner definition</td><td>Permanent cluster resource</td></tr>
+      <tr><td>Resource requests</td><td>Minimum guaranteed resources (scheduling floor)</td><td>Set per-container</td></tr>
+      <tr><td>Resource limits</td><td>Maximum enforced resources (throttled / OOMKilled)</td><td>Set per-container</td></tr>
+      <tr><td>Metrics Server</td><td>Lightweight in-memory pod/node metrics store</td><td>Runs in kube-system namespace</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part B — Key Commands</h3>
+  <pre><code>kubectl get pv                          # List PersistentVolumes
+kubectl get pvc                         # List PersistentVolumeClaims
+kubectl describe pvc &lt;name&gt;            # Diagnose Pending PVC
+kubectl get storageclass                # List dynamic provisioners
+kubectl top pods                        # Live CPU/mem (needs metrics-server)
+kubectl top nodes                       # Node-level CPU/mem
+kubectl exec -it &lt;pod&gt; -- sh           # Enter pod shell
+kubectl logs &lt;pod&gt; -c &lt;container&gt;     # Logs for specific container</code></pre>
+
+  <h3>Part C — Key Diagrams (prose)</h3>
+  <ul>
+    <li><strong>Five-layer storage stack:</strong> Cloud storage → PV → PVC → Pod volume spec → Container volumeMount</li>
+    <li><strong>Binding states:</strong> PV: Available → Bound → Released → (Retain: Available again | Delete: gone)</li>
+    <li><strong>Two-role model:</strong> Admin creates PV; Developer creates PVC + Pod; K8s control plane does the binding</li>
+    <li><strong>Dynamic provisioning flow:</strong> PVC created → StorageClass provisioner called → Cloud API creates volume → PV auto-created → PVC binds</li>
+  </ul>
+
+  <h3>Part D — Key Definitions</h3>
+  <ul>
+    <li><strong>ephemeral:</strong> temporary; data does not persist beyond the lifecycle of the pod</li>
+    <li><strong>NFS (Network File System):</strong> a protocol that allows a server to share directories over a network, mountable by remote clients as if local</li>
+    <li><strong>EBS (Elastic Block Store):</strong> AWS managed block storage, similar to a remote hard drive attachable to EC2 instances or Kubernetes nodes</li>
+    <li><strong>CSI (Container Storage Interface):</strong> the standardized plugin interface between Kubernetes and storage vendors</li>
+    <li><strong>ReadWriteOnce (RWO):</strong> volume can be mounted read-write by one node</li>
+    <li><strong>ReadWriteMany (RWX):</strong> volume can be mounted read-write by many nodes simultaneously</li>
+    <li><strong>OOMKilled:</strong> the Linux kernel's Out-Of-Memory killer terminated the container process because it exceeded its memory limit</li>
+    <li><strong>Guaranteed QoS:</strong> pod QoS class when requests == limits; highest eviction protection</li>
+    <li><strong>Reclaim Policy:</strong> what happens to the PV when its PVC is deleted — Retain (data preserved, admin reclaims) or Delete (PV and data destroyed)</li>
+  </ul>
+</section>
+
+<section id="8020">
+  <h2>80/20 Ranked</h2>
+  <p>20% of concepts that will cover 80% of what you encounter in practice and interviews:</p>
+
+  <ol class="flow">
+    <li><strong><span class="rank">#1</span>PVC + PV binding workflow</strong> — Understanding that a developer creates a PVC, Kubernetes binds it to an admin-provisioned PV, and the pod references the PVC (not the PV) is the foundation of everything. This appears in almost every Kubernetes interview and every real stateful deployment. Master the three-file pattern: <code>pv.yaml</code> + <code>pvc.yaml</code> + <code>pod.yaml</code>.</li>
+    <li><strong><span class="rank">#2</span>Why pods are ephemeral and why that matters for databases</strong> — The single most important mental model. If you can explain "container filesystem dies with the pod, use a PVC for anything persistent" with an analogy and a concrete example, you've covered the core concept. This is asked in system design rounds constantly.</li>
+    <li><strong><span class="rank">#3</span>Dynamic provisioning via StorageClass</strong> — In practice, 95% of PVC usage in the cloud uses dynamic provisioning. You just specify <code>storageClassName</code> and the cloud does the rest. Understanding that you only need the PVC + pod (no PV manifest) for dynamic provisioning is operationally critical.</li>
+    <li><strong><span class="rank">#4</span>Resource requests vs limits</strong> — Requests = scheduling floor; limits = enforced ceiling. CPU throttled; memory OOMKilled. Setting them correctly prevents noisy-neighbor problems. Required for production deployments.</li>
+    <li><strong><span class="rank">#5</span>emptyDir — when and when not to use</strong> — Great for inter-container scratch space (sidecar patterns, init containers). Never for data you want to keep across pod restarts. The writer/reader demo is a canonical example.</li>
+    <li><strong><span class="rank">#6</span>PVC Pending diagnosis</strong> — The most common storage issue in Kubernetes is a PVC stuck in Pending. Knowing to run <code>kubectl describe pvc</code> and interpret the error (no matching PV, wrong storageClass, capacity mismatch) solves 95% of storage troubleshooting.</li>
+    <li><strong><span class="rank">#7</span>AccessModes (RWO vs RWX)</strong> — The RWO limitation of cloud block storage is a frequent gotcha in multi-replica Deployments. Understanding that EBS/block = RWO and NFS = RWX prevents "works in dev, fails in prod" incidents.</li>
+    <li><strong><span class="rank">#8</span>The two-role model (admin vs developer)</strong> — Understanding why PV and PVC are separate objects (separation of infrastructure concern from application concern) is the system design principle underpinning all storage abstractions. Explains StorageClasses, the CSI model, and enterprise storage patterns.</li>
+  </ol>
+
+  <h3>Engineering Insights</h3>
+  <div class="callout story">
+    <strong>Production war story — disk full in production:</strong> The instructor shared that his own company (100xDevs) has experienced production outages caused by PV disk capacity being exhausted. The fix was increasing the PVC's storage request and reapplying — which automatically extended the underlying cloud volume. Lesson: always monitor PV disk usage with alerting at 70% / 85% thresholds. Add PG dumps to S3 as a safety net regardless of whether you use managed or self-hosted databases.
+  </div>
+  <div class="callout">
+    <strong>Security insight — don't share your NFS publicly:</strong> During the live demo, students discovered they could connect to the instructor's NFS server because it was open to the world on port 2049. Production NFS should be firewalled to only allow traffic from the specific CIDR range of your Kubernetes cluster nodes. Use Kubernetes network policies and VPC-level firewall rules.
+  </div>
+  <div class="callout warn">
+    <strong>Operational insight — most companies don't run databases on Kubernetes:</strong> The instructor is emphatic: 95% of companies use managed databases outside the cluster (RDS, Neon, PlanetScale, Crunchy). The PV/PVC knowledge is essential for understanding Kubernetes architecture, but the practical recommendation for production is to minimize in-cluster stateful workloads. Use Kubernetes for stateless applications; delegate state to managed services. The operational overhead of in-cluster databases (filling PVs, upgrades, backups, HA) is significant.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Kubernetes Part 5 &mdash; Volumes, Persistent Volumes &amp; PVCs &mdash; Knowledge Base &middot; Part of the Kubernetes series &middot; <a href="Kubernetes-Part-4-Knowledge-Base.html">&#8592; Part 4</a> &middot; Part 6 (HPA/Autoscaling) &rarr;</p>
+  <p class="muted">Config snippets are illustrative &mdash; not runtime-verified. Always validate YAML against your cluster version.</p>
+</footer>
+</body>
+</html>

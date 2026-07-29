@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Docker Swarm — Container Orchestration — Knowledge Base</title>
+<meta name="description" content="Docker Swarm container orchestration: swarm architecture, services, replicas, overlay networking, Swarm vs Kubernetes comparison, commands reference, and mental models." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Knowledge Base &middot; Docker Swarm &middot; Container Orchestration</div>
+  <h1>Docker Swarm &mdash; Container Orchestration</h1>
+  <p class="sub">From containerising an app with Docker to orchestrating a fleet of containers across many machines: swarm architecture, services &amp; replicas, self-healing, overlay networking, and a thorough Swarm vs Kubernetes comparison.</p>
+  <div class="badges">
+    <span class="badge">Topic: Docker Swarm</span>
+    <span class="badge">Domain: Container Orchestration</span>
+    <span class="badge">Level: Beginner &rarr; Intermediate</span>
+    <span class="badge">Date: 2026-06-24</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-docker">What is Docker (recap)</a>
+  <a href="#orchestration-engines">Container Orchestration</a>
+  <a href="#docker-swarm">Docker Swarm Deep Dive</a>
+  <a href="#swarm-vs-kubernetes">Swarm vs Kubernetes</a>
+  <h2>Understanding</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Exam &amp; Interview</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers Docker Swarm — Docker's native container orchestration engine — from first principles. It begins with a compact recap of Docker itself, builds the case for why orchestration is necessary, then dives into Swarm architecture (manager nodes, worker nodes, services, tasks, replicas), hands-on provisioning on EC2, self-healing in action, and finally a thorough comparison with Kubernetes.</p>
+  <div class="callout analogy">
+    <strong>One-sentence framing:</strong> Docker packages your app into a portable box (container); Docker Swarm coordinates hundreds of such boxes across a fleet of machines so none of them get lost and the whole system stays healthy without human babysitting.
+  </div>
+  <p>The lecture's four-jargon framework — Docker → Container Orchestration → Docker Swarm → Swarm vs Kubernetes — is the spine of this document. Each section expands on the lecture with standard correct engineering knowledge so that a reader who is new to orchestration can build a durable mental model, not just a surface familiarity.</p>
+  <div class="callout warn">
+    <strong>Note on code snippets:</strong> All CLI commands and configuration shown here are syntactically correct and faithful to Docker's documentation. They are <em>illustrative</em> — not executed in the build environment. Treat them as copy-paste starting points, not compiled output.
+  </div>
+  <h3>Key Takeaways</h3>
+  <ul>
+    <li>Running <code>docker run</code> manually on each EC2 machine is fragile — a crashed container means the site is down until someone SSHes in and restarts it.</li>
+    <li>Container orchestration engines (Docker Swarm, Kubernetes) automate placement, self-healing, and scaling across a <em>fleet</em> of machines.</li>
+    <li>Docker Swarm's core hierarchy: <strong>Service → Tasks → Containers</strong> (mirrors Kubernetes: Deployment → ReplicaSet → Pods).</li>
+    <li>Two commands launch a cluster: <code>docker swarm init</code> on the manager, then <code>docker swarm join</code> on each worker.</li>
+    <li>Docker Swarm is simpler and requires no extra CLI; Kubernetes is more powerful, has a far larger ecosystem, and is the production standard. Use Swarm as an introduction, then move to Kubernetes.</li>
+  </ul>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After working through this knowledge base you will be able to:</p>
+  <ol class="flow">
+    <li>Explain what Docker does and why containerised apps are valuable for deployment portability.</li>
+    <li>Define <em>container orchestration</em> and articulate the specific problems it solves over manual <code>docker run</code>.</li>
+    <li>Describe Docker Swarm's architecture: manager nodes, worker nodes, the Raft consensus protocol, and overlay networking.</li>
+    <li>Map Docker Swarm concepts to their Kubernetes equivalents (Service ↔ Deployment/ReplicaSet, Task ↔ Pod).</li>
+    <li>Provision a multi-node Docker Swarm on EC2 (or locally) and deploy a replicated service.</li>
+    <li>Observe self-healing by killing containers and watching Swarm automatically restart them.</li>
+    <li>Scale a service up or down with <code>docker service scale</code>.</li>
+    <li>Make an informed decision about when to use Swarm vs Kubernetes vs AWS ECS.</li>
+    <li>Answer Docker Swarm interview questions at beginner through system-design tiers.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <article class="concept">
+      <h3>Required Knowledge</h3>
+      <ul>
+        <li><strong>Docker basics</strong> — you can write a <code>Dockerfile</code>, build an image, push to Docker Hub, and run a container with <code>docker run</code>.</li>
+        <li><strong>Basic Linux / shell</strong> — <code>ssh</code>, <code>sudo</code>, reading command output.</li>
+        <li><strong>AWS fundamentals</strong> — launching EC2 instances, understanding security groups and inbound rules. (You can substitute any two VMs or use your local machine with a single-node swarm.)</li>
+        <li><strong>Kubernetes familiarity (helpful but not required)</strong> — the lecture maps Swarm concepts to Kubernetes ones; having seen pods/deployments/replicasets will make the comparison section richer.</li>
+      </ul>
+    </article>
+    <article class="concept">
+      <h3>Tools to Install</h3>
+      <ul>
+        <li><code>docker</code> — version 20.10+ on every node in the swarm. (<code>sudo snap install docker</code> on Ubuntu, or follow the official docs.)</li>
+        <li>Two machines (EC2 <em>t3.small</em> or equivalent) — or just one laptop for a single-node swarm experiment.</li>
+        <li>Ports open on the manager node: <strong>2377/tcp</strong> (cluster management), <strong>7946/tcp+udp</strong> (node communication), <strong>4789/udp</strong> (overlay network), <strong>80/tcp</strong> and <strong>443/tcp</strong> (application traffic).</li>
+      </ul>
+      <div class="callout warn">
+        <strong>Gotcha:</strong> <code>docker swarm init</code> uses the machine's <em>private</em> IP in the join token. When workers are on different networks (e.g. separate EC2 instances) you must replace the private IP with the manager's <strong>public IP</strong> before running <code>docker swarm join</code>.
+      </div>
+    </article>
+  </div>
+  <p>See also: <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes Part 1 Knowledge Base</a> — most Swarm concepts have a direct Kubernetes parallel described there.</p>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p class="lead">The journey from "I have a Docker image" to "my application runs reliably across many machines" passes through three layers. Understanding where each tool sits prevents the classic confusion of conflating Docker with Swarm or Swarm with Kubernetes.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    A["Developer writes code"] --> B["Dockerfile"]
+    B --> C["docker build<br/>(creates image)"]
+    C --> D["Docker Hub<br/>(image registry)"]
+    D --> E["Container Orchestration Engine<br/>(Docker Swarm or Kubernetes)"]
+    E --> F["Manager Node<br/>(control plane)"]
+    F --> G["Worker Node 1<br/>(runs containers)"]
+    F --> H["Worker Node 2<br/>(runs containers)"]
+    F --> I["Worker Node N<br/>(runs containers)"]
+    G --> J["Container A1"]
+    G --> K["Container A2"]
+    H --> L["Container A3"]
+    </div>
+    <figcaption>Figure 1 — The full pipeline: code → image → registry → orchestration engine → worker nodes running containers. Docker handles the left side; Docker Swarm handles the right side.</figcaption>
+  </figure>
+
+  <h3>Layer Breakdown</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Layer 1 — Containerisation (Docker)</h4>
+      <p>You write a <code>Dockerfile</code>, build an image, and push it to Docker Hub. The image is a portable, self-contained snapshot of your application and its dependencies. This layer answers: <em>"how do I package my app?"</em></p>
+    </div>
+    <div class="card">
+      <h4>Layer 2 — Orchestration (Swarm / K8s)</h4>
+      <p>Given an image, how do you run <em>N</em> copies of it across <em>M</em> machines, restart crashed copies automatically, and route traffic to healthy ones? That is the orchestration layer. Docker Swarm and Kubernetes both live here.</p>
+    </div>
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy — Orchestra:</strong> Docker is the musician who learned to play one piece perfectly (your containerised app). An orchestration engine is the <em>conductor</em> who coordinates an entire orchestra (fleet of containers across many machines), keeping time, cueing each section, and substituting a musician who drops their instrument (self-healing).
+  </div>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>Concepts in this lecture build on each other in a clear chain. If any node is unclear, revisit it before moving forward.</p>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+    IMG["Docker Image<br/>(built from Dockerfile)"] --> CON["Docker Container<br/>(running instance of image)"]
+    CON --> ORCH["Need for Orchestration<br/>(manual docker run is fragile)"]
+    ORCH --> SW["Docker Swarm<br/>(orchestration engine)"]
+    SW --> MN["Manager Node<br/>(control plane)"]
+    SW --> WN["Worker Node<br/>(runs workload)"]
+    MN --> SVC["Service<br/>(desired state: N replicas)"]
+    SVC --> TASK["Task<br/>(one instance of service)"]
+    TASK --> C2["Container<br/>(running Docker container)"]
+    SW -. "compare with" .-> K8S["Kubernetes<br/>(more powerful alternative)"]
+    </div>
+    <figcaption>Figure 2 — Concept dependency graph. Follow left-to-right: image → container → why orchestration → Swarm architecture → service hierarchy → Kubernetes comparison.</figcaption>
+  </figure>
+  <h3>Concept Mapping: Swarm vs Kubernetes</h3>
+  <table>
+    <thead><tr><th>Docker Swarm concept</th><th>Kubernetes equivalent</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td>Service</td><td>Deployment + ReplicaSet</td><td>Desired state for N replicas of an image</td></tr>
+      <tr><td>Task</td><td>Pod</td><td>One running instance of the service</td></tr>
+      <tr><td>Container</td><td>Container (inside a Pod)</td><td>The actual running process</td></tr>
+      <tr><td>Manager Node</td><td>Control Plane (master node)</td><td>Schedules and manages the cluster</td></tr>
+      <tr><td>Worker Node</td><td>Worker Node</td><td>Executes the workload</td></tr>
+      <tr><td>Swarm</td><td>Cluster</td><td>The collection of all nodes</td></tr>
+      <tr><td><code>docker swarm init</code></td><td><code>kubeadm init</code></td><td>Bootstrap the control plane</td></tr>
+      <tr><td><code>docker service create</code></td><td><code>kubectl apply -f deployment.yaml</code></td><td>Deploy a workload</td></tr>
+      <tr><td>Overlay network</td><td>CNI plugin (Calico/Flannel)</td><td>Cross-node container networking</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="what-is-docker">
+  <h2>What is Docker (Recap)</h2>
+  <p class="lead">Before you can orchestrate containers you need to know what a container is and why Docker became the standard way to create them. This section recaps the essential ideas — if you have already built and deployed Docker containers, skim it as a refresher.</p>
+
+  <article class="concept">
+    <h3>The Problem Docker Solves</h3>
+    <p>Before Docker (roughly pre-2013), deploying a web application meant: SSH into a server, install the correct version of Node.js (or Python, Java…), copy your code, set environment variables, start a process manager like <code>pm2</code>, and then pray that the server's OS, library versions, and locale settings matched your development machine. The classic horror story: "works on my machine."</p>
+    <div class="callout danger">
+      <strong>Pre-Docker pain:</strong> You write a Node.js 18 app on macOS. Production runs Ubuntu with Node 16. A <code>crypto</code> API you used changed between versions. You spend three hours debugging a server-only crash at 2 AM.
+    </div>
+    <p>Docker solves this with a <strong>container</strong>: a standardised, self-contained unit that bundles your code <em>plus</em> its entire runtime environment (OS libraries, language runtime, config). The container runs identically on any machine that has Docker installed — your laptop, a CI server, or a cloud VM.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Core Docker Concepts</h3>
+    <div class="grid2">
+      <div class="card">
+        <h4>Image</h4>
+        <p>A read-only blueprint (snapshot) of a filesystem layer stack. Built from a <code>Dockerfile</code>. Stored in a registry (Docker Hub, ECR, GCR). Think of it as a <em>class definition</em> in object-oriented programming — it describes what the container will look like, but it isn't running yet.</p>
+      </div>
+      <div class="card">
+        <h4>Container</h4>
+        <p>A running <em>instance</em> of an image — like an object instantiated from a class. It has its own isolated process namespace, filesystem, and network interface. Multiple containers can run from the same image simultaneously.</p>
+      </div>
+      <div class="card">
+        <h4>Dockerfile</h4>
+        <p>A recipe file with instructions (<code>FROM</code>, <code>RUN</code>, <code>COPY</code>, <code>CMD</code>) that Docker reads to build an image. Commit it alongside your source code so any developer can reproduce the exact environment.</p>
+      </div>
+      <div class="card">
+        <h4>Docker Hub</h4>
+        <p>The default public registry. You <code>docker push</code> your image here, and then pull it from any machine with internet access. Private registries (AWS ECR, GitHub Packages) work the same way.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>The Basic Workflow (as covered in earlier lectures)</h3>
+    <pre><code># 1. Build an image from a Dockerfile in the current directory
+docker build -t my-app:1.0 .
+
+# 2. Push to Docker Hub (replace 'username' with your Docker Hub ID)
+docker push username/my-app:1.0
+
+# 3. On any EC2 machine: pull and run
+docker pull username/my-app:1.0
+docker run -d -p 3000:3000 username/my-app:1.0
+# -d = detached (background), -p 3000:3000 = map host port 3000 to container port 3000</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>docker build -t my-app:1.0 .</code> — reads <code>Dockerfile</code> in the current directory, executes each instruction, and produces an image tagged <code>my-app:1.0</code>. The <code>.</code> is the build context (files Docker can access).</li>
+        <li><code>docker push</code> — uploads the image layers to Docker Hub. Anyone with <code>docker pull</code> can now get the exact same image.</li>
+        <li><code>docker pull</code> on EC2 — downloads the image. After this, <code>docker run</code> starts a container from it, maps ports so external traffic reaches the app, and runs it in the background (<code>-d</code>).</li>
+      </ol>
+    </details>
+    <div class="callout analogy">
+      <strong>Analogy — Shipping container:</strong> Before standardised shipping containers, every cargo ship had its own loading system; goods were repacked at every port. ISO containers changed that: one box, any ship, any port. Docker containers work the same way — one image, any machine, any cloud.
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy — Recipe vs Dish:</strong> A Docker image is a recipe card (instructions + ingredient list). A Docker container is the dish you make by following that recipe. You can cook the same dish a hundred times (run a hundred containers) from the same recipe (image).
+    </div>
+  </article>
+
+  <h3>Why This Matters for Orchestration</h3>
+  <p>The containerisation step is a prerequisite for orchestration. An orchestration engine doesn't know how to "run a Node.js app" in the abstract — it only knows how to <em>pull and run Docker images</em>. Once your app is containerised and pushed to a registry, the orchestration engine can place it on any machine in the fleet with zero additional configuration on that machine.</p>
+</section>
+
+<section id="orchestration-engines">
+  <h2>Container Orchestration Engines</h2>
+  <p class="lead">Once you can containerise an app, the next question is: how do you run it reliably across many machines at scale, without babysitting it? That is the problem container orchestration engines were built to solve.</p>
+
+  <article class="concept">
+    <h3>The Problem: Manual <code>docker run</code> at Scale</h3>
+    <p>Imagine your startup is growing. You need three EC2 instances running your app to handle the load. Without an orchestration engine, your operational reality looks like this:</p>
+    <ol>
+      <li>SSH into machine 1 → <code>docker run ...</code></li>
+      <li>SSH into machine 2 → <code>docker run ...</code></li>
+      <li>SSH into machine 3 → <code>docker run ...</code></li>
+      <li>Container on machine 2 crashes at 3 AM → <strong>your site is partially down</strong> until you SSH in and restart it.</li>
+      <li>Traffic spikes → you need 10 machines instead of 3 → SSH, SSH, SSH, SSH, SSH, SSH, SSH…</li>
+    </ol>
+    <div class="callout danger">
+      <strong>The fundamental fragility:</strong> Manual container management is synchronous and human-gated. The system's availability is bounded by <em>your reaction time</em> to failures, not by the failure rate of the hardware.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>What Orchestration Provides</h3>
+    <div class="grid2">
+      <div class="card">
+        <h4>Self-Healing</h4>
+        <p>If a container crashes, the orchestration engine detects it and automatically schedules a replacement on a healthy node. Your site stays up without human intervention.</p>
+      </div>
+      <div class="card">
+        <h4>Automated Placement</h4>
+        <p>You declare "I want 5 replicas of this image." The engine decides <em>which</em> node to place each replica on, balancing load across the fleet.</p>
+      </div>
+      <div class="card">
+        <h4>Load Balancing</h4>
+        <p>Incoming requests are distributed across all healthy container replicas. If one container is slow or dead, traffic is routed away from it.</p>
+      </div>
+      <div class="card">
+        <h4>Auto-Scaling</h4>
+        <p>(Primarily Kubernetes) Watch CPU/memory metrics; when thresholds are crossed, automatically add or remove container replicas or even add/remove nodes.</p>
+      </div>
+      <div class="card">
+        <h4>Resource Limits</h4>
+        <p>Set per-container CPU and memory caps so a runaway process can't starve other containers on the same node.</p>
+      </div>
+      <div class="card">
+        <h4>Rolling Updates</h4>
+        <p>Deploy a new image version gradually — replace one replica at a time — so there is zero downtime and you can roll back instantly if something breaks.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>The Landscape: Two Major Players</h3>
+    <div class="callout analogy">
+      <strong>Analogy — Scooter vs Car:</strong> Docker Swarm is a scooter: easy to start, low maintenance, fine for city errands. Kubernetes is a car: more powerful, handles highways and long hauls, but requires a licence (learning curve) and more maintenance. Both get you from A to B; choose based on your journey.
+    </div>
+    <p>As of 2024, <strong>Kubernetes</strong> dominates production container orchestration. <strong>Docker Swarm</strong> is simpler, ships with Docker itself, and serves as an excellent learning vehicle — but its community and tooling ecosystem is a fraction of Kubernetes'. The instructor's explicit advice: learn Swarm to understand <em>why</em> orchestration exists, then invest in Kubernetes for real production workloads. Or use AWS ECS if you want a managed, cloud-native alternative that stays within the AWS ecosystem.</p>
+  </article>
+
+  <article class="concept">
+    <h3>How the Orchestration Loop Works</h3>
+    <p>At the heart of every orchestration engine is a <strong>control loop</strong> (also called a reconciliation loop): continuously compare the <em>desired state</em> (what you declared) with the <em>actual state</em> (what is running), and take action to close the gap.</p>
+    <figure>
+      <div class="mermaid">
+flowchart LR
+    DS["Desired State<br/>(3 replicas of nginx)"] --> CL["Control Loop<br/>(runs every few seconds)"]
+    AS["Actual State<br/>(currently 2 replicas running)"] --> CL
+    CL -- "gap detected" --> ACT["Schedule new Task<br/>on available Worker Node"]
+    ACT --> AS
+      </div>
+      <figcaption>Figure 3 — The orchestration control loop. The engine constantly reconciles desired vs actual state. When a container dies, actual state drops below desired state, and the loop triggers a new container.</figcaption>
+    </figure>
+    <div class="callout analogy">
+      <strong>Analogy — Thermostat:</strong> A thermostat has a desired temperature (20°C) and reads the actual temperature. If actual &lt; desired it turns on the heater; if actual &gt; desired it turns on the A/C. An orchestration engine does the same thing with container counts: if actual replicas &lt; desired replicas, it starts new containers.
+    </div>
+  </article>
+</section>
+
+<section id="docker-swarm">
+  <h2>Docker Swarm Deep Dive</h2>
+  <p class="lead">Docker Swarm is Docker's own built-in container orchestration engine. A "swarm" is a cluster of Docker nodes — machines running the Docker Engine — that collaborate to run your services. This section covers architecture, the service/task/container hierarchy, how to provision a swarm, and self-healing in action.</p>
+
+  <article class="concept">
+    <h3>Why It's Called a Swarm</h3>
+    <div class="callout analogy">
+      <strong>Analogy — Beehive:</strong> In a beehive, one queen (manager node) coordinates thousands of worker bees (worker nodes). Each worker bee has a specific task (carry pollen, make honey = run a container). If a worker bee dies, the colony continues — others pick up the slack. That is exactly how Docker Swarm works: the manager coordinates, workers execute, and the colony is self-healing.
+    </div>
+    <p>The name deliberately evokes this: a swarm of containers managed as a single, intelligent unit, rather than individual animals (containers) you wrangle one-by-one.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Swarm Architecture</h3>
+    <p>A Docker Swarm cluster has two types of nodes:</p>
+    <div class="grid2">
+      <div class="card">
+        <h4>Manager Node(s)</h4>
+        <p>The control plane. Responsibilities:</p>
+        <ul>
+          <li>Accept <code>docker service create</code> commands from operators.</li>
+          <li>Maintain the cluster state (using the <strong>Raft consensus protocol</strong> when multiple managers exist).</li>
+          <li>Schedule tasks onto worker nodes.</li>
+          <li>Monitor container health and reschedule failed tasks.</li>
+        </ul>
+        <p>Manager nodes <em>also</em> run containers by default (unlike Kubernetes control-plane nodes which are usually tainted). You can disable this with <code>docker node update --availability drain &lt;manager&gt;</code>.</p>
+      </div>
+      <div class="card">
+        <h4>Worker Node(s)</h4>
+        <p>The data plane. Responsibilities:</p>
+        <ul>
+          <li>Pull images from the registry.</li>
+          <li>Start and stop container tasks as instructed by the manager.</li>
+          <li>Report container health back to the manager.</li>
+        </ul>
+        <p>Worker nodes have no cluster management capability. They execute containers and that's it — a clean separation of concerns.</p>
+      </div>
+    </div>
+
+    <figure>
+      <div class="mermaid">
+flowchart TD
+    subgraph MN["Manager Node (control plane)"]
+        MGR["Docker Engine<br/>+ Swarm Manager"]
+        RAFT["Raft Consensus<br/>(cluster state)"]
+        SCHED["Scheduler<br/>(places tasks)"]
+        MGR --> RAFT
+        MGR --> SCHED
+    end
+    subgraph WN1["Worker Node 1"]
+        W1["Docker Engine<br/>+ Swarm Agent"]
+        C1A["Container: nginx-1"]
+        C1B["Container: nginx-2"]
+        W1 --> C1A
+        W1 --> C1B
+    end
+    subgraph WN2["Worker Node 2"]
+        W2["Docker Engine<br/>+ Swarm Agent"]
+        C2A["Container: nginx-3"]
+        W2 --> C2A
+    end
+    SCHED -- "assign task" --> W1
+    SCHED -- "assign task" --> W2
+    W1 -- "health report" --> MGR
+    W2 -- "health report" --> MGR
+      </div>
+      <figcaption>Figure 4 — Docker Swarm topology. One manager node runs the scheduler and Raft state log. Worker nodes run the Docker Engine in agent mode, execute assigned tasks (containers), and report health back to the manager.</figcaption>
+    </figure>
+
+    <h4>Raft Consensus for Manager High Availability</h4>
+    <p>In production you should run an odd number of manager nodes (3 or 5) for fault tolerance. They use the <strong>Raft distributed consensus algorithm</strong> to elect a leader and agree on cluster state. With 3 managers, you can tolerate 1 failing; with 5, you can tolerate 2. The formula: you need a quorum of <code>(N/2)+1</code> managers to be available.</p>
+    <div class="callout warn">
+      <strong>Common mistake:</strong> Running a single manager node in production. If that node dies, the swarm is headless — no new tasks can be scheduled, and self-healing stops. Always use 3+ managers in production.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>The Service → Task → Container Hierarchy</h3>
+    <p>This is the core abstraction. Understand this and everything else falls into place.</p>
+    <figure>
+      <div class="mermaid">
+flowchart TD
+    SVC["Service<br/>(desired state: 3 replicas of nginx)"] --> T1["Task 1<br/>(scheduled on Worker 1)"]
+    SVC --> T2["Task 2<br/>(scheduled on Worker 1)"]
+    SVC --> T3["Task 3<br/>(scheduled on Worker 2)"]
+    T1 --> C1["Container: nginx<br/>(running)"]
+    T2 --> C2["Container: nginx<br/>(running)"]
+    T3 --> C3["Container: nginx<br/>(running)"]
+      </div>
+      <figcaption>Figure 5 — Service to Task to Container hierarchy. One Service definition spawns N Tasks (one per replica). Each Task maps exactly to one Container running on a Worker Node.</figcaption>
+    </figure>
+    <div class="grid2">
+      <div class="card">
+        <h4>Service</h4>
+        <p>The top-level declaration of <em>what you want to run and how many copies</em>. It specifies: the Docker image, the number of replicas, port mappings, environment variables, resource limits, and update policy. A service is <em>declarative</em> — you describe the desired state; Swarm figures out how to achieve it.</p>
+        <p>Equivalent in Kubernetes: <strong>Deployment + ReplicaSet</strong>.</p>
+      </div>
+      <div class="card">
+        <h4>Task</h4>
+        <p>A <em>single scheduled unit</em> of work — one replica of the service on one specific node. Each task has a lifecycle: <code>assigned → preparing → running → complete/failed</code>. If a task fails, the scheduler creates a <em>new</em> task to replace it (it doesn't restart the old one in place).</p>
+        <p>Equivalent in Kubernetes: <strong>Pod</strong>.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h4>Container</h4>
+      <p>The actual running Docker container — a process with its own namespaces and filesystem. One task = one container. When the task is removed, the container is stopped and deleted. Containers are the lowest level and the thing you observe with <code>docker ps</code> on a worker node.</p>
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy — Franchise chain:</strong> A Service is the <em>franchise brand</em> (e.g., McDonald's). It defines the menu (image), standards (config), and says "I want 200 locations open" (replicas). Each Task is one <em>individual restaurant location</em>. Each Container is the <em>actual building</em> where food is made and served.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Overlay Networking</h3>
+    <p>Containers on different nodes need to talk to each other. Docker Swarm creates an <strong>overlay network</strong> — a virtual network stretched across all nodes using VXLAN tunnels. From a container's perspective, all other containers in the same overlay network are on the same LAN, regardless of which physical machine they're on.</p>
+    <div class="callout analogy">
+      <strong>Analogy — VPN:</strong> An overlay network is like a VPN. Employees (containers) on different office buildings (nodes) in different cities (availability zones) can talk directly as if they were on the same local network — the VPN handles the routing complexity transparently.
+    </div>
+    <p>When you create a service, Swarm automatically attaches it to the <code>ingress</code> overlay network, which also handles <strong>routing mesh</strong>: any node in the swarm can receive a request on a published port and route it to any container running the service — even if that container is on a different node.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Hands-On: Provisioning a Two-Node Swarm on EC2</h3>
+    <p>This is the exact sequence from the lecture, expanded with explanation.</p>
+
+    <h4>Step 1 — Launch Two EC2 Instances and Install Docker</h4>
+    <pre><code># On Ubuntu (both machines):
+sudo snap install docker
+# Or using apt:
+# sudo apt-get update &amp;&amp; sudo apt-get install -y docker.io
+
+# Verify:
+docker --version   # Docker version 24.x.x</code></pre>
+
+    <h4>Step 2 — Open Required Ports on the Manager's Security Group</h4>
+    <table>
+      <thead><tr><th>Port</th><th>Protocol</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>2377</td><td>TCP</td><td>Swarm cluster management (join token communication)</td></tr>
+        <tr><td>7946</td><td>TCP + UDP</td><td>Node-to-node communication</td></tr>
+        <tr><td>4789</td><td>UDP</td><td>Overlay network (VXLAN)</td></tr>
+        <tr><td>80</td><td>TCP</td><td>HTTP application traffic</td></tr>
+        <tr><td>443</td><td>TCP</td><td>HTTPS application traffic</td></tr>
+      </tbody>
+    </table>
+
+    <h4>Step 3 — Initialise the Swarm on the Manager Node</h4>
+    <pre><code># On the machine you want to be the manager:
+sudo docker swarm init
+
+# Output (abbreviated):
+# Swarm initialized: current node (xyz123) is now a manager.
+# To add a worker to this swarm, run the following command:
+#
+#     docker swarm join --token SWMTKN-1-abc...xyz \
+#       172.31.38.24:2377
+#
+# IMPORTANT: 172.31.38.24 is the PRIVATE IP — replace with PUBLIC IP
+# before running on a worker in a different network.</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>docker swarm init</code> bootstraps the Raft log, generates a join token (a secret that authorises workers to join), and promotes this node to manager status.</li>
+        <li>The output contains a <code>docker swarm join</code> command with the join token embedded. Copy it.</li>
+        <li>Replace the private IP (<code>172.x.x.x</code>) with the manager's public IP from the AWS Console — workers on separate EC2 instances cannot reach private IPs across security group boundaries.</li>
+      </ol>
+    </details>
+
+    <h4>Step 4 — Join Worker Node(s)</h4>
+    <pre><code># On each worker machine (replace IP with manager's PUBLIC IP):
+sudo docker swarm join \
+  --token SWMTKN-1-abc...xyz \
+  54.201.100.5:2377
+
+# Output:
+# This node joined a swarm as a worker.</code></pre>
+
+    <h4>Step 5 — Verify the Cluster</h4>
+    <pre><code># On the MANAGER node:
+sudo docker node ls
+
+# Output:
+# ID                            HOSTNAME     STATUS    AVAILABILITY   MANAGER STATUS
+# xyz123 *                      swarm-1      Ready     Active         Leader
+# abc456                        swarm-2      Ready     Active</code></pre>
+
+    <h4>Step 6 — Deploy a Replicated Service</h4>
+    <pre><code># Create a service named "hello-world" running 3 replicas of nginx
+# on port 80 of each host, mapping to port 80 of the container:
+sudo docker service create \
+  --name hello-world \
+  --replicas 3 \
+  -p 80:80 \
+  nginx
+
+# Output:
+# overall progress: 3 out of 3 tasks
+# 1/3: running   [=================================================&gt;]
+# 2/3: running   [=================================================&gt;]
+# 3/3: running   [=================================================&gt;]
+# verify: Service converged</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>--name hello-world</code> — the service identifier used in subsequent <code>docker service</code> commands.</li>
+        <li><code>--replicas 3</code> — the desired state: three tasks, each running one nginx container.</li>
+        <li><code>-p 80:80</code> — publishes port 80 on <em>every swarm node</em> (the routing mesh), routing to port 80 on the container. Even nodes with no nginx replica will forward requests to a node that does.</li>
+        <li><code>nginx</code> — the image to pull from Docker Hub. In production, use a versioned tag: <code>nginx:1.25</code>.</li>
+        <li>Swarm contacts the manager's scheduler, which distributes tasks across available nodes. With 3 replicas and 2 nodes, the distribution might be 2 on one node and 1 on the other.</li>
+      </ol>
+    </details>
+
+    <h4>Step 7 — Observe Self-Healing</h4>
+    <pre><code># On a worker node, kill a running container (simulating a crash):
+sudo docker kill &lt;container-id&gt;
+
+# Wait ~5 seconds, then check:
+sudo docker ps
+# A new container has appeared to replace the killed one.
+
+# On the manager, watch the service:
+sudo docker service ps hello-world
+# Shows a history of tasks, including the killed ones (SHUTDOWN state)
+# and the replacement tasks (RUNNING state).</code></pre>
+    <div class="callout story">
+      <strong>What actually happens:</strong> The worker agent detects the container exited (non-zero exit code or SIGKILL). It reports the task state as <code>failed</code> to the manager. The manager's reconciliation loop sees: desired replicas = 3, actual = 2. It creates a new task and schedules it onto an available node. The new container is up within seconds.
+    </div>
+
+    <h4>Step 8 — Scale and Clean Up</h4>
+    <pre><code># Scale up to 5 replicas:
+sudo docker service scale hello-world=5
+
+# Scale down to 2 replicas:
+sudo docker service scale hello-world=2
+
+# List running services:
+sudo docker service ls
+
+# Inspect a specific service:
+sudo docker service inspect hello-world --pretty
+
+# Remove the service (stops all containers):
+sudo docker service rm hello-world</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3>The Build → Push → Deploy Flow</h3>
+    <p>In a real project you build a custom image, not just pull <code>nginx</code>. Here is the complete flow:</p>
+    <figure>
+      <div class="mermaid">
+flowchart LR
+    DEV["Developer<br/>writes code"] --> DF["Dockerfile"]
+    DF --> BUILD["docker build<br/>-t myapp:v2 ."]
+    BUILD --> HUB["docker push<br/>myapp:v2 to Docker Hub"]
+    HUB --> SWM["Docker Swarm Manager<br/>docker service update<br/>--image myapp:v2 my-service"]
+    SWM --> WN1["Worker Node 1<br/>pulls myapp:v2<br/>starts new container"]
+    SWM --> WN2["Worker Node 2<br/>pulls myapp:v2<br/>starts new container"]
+      </div>
+      <figcaption>Figure 6 — Build, push, and rolling-update flow for a custom application image. The manager coordinates a rolling update: old containers are stopped one-by-one as new ones come up, providing zero-downtime deploys.</figcaption>
+    </figure>
+    <pre><code># Update a running service to a new image version:
+sudo docker service update \
+  --image username/myapp:v2 \
+  hello-world
+# Swarm performs a rolling update: one task at a time
+# new container starts, old one stops.</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3>PlantUML: Swarm Task Lifecycle</h3>
+    <details>
+      <summary>PlantUML — Task lifecycle state machine (open to view source)</summary>
+      <pre style="color:var(--ink);font-size:.82rem">
+@startuml
+title Docker Swarm Task Lifecycle
+
+[*] --> NEW : Service created /\n replica count increased
+
+NEW --> PENDING : Scheduler evaluates\navailable nodes
+
+PENDING --> ASSIGNED : Node selected by scheduler
+
+ASSIGNED --> ACCEPTED : Worker agent accepts task
+
+ACCEPTED --> PREPARING : Pulling image from registry
+
+PREPARING --> STARTING : Image available,\nstarting container
+
+STARTING --> RUNNING : Container process up\nand healthy
+
+RUNNING --> COMPLETE : Container exits normally (code 0)
+
+RUNNING --> FAILED : Container exits abnormally (non-zero)\nor node goes down
+
+FAILED --> NEW : Orchestrator creates\nreplacement task
+
+COMPLETE --> [*]
+FAILED --> [*] : If max restart attempts exceeded
+
+note right of RUNNING
+  This is the happy steady state.
+  Health checks run here.
+  Self-healing kicks in on transition to FAILED.
+end note
+
+@enduml
+      </pre>
+    </details>
+    <p><strong>Caption:</strong> A Docker Swarm task starts as NEW when the service is created or scaled up. It moves through PENDING (waiting for a node), ASSIGNED, ACCEPTED, PREPARING (pulling image), STARTING, and into RUNNING. If the container crashes, the task transitions to FAILED — and the orchestrator immediately creates a fresh NEW task to restore the desired replica count. This is self-healing.</p>
+  </article>
+</section>
+
+<section id="swarm-vs-kubernetes">
+  <h2>Swarm vs Kubernetes</h2>
+  <p class="lead">Both Docker Swarm and Kubernetes solve the same fundamental problem — orchestrating containers across a fleet of machines — but they make very different tradeoffs in complexity, power, and ecosystem maturity. This section provides the instructor's comparison, expanded with production-relevant depth.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — Scooter vs Car:</strong> Docker Swarm is a scooter. Affordable, easy to park, quick to learn, perfect for short city trips. Kubernetes is a car: steeper to master, more maintenance overhead, but it handles motorways, carries more passengers (workload complexity), and has a far richer ecosystem of accessories (Helm, Istio, Argo CD, Prometheus…). If your journey is "understand how orchestration works," a scooter is ideal. If your journey is "run a 200-microservice production platform," you need the car.
+  </div>
+
+  <h3>Head-to-Head Comparison</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Dimension</th>
+        <th>Docker Swarm</th>
+        <th>Kubernetes</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Learning curve</strong></td>
+        <td>Low — 3 jargon terms (service, task, container). Works with the Docker CLI you already know.</td>
+        <td>High — pods, deployments, replicasets, services, ingress, configmaps, secrets, namespaces, RBAC, CRDs…</td>
+      </tr>
+      <tr>
+        <td><strong>Bootstrap speed</strong></td>
+        <td>Minutes — <code>docker swarm init</code> + <code>docker swarm join</code>. Done.</td>
+        <td>Hours to days depending on managed vs self-managed. <code>kubeadm</code> for self-managed; EKS/GKE/AKS for managed (still requires configuration).</td>
+      </tr>
+      <tr>
+        <td><strong>CLI tooling</strong></td>
+        <td>Just <code>docker</code> — no new tools to install.</td>
+        <td>Requires <code>kubectl</code> (plus often <code>helm</code>, <code>kustomize</code>, <code>k9s</code>, etc.).</td>
+      </tr>
+      <tr>
+        <td><strong>Auto-scaling</strong></td>
+        <td>Manual only — you run <code>docker service scale</code>. No native CPU-triggered scaling.</td>
+        <td>Horizontal Pod Autoscaler (HPA) + Cluster Autoscaler + KEDA for event-driven scaling.</td>
+      </tr>
+      <tr>
+        <td><strong>Networking</strong></td>
+        <td>Built-in overlay + routing mesh. Simple but limited. No native Ingress controller.</td>
+        <td>Pluggable CNI (Calico, Cilium, Flannel). Ingress controllers (nginx, Traefik, AWS ALB). Service mesh support (Istio, Linkerd).</td>
+      </tr>
+      <tr>
+        <td><strong>Storage</strong></td>
+        <td>Docker volumes + NFS mounts. No native persistent volume abstraction.</td>
+        <td>PersistentVolume / PersistentVolumeClaim + StorageClasses + dozens of CSI drivers (EBS, EFS, GCS, Ceph…).</td>
+      </tr>
+      <tr>
+        <td><strong>Secrets management</strong></td>
+        <td>Docker secrets (Raft-encrypted). Simple but basic.</td>
+        <td>Kubernetes Secrets (base64, use Sealed Secrets or Vault for encryption at rest). External Secrets Operator for cloud KMS integration.</td>
+      </tr>
+      <tr>
+        <td><strong>Community &amp; ecosystem</strong></td>
+        <td>Small. Limited third-party tooling. Docker Inc. has deprioritised Swarm development.</td>
+        <td>Massive CNCF ecosystem: Helm, Prometheus, Grafana, Argo CD, Flux, Jaeger, Kiali, Cert-Manager, External DNS…</td>
+      </tr>
+      <tr>
+        <td><strong>Production adoption</strong></td>
+        <td>Rare in 2024. Used by teams that started with Swarm before K8s matured.</td>
+        <td>Industry standard for container orchestration. Used by Netflix, Spotify, Airbnb, Google, Amazon internally.</td>
+      </tr>
+      <tr>
+        <td><strong>Rolling updates</strong></td>
+        <td>Yes — <code>docker service update --image</code>. Configurable parallelism and delay.</td>
+        <td>Yes — Deployment rollout with configurable strategy (RollingUpdate or Recreate). Automatic rollback on failure.</td>
+      </tr>
+      <tr>
+        <td><strong>Multi-tenancy / RBAC</strong></td>
+        <td>No built-in RBAC. All managers have full access.</td>
+        <td>Full RBAC with Roles, ClusterRoles, RoleBindings. Namespaces for team isolation.</td>
+      </tr>
+      <tr>
+        <td><strong>Config &amp; Env management</strong></td>
+        <td>Docker configs and secrets. Inline environment variables.</td>
+        <td>ConfigMaps, Secrets, external config injection. Kustomize/Helm for environment-specific config.</td>
+      </tr>
+      <tr>
+        <td><strong>When to choose</strong></td>
+        <td>Learning orchestration concepts; tiny projects; when K8s overhead is genuinely overkill.</td>
+        <td>Any production workload of meaningful scale; multi-team environments; anything requiring autoscaling, advanced networking, or enterprise ops tooling.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Concept Mapping Detail</h3>
+  <table>
+    <thead>
+      <tr><th>Docker Swarm</th><th>Kubernetes</th><th>What it does</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Service</td><td>Deployment + ReplicaSet</td><td>Declares desired state: N replicas of an image, with update policy</td></tr>
+      <tr><td>Task</td><td>Pod</td><td>One scheduled unit — a container instance on a specific node</td></tr>
+      <tr><td>Container</td><td>Container (inside a Pod)</td><td>The running process; lowest level observable with <code>docker ps</code></td></tr>
+      <tr><td>Manager Node</td><td>Control Plane (kube-apiserver, etcd, scheduler, controller-manager)</td><td>Cluster brain — accepts commands, schedules work, maintains state</td></tr>
+      <tr><td>Worker Node</td><td>Worker Node (kubelet + kube-proxy + container runtime)</td><td>Executes containers as instructed by the control plane</td></tr>
+      <tr><td>Swarm</td><td>Cluster</td><td>The collective term for all nodes</td></tr>
+      <tr><td>Overlay network</td><td>CNI plugin (Calico, Flannel)</td><td>Cross-node virtual network for container-to-container communication</td></tr>
+      <tr><td>Routing mesh</td><td>kube-proxy + Service (ClusterIP/NodePort/LoadBalancer)</td><td>Routes external traffic to container replicas across nodes</td></tr>
+      <tr><td>Docker secret</td><td>Kubernetes Secret</td><td>Secure injection of credentials into containers</td></tr>
+      <tr><td>Docker config</td><td>ConfigMap</td><td>Inject non-sensitive configuration into containers</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The Instructor's Verdict</h3>
+  <div class="callout story">
+    <strong>Direct from the lecture:</strong> "Should you use Docker Swarm? Almost never. You should stick to Kubernetes — it has a lot more community tools that will make your life easier as time goes by. Docker Swarm is a good, gentle introduction to why orchestration matters. If you want something leaner, use ECS — it keeps you on Amazon but it's more maintained. I'd rather spend time on Kubernetes."
+  </div>
+  <p>The practical takeaway for a developer in 2024:</p>
+  <ol>
+    <li><strong>Learn Docker Swarm</strong> to understand the <em>why</em> of orchestration with minimal cognitive overhead.</li>
+    <li><strong>Learn Kubernetes</strong> (see <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes Part 1 KB</a>) for real production deployments.</li>
+    <li><strong>Consider AWS ECS</strong> if you are fully committed to the AWS ecosystem and don't want to manage Kubernetes control plane nodes.</li>
+  </ol>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+  <p>Three named mental models that make Docker Swarm intuitive and durable in memory.</p>
+
+  <article class="concept">
+    <h3>Mental Model 1 — The Thermostat (Desired vs Actual State)</h3>
+    <p>Docker Swarm is fundamentally a <strong>feedback control system</strong>. You set a desired state ("3 replicas of nginx"). The manager continuously compares desired state to actual state. Any divergence triggers corrective action.</p>
+    <ul>
+      <li><strong>Desired state</strong> = what you declared with <code>docker service create --replicas 3</code>. Stored in the Raft log. Persists across manager restarts.</li>
+      <li><strong>Actual state</strong> = what is actually running right now on the nodes.</li>
+      <li><strong>Correction</strong> = if actual &lt; desired (container crashed), Swarm schedules a new task. If actual &gt; desired (you scaled down), Swarm removes the excess tasks.</li>
+    </ul>
+    <div class="callout analogy">
+      A thermostat doesn't turn on the heater once and forget about it. It continuously checks the temperature and reacts. Docker Swarm doesn't just start containers once — it continuously monitors and reacts to maintain the declared replica count.
+    </div>
+    <p><strong>Why this matters:</strong> This model explains every Swarm behaviour. Self-healing = the thermostat turning on when the temperature drops. Scaling = moving the dial. The engine is always driving toward the desired state you declared.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — The Franchise (Service / Task / Container)</h3>
+    <p>Think of a service as a <strong>franchise brand</strong>. The brand defines the product (Docker image), the operating standards (config, ports, resource limits), and how many outlets it wants open (replicas). Each outlet (task) is a physical location managed by a franchise owner (worker node). The actual shop floor (container) is where the work happens.</p>
+    <ul>
+      <li><strong>Service</strong> = McDonald's corporate (defines the menu + standards, says "open 200 locations")</li>
+      <li><strong>Task</strong> = one McDonald's restaurant location (exists at a specific address = specific worker node)</li>
+      <li><strong>Container</strong> = the kitchen + counter in that location (the actual running process)</li>
+    </ul>
+    <p><strong>Why this matters:</strong> It makes clear why you don't manage containers directly in Swarm — you manage the <em>service</em>. Just as McDonald's corporate doesn't micromanage individual restaurants; they set the spec and let each location handle execution.</p>
+    <div class="callout analogy">
+      If one restaurant location burns down (container crashes), the franchise doesn't collapse. Corporate opens a new location elsewhere (new task on another node). The brand (service) keeps running.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — The Conductor (Manager / Workers)</h3>
+    <p>The manager node is an <strong>orchestra conductor</strong>. The conductor doesn't play any instrument — their job is to know the full score (desired state), watch every musician (monitor workers), and cue each section at the right time (schedule tasks). The musicians (worker nodes) just play what they're told — they don't need to know the full symphony, only their own part.</p>
+    <ul>
+      <li><strong>Manager</strong> = conductor. Knows everything. Coordinates everything. Doesn't necessarily "play" (run containers) itself, though in Swarm it does by default.</li>
+      <li><strong>Worker</strong> = section musician. Executes the part (runs containers) assigned to it. Reports back to the conductor (health reports).</li>
+      <li><strong>The score</strong> = your <code>docker service create</code> declaration — the desired state.</li>
+    </ul>
+    <p><strong>Why this matters:</strong> It explains the separation of concerns. Workers don't need to know about other workers or the global state. Only the manager needs the full picture. This is why Swarm scales: workers are stateless executors.</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <article class="concept">
+    <h3>Mistake 1 — Manually Running <code>docker run</code> Instead of Using a Service</h3>
+    <p><span class="tag danger">Wrong</span> SSHing into each EC2 machine and running <code>docker run</code> directly, without any orchestration layer.</p>
+    <p><strong>Why it's wrong:</strong> No self-healing. If the container process crashes (OOM kill, uncaught exception, hardware failure), your application is down until a human notices and intervenes. At 3 AM on Christmas Day, that's a bad place to be. There is also no load balancing, no consistent port management, and no easy way to roll out updates across multiple machines.</p>
+    <p><strong>Fix:</strong> Use <code>docker service create</code> in a swarm (or a Kubernetes Deployment). Let the orchestration engine manage the container lifecycle. Your job is to declare the desired state; the engine's job is to maintain it.</p>
+    <div class="callout warn">
+      The instructor's exact words: "If this container ever went down, you are screwed — your website is down, you have to SSH into the machine, rerun the application."
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 2 — Choosing Docker Swarm for a Large Production System</h3>
+    <p><span class="tag danger">Wrong</span> Deciding to run Docker Swarm as your production orchestration platform because "it's simpler than Kubernetes."</p>
+    <p><strong>Why it's wrong:</strong> Simplicity is a feature when learning, but a liability in production. Swarm lacks: auto-scaling (requires manual <code>docker service scale</code>), rich RBAC, a mature ecosystem for observability (Prometheus, Grafana native integrations), advanced networking (no service mesh, no Ingress), and persistent storage abstractions. Teams that start on Swarm in production often face painful migrations to Kubernetes later as their needs grow.</p>
+    <p><strong>Fix:</strong> Use Swarm to learn orchestration concepts. Use Kubernetes (EKS, GKE, AKS, or self-managed) for production. If you need simplicity on AWS, AWS ECS is a better-maintained managed alternative with more active development.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 3 — Confusing a Docker Swarm "Service" with a Kubernetes "Service"</h3>
+    <p><span class="tag danger">Wrong</span> Thinking a <code>docker service create</code> and a Kubernetes <code>kubectl apply -f service.yaml</code> are the same kind of object.</p>
+    <p><strong>Why it's wrong:</strong> In Docker Swarm, a <em>service</em> is the equivalent of a Kubernetes <em>Deployment</em> (or Deployment + ReplicaSet) — it defines the desired number of replicas and manages their lifecycle. In Kubernetes, a <em>Service</em> is a <em>networking abstraction</em> that exposes pods via a stable IP/DNS name. They share a name but serve completely different roles.</p>
+    <p><strong>Fix:</strong> Use the mapping table: Swarm service ↔ K8s Deployment. K8s Service (networking) has no direct Swarm equivalent — Swarm handles this automatically via the routing mesh.</p>
+    <div class="callout warn">
+      The instructor flags this directly: "This service is not similar to Kubernetes services. Kubernetes services are for networking. Docker Swarm services are for creating tasks."
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mistake 4 — Running a Single Manager Node (No Quorum)</h3>
+    <p><span class="tag danger">Wrong</span> Provisioning a Docker Swarm with only one manager node and deploying it to production.</p>
+    <p><strong>Why it's wrong:</strong> The manager is the single point of failure for the entire swarm. If the manager node goes down (hardware failure, maintenance, OS crash), the swarm enters a headless state: no new tasks can be scheduled, self-healing stops, and you cannot issue any <code>docker service</code> commands. Worker nodes continue running their existing containers, but they can't be updated or replaced.</p>
+    <p><strong>Fix:</strong> Run at least 3 manager nodes in production (tolerates 1 failure). Raft requires a quorum of <code>floor(N/2) + 1</code> managers to function. With 3 managers, quorum = 2; you can lose 1. With 5, quorum = 3; you can lose 2.</p>
+    <pre><code># Promote an existing worker to manager:
+sudo docker node promote &lt;node-id&gt;
+
+# Check manager status:
+sudo docker node ls
+# MANAGER STATUS column: Leader, Reachable, or (blank for workers)</code></pre>
+  </article>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <article class="concept">
+    <h3>Confusion 1 — "Docker" vs "Docker Swarm" vs "Kubernetes" — aren't they all the same thing?</h3>
+    <p><strong>No — they are three different layers of the same stack.</strong></p>
+    <ul>
+      <li><strong>Docker</strong> (the container runtime) — creates, runs, and manages containers on a <em>single machine</em>. Core commands: <code>docker build</code>, <code>docker run</code>, <code>docker push</code>.</li>
+      <li><strong>Docker Swarm</strong> — an orchestration layer <em>built into Docker</em> that coordinates containers across <em>multiple machines</em>. You enable it by running <code>docker swarm init</code>. It uses the same Docker CLI.</li>
+      <li><strong>Kubernetes</strong> — a separate, more powerful orchestration platform that also orchestrates containers across multiple machines. Requires its own CLI (<code>kubectl</code>) and its own cluster bootstrap (<code>kubeadm</code> or a managed service like EKS).</li>
+    </ul>
+    <p>Analogy: Docker is the engine of a car. Docker Swarm is a basic automatic transmission. Kubernetes is a full-featured autopilot system. You need the engine; the transmission and autopilot are optional layers that solve increasingly complex problems.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 2 — Container vs Image vs Service</h3>
+    <p>These three words often get conflated by beginners.</p>
+    <table>
+      <thead><tr><th>Term</th><th>What it is</th><th>Analogy</th><th>Created by</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Image</strong></td>
+          <td>A static, immutable blueprint. A filesystem snapshot + metadata. Not running.</td>
+          <td>Recipe card</td>
+          <td><code>docker build</code></td>
+        </tr>
+        <tr>
+          <td><strong>Container</strong></td>
+          <td>A running instance of an image. Has its own process, memory, and network. Running right now.</td>
+          <td>The actual dish made from the recipe</td>
+          <td><code>docker run</code> or created by a Swarm task</td>
+        </tr>
+        <tr>
+          <td><strong>Service</strong> (Swarm)</td>
+          <td>A Swarm-level declaration of desired state: "run N containers of this image." Not a container itself.</td>
+          <td>A standing order at a restaurant: "keep 3 portions of this dish ready at all times"</td>
+          <td><code>docker service create</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 3 — Orchestration vs Virtualisation</h3>
+    <p><strong>Virtualisation</strong> (VMs, EC2 instances) solves the problem of running multiple operating systems on a single physical machine by emulating hardware. Each VM has its own full OS kernel.</p>
+    <p><strong>Containerisation</strong> (Docker) shares the host OS kernel. Containers are isolated processes, not separate OS instances. They start in milliseconds, not minutes, and use far less memory than VMs.</p>
+    <p><strong>Orchestration</strong> (Swarm, Kubernetes) solves a completely different problem: given that you have containers and multiple machines, how do you coordinate them? Orchestration operates <em>on top of</em> whatever machines you have (VMs or bare metal).</p>
+    <div class="callout analogy">
+      Virtualisation = subdividing a factory floor into isolated workshops. Containerisation = each worker brings their own portable workbench (lightweight, not a full workshop). Orchestration = a factory manager who tells each worker which product to make, how many units, and reassigns tasks when a worker calls in sick.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Confusion 4 — "The Service is Exposed Automatically — Do I Still Need a Load Balancer?"</h3>
+    <p>Docker Swarm's <strong>routing mesh</strong> means that publishing a port (<code>-p 80:80</code>) makes that port available on <em>every node</em> in the swarm, not just the nodes running the containers. Swarm internally load-balances requests across replicas using IPVS (Linux kernel virtual server).</p>
+    <p>However, for production you still want an external load balancer (AWS ALB, nginx, HAProxy) in front of the swarm nodes because:</p>
+    <ul>
+      <li>Nodes themselves can fail — the external LB performs health checks and routes around dead nodes.</li>
+      <li>SSL termination is easier at the LB than in every container.</li>
+      <li>You can use domain-based routing (one domain per service) at the LB level.</li>
+    </ul>
+    <p>In contrast, Kubernetes requires you to explicitly create a <code>Service</code> object and an <code>Ingress</code> to expose your application. Swarm's automatic exposure is simpler but less flexible.</p>
+  </article>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+  <p>Tiered questions from screening through system design. Real answers from senior engineering interviews.</p>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa"><p class="q">Q1. What is Docker Swarm and how does it differ from plain Docker?</p><p class="a">A: Docker is a container runtime that manages containers on a <em>single machine</em>. Docker Swarm is an orchestration layer built into Docker that manages containers across a <em>cluster of machines</em>. With Docker alone, if a container crashes you must restart it manually. With Swarm, the manager node detects the failure and automatically schedules a replacement container on an available worker node.</p></div>
+
+  <div class="qa"><p class="q">Q2. What are manager nodes and worker nodes in Docker Swarm?</p><p class="a">A: Manager nodes form the control plane — they accept <code>docker service create</code> commands, maintain cluster state via Raft consensus, and schedule tasks onto workers. Worker nodes execute the actual containers. Manager nodes also run containers by default, but their primary role is cluster management. In production, you run 3 or 5 managers for fault tolerance and many workers for capacity.</p></div>
+
+  <div class="qa"><p class="q">Q3. What is a Docker Swarm service?</p><p class="a">A: A service is a declarative definition of the desired state for running a containerised application — it specifies the image, number of replicas, port mappings, resource limits, and update policy. When you create a service with 3 replicas, Swarm creates 3 tasks and starts 3 containers, distributing them across available worker nodes. The service is the unit you manage; you don't manage individual containers directly.</p></div>
+
+  <div class="qa"><p class="q">Q4. How do you initialise a Docker Swarm and add a worker node?</p><p class="a">A: On the designated manager: <code>docker swarm init</code>. This outputs a <code>docker swarm join --token &lt;TOKEN&gt; &lt;MANAGER_IP&gt;:2377</code> command. Copy that command and run it on each worker machine. The manager's port 2377 must be open. If manager and workers are on different networks (e.g. separate EC2 instances), replace the private IP in the join command with the manager's public IP.</p></div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa"><p class="q">Q5. Explain the service → task → container hierarchy in Docker Swarm.</p><p class="a">A: A <strong>service</strong> declares desired state (e.g., 3 replicas of nginx). For each replica, Swarm creates a <strong>task</strong> — a scheduled unit of work assigned to a specific node. Each task starts exactly one <strong>container</strong>. When a container crashes, its task enters FAILED state, and the scheduler creates a new task (not restarting the old one) to restore the replica count. This mirrors the Kubernetes hierarchy: service ↔ deployment/replicaset, task ↔ pod, container ↔ container.</p></div>
+
+  <div class="qa"><p class="q">Q6. What is the Swarm routing mesh and how does it work?</p><p class="a">A: The routing mesh makes published service ports available on <em>every node</em> in the swarm, regardless of whether that node is running a container for that service. Internally, Swarm uses IPVS (Linux kernel load balancing) to distribute incoming requests across all healthy replicas. So if you publish port 80 for an nginx service with replicas on nodes 1 and 2, a request to node 3 on port 80 is transparently proxied to a healthy replica.</p></div>
+
+  <div class="qa"><p class="q">Q7. How does Docker Swarm achieve self-healing?</p><p class="a">A: Swarm's manager runs a reconciliation loop: desired state (stored in the Raft log) vs actual state (polled from worker agents). When a container crashes, the worker's Docker agent reports the task as FAILED to the manager. The reconciliation loop detects that actual replica count (2) &lt; desired (3), creates a new task, and schedules it onto an available node. The replacement container is running within seconds with no human intervention.</p></div>
+
+  <div class="qa"><p class="q">Q8. What is overlay networking in Docker Swarm?</p><p class="a">A: An overlay network is a virtual Layer-2 network stretched across all Swarm nodes using VXLAN tunnels. Containers on different physical nodes in the same overlay network can communicate using container names or service names as DNS entries (Swarm includes a built-in DNS resolver). The <code>ingress</code> overlay network is created automatically for the routing mesh; you can also create custom overlay networks to isolate service-to-service traffic.</p></div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa"><p class="q">Q9. How does Raft consensus work in a multi-manager Swarm?</p><p class="a">A: Docker Swarm uses the Raft distributed consensus algorithm for manager fault tolerance. All managers maintain a replicated log of cluster state. One manager is elected <em>Leader</em> — it processes all write operations and replicates them to <em>Reachable</em> managers. A quorum of <code>floor(N/2) + 1</code> managers must acknowledge a write before it's committed. With 3 managers, quorum = 2; the cluster tolerates 1 manager failure. If the leader fails, the remaining managers elect a new leader within seconds. If quorum is lost (e.g., 2 of 3 managers die), the cluster enters a read-only state — existing containers keep running but no new tasks can be scheduled.</p></div>
+
+  <div class="qa"><p class="q">Q10. Why did Kubernetes win the orchestration war over Docker Swarm?</p><p class="a">A: Multiple compounding factors: (1) <strong>Ecosystem</strong> — Google open-sourced Kubernetes in 2014 with a massive head start in features and community. The CNCF formed around it, bringing Helm, Prometheus, Grafana, Argo CD, etc. (2) <strong>Features</strong> — Kubernetes has HPA (auto-scaling), PVCs (portable storage), Ingress, RBAC, CRDs (extensibility), namespaces (multi-tenancy) — none of which Swarm has natively. (3) <strong>Cloud provider support</strong> — AWS EKS, GKE, AKS are managed Kubernetes services with deep cloud integration. There's no equivalent managed Swarm service. (4) <strong>Docker Inc. abandoned Swarm</strong> — Mirantis acquired Docker Enterprise in 2019 and has steadily deprioritised Swarm. The writing on the wall accelerated Kubernetes adoption.</p></div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa"><p class="q">Q11. Design a production deployment for a 3-tier web application using Docker Swarm (frontend, API, database).</p><p class="a">A: Architecture: 3-manager Swarm (odd number for Raft quorum) + N worker nodes on AWS EC2. Services: (1) Frontend service — 3 replicas of the React static-file nginx container, -p 80:80 exposed via routing mesh, behind an AWS ALB for SSL termination and health checks. (2) API service — 3+ replicas of the Node.js container on a custom overlay network, internal port 3000 NOT published externally, only reachable from the frontend service via overlay DNS (<code>api:3000</code>). (3) Database — a single-task Swarm service for PostgreSQL with a Docker volume for data persistence, accessible only on the internal overlay network. Secrets (DB password) injected via <code>docker secret create</code>. Rolling update strategy for API and frontend (one replica at a time, 10s delay). Monitoring: Prometheus + cAdvisor deployed as global services (one per node). Limitation: no auto-scaling — must manually scale with <code>docker service scale</code> on load spikes.</p></div>
+
+  <div class="qa"><p class="q">Q12. When would you recommend Docker Swarm over Kubernetes to a client, and what are the risks?</p><p class="a">A: I'd recommend Swarm only in very narrow cases: (a) a tiny team (&lt;5 engineers) with a single-region, low-traffic application that doesn't need auto-scaling; (b) an internal tool where Kubernetes overhead is genuinely disproportionate to the need; (c) a learning environment where the goal is understanding orchestration concepts, not running production. Risks: no maintained community; no auto-scaling; no native Ingress; migration to Kubernetes later is painful (different YAML formats, different networking model, different secret management). For any serious production use case, I'd start with Kubernetes (EKS on AWS, GKE on GCP) or AWS ECS if cloud lock-in is acceptable.</p></div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p>Questions raised during the lecture session, cleaned and answered in full.</p>
+
+  <h3>Theme 1 — Why Not Just Use Manual <code>docker run</code>?</h3>
+  <div class="qa">
+    <p class="q">Q: "Isn't running docker run manually on each machine the same as what Swarm does?"</p>
+    <p class="a">A: Functionally, both result in a running container. The difference is the <em>management layer</em>. With manual <code>docker run</code>, you are the orchestration engine — you have to SSH in to restart crashed containers, manually load-balance by hand, and remember which machine runs what. With Swarm, the engine handles all of that automatically. The instructor's phrasing: "Here you are doing that manually. If this container ever went down, you are screwed." Self-healing is the critical difference.</p>
+  </div>
+
+  <h3>Theme 2 — How the Swarm Knows About Both Machines</h3>
+  <div class="qa">
+    <p class="q">Q: "When you created the service with 3 replicas across 2 machines, how did the manager decide where to put each container?"</p>
+    <p class="a">A: The manager's scheduler has a global view of all registered nodes and their current load. For a new service with 3 replicas across 2 nodes, the scheduler uses a spread-based strategy by default (maximise distribution across nodes) to improve fault tolerance. Result in the demo: 2 containers on one node, 1 on the other — 3 replicas across 2 nodes, as closely balanced as possible.</p>
+  </div>
+
+  <h3>Theme 3 — Self-Healing Verification</h3>
+  <div class="qa">
+    <p class="q">Q: "You killed two containers — what happened to the application during those few seconds?"</p>
+    <p class="a">A: For those few seconds (typically 2–10 seconds until replacement containers are healthy), the effective replica count dropped. Requests hitting the dead containers would fail or be routing-meshed to still-alive replicas. The instructor acknowledged: "Of course, if I kill all three of them together, then for some five, ten seconds you will see the website being down. But it will still bring it back up automatically." The key point: recovery is automatic and fast, not "down until someone wakes up and SSHes in."</p>
+  </div>
+
+  <h3>Theme 4 — Why Does the App Work Without Creating a Kubernetes-Style Service Object?</h3>
+  <div class="qa">
+    <p class="q">Q: "In Kubernetes we had to create Services to expose our pods. In Swarm we didn't — why?"</p>
+    <p class="a">A: In Kubernetes, networking and workload are separate concerns. A Deployment manages pods; a Service exposes them. In Docker Swarm, the service object combines both concerns. When you specify <code>-p 80:80</code> in <code>docker service create</code>, Swarm automatically configures the routing mesh on every node, handling both container management and port exposure in one command. This is simpler but less flexible — Kubernetes Services have ClusterIP/NodePort/LoadBalancer modes and can select pods from multiple deployments.</p>
+  </div>
+
+  <h3>Theme 5 — Should I Learn Swarm or Jump to Kubernetes?</h3>
+  <div class="qa">
+    <p class="q">Q: "Given that Swarm is not used much in production, is it worth learning it at all?"</p>
+    <p class="a">A: The instructor's answer is nuanced: yes, it's worth spending 1–2 hours on Swarm because it teaches the <em>mental model</em> of orchestration (desired state, self-healing, services, replicas) with minimal cognitive overhead. That mental model transfers directly to Kubernetes — pods/deployments/replicasets map 1:1 to tasks/services in Swarm. Trying to learn Kubernetes cold, without this simpler model first, is harder. After Swarm, Kubernetes feels like a richer version of something you already understand rather than a foreign language.</p>
+  </div>
+
+  <h3>Theme 6 — What About AWS ECS?</h3>
+  <div class="qa">
+    <p class="q">Q: "The instructor mentioned ECS — is that better than Swarm?"</p>
+    <p class="a">A: AWS ECS (Elastic Container Service) is a managed container orchestration service tightly integrated with the AWS ecosystem (IAM, ALB, CloudWatch, ECR, Fargate for serverless containers). It is more actively maintained than Swarm and has better tooling. The tradeoff: it locks you into AWS. If you are building solely on AWS and don't need multi-cloud portability, ECS (especially ECS on Fargate) is a strong alternative to managing your own Kubernetes cluster. The hierarchy for recommendation: Kubernetes (universal) &gt; ECS (AWS-native) &gt; Swarm (legacy/learning).</p>
+  </div>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+  <p>Complete reference for every Docker Swarm command used in or implied by the lecture, plus common errors.</p>
+
+  <article class="concept">
+    <h3><code>docker swarm init</code></h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Initialise a new swarm on the current machine. This machine becomes the first manager (Leader).</td></tr>
+        <tr><th>Syntax</th><td><code>docker swarm init [--advertise-addr &lt;IP&gt;]</code></td></tr>
+        <tr><th>Key flags</th><td><code>--advertise-addr &lt;IP&gt;</code> — explicitly set the IP/interface to advertise to workers. Required on machines with multiple network interfaces.</td></tr>
+        <tr><th>Example</th><td><code>sudo docker swarm init --advertise-addr 54.201.100.5</code></td></tr>
+        <tr><th>Output</th><td>Prints the <code>docker swarm join</code> command (with token) for workers to use.</td></tr>
+        <tr><th>Common errors</th><td>"could not choose an IP address" — machine has multiple interfaces; use <code>--advertise-addr</code> to specify one explicitly.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker swarm join</code></h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Join an existing swarm as a worker (or manager, with a manager token).</td></tr>
+        <tr><th>Syntax</th><td><code>docker swarm join --token &lt;TOKEN&gt; &lt;MANAGER_IP&gt;:2377</code></td></tr>
+        <tr><th>Example</th><td><code>sudo docker swarm join --token SWMTKN-1-abc...xyz 54.201.100.5:2377</code></td></tr>
+        <tr><th>Common errors</th><td>"Error response from daemon: rpc error: connection refused" — port 2377 not open on manager. Check security group inbound rules. Also verify you replaced private IP with public IP.</td></tr>
+        <tr><th>Retrieve token later</th><td><code>sudo docker swarm join-token worker</code> (run on manager to reprint the worker join token)</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker node ls</code></h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>List all nodes in the swarm with status, availability, and manager role.</td></tr>
+        <tr><th>Syntax</th><td><code>docker node ls</code></td></tr>
+        <tr><th>Example output</th><td><pre><code>ID                    HOSTNAME   STATUS   AVAILABILITY  MANAGER STATUS
+xyz123 *              swarm-1    Ready    Active        Leader
+abc456                swarm-2    Ready    Active</code></pre></td></tr>
+        <tr><th>Notes</th><td>The <code>*</code> marks the current node. Must be run on a manager node — workers don't have this view.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker service create</code></h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Create a new service in the swarm (deploys containers across worker nodes).</td></tr>
+        <tr><th>Syntax</th><td><code>docker service create [OPTIONS] IMAGE [COMMAND] [ARG...]</code></td></tr>
+        <tr><th>Key flags</th><td>
+          <ul>
+            <li><code>--name &lt;name&gt;</code> — service identifier for subsequent commands</li>
+            <li><code>--replicas &lt;n&gt;</code> — desired number of container replicas</li>
+            <li><code>-p &lt;host-port&gt;:&lt;container-port&gt;</code> — publish port via routing mesh</li>
+            <li><code>--env KEY=VALUE</code> — inject environment variable</li>
+            <li><code>--limit-cpu 0.5 --limit-memory 256m</code> — resource limits per container</li>
+            <li><code>--update-parallelism 1 --update-delay 10s</code> — rolling update config</li>
+            <li><code>--secret my-secret</code> — mount a Docker secret</li>
+          </ul>
+        </td></tr>
+        <tr><th>Example</th><td><code>sudo docker service create --name hello-world --replicas 3 -p 80:80 nginx</code></td></tr>
+        <tr><th>Common errors</th><td>"image pull failed" — workers cannot reach Docker Hub. Check outbound internet access. "port already in use" — another service or process is using that port on a node.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker service ls</code> / <code>ps</code> / <code>inspect</code></h3>
+    <table>
+      <tbody>
+        <tr><th><code>docker service ls</code></th><td>List all services in the swarm with replica counts.</td></tr>
+        <tr><th><code>docker service ps &lt;service&gt;</code></th><td>List all tasks for a specific service, including their node assignment, state, and error messages. Essential for debugging why replicas aren't coming up.</td></tr>
+        <tr><th><code>docker service inspect &lt;service&gt; --pretty</code></th><td>Show full service spec in human-readable format (image, replicas, port config, update policy, resource limits).</td></tr>
+      </tbody>
+    </table>
+    <pre><code># Check service status:
+sudo docker service ls
+# NAME          MODE         REPLICAS   IMAGE
+# hello-world   replicated   3/3        nginx:latest
+
+# Check individual tasks:
+sudo docker service ps hello-world
+# ID       NAME              IMAGE          NODE      DESIRED STATE  CURRENT STATE
+# abc      hello-world.1     nginx:latest   swarm-1   Running        Running 5m
+# def      hello-world.2     nginx:latest   swarm-1   Running        Running 5m
+# ghi      hello-world.3     nginx:latest   swarm-2   Running        Running 5m</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker service scale</code></h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Adjust the replica count of one or more services.</td></tr>
+        <tr><th>Syntax</th><td><code>docker service scale &lt;service&gt;=&lt;replicas&gt; [&lt;service2&gt;=&lt;replicas2&gt;...]</code></td></tr>
+        <tr><th>Examples</th><td>
+          <pre><code># Scale up:
+sudo docker service scale hello-world=5
+# Scale down:
+sudo docker service scale hello-world=2
+# Scale multiple services at once:
+sudo docker service scale api=4 frontend=3</code></pre>
+        </td></tr>
+        <tr><th>Notes</th><td>Scaling down removes the most recently created tasks first. Swarm distributes new replicas across nodes for fault tolerance.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker service update</code></h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Update a running service — new image version, environment variables, resource limits, or replica count.</td></tr>
+        <tr><th>Syntax</th><td><code>docker service update [OPTIONS] &lt;service&gt;</code></td></tr>
+        <tr><th>Key use cases</th><td>
+          <pre><code># Rolling image update (deploy new version):
+sudo docker service update --image nginx:1.25 hello-world
+
+# Update environment variable:
+sudo docker service update --env-add DB_HOST=new-db hello-world
+
+# Change replica count (alternative to scale):
+sudo docker service update --replicas 5 hello-world
+
+# Force restart all tasks (e.g., after secret rotation):
+sudo docker service update --force hello-world</code></pre>
+        </td></tr>
+        <tr><th>Rolling update behaviour</th><td>By default, Swarm updates one task at a time (parallelism=1) with no delay. Configure with <code>--update-parallelism</code> and <code>--update-delay</code>.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker service rm</code></h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Remove a service and all its running tasks/containers.</td></tr>
+        <tr><th>Syntax</th><td><code>docker service rm &lt;service-name-or-id&gt; [...]</code></td></tr>
+        <tr><th>Example</th><td><code>sudo docker service rm hello-world</code></td></tr>
+        <tr><th>Notes</th><td>Immediate — all containers are stopped and removed within seconds. There is no grace period or confirmation prompt. Use in scripts with care.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3><code>docker stack deploy</code> (bonus — production pattern)</h3>
+    <p>For real projects, define your entire multi-service application in a <strong>Docker Compose v3</strong> YAML file and deploy it as a stack. This is the Swarm equivalent of <code>kubectl apply -f</code>.</p>
+    <pre><code># docker-compose.yml (Swarm-compatible, version 3+)
+version: "3.9"
+services:
+  frontend:
+    image: username/frontend:latest
+    ports:
+      - "80:80"
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+  api:
+    image: username/api:latest
+    environment:
+      DB_HOST: db
+    deploy:
+      replicas: 2
+    networks:
+      - internal
+  db:
+    image: postgres:15
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    deploy:
+      replicas: 1
+volumes:
+  pgdata:
+networks:
+  internal:
+    driver: overlay</code></pre>
+    <pre><code># Deploy the stack:
+sudo docker stack deploy -c docker-compose.yml myapp
+
+# List stacks:
+sudo docker stack ls
+
+# List services in stack:
+sudo docker stack services myapp
+
+# Remove stack:
+sudo docker stack rm myapp</code></pre>
+    <details>
+      <summary>Walkthrough — docker-compose.yml for Swarm</summary>
+      <ol>
+        <li><code>version: "3.9"</code> — use Compose file format v3 (v2 is for single-machine docker-compose, v3 is Swarm-compatible).</li>
+        <li><code>deploy: replicas: 3</code> — Swarm-specific section ignored by plain <code>docker-compose up</code> but honoured by <code>docker stack deploy</code>.</li>
+        <li><code>update_config: parallelism: 1, delay: 10s</code> — rolling update: update one replica at a time, wait 10 seconds between each. Provides zero-downtime deploys.</li>
+        <li>The <code>db</code> service is on an internal-only overlay network — not exposed externally. The <code>api</code> service can reach it at DNS name <code>db</code>.</li>
+        <li><code>volumes: pgdata:</code> — Docker named volume for persistent database data. Survives container restarts. Note: does NOT survive node failure in Swarm — for persistent DB, use external storage (EBS, NFS).</li>
+      </ol>
+    </details>
+  </article>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>A structured mini-lab to build hands-on intuition. Complete each step in order.</p>
+
+  <article class="concept">
+    <h3>Lab 1 — Single-Node Swarm (Local Machine)</h3>
+    <p>You don't need two machines to start. A single-node swarm runs on your laptop.</p>
+    <ol class="flow">
+      <li>Initialise: <code>docker swarm init</code>. Observe the join token in the output (you won't need it for single-node).</li>
+      <li>Deploy nginx: <code>docker service create --name nginx-test --replicas 2 -p 8080:80 nginx</code></li>
+      <li>Verify: <code>docker service ls</code> and <code>docker service ps nginx-test</code>. Confirm 2/2 running.</li>
+      <li>Visit <code>http://localhost:8080</code> — you should see the nginx welcome page.</li>
+      <li>Scale up: <code>docker service scale nginx-test=4</code>. Watch replicas change with <code>docker service ps nginx-test</code>.</li>
+      <li>Kill a container: <code>docker kill &lt;container-id&gt;</code> (get IDs from <code>docker ps</code>). Wait 5 seconds. Run <code>docker ps</code> again — a new container has replaced it. That's self-healing.</li>
+      <li>Clean up: <code>docker service rm nginx-test</code> and <code>docker swarm leave --force</code>.</li>
+    </ol>
+  </article>
+
+  <article class="concept">
+    <h3>Lab 2 — Two-Node Swarm on EC2</h3>
+    <p>Follow the lecture's exact steps to build a real two-machine swarm.</p>
+    <ol class="flow">
+      <li>Launch two EC2 <em>t3.small</em> Ubuntu instances. Install Docker on both (<code>sudo snap install docker</code>).</li>
+      <li>Configure the manager's security group: inbound 2377/TCP, 7946/TCP+UDP, 4789/UDP, 80/TCP from 0.0.0.0/0.</li>
+      <li>On machine 1 (manager): <code>sudo docker swarm init</code>. Copy the join command from output.</li>
+      <li>Replace the private IP in the join command with machine 1's <strong>public IP</strong> (from AWS Console → EC2 → instance detail).</li>
+      <li>On machine 2 (worker): run the modified <code>sudo docker swarm join --token ... &lt;PUBLIC_IP&gt;:2377</code> command.</li>
+      <li>On manager: <code>sudo docker node ls</code> — confirm two nodes are Ready.</li>
+      <li>Deploy: <code>sudo docker service create --name web --replicas 3 -p 80:80 nginx</code></li>
+      <li>On manager: <code>sudo docker ps</code> — note how many nginx containers are here.</li>
+      <li>On worker: <code>sudo docker ps</code> — note containers here. Together they should total 3.</li>
+      <li>Visit both EC2 public IPs on port 80 — both should show nginx welcome (routing mesh).</li>
+      <li>On the worker: <code>sudo docker kill &lt;nginx-container-id&gt;</code>. Wait. Refresh. Service is still up — Swarm restarted it.</li>
+      <li><strong>Terminate both EC2 instances</strong> when done to avoid AWS charges.</li>
+    </ol>
+  </article>
+
+  <article class="concept">
+    <h3>Lab 3 — Deploy a Custom Application with Docker Stack</h3>
+    <p>Build and deploy a custom Node.js API as a replicated Swarm service.</p>
+    <ol class="flow">
+      <li>Create a minimal Express app: <code>express-app/index.js</code> with <code>app.get('/', (req,res) =&gt; res.json({message: 'Hello from container!'}))</code>.</li>
+      <li>Write a <code>Dockerfile</code>: <code>FROM node:18-alpine, WORKDIR /app, COPY package*.json ., RUN npm install, COPY . ., EXPOSE 3000, CMD ["node", "index.js"]</code>.</li>
+      <li>Build and push: <code>docker build -t yourusername/express-test:v1 . &amp;&amp; docker push yourusername/express-test:v1</code></li>
+      <li>Write a <code>docker-compose.yml</code> (v3) with <code>deploy: replicas: 3</code> and <code>ports: ["3000:3000"]</code>.</li>
+      <li>On your swarm manager: <code>docker stack deploy -c docker-compose.yml myapi</code></li>
+      <li>Verify: <code>docker stack services myapi</code> shows 3/3 replicas.</li>
+      <li>Test: <code>curl http://&lt;manager-ip&gt;:3000</code> — should return JSON. Hit it 10 times; requests are load-balanced across 3 containers.</li>
+      <li>Build v2 with a changed message, push, then run <code>docker service update --image yourusername/express-test:v2 myapi_web</code>. Watch rolling update with <code>docker service ps myapi_web</code>.</li>
+    </ol>
+  </article>
+
+  <article class="concept">
+    <h3>Lab 4 — Study the Kubernetes Comparison</h3>
+    <p>Reinforce the Swarm-to-Kubernetes mapping as a mental exercise.</p>
+    <ol class="flow">
+      <li>Open the <a href="Kubernetes-Part-1-Knowledge-Base.html">Kubernetes Part 1 Knowledge Base</a>.</li>
+      <li>For each Swarm concept (service, task, manager node, worker node, overlay network), find the Kubernetes equivalent and write one sentence comparing them.</li>
+      <li>Attempt to express the Swarm lab 1 deployment as a Kubernetes YAML: write a Deployment manifest with <code>replicas: 3</code> and a Service manifest with <code>type: LoadBalancer</code>.</li>
+    </ol>
+  </article>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+  <p>Use this as a 5-minute review before an interview or exam. Each bullet is a concept-check: if you can explain it in plain English, you know it.</p>
+
+  <div class="grid2">
+    <article class="concept">
+      <h3>What Docker Does</h3>
+      <ul>
+        <li>Packages an app + its runtime into a portable, isolated <strong>container</strong>.</li>
+        <li>Built from a <strong>Dockerfile</strong> → produces an <strong>image</strong> → stored in <strong>Docker Hub</strong> → run as a <strong>container</strong>.</li>
+        <li>Solves "works on my machine" — container is identical everywhere Docker is installed.</li>
+      </ul>
+    </article>
+    <article class="concept">
+      <h3>Why Orchestration</h3>
+      <ul>
+        <li>Manual <code>docker run</code> = you are the orchestrator. No self-healing. No auto-scaling. Doesn't scale.</li>
+        <li>Orchestration engine = automated lifecycle management across a fleet of machines.</li>
+        <li>Key features: <strong>self-healing</strong>, placement, load balancing, scaling, rolling updates.</li>
+      </ul>
+    </article>
+    <article class="concept">
+      <h3>Docker Swarm Architecture</h3>
+      <ul>
+        <li><strong>Manager node</strong> = control plane. Runs Raft consensus. Schedules tasks.</li>
+        <li><strong>Worker node</strong> = data plane. Executes containers. Reports health to manager.</li>
+        <li>Odd number of managers (3, 5) for fault tolerance. Quorum = floor(N/2)+1.</li>
+        <li>Overlay network (VXLAN) connects containers across nodes.</li>
+        <li>Routing mesh: any node can receive traffic for any published service port.</li>
+      </ul>
+    </article>
+    <article class="concept">
+      <h3>Service → Task → Container</h3>
+      <ul>
+        <li><strong>Service</strong>: desired state (N replicas, which image, ports). Kubernetes analog: Deployment.</li>
+        <li><strong>Task</strong>: one scheduled instance on one node. Kubernetes analog: Pod.</li>
+        <li><strong>Container</strong>: running Docker container. One task = one container.</li>
+        <li>You manage services; Swarm manages tasks and containers.</li>
+      </ul>
+    </article>
+  </div>
+
+  <h3>Key Command Recap</h3>
+  <table>
+    <thead><tr><th>What you want to do</th><th>Command</th></tr></thead>
+    <tbody>
+      <tr><td>Start a swarm (first manager)</td><td><code>docker swarm init</code></td></tr>
+      <tr><td>Add a worker</td><td><code>docker swarm join --token &lt;TOKEN&gt; &lt;IP&gt;:2377</code></td></tr>
+      <tr><td>List all nodes</td><td><code>docker node ls</code></td></tr>
+      <tr><td>Deploy a service (3 replicas)</td><td><code>docker service create --replicas 3 -p 80:80 --name web nginx</code></td></tr>
+      <tr><td>List services</td><td><code>docker service ls</code></td></tr>
+      <tr><td>Inspect tasks of a service</td><td><code>docker service ps web</code></td></tr>
+      <tr><td>Scale a service</td><td><code>docker service scale web=5</code></td></tr>
+      <tr><td>Update to new image version</td><td><code>docker service update --image nginx:1.25 web</code></td></tr>
+      <tr><td>Remove a service</td><td><code>docker service rm web</code></td></tr>
+      <tr><td>Deploy a multi-service stack</td><td><code>docker stack deploy -c docker-compose.yml myapp</code></td></tr>
+      <tr><td>Leave swarm (worker)</td><td><code>docker swarm leave</code></td></tr>
+      <tr><td>Leave swarm (manager/force)</td><td><code>docker swarm leave --force</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Swarm vs Kubernetes — 30-Second Recap</h3>
+  <ul>
+    <li>Swarm: simple, built into Docker, no extra CLI, no auto-scaling, small ecosystem. Use for learning.</li>
+    <li>Kubernetes: complex, separate CLI (<code>kubectl</code>), auto-scaling (HPA), massive CNCF ecosystem, industry standard. Use for production.</li>
+    <li>Both use a control loop (desired vs actual state) and self-healing. Mental model transfers.</li>
+  </ul>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <h3>Part 1 — Key Concepts</h3>
+  <table>
+    <thead><tr><th>Concept</th><th>One-line definition</th></tr></thead>
+    <tbody>
+      <tr><td>Docker</td><td>Container runtime: build images, run containers on a single machine.</td></tr>
+      <tr><td>Container Orchestration</td><td>Automated management of containers across a fleet of machines: placement, healing, scaling.</td></tr>
+      <tr><td>Docker Swarm</td><td>Docker's native orchestration engine. Simpler than Kubernetes. Seldom used in production.</td></tr>
+      <tr><td>Manager node</td><td>Control plane: accepts commands, schedules tasks, maintains cluster state via Raft.</td></tr>
+      <tr><td>Worker node</td><td>Data plane: runs containers as instructed by the manager.</td></tr>
+      <tr><td>Service</td><td>Desired-state declaration: N replicas of image X with port/config Y. Swarm analog of K8s Deployment.</td></tr>
+      <tr><td>Task</td><td>One instance of a service on one node. Swarm analog of K8s Pod.</td></tr>
+      <tr><td>Overlay network</td><td>Virtual cross-node network (VXLAN) for container-to-container communication.</td></tr>
+      <tr><td>Routing mesh</td><td>Every swarm node accepts traffic for published ports; internally load-balances to healthy replicas.</td></tr>
+      <tr><td>Raft consensus</td><td>Algorithm used by managers to agree on cluster state and elect a leader.</td></tr>
+      <tr><td>Self-healing</td><td>If a container crashes, Swarm automatically starts a replacement to restore the declared replica count.</td></tr>
+      <tr><td>Docker secret</td><td>Encrypted key-value pair (e.g. DB password) injected into containers without embedding in images.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Key Commands</h3>
+  <table>
+    <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>docker swarm init</code></td><td>Bootstrap a new swarm; this node becomes manager.</td></tr>
+      <tr><td><code>docker swarm join --token T IP:2377</code></td><td>Join the swarm as a worker.</td></tr>
+      <tr><td><code>docker swarm join-token worker</code></td><td>Print the current worker join token.</td></tr>
+      <tr><td><code>docker node ls</code></td><td>List all swarm nodes with status.</td></tr>
+      <tr><td><code>docker node promote &lt;id&gt;</code></td><td>Promote a worker to manager.</td></tr>
+      <tr><td><code>docker service create</code></td><td>Deploy a service (replicated containers).</td></tr>
+      <tr><td><code>docker service ls</code></td><td>List all services and replica health.</td></tr>
+      <tr><td><code>docker service ps &lt;svc&gt;</code></td><td>List tasks for a service (detailed status).</td></tr>
+      <tr><td><code>docker service scale &lt;svc&gt;=N</code></td><td>Set desired replica count.</td></tr>
+      <tr><td><code>docker service update --image &lt;img&gt;</code></td><td>Rolling update to a new image version.</td></tr>
+      <tr><td><code>docker service rm &lt;svc&gt;</code></td><td>Remove service and all its containers.</td></tr>
+      <tr><td><code>docker stack deploy -c &lt;file&gt; &lt;stack&gt;</code></td><td>Deploy multi-service app from Compose YAML.</td></tr>
+      <tr><td><code>docker stack rm &lt;stack&gt;</code></td><td>Remove all services in a stack.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 3 — Key Diagrams (in words)</h3>
+  <ul>
+    <li><strong>Swarm topology:</strong> Manager Node (scheduler + Raft) → sends tasks to → Worker Node 1 (runs containers) + Worker Node 2 (runs containers) + Worker Node N.</li>
+    <li><strong>Service hierarchy:</strong> Service → N Tasks → N Containers. One container per task, distributed across worker nodes.</li>
+    <li><strong>Self-healing loop:</strong> Container crashes → task state = FAILED → reconciliation loop detects gap → new task scheduled → new container starts.</li>
+    <li><strong>Build→push→deploy:</strong> Developer → Dockerfile → docker build → docker push (Hub) → docker service update (Swarm pulls new image → rolling update).</li>
+  </ul>
+
+  <h3>Part 4 — Key Definitions (Swarm vs Kubernetes side-by-side)</h3>
+  <table>
+    <thead><tr><th>Docker Swarm</th><th>Kubernetes</th></tr></thead>
+    <tbody>
+      <tr><td>Service (workload + networking)</td><td>Deployment + Service (separate objects)</td></tr>
+      <tr><td>Task</td><td>Pod</td></tr>
+      <tr><td>Manager Node</td><td>Control Plane</td></tr>
+      <tr><td>Worker Node</td><td>Worker Node</td></tr>
+      <tr><td>Overlay network</td><td>CNI plugin</td></tr>
+      <tr><td>Routing mesh (automatic)</td><td>Ingress + Service (must create explicitly)</td></tr>
+      <tr><td>Docker secret</td><td>Kubernetes Secret</td></tr>
+      <tr><td>Docker config</td><td>ConfigMap</td></tr>
+      <tr><td>Stack (Compose v3)</td><td>Helm chart / kustomize overlay</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>20% of the knowledge delivers 80% of the understanding. Ranked by impact on comprehension and interviews.</p>
+
+  <ol class="flow">
+    <li>
+      <strong><span class="rank">#1</span> The Orchestration Problem — Why Manual docker run Fails</strong>
+      <p>This is the conceptual unlock. Once you viscerally understand that manual container management is fragile, non-healing, and doesn't scale, every orchestration feature makes immediate sense. Spend 10 minutes on this before anything else.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#2</span> Service → Task → Container Hierarchy</strong>
+      <p>This three-level abstraction is the entire mental model for Docker Swarm. Master it, and you can reason about any Swarm behavior. It also maps directly to Kubernetes (Deployment → Pod), making K8s easier to learn afterward.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#3</span> Self-Healing via the Control Loop</strong>
+      <p>Understanding the reconciliation loop (desired state vs actual state) explains every orchestration engine's behavior — Swarm, Kubernetes, ECS. This pattern is fundamental to distributed systems. It appears in interviews regularly.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#4</span> docker swarm init + docker service create (commands)</strong>
+      <p>The two commands that instantiate a swarm and deploy a workload. Knowing their key flags (<code>--replicas</code>, <code>-p</code>, <code>--name</code>) lets you provision and demo a cluster in 5 minutes. Practical interview signal.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#5</span> Swarm vs Kubernetes Trade-offs</strong>
+      <p>The comparison table is a frequent interview topic: "why Kubernetes over Swarm?" Know: Kubernetes has auto-scaling (HPA), rich RBAC, CNI plugins, Ingress, PVCs, and a massive ecosystem. Swarm has none of these natively but is far simpler to bootstrap.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#6</span> Manager Node High Availability (Raft + Quorum)</strong>
+      <p>The number one operational mistake is a single manager node. Know the formula: odd number of managers, quorum = floor(N/2)+1. This is a standard systems-design question.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#7</span> Overlay Networking and the Routing Mesh</strong>
+      <p>These two networking primitives explain how Swarm containers talk to each other (overlay) and how external traffic reaches them (routing mesh). Knowing this separates candidates who understand orchestration from those who only know the commands.</p>
+    </li>
+    <li>
+      <strong><span class="rank">#8</span> docker stack deploy with Docker Compose v3</strong>
+      <p>In any real project, you deploy multiple services together as a stack. Knowing the <code>deploy</code> key in Compose and its sub-keys (<code>replicas</code>, <code>update_config</code>) is the production-ready Swarm skill.</p>
+    </li>
+  </ol>
+
+  <h3>Engineering Insights — Why Kubernetes Won</h3>
+  <div class="callout story">
+    <strong>The real history:</strong> Docker Swarm was available and working before Kubernetes matured (2015–2016). Many companies chose Swarm for simplicity. But Google open-sourced Kubernetes in 2014, CNCF formed around it in 2016, and AWS/GCP/Azure launched managed Kubernetes services (EKS, GKE, AKS) by 2018. The managed K8s services eliminated the biggest barrier (operational complexity of running the control plane yourself). By 2019, the industry had voted decisively for Kubernetes. Docker Inc. sold Docker Enterprise (including Swarm) to Mirantis, signalling a retreat from the enterprise orchestration market.
+  </div>
+  <div class="callout analogy">
+    <strong>Engineering insight — When Swarm IS the right call:</strong> There is a class of workload — small team, single cloud region, no need for auto-scaling, &lt;10 services — where Kubernetes overhead (managing etcd, the API server, controller manager, scheduler, CNI, Ingress controller, cert-manager, Prometheus stack…) is genuinely disproportionate to the need. In those cases, Swarm or ECS is a defensible engineering decision. The lesson: choose tools proportional to the problem, not by prestige.
+  </div>
+  <h3>Production Checklist for Docker Swarm</h3>
+  <table>
+    <thead><tr><th>Concern</th><th>Recommendation</th></tr></thead>
+    <tbody>
+      <tr><td>Manager count</td><td>Minimum 3 (tolerates 1 failure). Use 5 for critical production.</td></tr>
+      <tr><td>Manager placement</td><td>Spread across availability zones (different physical failure domains).</td></tr>
+      <tr><td>Worker scaling</td><td>Add nodes manually as workload grows. No auto-scaling in Swarm.</td></tr>
+      <tr><td>Persistent storage</td><td>Use external storage (NFS, EFS, EBS) for stateful services. Docker volumes are node-local.</td></tr>
+      <tr><td>Secrets</td><td>Use <code>docker secret create</code> — never embed credentials in images or environment variables in plain text.</td></tr>
+      <tr><td>Rolling updates</td><td>Set <code>--update-parallelism 1 --update-delay 30s</code> and <code>--update-failure-action rollback</code> for safe deploys.</td></tr>
+      <tr><td>Monitoring</td><td>Deploy cAdvisor + Prometheus as global services (one per node) for container metrics.</td></tr>
+      <tr><td>External load balancer</td><td>Put an AWS ALB or nginx in front of the swarm for SSL, health checks, and failover if a node dies.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Docker Swarm &mdash; Container Orchestration Knowledge Base &middot; Built 2026-06-24 &middot; No runtime verification performed &mdash; all commands are reference-accurate per Docker documentation.</p>
+</footer>
+
+</body>
+</html>

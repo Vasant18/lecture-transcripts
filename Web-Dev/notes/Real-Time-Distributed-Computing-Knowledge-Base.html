@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Real-Time Communication &amp; Distributed Computing — Knowledge Base</title>
+<meta name="description" content="Concept-centric KB on real-time communication and distributed computing: WebSockets, single-server limits, Redis pub/sub fan-out, async queues, and full distributed chat system design." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Systems Knowledge Base &middot; Real-Time &amp; Distributed Computing</div>
+  <h1>Real-Time Communication &amp; Distributed Computing</h1>
+  <p class="sub">How live chat, collaborative editing, and presence work under the hood — from a single WebSocket server to a horizontally-scaled distributed system with Redis pub/sub fan-out, async queues, and end-to-end message delivery guarantees.</p>
+  <div class="badges">
+    <span class="badge">Concepts: WebSockets &middot; Pub/Sub &middot; Distributed Systems</span>
+    <span class="badge">Pattern: Fan-out &middot; Async Queues &middot; Horizontal Scaling</span>
+    <span class="badge">Project: Design a Distributed Chat System</span>
+    <span class="badge">Date: 24 June 2026</span>
+    <span class="badge">Reading time: ~70 min</span>
+    <span class="badge">Note: code snippets illustrative — not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-realtime">What Is Real-Time Communication?</a>
+  <a href="#single-server-limit">The Single-Server Limit</a>
+  <a href="#redis-fanout">Fan-Out with Redis Pub/Sub</a>
+  <a href="#queues-async">Queues for Async Work</a>
+  <a href="#distributed-computing">What Is Distributed Computing?</a>
+  <a href="#system-design-chat">System Design: Distributed Chat</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════ EXEC SUMMARY -->
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers the full conceptual arc of <strong>real-time communication</strong> and <strong>distributed computing</strong>, from why HTTP falls short for live updates, through WebSocket servers, up to the distributed chat architecture used in production systems like Backpack (and WhatsApp/Slack at a conceptual level). The lecture progresses from "what if we just had one server?" to "how do you let a million users across many servers talk to each other?" — the answer involves Redis Pub/Sub for fan-out, message queues for async work, and a load balancer in front of a fleet of WebSocket servers.</p>
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All TypeScript/Node snippets in this KB are illustrative and were not executed in a build environment. They are syntactically faithful to the patterns used in the lecture and in the Backpack open-source codebase; treat them as reference, not tested output.
+</div>
+<h3>The Journey in Four Steps</h3>
+<ol class="flow">
+  <li><strong>HTTP is request-response only</strong> — the server can never push. For chat, presence, live prices you need a persistent, bidirectional connection: a <em>WebSocket</em>.</li>
+  <li><strong>A single WebSocket server is a single point of failure</strong> and has a hard connection limit. You must run many WS servers — but now users on different servers cannot see each other's messages. This is the <em>core distributed problem</em>.</li>
+  <li><strong>Redis Pub/Sub solves cross-server fan-out.</strong> Every WS server subscribes to the relevant channels; when server A receives a chat message it publishes to Redis; every other WS server gets it and pushes to its own connected clients.</li>
+  <li><strong>Async work (DB writes, push notifications) goes to a queue</strong> so the real-time path is never blocked by slow I/O.</li>
+</ol>
+<h3>The Resulting Architecture (Top View)</h3>
+<pre class="art">
+  Clients
+  ┌──────┐   ┌──────┐   ┌──────┐
+  │ P1   │   │ P2   │   │ P3   │
+  └──┬───┘   └──┬───┘   └──┬───┘
+     │  WS       │  WS       │  WS
+     ▼           ▼           ▼
+  ┌──────────────────────────────────┐
+  │         Load Balancer            │
+  └──┬───────────┬───────────┬───────┘
+     ▼           ▼           ▼
+  ┌──────┐   ┌──────┐   ┌──────┐
+  │ WS1  │   │ WS2  │   │ WS3  │  ← WebSocket fleet
+  └──┬───┘   └──┬───┘   └──┬───┘
+     │   sub     │   sub     │   sub
+     └───────────┴─────┬─────┘
+                        ▼
+               ┌───────────────┐
+               │  Redis PubSub │  ← fan-out backbone
+               └───────────────┘
+                        │ pub
+            ┌───────────┴────────────┐
+            ▼                        ▼
+     ┌─────────────┐         ┌───────────────┐
+     │  Database   │         │  Queue/Worker │  (async: persist msgs, push notifs)
+     └─────────────┘         └───────────────┘
+</pre>
+</section>
+
+<!-- ═══════════════════════════════════════════ OBJECTIVES -->
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>After working through this knowledge base you will be able to:</p>
+<ul>
+  <li>Explain why HTTP polling is unsuitable for real-time systems and how WebSockets solve the problem.</li>
+  <li>Describe the single-server limit for stateful WebSocket connections and why it forces a distributed architecture.</li>
+  <li>Explain Redis Pub/Sub fan-out: what a channel is, how servers subscribe, how publishing fans a message to all subscribers.</li>
+  <li>Distinguish the real-time path (WebSocket → Redis pub/sub → all WS servers → clients) from the async path (Queue → Worker → DB / push notification).</li>
+  <li>Define a distributed system and articulate its core challenges: no shared memory, network partitions, consistency vs. availability tradeoffs.</li>
+  <li>Sketch the full architecture of a distributed chat system from clients to load balancer to WS fleet to Redis to DB.</li>
+  <li>Walk through a message's end-to-end journey across two separate WebSocket servers via Redis pub/sub.</li>
+  <li>Answer classic system-design interview questions: "Design WhatsApp", "Design a distributed chat", "How do you scale WebSocket servers?"</li>
+  <li>Write a Node.js WebSocket server (using the <code>ws</code> library) with Redis pub/sub fan-out.</li>
+  <li>Use the Redis <code>SUBSCRIBE</code>, <code>PUBLISH</code>, and cluster commands from the CLI.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ PREREQUISITES -->
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>Required Knowledge</h3>
+    <ul>
+      <li><strong>HTTP &amp; REST</strong> — request/response model, GET/POST, headers, status codes. You must understand why HTTP is transient (connection closes after response).</li>
+      <li><strong>Node.js / TypeScript basics</strong> — <code>npm</code>, <code>express</code>, async/await, <code>tsc</code>.</li>
+      <li><strong>Basic networking</strong> — TCP vs UDP (WebSocket runs on TCP; WebRTC can use UDP), what a port is, client-server model.</li>
+      <li><strong>JavaScript objects &amp; JSON</strong> — <code>JSON.stringify</code>, <code>JSON.parse</code>, <code>Object.keys</code> iteration.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Helpful Context</h3>
+    <ul>
+      <li><a href="WebSockets-Knowledge-Base.html">WebSockets KB</a> — the companion KB for the WebSocket protocol itself; this KB assumes you know WebSocket basics and focuses on distributing them.</li>
+      <li><a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub &amp; Queues KB</a> — deep dive into Redis data structures, pub/sub, and queues.</li>
+      <li><a href="Kafka-Knowledge-Base.html">Kafka KB</a> — for heavier message-queue needs (async work at scale).</li>
+      <li><a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling KB</a> — horizontal vs. vertical scaling, load balancers, back-of-envelope math.</li>
+      <li><strong>Docker basics</strong> — running <code>docker run redis</code> to spin up a local Redis instance.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ BIG PICTURE -->
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>This lecture answers a single engineering question: <em>"How do you build a chat system that works for millions of users across many backend servers?"</em> Every concept introduced is a stepping stone toward that answer.</p>
+<p>The problem ladder looks like this:</p>
+<table>
+  <thead><tr><th>Problem</th><th>Tool / Pattern</th><th>What it enables</th></tr></thead>
+  <tbody>
+    <tr><td>Server can't push events</td><td>WebSockets</td><td>Persistent bidirectional connection</td></tr>
+    <tr><td>One server can't hold unlimited connections</td><td>Horizontal scaling — run N WS servers</td><td>Each server handles a slice of users</td></tr>
+    <tr><td>Users on different servers can't see each other's messages</td><td>Redis Pub/Sub fan-out</td><td>Any message is broadcast to all WS servers</td></tr>
+    <tr><td>DB writes &amp; push notifications block the real-time path</td><td>Message queue + async workers</td><td>Real-time path stays sub-millisecond</td></tr>
+    <tr><td>Single Redis is a single point of failure</td><td>Redis Sentinel / Cluster</td><td>Resilient pub/sub backbone</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Analogy — the city telephone network:</strong> Before distributed systems, one giant switchboard operator handled every call in the city. As the city grew, the operator couldn't keep up. The solution was many local telephone exchanges that <em>interconnect</em> — calls still reach anyone in the city, but the load is spread. Redis pub/sub is the interconnect fabric for a fleet of WebSocket servers.
+</div>
+<h3>Where This Fits in the Big Systems Picture</h3>
+<p>Most backend services (REST APIs, GraphQL) are <em>stateless</em>: any server can handle any request; the database is the single source of truth. WebSocket servers are <em>stateful</em>: each server holds in-memory TCP connection objects that cannot be moved to another process. This statefulness is what makes distributing them hard — and why Redis pub/sub is the right solution rather than, say, a shared database.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════ DEP GRAPH -->
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The concepts in this KB build on each other in a strict order. Understanding an earlier node is a prerequisite for the later ones.</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+    A["HTTP Request-Response<br/>(stateless, transient)"]
+    B["WebSocket Protocol<br/>(persistent, bidirectional)"]
+    C["Single WS Server<br/>(stateful, limited)"]
+    D["WS Server Fleet<br/>behind Load Balancer"]
+    E["Redis Pub/Sub<br/>(cross-server fan-out)"]
+    F["Message Queue<br/>(async DB writes, notifications)"]
+    G["Distributed Chat System<br/>(full architecture)"]
+    H["Distributed Computing Concepts<br/>(CAP, partitions, consistency)"]
+
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    E --> G
+    F --> G
+    H --> G
+</div>
+<figcaption>Concept dependency graph. Follow the arrows: each node requires the ones pointing into it. Redis pub/sub and Message Queue feed independently into the final distributed chat architecture.</figcaption>
+</figure>
+<h3>Related KBs</h3>
+<ul>
+  <li><a href="WebSockets-Knowledge-Base.html">WebSockets KB</a> — covers the protocol, handshake, full-duplex model, rooms, the <code>ws</code> npm library in detail.</li>
+  <li><a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub &amp; Queues KB</a> — Redis data types, pub/sub commands, in-memory architecture, Redis vs Kafka for queues.</li>
+  <li><a href="Kafka-Knowledge-Base.html">Kafka KB</a> — for durable, ordered, high-throughput message queues; the async worker pattern at scale.</li>
+  <li><a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling KB</a> — how many WS servers do you need? How do you size Redis? Back-of-envelope math.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ WHAT IS REALTIME -->
+<section id="what-is-realtime">
+<h2>What Is Real-Time Communication?</h2>
+<article class="concept">
+<h3>Beginner Definition</h3>
+<p><strong>Real-time communication</strong> means events are pushed from server to client <em>the instant they happen</em>, rather than the client periodically asking "anything new?" Examples: live chat (WhatsApp, Slack), collaborative editing (Google Docs, Notion), live price tickers (Binance), presence indicators (green dot = online), multiplayer games (Fortnite, Minecraft), and live sports scores.</p>
+<p>The key feature is that <em>the server initiates the data transfer</em>. In a standard HTTP model only the client can initiate. Real-time inverts this — or, more precisely, makes it bidirectional.</p>
+</article>
+
+<h3>Why HTTP Is Not Enough</h3>
+<p>HTTP is a <em>transient</em> protocol: the client sends a request, the server replies, the TCP connection closes. The server has no way to "call back" later. There are three workarounds:</p>
+<table>
+  <thead><tr><th>Approach</th><th>How it works</th><th>Problem</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Polling</strong></td><td>Client requests every N seconds: "anything new?"</td><td>Wasteful when nothing changes; N-second lag; hammers the server</td></tr>
+    <tr><td><strong>Long Polling</strong></td><td>Client sends request; server holds it open until an event occurs, then responds</td><td>Each message still requires a new HTTP round-trip; high overhead under load; not truly real-time</td></tr>
+    <tr><td><strong>Server-Sent Events (SSE)</strong></td><td>Server streams one-way events over HTTP/1.1 keep-alive</td><td>Only server→client; client can't send events back; limited browser tab limit; never caught mainstream</td></tr>
+    <tr><td><strong>WebSockets</strong> ✓</td><td>Persistent full-duplex TCP connection; either side can send at any time</td><td>Stateful server (hard to scale horizontally) — solved by Redis pub/sub</td></tr>
+  </tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>Analogy — walkie-talkie vs. writing letters:</strong> HTTP is like sending a letter: you write it (request), post it, wait for a reply letter (response). Each letter is a separate transaction; the postal service doesn't proactively deliver unasked-for notes. A WebSocket is a walkie-talkie channel you leave open — either party can speak at any moment; there is no overhead of re-establishing the connection for every utterance.
+</div>
+
+<h3>Real-World Evidence: Binance Price Ticker</h3>
+<p>The instructor demonstrated this live: open Binance (or any crypto exchange) and open DevTools → Network → WS. You will see a single WebSocket connection to <code>wss://stream.binance.com/stream</code>. Under the "Messages" tab you can watch a flood of price-update payloads arriving — no HTTP requests going out. The browser did not ask for each update; the Binance server pushed them the moment prices changed. This is what real-time means in practice.</p>
+
+<div class="callout story">
+  <strong>What real-time is used for in production systems:</strong>
+  <ul>
+    <li><strong>Chat</strong> — WhatsApp, Telegram, Slack, the Backpack open-source exchange</li>
+    <li><strong>Collaborative editing</strong> — Google Docs, Notion, Figma</li>
+    <li><strong>Live market data</strong> — Binance, Robinhood, Bloomberg Terminal</li>
+    <li><strong>Multiplayer games</strong> — Fortnite, Minecraft realms, browser games like slither.io, agar.io</li>
+    <li><strong>Presence / online status</strong> — "Alice is typing…", green/grey dots</li>
+  </ul>
+</div>
+
+<h3>WebSocket vs. WebRTC</h3>
+<p>Both create persistent connections; the key difference is the underlying transport and delivery guarantee:</p>
+<table>
+  <thead><tr><th>Feature</th><th>WebSocket</th><th>WebRTC</th></tr></thead>
+  <tbody>
+    <tr><td>Transport</td><td>TCP</td><td>UDP (usually; data channel may use DTLS/SCTP)</td></tr>
+    <tr><td>Delivery guarantee</td><td>All messages, in order</td><td>Best-effort; some messages may be dropped</td></tr>
+    <tr><td>Latency</td><td>Slightly higher (TCP retransmit overhead)</td><td>Lower; tolerates loss</td></tr>
+    <tr><td>Best for</td><td>Chat, financial data, collaborative editing</td><td>Video calls, real-time games where missing 1 frame is fine</td></tr>
+    <tr><td>Browser-native client?</td><td>Yes — <code>new WebSocket(url)</code></td><td>Yes — <code>RTCPeerConnection</code></td></tr>
+  </tbody>
+</table>
+<div class="callout">
+  <strong>Interview rule of thumb:</strong> If losing even one event is catastrophic (chat message, order book update), use <strong>WebSocket (TCP)</strong>. If you can tolerate some loss for lower latency (game movement at 30 fps, video stream), use <strong>WebRTC (UDP)</strong>.
+</div>
+
+<h3>WebSocket vs. Webhook</h3>
+<p>These are completely unrelated despite the similar name:</p>
+<ul>
+  <li><strong>WebSocket</strong> — a protocol for a persistent, bidirectional connection between <em>your browser/client</em> and <em>your server</em>. The client owns both sides of the code.</li>
+  <li><strong>Webhook</strong> — an HTTP POST request that <em>an external service sends to your server</em> when something happens (e.g., Razorpay hits your <code>/webhook/payment</code> endpoint when a payment completes). Still plain HTTP; you configure the URL in the external service's dashboard.</li>
+</ul>
+
+<h3>The WebSocket Protocol in One Paragraph</h3>
+<p>A WebSocket connection starts as a regular HTTP request with an <code>Upgrade: websocket</code> header. The server replies with <code>101 Switching Protocols</code> and from that moment the TCP socket is no longer used for HTTP — it becomes a persistent channel where either side can send <em>frames</em> (text or binary). There is no per-message request/response overhead; the connection stays open until one side sends a Close frame or the underlying TCP connection breaks.</p>
+
+<h3>Minimal WebSocket Server (Node.js / TypeScript)</h3>
+<pre><code>// Install: npm install ws @types/ws express @types/express
+import express from "express";
+import http from "http";
+import { WebSocketServer, WebSocket } from "ws";
+
+const app = express();
+const server = http.createServer(app); // native http server wrapping express
+
+// WebSocketServer needs a native http.Server, not an express app
+const wss = new WebSocketServer({ server });
+
+// Fired each time a new persistent connection is established
+wss.on("connection", (ws: WebSocket) => {
+  console.log("New WebSocket client connected");
+
+  // Fired each time this specific client sends a message frame
+  ws.on("message", (raw) =&gt; {
+    const text = raw.toString();
+    console.log("Received:", text);
+    // Echo back — in real life you'd fan-out to room members
+    ws.send(`Hello, you sent: ${text}`);
+  });
+
+  ws.on("close", () =&gt; console.log("Client disconnected"));
+});
+
+app.get("/health", (_req, res) =&gt; res.json({ ok: true }));
+
+server.listen(3000, () =&gt; console.log("WS server on :3000"));
+</code></pre>
+<details>
+<summary>Walkthrough — what each line does</summary>
+<ol>
+  <li><strong><code>http.createServer(app)</code></strong> — wraps the Express app in a Node.js native HTTP server. The <code>ws</code> library's <code>WebSocketServer</code> needs a native server object so it can intercept the <code>Upgrade</code> header and take over the TCP socket.</li>
+  <li><strong><code>new WebSocketServer({ server })</code></strong> — attaches a WebSocket upgrade listener to the HTTP server. Incoming HTTP requests with <code>Upgrade: websocket</code> are intercepted here; everything else falls through to Express.</li>
+  <li><strong><code>wss.on("connection", (ws) =&gt; …)</code></strong> — callback fires once per new persistent connection. <code>ws</code> is this particular client's socket — hold onto it to send messages later.</li>
+  <li><strong><code>ws.on("message", (raw) =&gt; …)</code></strong> — fires on every message frame from this client. <code>raw</code> is a <code>Buffer</code>; call <code>.toString()</code> for text or <code>JSON.parse(raw.toString())</code> for structured data.</li>
+  <li><strong><code>ws.send(…)</code></strong> — push any string or binary data to this client immediately, at any time, from anywhere that has access to the <code>ws</code> object.</li>
+  <li><strong><code>server.listen(3000)</code></strong> — same as <code>app.listen</code> for HTTP, but now the HTTP server also handles WebSocket upgrades.</li>
+</ol>
+</details>
+
+<h3>Room Logic — Routing Messages to the Right Users</h3>
+<p>A single WebSocket server with room logic keeps an in-memory map of <code>userId → { ws, roomId }</code>. When a message arrives for room <code>R</code>, the server iterates all connected users and forwards only to those in <code>R</code>.</p>
+<pre><code>// In-memory state: userId → { ws, roomId }
+interface UserEntry { ws: WebSocket; roomId: string; }
+const users: Record&lt;string, UserEntry&gt; = {};
+let counter = 0;
+
+wss.on("connection", (ws: WebSocket) =&gt; {
+  const userId = String(counter++); // simple monotonic ID
+
+  ws.on("message", (raw) =&gt; {
+    const data = JSON.parse(raw.toString());
+    // Two message types the client can send:
+    // { type: "join", payload: { roomId: "room-1" } }
+    // { type: "message", payload: { message: "Hello!" } }
+
+    if (data.type === "join") {
+      users[userId] = { ws, roomId: data.payload.roomId };
+    } else if (data.type === "message") {
+      const sender = users[userId];
+      if (!sender) return;
+      // Fan-out: send to everyone in the same room
+      Object.keys(users).forEach((uid) =&gt; {
+        if (users[uid].roomId === sender.roomId) {
+          users[uid].ws.send(
+            JSON.stringify({ type: "message", payload: { message: data.payload.message } })
+          );
+        }
+      });
+    }
+  });
+
+  ws.on("close", () =&gt; { delete users[userId]; });
+});
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li>Each connecting client gets a simple integer ID (<code>counter++</code>). In production this would be a JWT-derived user ID.</li>
+  <li>On a <code>join</code> message the server stores the client's <code>ws</code> socket and <code>roomId</code> in the <code>users</code> map. This is <em>stateful</em> storage — it lives only in this process's RAM.</li>
+  <li>On a <code>message</code>, the server iterates all users with <code>Object.keys(users)</code> and checks if each user's <code>roomId</code> matches the sender's. If yes, it calls <code>ws.send()</code> on that user's socket.</li>
+  <li>On <code>close</code> (client disconnects), remove the user from the map so future iterations skip them.</li>
+  <li><strong>The problem:</strong> this only works while <em>all</em> users in a room are connected to <em>this same server process</em>. The moment you add a second server, users on different servers cannot exchange messages. This is the single-server limit addressed in the next section.</li>
+</ol>
+</details>
+
+<div class="callout">
+  <strong>Why not store WebSocket connections in a database?</strong> A <code>WebSocket</code> object is a live TCP socket — it represents a network connection to a specific client IP. You cannot serialize it to a string and store it in a database for another server to pick up. The connection is physically anchored to the server process that accepted it. This is the fundamental constraint that makes WebSocket servers stateful.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ SINGLE SERVER LIMIT -->
+<section id="single-server-limit">
+<h2>The Single-Server Limit</h2>
+<article class="concept">
+<h3>What Is the Problem?</h3>
+<p>A single WebSocket server process can hold a limited number of open TCP connections simultaneously (typically tens of thousands on a standard Linux machine with default file-descriptor limits, potentially hundreds of thousands with tuning). For a system like Slack, WhatsApp, or Backpack that must serve millions of concurrent connections, one server is nowhere near enough.</p>
+<p>Furthermore: if that one server crashes, <em>every user in the system drops their connection simultaneously</em>. There is no redundancy, no failover — total outage.</p>
+<p>The obvious fix is to run multiple WebSocket servers. But running multiple servers creates a new and harder problem.</p>
+</article>
+
+<h3>The Cross-Server Messaging Problem</h3>
+<p>Imagine three users: P1 is connected to WS Server 1, P2 and P3 are connected to WS Server 2. P1 sends a message to the room. Server 1 receives it and fans out to everyone in the room <em>that it knows about</em> — but P2 and P3 are on Server 2. Server 1 has no connection to them. Their clients never see the message.</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+    P1["P1<br/>(Browser)"] -- "WS connection" --> WS1["WS Server 1"]
+    P2["P2<br/>(Browser)"] -- "WS connection" --> WS2["WS Server 2"]
+    P3["P3<br/>(Browser)"] -- "WS connection" --> WS2
+    WS1 -. "P1 sends 'Hello'<br/>Only WS1 sees it" .-> X["❌ P2 and P3<br/>never receive 'Hello'"]
+</div>
+<figcaption>The cross-server messaging problem: WS Server 1 fans out only to its own connected clients. P2 and P3 on Server 2 are invisible to Server 1.</figcaption>
+</figure>
+
+<div class="callout analogy">
+  <strong>Analogy — one switchboard operator for a city:</strong> Think of each WebSocket server as a telephone switchboard operator who can connect any two callers <em>plugged into their own board</em>. If caller P1 is plugged into switchboard A and caller P2 into switchboard B, and they want to talk, the operators must have a way to relay the call between boards. Without that relay, calls between boards are impossible. Redis pub/sub is the intercity relay trunk between all the boards.
+</div>
+
+<h3>Why Not Use a Shared Database as the Relay?</h3>
+<p>A naive approach: Server 1 writes the message to a shared database; Server 2 polls the database every 100ms for new messages; when it finds one it pushes to its clients. Problems:</p>
+<ul>
+  <li><strong>Polling latency</strong> — 100ms poll interval means up to 100ms delay, which is unacceptable for chat.</li>
+  <li><strong>DB hammering</strong> — every server polling constantly is a thundering herd on the database under high load.</li>
+  <li><strong>Complexity</strong> — you need to track which messages have already been delivered, deduplication logic, etc.</li>
+</ul>
+<p>The correct solution is a <em>push</em>-based relay, not a poll-based one. That is exactly what Redis Pub/Sub provides.</p>
+
+<h3>Stateful vs. Stateless Servers</h3>
+<table>
+  <thead><tr><th></th><th>HTTP/REST Server (stateless)</th><th>WebSocket Server (stateful)</th></tr></thead>
+  <tbody>
+    <tr><td>State stored where?</td><td>Only in the database; server has no per-user memory</td><td>In-memory <code>users</code> map: live TCP socket objects per connected client</td></tr>
+    <tr><td>Load balancer behavior</td><td>Any request to any server works; round-robin is fine</td><td>Connections must be <em>sticky</em>: once a client is on Server N, all its messages must stay on Server N</td></tr>
+    <tr><td>Scale strategy</td><td>Add servers freely; stateless horizontal scaling is trivial</td><td>Must redistribute connection load; reconnect logic needed on server crash</td></tr>
+    <tr><td>Crash recovery</td><td>Next request goes to surviving server; user unaffected</td><td>All connections to the crashed server drop; clients must reconnect</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <strong>The sticky-session trap:</strong> A load balancer in front of WebSocket servers must use sticky sessions (also called session affinity) — once a client's WebSocket connection is established to Server N, all subsequent frames from that client must go to Server N because that's where the in-memory socket object lives. If you forget this and configure round-robin, clients will get "connection reset" errors because Server M has no idea who this client is.
+</div>
+
+<h3>How a Production Company Solved It (the Old Way)</h3>
+<p>The instructor described a real billion-dollar gaming company: they ran hundreds of small WebSocket servers, always on DigitalOcean. Each had a <em>discovery server</em> in front. When a client wanted to join room R, it first asked the discovery server: "which game server should I connect to for room R?" The discovery server replied with a hostname (e.g. <code>game42.ws.example.com</code>). All clients in room R were thus routed to the same server. When that server crashed, clients re-asked the discovery server for a new one and reconnected.</p>
+<p>This works but has a ceiling: no room can exceed the connection capacity of one server (~10,000 concurrent for most real-time games). For larger rooms you need the pub/sub approach.</p>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+    subgraph "Old approach (sticky rooms)"
+    Disc["Discovery Server"]
+    P1_old["P1 wants<br/>Room-1"] -- "Which server?" --> Disc
+    Disc -- "game1.ws.example.com" --> P1_old
+    P1_old -- "WS connect" --> G1["Game Server 1<br/>(Room-1 users)"]
+    P2_old["P2 wants<br/>Room-1"] -- "Which server?" --> Disc
+    Disc -- "game1.ws.example.com" --> P2_old
+    P2_old -- "WS connect" --> G1
+    P3_old["P3 wants<br/>Room-2"] -- "Which server?" --> Disc
+    Disc -- "game2.ws.example.com" --> P3_old
+    P3_old -- "WS connect" --> G2["Game Server 2<br/>(Room-2 users)"]
+    end
+</div>
+<figcaption>Old approach: a discovery server routes all users in the same room to the same game server. Simple but limits a single room to one server's capacity.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════ REDIS FANOUT -->
+<section id="redis-fanout">
+<h2>Fan-Out with Redis Pub/Sub</h2>
+<article class="concept">
+<h3>Beginner Definition</h3>
+<p><strong>Pub/Sub (Publish-Subscribe)</strong> is a messaging pattern where senders (publishers) send messages to a named <em>channel</em> (topic), and receivers (subscribers) sign up to receive messages from that channel. Publishers and subscribers don't know about each other — they only know the channel name.</p>
+<p>Redis provides a lightweight pub/sub implementation built into the same server used for caching and data structures. It is not a durable message queue (messages not yet consumed are lost if the subscriber is down) — but for fan-out to live WebSocket servers, that is acceptable because the WebSocket servers are always running.</p>
+</article>
+
+<div class="callout analogy">
+  <strong>Analogy — radio broadcast tower:</strong> A pub/sub channel is like a radio frequency. Anyone with a receiver tuned to 98.5 FM hears everything broadcast on that frequency. The broadcaster (publisher) doesn't know how many radios are tuned in. New radios can tune in at any time and start receiving; old radios can tune out. In the distributed chat system, each WebSocket server is a radio tower that rebroadcasts what it hears on its subscribed channels to its own local listeners (the clients physically connected to it).
+</div>
+
+<h3>How WebSocket Servers Use Redis Pub/Sub</h3>
+<ol class="flow">
+  <li><strong>User P1 connects to WS Server 1 and joins Room A.</strong> Server 1 does a Redis <code>SUBSCRIBE room-A</code>. It is now registered to receive any message published to the <code>room-A</code> channel.</li>
+  <li><strong>User P2 connects to WS Server 2 and also joins Room A.</strong> Server 2 does a Redis <code>SUBSCRIBE room-A</code>. Now two servers are subscribed to the same channel.</li>
+  <li><strong>P1 sends "Hello!" to Room A.</strong> WS Server 1 receives it. Server 1 does a Redis <code>PUBLISH room-A "Hello!"</code>.</li>
+  <li><strong>Redis fans out to all subscribers.</strong> Both Server 1 and Server 2 receive the published message from Redis.</li>
+  <li><strong>Each server fans out locally.</strong> Server 1 sends "Hello!" to P1 (and any other Room A clients on Server 1). Server 2 sends "Hello!" to P2 (and any other Room A clients on Server 2).</li>
+</ol>
+
+<figure>
+<div class="mermaid">
+sequenceDiagram
+    participant P1 as "P1 (Browser)"
+    participant WS1 as "WS Server 1"
+    participant Redis as "Redis Pub/Sub"
+    participant WS2 as "WS Server 2"
+    participant P2 as "P2 (Browser)"
+
+    Note over WS1,Redis: On startup — both servers subscribe
+    WS1->>Redis: SUBSCRIBE room-A
+    WS2->>Redis: SUBSCRIBE room-A
+
+    P1->>WS1: WS frame: {type:"join", room:"room-A"}
+    P2->>WS2: WS frame: {type:"join", room:"room-A"}
+
+    P1->>WS1: WS frame: {type:"message", msg:"Hello!"}
+    WS1->>Redis: PUBLISH room-A "Hello!"
+    Redis-->>WS1: (broadcast) "Hello!" from room-A
+    Redis-->>WS2: (broadcast) "Hello!" from room-A
+    WS1-->>P1: WS push: "Hello!"
+    WS2-->>P2: WS push: "Hello!"
+</div>
+<figcaption>End-to-end fan-out: P1 on WS Server 1 sends a message; Redis fans it to all subscribed servers; each server locally pushes to its own connected Room A clients. P2 on WS Server 2 receives the message even though they are on a different server.</figcaption>
+</figure>
+
+<h3>Complete Node.js WebSocket Server with Redis Fan-Out</h3>
+<pre><code>// npm install ws ioredis @types/ws
+import { WebSocketServer, WebSocket } from "ws";
+import Redis from "ioredis";
+import http from "http";
+
+// Two separate Redis clients: one for publish, one for subscribe
+// (a client in subscribe mode can only run SUBSCRIBE/UNSUBSCRIBE)
+const pub = new Redis();   // used to publish messages
+const sub = new Redis();   // used to subscribe to channels
+
+interface UserEntry {
+  ws: WebSocket;
+  roomId: string;
+}
+const users: Record&lt;string, UserEntry&gt; = {};
+let counter = 0;
+
+const server = http.createServer();
+const wss = new WebSocketServer({ server });
+
+// ── REDIS SUBSCRIBER ──────────────────────────────────────────────────────────
+// When another WS server publishes to a channel this server is subscribed to,
+// this callback fires. We parse the message and fan-out to our local clients.
+sub.on("message", (channel: string, message: string) =&gt; {
+  // channel = "room-A", message = JSON string from the publishing server
+  Object.keys(users).forEach((uid) =&gt; {
+    if (`room-${users[uid].roomId}` === channel) {
+      users[uid].ws.send(message);  // push to locally-connected clients only
+    }
+  });
+});
+
+// ── WEBSOCKET CONNECTION HANDLER ──────────────────────────────────────────────
+wss.on("connection", (ws: WebSocket) =&gt; {
+  const userId = String(counter++);
+
+  ws.on("message", async (raw) =&gt; {
+    const data = JSON.parse(raw.toString());
+
+    if (data.type === "join") {
+      const roomId: string = data.payload.roomId;
+      users[userId] = { ws, roomId };
+      // Subscribe to this room's channel on Redis (idempotent — safe to call
+      // multiple times; Redis ignores duplicate subscriptions)
+      await sub.subscribe(`room-${roomId}`);
+    }
+
+    if (data.type === "message") {
+      const sender = users[userId];
+      if (!sender) return;
+      // Publish to Redis — all subscribed servers (including this one) will
+      // receive it via the "message" event above and fan it out locally
+      await pub.publish(
+        `room-${sender.roomId}`,
+        JSON.stringify({ type: "message", payload: data.payload })
+      );
+    }
+  });
+
+  ws.on("close", () =&gt; {
+    const entry = users[userId];
+    if (entry) {
+      // Check if this was the last user from this room on this server.
+      // If yes, unsubscribe to stop receiving Redis messages for empty rooms.
+      const stillInRoom = Object.values(users).some(
+        (u) =&gt; u !== entry &amp;&amp; u.roomId === entry.roomId
+      );
+      if (!stillInRoom) sub.unsubscribe(`room-${entry.roomId}`);
+    }
+    delete users[userId];
+  });
+});
+
+server.listen(3000, () =&gt; console.log("WS+Redis server on :3000"));
+</code></pre>
+<details>
+<summary>Walkthrough — the key design decisions</summary>
+<ol>
+  <li><strong>Two Redis clients (<code>pub</code> and <code>sub</code>)</strong>: Once a Redis client enters subscribe mode (by calling <code>sub.subscribe()</code>) it can no longer send arbitrary commands. You must use a second client for publishing. This is a common gotcha with ioredis.</li>
+  <li><strong>Channel naming (<code>room-${roomId}</code>)</strong>: All WS servers in the fleet use the same channel naming convention so they can find each other's broadcasts. Any WS server serving Room A subscribes to <code>room-A</code>.</li>
+  <li><strong>Publish → every subscriber gets it</strong>: When <code>pub.publish("room-A", msg)</code> is called, Redis immediately delivers <code>msg</code> to all subscribers of <code>room-A</code> — including this server itself. The <code>sub.on("message")</code> callback on <em>this</em> server also fires, which is why P1 (connected to this server) also sees the message without a separate <code>ws.send</code> call.</li>
+  <li><strong>Unsubscribe when room is empty on this server</strong>: If no local client is in a room, there is no point receiving Redis messages for it. Unsubscribing reduces unnecessary network traffic.</li>
+  <li><strong>No message persistence here</strong>: This code only handles real-time fan-out. Persisting messages to a database should be done asynchronously via a queue (see next section).</li>
+</ol>
+</details>
+
+<h3>Redis Pub/Sub Commands Reference</h3>
+<table>
+  <thead><tr><th>Command</th><th>Purpose</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><code>SUBSCRIBE channel [channel ...]</code></td><td>Register to receive messages from one or more channels</td><td><code>SUBSCRIBE room-A room-B</code></td></tr>
+    <tr><td><code>UNSUBSCRIBE [channel ...]</code></td><td>Stop receiving from channels (no args = unsubscribe all)</td><td><code>UNSUBSCRIBE room-A</code></td></tr>
+    <tr><td><code>PUBLISH channel message</code></td><td>Broadcast a message to all current subscribers of the channel</td><td><code>PUBLISH room-A "Hello from server 1"</code></td></tr>
+    <tr><td><code>PSUBSCRIBE pattern</code></td><td>Subscribe to all channels matching a glob pattern</td><td><code>PSUBSCRIBE room-*</code></td></tr>
+    <tr><td><code>PUBSUB CHANNELS [pattern]</code></td><td>List active channels (those with at least one subscriber)</td><td><code>PUBSUB CHANNELS room-*</code></td></tr>
+    <tr><td><code>PUBSUB NUMSUB channel</code></td><td>Count subscribers of a channel</td><td><code>PUBSUB NUMSUB room-A</code></td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>Start Redis locally with Docker:</strong>
+  <pre><code>docker run -d -p 6379:6379 --name redis redis:latest</code></pre>
+  Then connect with the CLI: <code>docker exec -it redis redis-cli</code>
+</div>
+
+<h3>Tradeoffs of Redis Pub/Sub Fan-Out</h3>
+<table>
+  <thead><tr><th>Advantage</th><th>Limitation</th></tr></thead>
+  <tbody>
+    <tr><td>Decouples WS servers — they don't know about each other</td><td>Adds ~1–2 ms latency (extra network hop through Redis)</td></tr>
+    <tr><td>Any number of WS servers can join the fleet; just subscribe</td><td>Redis itself is a single point of failure (mitigated by Sentinel/Cluster)</td></tr>
+    <tr><td>Horizontally scalable real-time fan-out</td><td>No message durability — if a subscriber is down, messages are lost</td></tr>
+    <tr><td>Simple mental model: publish once, fans out everywhere</td><td>All messages for a channel go to all subscribers even if only one client is in the room on that server</td></tr>
+  </tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>Analogy — franchise internal radio network:</strong> Imagine a fast-food franchise where every branch (WS server) has a walkie-talkie tuned to the chain's internal radio channel (Redis pub/sub). When one branch gets a "big order alert" (a chat message), they announce it on the radio. Every branch hears it, checks their own seating area, and tells only the customers at their branch. The radio network (Redis) doesn't care about individual customers — it just broadcasts to branches. Each branch does the last-mile delivery to the right table.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ QUEUES ASYNC -->
+<section id="queues-async">
+<h2>Queues for Async Work</h2>
+<article class="concept">
+<h3>Why Queues in a Real-Time System?</h3>
+<p>When a chat message arrives on a WebSocket server, multiple things need to happen:</p>
+<ol>
+  <li><strong>Real-time fan-out</strong> — publish to Redis, push to all room members. This must be <em>instant</em> (sub-millisecond).</li>
+  <li><strong>Database persistence</strong> — write the message to the messages table. A database write takes 1–50ms depending on load, replication, indexes.</li>
+  <li><strong>Push notifications</strong> — if the recipient is offline, send them a mobile push notification. This may take 100–500ms (external API call to APNs/FCM).</li>
+  <li><strong>Message analytics / logging</strong> — record for auditing or recommendations.</li>
+</ol>
+<p>If you do all of these synchronously on the WebSocket handler, the 1ms real-time fan-out is blocked by the 500ms push-notification API call. Every message delivery now takes 500ms — catastrophic for a "real-time" system. The solution: put work items 2, 3, 4 on a <em>queue</em> and process them asynchronously in a separate worker process.</p>
+</article>
+
+<div class="callout analogy">
+  <strong>Analogy — restaurant kitchen vs. back-office paperwork:</strong> A waiter's job is to take your order and bring your food fast. When you pay, the waiter hands you the bill in seconds — they don't stop service to file tax paperwork right then. The paperwork goes in a back-office inbox (the queue) and a separate accountant processes it later. The waiter (WebSocket handler) stays fast; the accountant (async worker) handles the slow work at their own pace.
+</div>
+
+<h3>The Queue Pattern in Practice</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+    Client["Client<br/>(Browser WS)"]
+    WS["WS Server"]
+    Redis["Redis<br/>Pub/Sub"]
+    Queue["Message Queue<br/>(Redis List / Kafka / BullMQ)"]
+    Worker["Async Worker"]
+    DB["Database<br/>(Postgres)"]
+    Push["Push Notifications<br/>(APNs / FCM)"]
+
+    Client -- "chat message" --> WS
+    WS -- "PUBLISH (instant)" --> Redis
+    WS -- "LPUSH / enqueue" --> Queue
+    Redis -- "fan-out" --> WS
+    Queue -- "LPOP / consume" --> Worker
+    Worker --> DB
+    Worker --> Push
+</div>
+<figcaption>The real-time path (WS → Redis → clients) is kept fast. Slow work (DB write, push notification) is offloaded to a queue; an async worker processes it in the background.</figcaption>
+</figure>
+
+<h3>Which Queue Technology?</h3>
+<table>
+  <thead><tr><th>Tool</th><th>Best for</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Redis List + LPUSH/BRPOP</strong></td><td>Simple queues, lightweight tasks, already have Redis</td><td>Not durable by default; messages lost if Redis crashes without AOF/RDB. See <a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub &amp; Queues KB</a>.</td></tr>
+    <tr><td><strong>BullMQ</strong></td><td>Node.js job queues backed by Redis; retries, priorities, delayed jobs</td><td>Production-ready, great TypeScript support</td></tr>
+    <tr><td><strong>Kafka</strong></td><td>High-throughput, durable, ordered streams; audit trails; stream processing</td><td>More infrastructure complexity; see <a href="Kafka-Knowledge-Base.html">Kafka KB</a></td></tr>
+    <tr><td><strong>SQS (AWS)</strong></td><td>Managed queue on AWS; at-least-once delivery; dead-letter queues</td><td>Fully managed; good for cross-service async work</td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>Rule of thumb:</strong> Use Redis queues / BullMQ when you are already using Redis and queue volumes are moderate. Use Kafka when you need durable, ordered, replay-able, high-throughput streams (e.g. the messages table needs to be replicated to an analytics warehouse in the same pipeline).
+</div>
+
+<h3>PlantUML — Async Message Lifecycle</h3>
+<details>
+<summary>PlantUML source (sequence with async branch)</summary>
+<pre>
+@startuml
+title Chat Message — Real-Time vs. Async Paths
+
+actor P1
+participant "WS Server 1" as WS1
+participant "Redis Pub/Sub" as Redis
+participant "WS Server 2" as WS2
+participant "Message Queue" as Q
+participant "Async Worker" as W
+database "Postgres DB" as DB
+participant "Push Service\n(APNs/FCM)" as Push
+actor P2
+
+P1 -> WS1 : WebSocket frame {type:"message", text:"Hello!"}
+activate WS1
+
+WS1 -> Redis : PUBLISH room-A "Hello!"
+activate Redis
+Redis -> WS1 : broadcast (Hello!)
+Redis -> WS2 : broadcast (Hello!)
+deactivate Redis
+WS1 -> P1 : push "Hello!"
+WS2 -> P2 : push "Hello!"
+
+WS1 ->> Q : LPUSH job { text, room, userId, ts }
+note right: non-blocking enqueue\nreturns immediately
+
+deactivate WS1
+
+Q -> W : BRPOP (blocking pop — worker waits for jobs)
+activate W
+W -> DB : INSERT INTO messages …
+W -> Push : POST /send-notification { to: P2 }
+deactivate W
+@enduml
+</pre>
+<p><em>Caption:</em> The solid arrows on the real-time path (WS1 → Redis → WS2 → P2) happen in under 5ms. The dashed enqueue is non-blocking. The worker path (Q → DB, Q → Push) happens seconds later without touching the WS latency.</p>
+</details>
+
+<p>Equivalent Mermaid sequence for the same flow:</p>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+    participant P1 as "P1"
+    participant WS1 as "WS Server 1"
+    participant Redis as "Redis Pub/Sub"
+    participant WS2 as "WS Server 2"
+    participant P2 as "P2"
+    participant Queue as "Message Queue"
+    participant Worker as "Async Worker"
+
+    P1->>WS1: WS frame: {type:"message", text:"Hello!"}
+    WS1->>Redis: PUBLISH room-A "Hello!"
+    Redis-->>WS1: broadcast
+    Redis-->>WS2: broadcast
+    WS1-->>P1: push "Hello!"
+    WS2-->>P2: push "Hello!"
+    WS1--)Queue: enqueue job (non-blocking)
+    Note over Queue,Worker: Async — happens later
+    Queue-->>Worker: job dequeued
+    Worker-->>Worker: INSERT INTO messages
+    Worker-->>Worker: send push notification
+</div>
+<figcaption>Real-time fan-out completes before the async queue job even starts. The dashed arrow to Queue is non-blocking — the WS handler returns immediately after enqueueing.</figcaption>
+</figure>
+
+<div class="callout warn">
+  <strong>Common mistake:</strong> Doing database writes synchronously inside the WebSocket message handler. On a busy chat server this creates backpressure: the DB write takes 20ms, multiplied by 10,000 messages/second = the server falls behind and connections pile up. Always offload DB writes to a queue.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ DISTRIBUTED COMPUTING -->
+<section id="distributed-computing">
+<h2>What Is Distributed Computing?</h2>
+<article class="concept">
+<h3>Beginner Definition</h3>
+<p><strong>Distributed computing</strong> is the practice of coordinating multiple machines (nodes) to work together as a single logical system. From the outside, users interact with "the system" — they don't know or care that it runs across hundreds of servers in multiple data centres. Under the hood, these machines communicate over a network to share the workload, store data, and remain available even when individual nodes fail.</p>
+<p>If you go to Swiggy's website, there is not one server running on one machine. There is a cluster of servers, a cluster of databases, caching layers, message queues — all talking to each other. The distributed system's job is to make all of that look like a single, fast, always-available application to the end user.</p>
+</article>
+
+<div class="callout analogy">
+  <strong>Analogy — a restaurant franchise with no central kitchen:</strong> Imagine McDonald's with 1,000 branches but no head office kitchen. Each branch must make the same burger (consistent data), must be able to operate even if the HQ is unreachable (availability during network partition), and must handle branches occasionally going offline. The franchise manual (replication protocol), the shared supplier (data store), and the regional managers (coordination nodes) together ensure that a customer in Tokyo and a customer in São Paulo get the same burger. This is the essence of a distributed system.
+</div>
+
+<h3>Why Big Companies Use Distributed Systems</h3>
+<ul>
+  <li><strong>Scale beyond one machine</strong> — a single machine has a ceiling of ~hundreds of GB RAM, ~100 Gbps NIC. Google processes petabytes; Amazon handles millions of requests per second. Only distribution achieves this.</li>
+  <li><strong>High availability</strong> — any machine can fail at any time. With replication and failover across multiple nodes, user-visible downtime approaches zero.</li>
+  <li><strong>Geographic distribution</strong> — serving users from the nearest data centre reduces latency. AWS/GCP have regions on every continent for exactly this reason.</li>
+  <li><strong>Independent scaling of components</strong> — scale the chat service independently from the payment service, instead of buying one giant server for everything.</li>
+</ul>
+
+<h3>Core Challenges of Distributed Systems</h3>
+<table>
+  <thead><tr><th>Challenge</th><th>What it means</th><th>How chat is affected</th></tr></thead>
+  <tbody>
+    <tr><td><strong>No shared memory</strong></td><td>Nodes cannot read each other's RAM directly; all coordination is through network messages</td><td>WS Server 1 cannot read Server 2's <code>users</code> map — Redis pub/sub is the coordination channel</td></tr>
+    <tr><td><strong>Network partitions</strong></td><td>The network connecting nodes can fail; some nodes can't reach others temporarily</td><td>If Redis becomes unreachable, new messages are not fanned out — clients on Server 2 miss messages from Server 1</td></tr>
+    <tr><td><strong>Consistency vs. availability (CAP theorem)</strong></td><td>During a partition, you must choose: stay available (serve potentially stale data) or stay consistent (refuse to serve)</td><td>Chat typically favours availability — show the message even if ordering is slightly off, rather than refuse to show it</td></tr>
+    <tr><td><strong>Message ordering</strong></td><td>Messages published to multiple servers may arrive in different orders due to varying network paths</td><td>Message IDs with server-assigned timestamps + client-side sorting are needed for correct display order</td></tr>
+    <tr><td><strong>Exactly-once delivery</strong></td><td>A message could be delivered 0 times (lost), 1 time, or &gt;1 time (duplicate) due to retries and crashes</td><td>At-least-once delivery + deduplication on the client side is a common pragmatic approach</td></tr>
+  </tbody>
+</table>
+
+<h3>The CAP Theorem (Engineering Insight)</h3>
+<p>In the presence of a network partition, a distributed system can guarantee at most two of three properties:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Consistency (C)</h4>
+    <p>Every node sees the same data at the same time. A read always returns the most recent write. Example: after you send a message, anyone querying the chat history immediately sees it.</p>
+  </div>
+  <div class="card">
+    <h4>Availability (A)</h4>
+    <p>Every request receives a response (not necessarily the latest data). The system never refuses to serve. Example: the chat app always shows <em>something</em>, even if some recent messages haven't propagated yet.</p>
+  </div>
+  <div class="card">
+    <h4>Partition Tolerance (P)</h4>
+    <p>The system continues operating even when some network messages between nodes are dropped. In practice, network partitions happen — so P is non-negotiable in any real distributed system.</p>
+  </div>
+  <div class="card">
+    <h4>Chat systems choose AP</h4>
+    <p>Because partition tolerance is required, chat systems choose between C and A during partitions. Most chat apps (WhatsApp, Slack) choose <strong>availability</strong>: show messages (possibly slightly out of order) rather than blocking until consistency is guaranteed. Eventual consistency is acceptable for chat.</p>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>Practical implication:</strong> When designing the distributed chat, do not assume messages from two different WS servers will arrive at all clients in the same order. Use a sequence number (or server-assigned timestamp) per room; clients sort by this number before displaying.
+</div>
+
+<h3>The Chat System as a Distributed System</h3>
+<p>The chat architecture we're building is itself a distributed system. It exhibits all the hallmarks:</p>
+<ul>
+  <li>Multiple independent processes (WS servers, Redis, DB, queue workers) that communicate only via network messages.</li>
+  <li>No shared memory — the <code>users</code> map is local to each WS server; Redis provides the coordination layer.</li>
+  <li>Partial failures — one WS server crashing does not bring down the whole system; clients reconnect to another.</li>
+  <li>Consistency challenges — message ordering across servers requires a sequence number strategy.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ SYSTEM DESIGN CHAT -->
+<section id="system-design-chat">
+<h2>System Design: Distributed Chat</h2>
+<p>This section puts everything together into a production-grade distributed chat architecture. This is the canonical system-design interview question ("design WhatsApp / Slack / a distributed chat") and the architecture used by the Backpack open-source exchange.</p>
+
+<h3>Full Architecture Diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart TD
+    subgraph Clients
+        C1["Browser / Mobile<br/>Client 1"]
+        C2["Browser / Mobile<br/>Client 2"]
+        C3["Browser / Mobile<br/>Client 3"]
+    end
+
+    LB["Load Balancer<br/>(sticky sessions for WS)"]
+
+    subgraph "WebSocket Fleet"
+        WS1["WS Server 1<br/>(Node.js + ws)"]
+        WS2["WS Server 2<br/>(Node.js + ws)"]
+        WS3["WS Server 3<br/>(Node.js + ws)"]
+    end
+
+    subgraph "Pub/Sub Layer"
+        RPub["Redis Pub/Sub<br/>(fan-out backbone)"]
+    end
+
+    subgraph "Async Layer"
+        Queue["Message Queue<br/>(BullMQ / Kafka)"]
+        Worker1["Worker 1<br/>(DB write)"]
+        Worker2["Worker 2<br/>(Push notification)"]
+    end
+
+    subgraph "Persistence"
+        DB["Postgres<br/>(messages, users, rooms)"]
+        Cache["Redis Cache<br/>(room membership, presence)"]
+    end
+
+    C1 & C2 & C3 -- "WebSocket (WSS)" --> LB
+    LB --> WS1 & WS2 & WS3
+    WS1 & WS2 & WS3 -- "SUBSCRIBE / PUBLISH" --> RPub
+    WS1 & WS2 & WS3 -- "enqueue (async)" --> Queue
+    Queue --> Worker1 --> DB
+    Queue --> Worker2
+    WS1 & WS2 & WS3 -- "initial messages (HTTP GET)" --> DB
+    WS1 & WS2 & WS3 -- "presence lookup" --> Cache
+</div>
+<figcaption>Production distributed chat architecture. The load balancer uses sticky sessions for WebSocket. Redis pub/sub fans messages across all WS servers. Async workers handle DB writes and push notifications without blocking real-time delivery.</figcaption>
+</figure>
+
+<h3>Component Roles</h3>
+<table>
+  <thead><tr><th>Component</th><th>Role</th><th>Technology</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Load Balancer</strong></td><td>Distributes clients across WS servers; <em>sticky sessions</em> ensure WebSocket upgrades go to the same server for the life of the connection</td><td>Nginx, HAProxy, AWS ALB, Cloudflare</td></tr>
+    <tr><td><strong>WS Server N</strong></td><td>Maintains live TCP connections; receives &amp; sends WebSocket frames; publishes to Redis; enqueues async jobs</td><td>Node.js + <code>ws</code> library</td></tr>
+    <tr><td><strong>Redis Pub/Sub</strong></td><td>Cross-server fan-out backbone; WS servers subscribe to room channels and publish messages to them</td><td>Redis (ioredis client)</td></tr>
+    <tr><td><strong>Message Queue</strong></td><td>Decouples async work from real-time path; stores jobs until workers process them</td><td>BullMQ (Redis-backed), Kafka, AWS SQS</td></tr>
+    <tr><td><strong>Async Workers</strong></td><td>Consume queue jobs; write messages to DB; send push notifications; run analytics</td><td>Node.js workers, Go routines, Python Celery</td></tr>
+    <tr><td><strong>Database</strong></td><td>Durable storage for messages, users, room definitions, message history</td><td>Postgres, MySQL, DynamoDB (for massive scale)</td></tr>
+    <tr><td><strong>Redis Cache</strong></td><td>Presence data (who is online), room membership, fast lookups that don't require DB queries</td><td>Redis (same instance or dedicated)</td></tr>
+  </tbody>
+</table>
+
+<h3>End-to-End Message Flow</h3>
+<ol class="flow">
+  <li><strong>Connection setup:</strong> Client opens <code>wss://chat.example.com/ws</code>. The load balancer (sticky) assigns it to WS Server 2. The WebSocket upgrade handshake completes. Server 2's <code>connection</code> event fires, creating an in-memory entry for this client.</li>
+  <li><strong>Join a room:</strong> Client sends <code>{"type":"join","payload":{"roomId":"room-42"}}</code>. Server 2 stores the client's socket in its local <code>users</code> map and calls <code>sub.subscribe("room-42")</code> on Redis (if not already subscribed from a prior client in the same room).</li>
+  <li><strong>Client sends a message:</strong> Client sends <code>{"type":"message","payload":{"text":"Hello!"}}</code>. Server 2 calls <code>pub.publish("room-42", JSON.stringify({…}))</code>.</li>
+  <li><strong>Redis fans out:</strong> Redis broadcasts to all subscribers of <code>room-42</code> — every WS server that has at least one client in room-42.</li>
+  <li><strong>Local fan-out on each WS server:</strong> Each server's <code>sub.on("message")</code> callback fires. The server iterates its local <code>users</code> map and calls <code>ws.send()</code> on every client in room-42 connected to that server.</li>
+  <li><strong>Async path:</strong> Server 2 also calls <code>queue.add("persist-message", {roomId, text, userId, ts})</code>. This is non-blocking. A separate worker process picks up the job and writes to <code>messages</code> table in Postgres.</li>
+  <li><strong>New client loading history:</strong> A newly opened chat tab first sends an HTTP GET to <code>/api/rooms/room-42/messages?limit=50</code> (a separate REST endpoint). The response is the last 50 messages from Postgres. Then it opens the WebSocket for live messages. This combination of HTTP-for-history + WS-for-live is the standard pattern.</li>
+</ol>
+
+<h3>Presence — "Alice is Online"</h3>
+<p>Presence is harder than it looks. Options:</p>
+<ul>
+  <li><strong>Redis key with TTL:</strong> On WS connect, set <code>SET presence:userId "online" EX 30</code>. The client sends a heartbeat ping every 20s to refresh it. If the key expires (client crashed/disconnected), the user is offline. On explicit disconnect, delete the key.</li>
+  <li><strong>Redis Pub/Sub for presence events:</strong> When user U connects, publish to <code>presence-changes</code> channel: <code>{"userId": U, "status": "online"}</code>. All WS servers subscribed to <code>presence-changes</code> forward this to clients who care.</li>
+</ul>
+
+<h3>Message Ordering and Delivery Guarantees</h3>
+<p>In a distributed system, messages from different servers may arrive at a subscriber in unpredictable order. Strategies:</p>
+<ul>
+  <li><strong>Server-assigned sequence numbers:</strong> The async worker writes messages with a monotonically increasing <code>seq</code> column per room (using a DB sequence or Redis INCR). Clients sort displayed messages by <code>seq</code>.</li>
+  <li><strong>Client-side timestamp sort:</strong> Each message carries a <code>ts</code> from the originating WS server. Clients sort by <code>ts</code>. Risk: server clocks drift; NTP helps but doesn't guarantee sub-millisecond accuracy.</li>
+  <li><strong>At-least-once delivery:</strong> Redis pub/sub is fire-and-forget; if a WS server is temporarily disconnected from Redis it may miss some messages. Re-subscribing and fetching from DB on reconnect fills gaps. True exactly-once delivery requires more complex two-phase protocols.</li>
+</ul>
+
+<h3>Scaling Considerations</h3>
+<table>
+  <thead><tr><th>Scaling Dimension</th><th>Approach</th></tr></thead>
+  <tbody>
+    <tr><td>More concurrent users</td><td>Add WS servers (horizontal); each server handles ~10k–100k connections</td></tr>
+    <tr><td>More messages per second</td><td>Redis pub/sub handles millions of messages/second on a single node; for more, Redis Cluster shards channels</td></tr>
+    <tr><td>DB write throughput</td><td>More async workers consuming the message queue; Postgres read replicas for history queries</td></tr>
+    <tr><td>Redis single point of failure</td><td>Redis Sentinel (auto-failover) or Redis Cluster (sharding + failover)</td></tr>
+    <tr><td>Geographic distribution</td><td>Deploy WS fleet + Redis in each region; cross-region pub/sub if users in different regions need to chat</td></tr>
+  </tbody>
+</table>
+
+<pre class="art">
+REGIONAL CHAT CLUSTER (simplified)
+────────────────────────────────────────────────────────────
+Region: us-east-1
+
+  ┌────────────────────────────────────────────────┐
+  │  Clients (US East)                             │
+  │  ● Browser   ● iOS   ● Android                 │
+  └───────────────────┬────────────────────────────┘
+                      │ wss://
+                      ▼
+            ┌─────────────────┐
+            │  Load Balancer  │  (sticky sessions)
+            └────┬──────┬─────┘
+                 │      │
+          ┌──────┘      └──────┐
+          ▼                    ▼
+     ┌─────────┐          ┌─────────┐
+     │  WS-1   │          │  WS-2   │  ...up to N
+     └────┬────┘          └────┬────┘
+          │   SUBSCRIBE         │   SUBSCRIBE
+          └──────┬──────────────┘
+                 ▼
+     ┌───────────────────────────┐
+     │   Redis Pub/Sub (Primary) │
+     │   + Sentinel Replicas     │
+     └───────────┬───────────────┘
+                 │
+      ┌──────────┴──────────┐
+      ▼                     ▼
+ ┌──────────┐        ┌──────────────┐
+ │ Queue    │        │  Postgres    │
+ │ (BullMQ) │        │  (messages)  │
+ └─────┬────┘        └──────────────┘
+       │
+   ┌───┴──────────┐
+   ▼              ▼
+Worker-1       Worker-2
+(DB write)   (Push notif)
+────────────────────────────────────────────────────────────
+</pre>
+</section>
+
+<!-- ═══════════════════════════════════════════ MENTAL MODELS -->
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1: The Radio Tower Network</h3>
+<p>Think of each WebSocket server as a local FM radio tower. The tower broadcasts music (messages) to all radios (clients) tuned to its frequency (in the same room, connected to it). The problem: if you are tuned to Tower A and your friend is tuned to Tower B, they can't hear what you broadcast. Redis pub/sub is the national broadcast network that links all local towers: when Tower A broadcasts something, the national network relays it to all other towers, which rebroadcast it locally. The listener (client) doesn't need to know anything about the national network — they just listen to their local tower.</p>
+<p><strong>Mapping:</strong> Local tower = WS server. National broadcast network = Redis pub/sub. Tuning to a frequency = subscribing to a room channel. Broadcasting = PUBLISH. Listeners = WebSocket clients.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2: Stateful vs. Stateless — the Sticky vs. Free Hotel Check-In</h3>
+<p>Imagine a hotel chain (your server farm). HTTP servers are like hotels that are fully interchangeable: any branch can check you in, and all your booking data is in a central system. If one branch is full, no problem — go to the next one. This is <em>stateless</em> horizontal scaling. WebSocket servers are like hotels that assign you a specific key to a specific door that only their building has. You can't check out of Building A and check into Building B with the same key — the lock doesn't exist there. Your connection state (the TCP socket object) lives only in Building A's RAM. This is <em>stateful</em> — and it requires the sticky-session constraint on the load balancer.</p>
+<p><strong>Practical implication:</strong> Always configure your load balancer to use sticky sessions for WebSocket upgrades. Once the upgrade is complete, all subsequent frames from that client must stay on the same server.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3: The Franchise with No Central Kitchen (Distributed Systems)</h3>
+<p>A large fast-food franchise has thousands of branches with no central kitchen. Each branch makes burgers locally, but must follow the same recipe (consistency). If the HQ internet goes down, branches still serve customers (availability during partition). Branches occasionally run out of a specific ingredient and must improvise (graceful degradation). A new branch opening must sync the menu from HQ before serving (initial state replication). The chat system is the same: WS servers are branches, the database is the franchise bible, Redis is the inter-branch radio, and queue workers are the delivery drivers who bring supplies asynchronously.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════════════════ MISTAKES -->
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<div class="callout danger">
+<strong>Mistake 1 — Assuming one WebSocket server scales forever</strong><br/>
+<strong>Wrong:</strong> "We'll just deploy one big server with 128 GB RAM and handle everyone."<br/>
+<strong>Why it breaks:</strong> A single server hits OS file-descriptor limits (~65k by default, ~1M with tuning), a single CPU bottleneck on message processing, and is a single point of failure.<br/>
+<strong>Fix:</strong> Design for horizontal scaling from day one. Run multiple WS servers behind a load balancer. Accept that this creates the cross-server problem and plan for Redis pub/sub to solve it.
+</div>
+
+<div class="callout danger">
+<strong>Mistake 2 — No cross-server fan-out (users on different servers can't chat)</strong><br/>
+<strong>Wrong:</strong> Adding multiple WS servers but not implementing Redis pub/sub. The room logic works locally but users on different servers are siloed.<br/>
+<strong>Why it breaks:</strong> P1 (Server 1) sends "Hello!" → Server 1 iterates its local <code>users</code> map → sends to P1's room-mates on Server 1 only → P2 (Server 2, same room) never receives it.<br/>
+<strong>Fix:</strong> Implement Redis pub/sub fan-out. Every WS server subscribes to channels for rooms it is serving. Every message is published to Redis so all servers receive and relay it.
+</div>
+
+<div class="callout danger">
+<strong>Mistake 3 — Doing DB writes and push notifications synchronously on the real-time path</strong><br/>
+<strong>Wrong:</strong>
+<pre><code>ws.on("message", async (raw) =&gt; {
+  const data = JSON.parse(raw.toString());
+  await db.insert("messages", data);      // ← 20ms blocking wait
+  await pushService.notify(data.roomId);  // ← 300ms blocking wait
+  await redisPub.publish(...);            // ← real-time, after 320ms delay
+});</code></pre>
+<strong>Why it breaks:</strong> Every message now takes ~320ms to publish. Under load, backpressure builds up, TCP buffers fill, clients timeout.<br/>
+<strong>Fix:</strong> Enqueue the DB write and push notification; keep only the Redis publish on the hot path.
+</div>
+
+<div class="callout danger">
+<strong>Mistake 4 — Forgetting sticky sessions (load balancer round-robins WebSocket connections)</strong><br/>
+<strong>Wrong:</strong> Configuring the load balancer with pure round-robin for WebSocket traffic.<br/>
+<strong>Why it breaks:</strong> The WebSocket upgrade handshake (HTTP → WS) goes to Server 1. Subsequent WebSocket frames from the same TCP connection are part of the same TCP stream and physically go to Server 1 anyway (TCP is connection-oriented) — but if the LB tries to route a new connection from the same client to Server 2, the client must redo the handshake and Server 2 has no record of this client.<br/>
+<strong>Fix:</strong> Use sticky sessions (session affinity) on the load balancer based on client IP or a session cookie. Nginx: <code>ip_hash</code>. AWS ALB: stickiness cookie. HAProxy: <code>balance source</code>.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ CONFUSIONS -->
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 1: "Why can't I just use pub/sub directly from the browser? Why do I need WS servers?"</h3>
+<p><strong>Short answer:</strong> Browsers cannot connect to Redis (or Kafka) directly. These systems are internal infrastructure — they expect connections from server processes with trusted credentials. Additionally, even if a browser could connect to Redis, the pub/sub model has no authentication, authorization, or business logic; any user could subscribe to any channel. The WebSocket server is the authentication + logic layer between the browser and the internal pub/sub infrastructure.</p>
+<p>The analogy from the lecture: your browser can't connect directly to your Postgres database either. The HTTP server (and now the WS server) is the secure intermediary.</p>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 2: "Why Redis for pub/sub? Why not just use a shared database?"</h3>
+<p>A database is a <em>pull</em> model: you query it when you want data. Redis pub/sub is a <em>push</em> model: messages are delivered the instant they are published, without any polling. For real-time fan-out you need push — sub-millisecond delivery. A DB query every 100ms adds up to 100ms latency per message (unacceptable for chat) and creates thundering-herd load on the DB under high message rates.</p>
+<p>Redis also operates entirely in memory, so pub/sub delivery is measured in microseconds, not milliseconds. The right tool for the job.</p>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 3: "Pub/Sub vs. Queue — what is the difference here?"</h3>
+<p><strong>Pub/Sub (Redis):</strong> Messages are broadcast to all current subscribers. If a subscriber is not listening when a message arrives, it misses it forever. Used for fan-out: "tell all WS servers about this chat message right now."</p>
+<p><strong>Queue (BullMQ / Kafka / SQS):</strong> Messages are persisted and delivered to exactly one consumer (worker). If the worker is temporarily down, the message waits in the queue. Used for work distribution: "make sure someone eventually writes this message to the database."</p>
+<p>In the distributed chat system both are used for different purposes: Redis pub/sub for real-time fan-out; a queue for reliable async work. They are complementary, not alternatives.</p>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>Confusion 4: "If the WebSocket connection is stateful, isn't that bad practice? Shouldn't servers always be stateless?"</h3>
+<p>The best practice is to keep servers stateless <em>where possible</em>. For HTTP/REST servers, this is achievable because all persistent state lives in the database. For WebSocket servers it is <em>structurally impossible</em> to be fully stateless: a WebSocket connection is a live TCP socket object — it physically lives in the RAM of one server process. You cannot move it. However, you can <em>minimize</em> the statefulness: keep the in-memory <code>users</code> map as thin as possible (just {ws, roomId}); do not cache anything else in the WS server process. All query-able state (message history, room members) stays in the database or Redis. This way a server crash loses only the live connections (clients reconnect), not any durable data.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ INTERVIEW -->
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa"><p class="q">Q1. What is the difference between HTTP and WebSocket?</p><p class="a">HTTP is a request-response protocol: the client initiates, the server replies, the TCP connection closes. WebSocket is a persistent, full-duplex connection: either side can send messages at any time. WebSocket starts as an HTTP request with an <code>Upgrade: websocket</code> header; after the server accepts the upgrade (101 Switching Protocols) the connection stays open indefinitely. Use HTTP for stateless request-response (REST APIs). Use WebSocket when the server needs to push events to the client in real-time (chat, live prices, multiplayer games).</p></div>
+
+<div class="qa"><p class="q">Q2. What are some real-world use cases for WebSockets?</p><p class="a">Live chat (WhatsApp, Slack, Telegram), collaborative editing (Google Docs, Figma), live financial data (Binance price ticker, stock screeners), multiplayer games (Fortnite, browser-based games like slither.io), presence/online status, real-time notifications (order updates, CI build status).</p></div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa"><p class="q">Q3. Why is a WebSocket server described as "stateful"? Why does that matter for scaling?</p><p class="a">A WebSocket server holds live TCP socket objects in memory — one per connected client. These cannot be serialized to a database or moved to another process; they represent a live OS-level network connection. This means the server is <em>stateful</em>: it has per-client in-memory state that cannot be arbitrarily redistributed. Consequence: you cannot use pure round-robin load balancing (sticky sessions required), and if a server crashes, all clients connected to it must reconnect. You need Redis pub/sub to let multiple stateful WS servers communicate, and robust client-side reconnection logic.</p></div>
+
+<div class="qa"><p class="q">Q4. How would you add pub/sub fan-out to a Node.js WebSocket server?</p><p class="a">Use two <code>ioredis</code> clients — one for <code>SUBSCRIBE</code>, one for <code>PUBLISH</code> (a client in subscribe mode cannot run other commands). When a client joins a room, call <code>sub.subscribe("room-${roomId}")</code>. When a client sends a message, call <code>pub.publish("room-${roomId}", JSON.stringify(message))</code>. In the <code>sub.on("message", (channel, msg) =&gt; …)</code> callback, iterate the local <code>users</code> map and call <code>ws.send(msg)</code> on every locally-connected client in that room. This ensures that even if the sender's client and the receiver's client are on different WS servers, the message arrives via Redis.</p></div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa"><p class="q">Q5. What are the message ordering and delivery guarantee challenges in a distributed chat system?</p><p class="a">In a distributed system, messages published to Redis from different servers may arrive at subscribers in different orders due to different network paths and clock drift. Challenges: (1) <em>Ordering</em> — a DB-assigned monotonic sequence number per room (using a DB sequence or <code>REDIS INCR</code> per room) allows clients to sort correctly. (2) <em>At-least-once delivery</em> — Redis pub/sub is fire-and-forget; a WS server that is temporarily disconnected misses messages. Mitigation: on reconnect, the server fetches recent messages from the DB to fill the gap. (3) <em>Exactly-once</em> — expensive; requires two-phase commit or idempotency keys + deduplication on the client. Most chat systems accept at-least-once with client-side deduplication by message ID.</p></div>
+
+<div class="qa"><p class="q">Q6. How would you handle presence (online/offline status) in a distributed chat system?</p><p class="a">Pattern: (1) On WebSocket connect, set a Redis key <code>SET presence:userId "online" EX 30</code> (30s TTL). (2) Client sends a heartbeat ping every 20s; the WS server refreshes the TTL. (3) On explicit disconnect (<code>close</code> event), delete the key. (4) If the client crashes without closing gracefully, the key expires after 30s — user appears offline within 30s. (5) For real-time presence broadcast, publish to a <code>presence-changes</code> Redis channel on connect/disconnect; all WS servers forward these events to clients who are watching the relevant users.</p></div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa">
+<p class="q">Q7. Design a distributed chat system (WhatsApp / Slack scale). Walk through the architecture.</p>
+<p class="a">
+<strong>Requirements clarification:</strong> 1-to-1 and group chat, message persistence, presence, push notifications for offline users, ~1M concurrent connections.<br/><br/>
+<strong>Core components:</strong>
+<ol>
+  <li><strong>Load Balancer</strong> with sticky sessions in front of a fleet of WebSocket servers.</li>
+  <li><strong>WebSocket Servers (fleet of N)</strong>: Accept persistent connections; maintain in-memory map of {userId → {ws, roomId}}; publish to Redis on incoming messages; subscribe to Redis channels for rooms they're serving.</li>
+  <li><strong>Redis Pub/Sub</strong>: Cross-server fan-out. Each WS server subscribes to channels for the rooms its clients are in. Redis Sentinel or Cluster for HA.</li>
+  <li><strong>Message Queue (Kafka / BullMQ)</strong>: Async path for DB writes, push notifications, analytics. Keeps real-time path fast.</li>
+  <li><strong>Postgres (messages, users, rooms)</strong>: Persistent storage. Write via async worker. Read for history (HTTP GET /rooms/:id/messages). Shard by room_id for scale.</li>
+  <li><strong>Redis Cache</strong>: Presence data, recent message cache, room membership.</li>
+  <li><strong>Push Notification Service</strong>: Async worker sends APNs/FCM for offline users.</li>
+</ol>
+<strong>Message flow:</strong> Client → (WebSocket) → WS Server → PUBLISH to Redis → all WS servers with subscribers in that room receive it → each WS server sends to its own connected clients. Simultaneously: WS Server → queue job → async worker → Postgres INSERT.<br/><br/>
+<strong>Scaling numbers (back of envelope):</strong> 1M concurrent connections at ~50KB average WS state = ~50 GB RAM total. At 10k connections per server, that's 100 WS servers. Redis pub/sub handles millions of messages/second on a single node — likely fine with Sentinel. DB writes at 100k messages/second require sharded Postgres or Cassandra.
+</p>
+</div>
+
+<div class="qa">
+<p class="q">Q8. Why would you choose Redis pub/sub over a shared database for cross-server fan-out in a WebSocket fleet?</p>
+<p class="a">
+A database is a pull model: you must poll it to detect new messages, adding at minimum the poll interval (typically 100ms) of latency per message — unacceptable for chat. Polling also generates thundering-herd reads under high message rates. Redis pub/sub is a push model: messages are delivered in microseconds to all subscribers. Redis operates in-memory (microsecond latency vs. database's millisecond latency). Additionally, Redis pub/sub scales to millions of published messages per second on a single node, while a database under that load would become a bottleneck. The tradeoff: Redis pub/sub has no durability (missed messages are gone), which is why the database is still used for message persistence via the async queue path.
+</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ QNA -->
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p>Questions from the live lecture session, cleaned and grouped by theme.</p>
+
+<h3>Theme: WebSocket Fundamentals</h3>
+<div class="qa"><p class="q">Q: "What's the difference between WebSockets and WebRTC?"</p><p class="a">Both create persistent connections; WebSocket runs on TCP (guaranteed delivery, in-order), WebRTC typically runs on UDP (best-effort, lower latency, tolerates some loss). Use WebSocket when every message must arrive (chat, financial data). Use WebRTC when occasional loss is acceptable for lower latency (real-time video/audio, fast-paced games at 30fps where missing one position update is fine).</p></div>
+
+<div class="qa"><p class="q">Q: "What's the difference between WebSockets and webhooks?"</p><p class="a">Completely different. A WebSocket is a persistent, bidirectional protocol between your client (browser) and your server. A webhook is an outbound HTTP POST that an external service (like Razorpay or Stripe) sends to your server when an event occurs on their end — for example, payment completed. Webhooks are still HTTP, just HTTP requests that come from outside into your endpoint.</p></div>
+
+<div class="qa"><p class="q">Q: "Can you have multiple WebSocket connections on the same port? Like routes in HTTP?"</p><p class="a">A single port can only have one process listening on it. But a single WebSocket server can accept thousands of simultaneous connections from different clients — just like a web server on port 80 handles thousands of HTTP connections. Within a single connection you distinguish message types via the message payload (e.g. <code>data.type === "join"</code> vs <code>data.type === "message"</code>), which is the WebSocket equivalent of routes.</p></div>
+
+<h3>Theme: Distributed Architecture</h3>
+<div class="qa"><p class="q">Q: "If there are 1,000 WebSocket servers, sending all messages to all servers seems wasteful when only two people are talking. Can we just subscribe to the specific server the other person is using?"</p><p class="a">Yes — and that is exactly how Backpack (and production systems in general) do it. When someone from Room A connects to Server 1, Server 1 subscribes to <code>room-A</code> on Redis. When everyone from Room A leaves Server 1, it unsubscribes. Redis only delivers <code>room-A</code> messages to servers that currently have Room A clients. This dynamic subscribe/unsubscribe pattern avoids unnecessary fan-out.</p></div>
+
+<div class="qa"><p class="q">Q: "Redis will store key-value pairs of WS ID and room ID, right?"</p><p class="a">Not quite — the local WS server keeps the WS socket object in its own in-memory map (you cannot store a TCP socket in Redis; it is a live OS object). Redis only carries messages between servers via pub/sub. Each WS server maps <code>userId → {ws, roomId}</code> locally. Redis carries the chat messages. If room membership needs to be queryable by external services (e.g., for presence), you would store <code>SET room:room-A:members userId</code> in Redis, but the socket object itself never leaves the WS server process.</p></div>
+
+<h3>Theme: Production Patterns</h3>
+<div class="qa"><p class="q">Q: "How does a new user who joins an existing chat room see the old messages?"</p><p class="a">Two separate channels: (1) On page load, send an HTTP GET request to <code>/api/rooms/:roomId/messages?limit=50</code> to fetch historical messages from the database. Render them. (2) Then establish the WebSocket connection and receive live messages. This split — HTTP for history, WebSocket for live updates — is the standard pattern used by Slack, WhatsApp, and Backpack.</p></div>
+
+<div class="qa"><p class="q">Q: "What if the single Redis pub/sub server goes down?"</p><p class="a">Redis becomes a single point of failure for cross-server fan-out. If Redis goes down, messages sent by a user on Server 1 will not reach users on Server 2 or 3 (each server's clients still communicate within that server). Solutions: (1) Redis Sentinel — a set of Redis replicas with automatic failover; if the primary dies, a replica is promoted. Failover takes ~1–5 seconds. (2) Redis Cluster — shards keyspace across multiple primaries with their own replicas; no single point of failure. For a chat system, Redis Sentinel with 1 primary + 2 replicas is a common production setup.</p></div>
+</section>
+
+<!-- ═══════════════════════════════════════════ COMMANDS TOOLS -->
+<section id="commands-tools">
+<h2>Commands &amp; Tools</h2>
+
+<h3>Redis CLI — Pub/Sub</h3>
+<table>
+  <thead><tr><th>Command</th><th>Purpose</th><th>Syntax</th><th>Example</th><th>Common Error</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>SUBSCRIBE</code></td>
+      <td>Subscribe to one or more channels; puts client in subscribe mode</td>
+      <td><code>SUBSCRIBE channel [channel ...]</code></td>
+      <td><code>SUBSCRIBE room-42 room-general</code></td>
+      <td>Cannot run other commands while subscribed — use a separate client for PUBLISH</td>
+    </tr>
+    <tr>
+      <td><code>UNSUBSCRIBE</code></td>
+      <td>Stop receiving from channels</td>
+      <td><code>UNSUBSCRIBE [channel ...]</code></td>
+      <td><code>UNSUBSCRIBE room-42</code></td>
+      <td>No args = unsubscribe from all; client exits subscribe mode</td>
+    </tr>
+    <tr>
+      <td><code>PUBLISH</code></td>
+      <td>Broadcast a message to all subscribers of a channel</td>
+      <td><code>PUBLISH channel message</code></td>
+      <td><code>PUBLISH room-42 '{"type":"message","text":"Hello"}'</code></td>
+      <td>Returns integer (number of subscribers that received it); 0 = no listeners</td>
+    </tr>
+    <tr>
+      <td><code>PSUBSCRIBE</code></td>
+      <td>Subscribe to channels matching a glob pattern</td>
+      <td><code>PSUBSCRIBE pattern</code></td>
+      <td><code>PSUBSCRIBE room-*</code></td>
+      <td>Callback gives pattern + channel + message; use <code>pmessage</code> event in ioredis</td>
+    </tr>
+    <tr>
+      <td><code>PUBSUB CHANNELS</code></td>
+      <td>List all active channels (those with &ge;1 subscriber)</td>
+      <td><code>PUBSUB CHANNELS [pattern]</code></td>
+      <td><code>PUBSUB CHANNELS room-*</code></td>
+      <td>No pattern = all channels</td>
+    </tr>
+    <tr>
+      <td><code>PUBSUB NUMSUB</code></td>
+      <td>Count subscribers for each named channel</td>
+      <td><code>PUBSUB NUMSUB channel [channel ...]</code></td>
+      <td><code>PUBSUB NUMSUB room-42</code></td>
+      <td>Returns pairs: channel name, count</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Redis CLI — Running Redis Locally</h3>
+<table>
+  <thead><tr><th>Command</th><th>Purpose</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><code>docker run -d -p 6379:6379 redis</code></td><td>Start Redis on localhost:6379 using Docker</td><td><code>docker run -d -p 6379:6379 --name myredis redis:latest</code></td></tr>
+    <tr><td><code>redis-cli</code></td><td>Open interactive Redis CLI</td><td><code>docker exec -it myredis redis-cli</code></td></tr>
+    <tr><td><code>PING</code></td><td>Test connectivity; returns PONG</td><td><code>127.0.0.1:6379&gt; PING</code> → <code>PONG</code></td></tr>
+    <tr><td><code>INFO replication</code></td><td>Check replication status (primary/replica, connected slaves)</td><td><code>127.0.0.1:6379&gt; INFO replication</code></td></tr>
+    <tr><td><code>MONITOR</code></td><td>Live stream of all commands processed by Redis (debug only)</td><td><code>127.0.0.1:6379&gt; MONITOR</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Node.js / ws Library — WebSocket Server Commands</h3>
+<table>
+  <thead><tr><th>API</th><th>Purpose</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><code>new WebSocketServer({ server })</code></td><td>Create a WS server attached to an http.Server</td><td><code>const wss = new WebSocketServer({ server });</code></td></tr>
+    <tr><td><code>wss.on("connection", cb)</code></td><td>Fired when a new client connects; <code>cb</code> receives the <code>ws</code> socket</td><td><code>wss.on("connection", (ws) =&gt; { … })</code></td></tr>
+    <tr><td><code>ws.on("message", cb)</code></td><td>Fired on each incoming message frame; <code>cb</code> receives raw Buffer</td><td><code>ws.on("message", (raw) =&gt; JSON.parse(raw.toString()))</code></td></tr>
+    <tr><td><code>ws.send(data)</code></td><td>Send a string or Buffer to this specific client</td><td><code>ws.send(JSON.stringify({ type: "message", text: "Hi" }))</code></td></tr>
+    <tr><td><code>ws.on("close", cb)</code></td><td>Fired when the client disconnects (graceful or ungraceful)</td><td><code>ws.on("close", () =&gt; delete users[userId])</code></td></tr>
+    <tr><td><code>wss.clients</code></td><td>Set of all currently connected WebSocket clients</td><td><code>wss.clients.forEach(client =&gt; client.send(msg))</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Browser WebSocket Client API</h3>
+<pre><code>// Native browser API — no npm install needed
+const ws = new WebSocket("wss://chat.example.com/ws");
+
+ws.onopen = () =&gt; {
+  // Send join message once connection is open
+  ws.send(JSON.stringify({ type: "join", payload: { roomId: "room-42" } }));
+};
+
+ws.onmessage = (event) =&gt; {
+  const data = JSON.parse(event.data);
+  if (data.type === "message") appendToChat(data.payload.text);
+};
+
+ws.onclose = () =&gt; scheduleReconnect();
+ws.onerror = (err) =&gt; console.error("WS error", err);
+
+// Send a chat message
+function sendMessage(text) {
+  ws.send(JSON.stringify({ type: "message", payload: { text } }));
+}
+</code></pre>
+
+<h3>ioredis — Pub/Sub Client (Node.js)</h3>
+<pre><code>import Redis from "ioredis";
+
+const pub = new Redis({ host: "localhost", port: 6379 });
+const sub = new Redis({ host: "localhost", port: 6379 });
+
+// Subscribe to a channel
+await sub.subscribe("room-42");
+
+// Receive messages published by anyone
+sub.on("message", (channel: string, message: string) =&gt; {
+  console.log(`[${channel}] ${message}`);
+  // fan-out to locally-connected WebSocket clients in this room
+});
+
+// Publish a message
+await pub.publish("room-42", JSON.stringify({ text: "Hello from server!" }));
+
+// Unsubscribe when no local clients remain in the room
+await sub.unsubscribe("room-42");
+</code></pre>
+
+<h3>Common Errors &amp; Troubleshooting</h3>
+<table>
+  <thead><tr><th>Error</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td><code>ERR wrong number of arguments for 'subscribe' command</code></td><td>Called subscribe with no channel name</td><td>Always pass at least one channel: <code>sub.subscribe("room-42")</code></td></tr>
+    <tr><td><code>ECONNREFUSED 127.0.0.1:6379</code></td><td>Redis is not running</td><td>Start Redis: <code>docker run -d -p 6379:6379 redis</code></td></tr>
+    <tr><td>WS client: "Invalid Origin"</td><td>Browser using <code>file://</code> protocol; CORS origin mismatch</td><td>Serve client via <code>serve</code> or a dev server so origin is <code>http://localhost:&lt;port&gt;</code></td></tr>
+    <tr><td>ioredis: "Cannot send commands while in subscribe mode"</td><td>Using the same Redis client for both SUBSCRIBE and PUBLISH</td><td>Create two separate ioredis clients: one for <code>sub</code>, one for <code>pub</code></td></tr>
+    <tr><td>Load balancer drops WS connections</td><td>LB timeout shorter than WS idle keepalive</td><td>Configure LB idle timeout &gt; WS heartbeat interval; or disable timeout for WS route</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ═══════════════════════════════════════════ ACTION ITEMS -->
+<section id="action-items">
+<h2>Action Items</h2>
+<p>These are concrete mini-labs you can complete locally to solidify understanding. Each builds on the previous.</p>
+
+<h3>Lab 1 — Basic WebSocket Echo Server</h3>
+<ol>
+  <li>Create a new Node.js project: <code>npm init -y &amp;&amp; npm install ws @types/ws typescript ts-node</code></li>
+  <li>Write an <code>index.ts</code> with a simple WS server that echoes back every received message prefixed with "Server says: "</li>
+  <li>Test with <code>wscat -c ws://localhost:3000</code> (install: <code>npm i -g wscat</code>) or with the browser DevTools WebSocket tab.</li>
+  <li>Add a <code>/health</code> HTTP endpoint alongside the WS server (use <code>http.createServer</code> + Express).</li>
+</ol>
+
+<h3>Lab 2 — Room-Based Chat (Single Server)</h3>
+<ol>
+  <li>Extend the echo server to support room logic: clients send <code>{"type":"join","payload":{"roomId":"room-1"}}</code> and <code>{"type":"message","payload":{"text":"Hello"}}</code>.</li>
+  <li>Server maintains an in-memory <code>users</code> map and fans out to all users in the same room.</li>
+  <li>Open two browser tabs on different rooms — verify they don't see each other's messages.</li>
+  <li>Open two tabs in the same room — verify they do share messages.</li>
+</ol>
+
+<h3>Lab 3 — Redis Fan-Out (The Key Lab)</h3>
+<ol>
+  <li>Start Redis: <code>docker run -d -p 6379:6379 redis</code></li>
+  <li>Install ioredis: <code>npm install ioredis</code></li>
+  <li>Add the pub/sub fan-out to your room-based server (two ioredis clients: <code>pub</code> and <code>sub</code>).</li>
+  <li><strong>Run TWO separate WS server instances on different ports</strong> (e.g., 3001 and 3002). Both connect to the same Redis.</li>
+  <li>Connect one browser tab to <code>ws://localhost:3001</code>, join <code>room-A</code>. Connect another tab to <code>ws://localhost:3002</code>, join <code>room-A</code>.</li>
+  <li>Send a message from the first tab. Verify the second tab (on a different server!) receives it. This is the distributed chat working.</li>
+</ol>
+
+<h3>Lab 4 — Async Queue (Stretch)</h3>
+<ol>
+  <li>Install BullMQ: <code>npm install bullmq</code></li>
+  <li>In the WS message handler, enqueue a job: <code>queue.add("persist-message", { text, roomId, userId, ts: Date.now() })</code></li>
+  <li>Write a separate <code>worker.ts</code> that processes the queue and logs (simulating a DB write).</li>
+  <li>Verify that the WS fan-out still completes <em>before</em> the worker processes the job (check the log timestamps).</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════════════════ REVISION -->
+<section id="revision">
+<h2>Revision Notes</h2>
+
+<h3>Quick Recall Prompts</h3>
+<ul>
+  <li>Why can't you just use long polling for chat? → N-second latency, wasted requests when nothing changed, hammers the server.</li>
+  <li>What is the first request a WebSocket connection makes? → An HTTP request with <code>Upgrade: websocket</code> header; server replies 101.</li>
+  <li>What makes a WS server stateful? → It holds live TCP socket objects in memory; these cannot be moved to another process.</li>
+  <li>What is the cross-server messaging problem? → WS Server 1's <code>users</code> map only has clients connected to Server 1; clients on Server 2 are invisible to Server 1.</li>
+  <li>How does Redis pub/sub solve it? → All WS servers subscribe to a room's channel; publishing to that channel fans the message to all subscribers instantly.</li>
+  <li>Why two Redis clients (pub + sub)? → A client in subscribe mode can only run SUBSCRIBE/UNSUBSCRIBE; a second client is needed for PUBLISH.</li>
+  <li>What is the async path for? → DB writes, push notifications, analytics — slow work that must not block the sub-millisecond real-time fan-out.</li>
+  <li>What is the CAP theorem tradeoff for chat? → Chat chooses AP (availability + partition tolerance); eventual consistency is acceptable; messages may arrive slightly out of order but are never refused.</li>
+  <li>How do you implement presence (online/offline)? → Redis key with TTL, refreshed by heartbeat pings; publish presence changes to a Redis channel for real-time broadcast.</li>
+  <li>What happens when a client reconnects after a crash? → Client sends join message again; server re-enters them in the local <code>users</code> map and re-subscribes the room on Redis; client fetches recent history via HTTP.</li>
+</ul>
+
+<h3>One-Sentence Definitions</h3>
+<ul>
+  <li><strong>WebSocket</strong> — a persistent, full-duplex TCP connection where both client and server can send messages at any time without a new request.</li>
+  <li><strong>Pub/Sub</strong> — a messaging pattern where publishers send to named channels and subscribers receive; they are decoupled and don't know about each other.</li>
+  <li><strong>Fan-out</strong> — delivering one message to many recipients, in this context via Redis broadcasting to all WS servers subscribed to a channel.</li>
+  <li><strong>Stateful server</strong> — a server that holds per-client in-memory state (the TCP socket object) that cannot be relocated to another server.</li>
+  <li><strong>Sticky session</strong> — a load balancer configuration that routes all connections from a given client to the same backend server for the life of the session.</li>
+  <li><strong>Distributed computing</strong> — coordinating multiple machines over a network to act as a single logical system.</li>
+  <li><strong>CAP theorem</strong> — in the presence of a network partition, a distributed system can guarantee at most consistency OR availability, not both.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════ CHEATSHEET -->
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<div class="grid2">
+<div class="card">
+<h3>Part 1 — Key Concepts</h3>
+<ul>
+  <li><strong>Real-time communication</strong> = server pushes events to client the instant they happen</li>
+  <li><strong>WebSocket</strong> = persistent full-duplex TCP, starts with HTTP Upgrade</li>
+  <li><strong>Redis pub/sub</strong> = publish to channel → all subscribers receive instantly</li>
+  <li><strong>Fan-out</strong> = one message → N recipients across multiple servers</li>
+  <li><strong>Stateful server</strong> = in-memory socket objects; sticky sessions required</li>
+  <li><strong>Async queue</strong> = offload slow work (DB, push notifications) from hot path</li>
+  <li><strong>Distributed system</strong> = multiple machines, no shared memory, network as communication</li>
+  <li><strong>CAP</strong> = at-most 2 of Consistency, Availability, Partition-tolerance; chat picks AP</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>Part 2 — Key Commands</h3>
+<pre><code># Redis CLI pub/sub
+SUBSCRIBE room-42
+PUBLISH room-42 '{"text":"Hello"}'
+UNSUBSCRIBE room-42
+PUBSUB CHANNELS room-*
+PUBSUB NUMSUB room-42
+
+# Start Redis with Docker
+docker run -d -p 6379:6379 redis
+
+# Test WebSocket server
+wscat -c ws://localhost:3000
+
+# Node.js WS server start
+node dist/index.js
+# or
+ts-node src/index.ts</code></pre>
+</div>
+
+<div class="card">
+<h3>Part 3 — Key Architecture Flows</h3>
+<p><strong>Real-time path</strong> (fast, &lt;5ms):<br/>
+Client → WebSocket frame → WS Server → Redis PUBLISH → all WS Servers → local clients</p>
+<p><strong>Async path</strong> (slow, seconds later):<br/>
+WS Server → Queue enqueue → Worker → Postgres INSERT + Push Notification</p>
+<p><strong>History load</strong> (on page open):<br/>
+Client → HTTP GET /messages → Postgres → HTTP response → render, then WebSocket for live</p>
+<p><strong>Room join sequence</strong>:<br/>
+Client sends join message → Server stores {ws, roomId} in local map → Server calls Redis SUBSCRIBE room-X</p>
+</div>
+
+<div class="card">
+<h3>Part 4 — Key Definitions</h3>
+<table style="font-size:.83rem">
+  <tr><td><strong>Full-duplex</strong></td><td>Both sides can send at any time simultaneously</td></tr>
+  <tr><td><strong>Sticky session</strong></td><td>LB always routes same client to same server</td></tr>
+  <tr><td><strong>Pub/Sub channel</strong></td><td>Named broadcast bus; anyone can publish or subscribe</td></tr>
+  <tr><td><strong>At-least-once</strong></td><td>Message may be delivered &gt;1 time; need dedup</td></tr>
+  <tr><td><strong>Exactly-once</strong></td><td>Message delivered exactly once; expensive to guarantee</td></tr>
+  <tr><td><strong>Eventual consistency</strong></td><td>All nodes converge to same state eventually</td></tr>
+  <tr><td><strong>Partition tolerance</strong></td><td>System operates despite network failures between nodes</td></tr>
+  <tr><td><strong>Presence</strong></td><td>Whether a user is currently online; Redis TTL pattern</td></tr>
+</table>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════ 8020 -->
+<section id="8020">
+<h2>80/20 Priorities</h2>
+<p>Ranked by "understanding this unlocks the most" — highest first.</p>
+
+<ol>
+  <li><span class="rank">1</span><strong>The cross-server messaging problem and Redis pub/sub fan-out</strong> — this is the core insight of the entire lecture. Everything else builds on understanding <em>why</em> WS servers cannot see each other's clients and <em>how</em> Redis pub/sub solves it. <a href="Redis-PubSub-Queues-Knowledge-Base.html">See Redis Pub/Sub KB</a>.</li>
+
+  <li><span class="rank">2</span><strong>WebSocket vs. HTTP — why HTTP can't do real-time</strong> — the foundational motivation. Without understanding the request-response model's limitations (server can never push), the whole architecture doesn't make sense. <a href="WebSockets-Knowledge-Base.html">See WebSockets KB</a>.</li>
+
+  <li><span class="rank">3</span><strong>Stateful vs. stateless servers and sticky sessions</strong> — the reason you cannot run WS servers behind a simple round-robin load balancer. Missing this in a system design interview is a red flag.</li>
+
+  <li><span class="rank">4</span><strong>The full distributed chat architecture end-to-end</strong> — clients → LB → WS fleet → Redis pub/sub + DB + queue. Being able to sketch and walk through this architecture is the entire point of the lecture and a very common system design question.</li>
+
+  <li><span class="rank">5</span><strong>The async queue pattern for DB writes and push notifications</strong> — keeping the real-time path fast by offloading slow work. This applies to many systems beyond chat.</li>
+
+  <li><span class="rank">6</span><strong>CAP theorem and why chat chooses AP</strong> — a conceptual foundation for all distributed system design. Interviewers ask this frequently in FAANG and startup system design rounds.</li>
+
+  <li><span class="rank">7</span><strong>The ws library and ioredis pub/sub code patterns</strong> — practical implementation knowledge; needed for the coding labs and for contributing to the Backpack codebase.</li>
+
+  <li><span class="rank">8</span><strong>Presence and message ordering strategies</strong> — real-world polish on the distributed chat design; shows depth in a system design interview but is less critical than the items above.</li>
+</ol>
+
+<div class="callout analogy">
+  <strong>The 80 in this 80/20:</strong> If you deeply understand items 1–4 (cross-server fan-out via Redis pub/sub, WebSocket basics, stateful/sticky constraints, and the full architecture), you can answer 80% of real-time communication and distributed chat interview questions and contribute meaningfully to production systems. Items 5–8 are the remaining 20% that separate a good answer from a great one.
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Real-Time Communication &amp; Distributed Computing — Knowledge Base &middot; Generated 2026-06-24</p>
+  <p>Related: <a href="WebSockets-Knowledge-Base.html">WebSockets KB</a> &middot; <a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub &amp; Queues KB</a> &middot; <a href="Kafka-Knowledge-Base.html">Kafka KB</a> &middot; <a href="Capacity-Estimation-Scaling-Knowledge-Base.html">Capacity Estimation &amp; Scaling KB</a></p>
+</footer>
+
+</body>
+</html>

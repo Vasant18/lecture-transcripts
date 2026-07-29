@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kubernetes Part 1 — Knowledge Base</title>
+<meta name="description" content="Kubernetes Part 1: containers, Docker recap, orchestration motivation, cluster architecture, Pods, ReplicaSets, Deployments, Services, kubectl & minikube. Concept-centric DevOps/Infra knowledge base." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">DevOps / Infra Knowledge Base &middot; Kubernetes Part 1</div>
+  <h1>Kubernetes Part 1 — Containers, Orchestration &amp; Core Primitives</h1>
+  <p class="sub">Container recap &rarr; why orchestration &rarr; cluster architecture &rarr; Pods, ReplicaSets, Deployments, Services &rarr; kubectl &amp; minikube. Concept-centric deep dive for application developers stepping into Kubernetes. Part 2 (Services deep-dive) will be covered in the next session.</p>
+  <div class="badges">
+    <span class="badge">Topic: Kubernetes</span>
+    <span class="badge">Level: Beginner &rarr; Intermediate</span>
+    <span class="badge">Prereq: Docker basics</span>
+    <span class="badge">Config: YAML manifests + kubectl CLI</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Concept Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#containers-docker">Containers &amp; Docker Recap</a>
+  <a href="#why-orchestration">Why Orchestration / Why k8s</a>
+  <a href="#cluster-architecture">Cluster Architecture</a>
+  <a href="#pods">Pods</a>
+  <a href="#replicasets">ReplicaSets</a>
+  <a href="#deployments">Deployments</a>
+  <a href="#services">Services</a>
+  <a href="#kubectl-minikube">kubectl &amp; minikube</a>
+  <h2>Learning Aids</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Lecture Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priority</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════ EXEC SUMMARY ═══════════════════════════════ -->
+<section id="exec-summary">
+<h2>&#128196; Executive Summary</h2>
+<p class="lead">Kubernetes (k8s) is the dominant <strong>container orchestration platform</strong> — a system that manages the entire lifecycle of containerised applications across a fleet of machines, so you never have to SSH into a server again. This document is a deep-dive knowledge base for Part 1 of the Kubernetes series, covering everything a developer needs to go from raw containers to a working local cluster with Pods, ReplicaSets, Deployments, and Services.</p>
+
+<div class="callout story">
+  <strong>The problem it solves in one sentence:</strong> before Kubernetes, deploying even a containerised Node.js app required SSHing into every machine, manually running <code>docker run</code>, and hoping nothing crashed — Kubernetes replaces all of that with a single declarative YAML file and one command: <code>kubectl apply -f manifest.yaml</code>.
+</div>
+
+<h3>What this document covers</h3>
+<ul>
+  <li><strong>Containers &amp; Docker recap</strong> — what a container is, why it is better than "install Node on every EC2 machine", and the relationship between images, containers, and runtimes.</li>
+  <li><strong>Why orchestration</strong> — the exact pain that Kubernetes solves: self-healing, zero-downtime rollouts, autoscaling, multi-cloud portability, and a unified dashboard for your entire fleet.</li>
+  <li><strong>Cluster architecture</strong> — Control Plane (API Server, Scheduler, etcd, Controller Manager) + Worker Nodes (kubelet, container runtime, kube-proxy). How the pieces talk to each other.</li>
+  <li><strong>Pods</strong> — the smallest deployable unit; why it exists above a raw container; how multiple tightly-coupled containers share a network and file system inside one pod.</li>
+  <li><strong>ReplicaSets</strong> — the controller that keeps N identical pod replicas alive at all times; self-healing in action.</li>
+  <li><strong>Deployments</strong> — the declarative wrapper over ReplicaSets; rolling updates, rollbacks, and the <code>spec.replicas</code> slider.</li>
+  <li><strong>Services</strong> — stable, named endpoints in front of ephemeral pods; ClusterIP / NodePort / LoadBalancer types introduced.</li>
+  <li><strong>kubectl &amp; minikube/KIND</strong> — the developer's primary tool for talking to any Kubernetes cluster; setting up a local cluster with KIND; the <code>~/.kube/config</code> credential file.</li>
+</ul>
+
+<div class="callout warn">
+  <strong>Illustrative snippets:</strong> All YAML manifests and CLI commands in this document are syntactically correct and faithful to the lecture. They are <em>not</em> executed in the build environment. Treat them as copy-pasteable starting points and validate against your cluster.
+</div>
+
+<h3>Who should read this</h3>
+<p>Application developers (Node.js / TypeScript / any backend) who are comfortable with Docker but have never touched Kubernetes. DevOps engineers wanting a structured refresher. Students preparing for cloud/infrastructure roles or the CKA certification.</p>
+
+<h3>What is NOT in Part 1</h3>
+<p>Services deep-dive (Ingress, LoadBalancer provisioning), ConfigMaps/Secrets, persistent volumes, Helm, CICD integration with Kubernetes, and cloud cluster creation (AWS EKS / GCP GKE). These are deferred to Part 2 and later sessions.</p>
+</section>
+
+<!-- ═══════════════════════════════ OBJECTIVES ═══════════════════════════════ -->
+<section id="objectives">
+<h2>&#127919; Learning Objectives</h2>
+<p>After reading this document you will be able to:</p>
+<ol>
+  <li>Explain what container orchestration is and articulate exactly why you would choose Kubernetes over managing containers manually on EC2.</li>
+  <li>Draw and label the components of a Kubernetes cluster: Control Plane (API Server, etcd, Scheduler, Controller Manager) and Worker Node (kubelet, container runtime, kube-proxy).</li>
+  <li>Describe the hierarchical relationship: <em>Cluster → Node → Pod → Container → Image</em>.</li>
+  <li>Explain why Pods exist as an abstraction above containers and give a concrete scenario where multiple containers in one Pod make sense.</li>
+  <li>Explain what a ReplicaSet does and demonstrate self-healing with a concrete example.</li>
+  <li>Write a Deployment YAML manifest from scratch, apply it with <code>kubectl apply -f</code>, scale it up and down, and describe how rolling updates work.</li>
+  <li>Describe the four Service types and explain when to use each one.</li>
+  <li>Install KIND, spin up a multi-node local cluster (1 control-plane + 2 workers), inspect it with <code>kubectl get nodes</code>, and create/inspect/delete a Pod.</li>
+  <li>Understand the role of <code>~/.kube/config</code> and how kubectl uses it to authenticate with any cluster.</li>
+  <li>Trace a request from developer → kubectl → API Server → etcd → Scheduler → kubelet → container runtime → running Pod.</li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════ PREREQUISITES ═══════════════════════════════ -->
+<section id="prerequisites">
+<h2>&#128218; Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Must-know</h4>
+    <ul>
+      <li><strong>Docker fundamentals</strong> — building images, <code>docker run</code>, port mapping (<code>-p 3000:80</code>), <code>docker ps</code>, pushing to Docker Hub. This course recap covers the relationship; the internals are assumed known.</li>
+      <li><strong>Basic Linux/terminal</strong> — navigating directories, reading files with <code>cat</code>, understanding environment variables (<code>-e KEY=VALUE</code>).</li>
+      <li><strong>YAML syntax</strong> — indentation-based key-value pairs, arrays (<code>- item</code>), nested objects. Used extensively in all Kubernetes manifests.</li>
+      <li><strong>EC2 / cloud basics</strong> — what a virtual machine is; how you would deploy a Node.js app on an EC2 instance manually (the "before" state).</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful but not required</h4>
+    <ul>
+      <li>AWS Auto Scaling Groups — helps contextualise what Kubernetes replaces / augments.</li>
+      <li>Basic networking — what a load balancer does, DNS, ports and IP addresses.</li>
+      <li>HTTP fundamentals — the fact that kubectl is ultimately making authenticated HTTP requests to a REST API server.</li>
+      <li>Any scripting language — makes reading YAML transforms intuitive.</li>
+    </ul>
+  </div>
+</div>
+<div class="callout analogy">
+  <strong>YAML quick refresher:</strong> if <code>kind: Cluster</code>, <code>apiVersion: kind.x-k8s.io/v1alpha4</code>, <code>nodes: [{role: control-plane}, {role: worker}]</code> looks unfamiliar — paste any YAML into a YAML-to-JSON converter. The same data in JSON: <code>{"kind":"Cluster","apiVersion":"...","nodes":[{"role":"control-plane"},{"role":"worker"}]}</code>. They are equivalent.
+</div>
+</section>
+
+<!-- ═══════════════════════════════ BIG PICTURE ═══════════════════════════════ -->
+<section id="big-picture">
+<h2>&#127759; Big Picture</h2>
+<h3>Historical context — how we deployed before k8s</h3>
+<p>Before container orchestration, a typical deployment looked like this:</p>
+<ol class="flow">
+  <li>Start an EC2 machine on AWS.</li>
+  <li>SSH into it: <code>ssh -i mykey.pem ubuntu@&lt;ip&gt;</code>.</li>
+  <li>Install Node.js, pm2, and all application dependencies.</li>
+  <li>Clone the repository and run <code>node index.js</code> or <code>pm2 start</code>.</li>
+  <li>If the server crashed, manually SSH back in and restart it.</li>
+  <li>If traffic spiked, manually start more EC2 machines and repeat steps 2–4.</li>
+</ol>
+<p>This worked at small scale but had severe problems: "works on my machine" errors when OS versions differed, no automatic self-healing, complex runbooks for multi-machine deployments, no clean path to switch cloud providers.</p>
+
+<h3>Docker improved portability — but not orchestration</h3>
+<p>Docker packaged the application + its runtime + all dependencies into a portable <strong>image</strong>. Now step 3 collapsed to <code>docker run &lt;image&gt;</code>. But you still had to manually manage the fleet of machines. If a container died, nothing restarted it. If you wanted five replicas, you ran five separate <code>docker run</code> commands on five machines. Docker Swarm tried to address this but never achieved wide adoption.</p>
+
+<h3>Kubernetes: declare desired state, forget the rest</h3>
+<p>Kubernetes shifts the mental model entirely. Instead of <em>imperatively</em> telling machines what to do, you <em>declaratively</em> tell Kubernetes what you want: <em>"I need five replicas of my backend container, always."</em> Kubernetes continuously reconciles the actual state of your cluster toward that desired state. A container dies? k8s starts a new one. A machine goes down? k8s reschedules those containers elsewhere. Traffic triples? Change <code>replicas: 5</code> to <code>replicas: 15</code> and k8s handles the rest.</p>
+
+<div class="callout analogy">
+  <strong>Industry context:</strong> Kubernetes was created at Google (originally called Borg internally) and open-sourced in 2014. It has become the de facto standard for container orchestration, supported natively by every major cloud provider — AWS (EKS), GCP (GKE), Azure (AKS), DigitalOcean, Vultr. The core promise is cloud-agnosticism: the same <code>kubectl apply -f manifest.yaml</code> command deploys your application on any provider.
+</div>
+
+<h3>The deployment spectrum</h3>
+<table>
+  <thead><tr><th>Scenario</th><th>Approach before k8s</th><th>Approach with k8s</th></tr></thead>
+  <tbody>
+    <tr><td>Simple backend, single machine</td><td>EC2 + <code>npm run start</code></td><td>k8s cluster with 1 worker, 1 Deployment</td></tr>
+    <tr><td>High-traffic backend, auto-scaling</td><td>AWS ASG + Load Balancer (manual AMI baking)</td><td>Deployment with <code>replicas</code> + HPA (Horizontal Pod Autoscaler)</td></tr>
+    <tr><td>Multi-service microservices</td><td>Multiple ASGs, complex coordination</td><td>Multiple Deployments + Services in one cluster</td></tr>
+    <tr><td>Multi-cloud</td><td>Provider-specific tools, high migration cost</td><td>Same YAML, different kubeconfig — switch in seconds</td></tr>
+    <tr><td>Static React frontend</td><td>S3 + CloudFront CDN</td><td>Still best on S3/CDN — k8s is for dynamic workloads</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ═══════════════════════════════ DEP GRAPH ═══════════════════════════════ -->
+<section id="dep-graph">
+<h2>&#128200; Concept Dependency Graph</h2>
+<p>Learn in this order — each layer depends on the one below:</p>
+<pre class="art">
+Docker Image &amp; Container  ← you must know this first
+        ↓
+Container Orchestration (why k8s exists)
+        ↓
+Cluster + Nodes (the physical / VM layer)
+        ↓
+Control Plane internals (API Server, etcd, Scheduler, Controller Manager)
+        ↓
+Worker Node internals (kubelet, container runtime, kube-proxy)
+        ↓
+Pods  (smallest deployable unit)
+        ↓
+ReplicaSets  (keep N pods alive)
+        ↓
+Deployments  (manage ReplicaSets declaratively; rolling updates)
+        ↓
+Services  (stable endpoints in front of ephemeral pods)
+        ↓
+kubectl + kubeconfig  (developer tool to talk to the API Server)
+        ↓
+── Part 2 (next session) ──────────────────────────────────────
+Ingress + LoadBalancer types (expose to internet)
+ConfigMaps / Secrets (config injection)
+Persistent Volumes (stateful workloads)
+HPA (auto-scaling on CPU/memory)
+</pre>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Docker knowledge<br/>(images, containers, docker run)"] --> B["Container Orchestration concept"]
+  B --> C["Kubernetes Cluster"]
+  C --> D["Control Plane<br/>(API Server, etcd, Scheduler)"]
+  C --> E["Worker Nodes<br/>(kubelet, runtime, kube-proxy)"]
+  D --> F["Pods"]
+  E --> F
+  F --> G["ReplicaSets"]
+  G --> H["Deployments"]
+  H --> I["Services"]
+  I --> J["kubectl &amp; kubeconfig"]
+</div>
+<figcaption>Concept dependency graph — understand each node before moving to the ones that depend on it.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════ CONTAINERS & DOCKER ═══════════════════════════════ -->
+<section id="containers-docker">
+<h2>&#128032; Containers &amp; Docker Recap</h2>
+
+<article class="concept">
+<h3>What is a container?</h3>
+<p>A <strong>container</strong> is a self-sufficient, isolated mini-machine that bundles your application together with everything it needs to run: the runtime (e.g. Node.js v20), all npm packages, any system libraries, and configuration files. Once packaged into a container <strong>image</strong>, it runs identically on any machine that has a container runtime installed — Mac, EC2, GCP VM, bare metal server in your basement, it does not matter.</p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — The shipping container:</strong> before the modern steel shipping container was invented, goods had to be unloaded, repacked, and reloaded at every port. After standardisation, the same metal box moved from ship to truck to train without being opened. A Docker container is the software equivalent: you package once, ship anywhere.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — A lunchbox vs. a restaurant:</strong> running your app on a bare EC2 machine is like going to a restaurant where the kitchen might be missing the ingredients you need — you have to ask (install Node, install pm2, install dependencies). A container is like bringing your own sealed lunchbox: everything is already inside. The restaurant (the host OS) just provides electricity (the CPU/RAM). It does not matter which restaurant you walk into.
+</div>
+
+<h4>The "before Docker" problem, spelled out</h4>
+<p>The instructor demonstrated this live with the real production server at <code>app.100xdevs.com</code>:</p>
+<pre><code># What you had to do on every single EC2 machine
+ssh -i mykey.pem ubuntu@&lt;ec2-ip&gt;
+sudo apt-get update
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs
+sudo npm install -g pm2
+git clone https://github.com/company/backend
+cd backend &amp;&amp; npm install
+pm2 start index.js --name backend</code></pre>
+<p>Every step is manual. If you spin up 10 machines you repeat all of it 10 times. If you move from AWS to GCP you repeat it again. If something breaks at 3am you SSH in and fix it yourself.</p>
+
+<h4>What Docker gives you</h4>
+<pre><code># After containerisation — same command on any machine
+docker run -p 3000:80 nginx          # start nginx, map port 3000 host → 80 container
+docker run -e POSTGRES_PASSWORD=secret postgres  # start postgres with env var</code></pre>
+<p>You install Docker once. After that, one command starts any image from Docker Hub. The image carries all its own dependencies. The instructor demonstrated this: running <code>docker run -p 3000:80 nginx</code> instantly started an Nginx server visible at <code>localhost:3000</code>.</p>
+
+<h4>Key vocabulary</h4>
+<table>
+  <thead><tr><th>Term</th><th>Meaning</th><th>Analogy</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Image</strong></td><td>A read-only snapshot/blueprint (stored on Docker Hub or a private registry). e.g. <code>nginx</code>, <code>postgres</code>, <code>your-company/backend:v2.3</code></td><td>A recipe / a mould</td></tr>
+    <tr><td><strong>Container</strong></td><td>A running instance of an image. Ephemeral — dies when stopped. <code>docker run &lt;image&gt;</code> creates one.</td><td>A cake baked from the recipe</td></tr>
+    <tr><td><strong>Container Runtime</strong></td><td>The software that actually executes containers. Docker is the most popular. Podman, containerd, CRI-O are alternatives. Kubernetes uses containerd internally by default.</td><td>The oven</td></tr>
+    <tr><td><strong>Docker Hub</strong></td><td>The public registry where images are stored and pulled from.</td><td>An app store for container images</td></tr>
+    <tr><td><strong>Port mapping</strong></td><td><code>-p HOST_PORT:CONTAINER_PORT</code> — forwards a host port to the container's port.</td><td>Forwarding your apartment buzzer to your room's intercom</td></tr>
+  </tbody>
+</table>
+</article>
+
+<div class="callout">
+  <strong>Engineering insight — why containers are not VMs:</strong> a VM emulates entire hardware including a kernel. A container shares the host kernel but isolates the filesystem, process tree, and network namespace. Containers start in milliseconds; VMs take minutes. This speed is what makes "start a container per user request" (e.g. LeetCode's code runner) feasible.
+</div>
+</section>
+
+<!-- ═══════════════════════════════ WHY ORCHESTRATION ═══════════════════════════════ -->
+<section id="why-orchestration">
+<h2>&#127918; Why Orchestration / Why Kubernetes</h2>
+
+<article class="concept">
+<h3>The gap Docker left open</h3>
+<p>Containers solved <em>packaging</em>. They did not solve <em>operations</em>. After containerising your app, you still faced:</p>
+<ul>
+  <li><strong>Manual restarts:</strong> if a container crashed at 3am, someone had to SSH in and <code>docker run</code> again.</li>
+  <li><strong>Manual scaling:</strong> traffic spiked? Provision a new EC2, install Docker, pull the image, run the container — all by hand.</li>
+  <li><strong>No fleet visibility:</strong> you had no single dashboard showing "I have 12 machines, 47 containers, 2 are unhealthy".</li>
+  <li><strong>No load distribution:</strong> when you added a new machine you had to manually update the load balancer.</li>
+  <li><strong>No zero-downtime deploys:</strong> upgrading from v1 to v2 meant stopping v1 and starting v2 — a gap with downtime.</li>
+</ul>
+</article>
+
+<article class="concept">
+<h3>Container Orchestration — the conductor analogy</h3>
+<div class="callout analogy">
+  <strong>Analogy — the orchestra conductor:</strong> imagine 30 musicians (containers) on stage (machines). Without a conductor each person plays at their own tempo. The conductor (Kubernetes) coordinates everyone: starts violins at bar 4, quiets the brass in bar 8, brings in a replacement cellist when one leaves sick. The conductor does not play any instrument personally — it just ensures the desired musical outcome (desired state) is always maintained.
+</div>
+<p><strong>Container orchestration</strong> means: a central system watches a pool of machines (your <em>cluster</em>), and ensures the containers you have declared should be running are <em>always</em> running — on the best machines, with the right configuration, automatically healed if they fail.</p>
+
+<h4>What Kubernetes specifically gives you</h4>
+<table>
+  <thead><tr><th>Capability</th><th>Before k8s</th><th>With k8s</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Self-healing</strong></td><td>Container dies → downtime until manual restart</td><td>k8s detects crash, starts replacement pod automatically</td></tr>
+    <tr><td><strong>Scaling</strong></td><td>Provision machines, SSH, install, run — repeat</td><td>Change <code>replicas: 3</code> to <code>replicas: 10</code>, apply YAML</td></tr>
+    <tr><td><strong>Rolling deploys</strong></td><td>Stop v1, start v2 — gap of downtime</td><td>Deployment spins up v2 pods, checks health, then removes v1 pods</td></tr>
+    <tr><td><strong>Multi-cloud portability</strong></td><td>AWS-specific AMIs, EB configs, etc.</td><td>Same <code>kubectl apply</code> on AWS EKS, GCP GKE, DigitalOcean, or your own servers</td></tr>
+    <tr><td><strong>Fleet visibility</strong></td><td>Separate dashboards per cloud, no unified view</td><td><code>kubectl get nodes/pods/deployments</code> — one pane of glass</td></tr>
+    <tr><td><strong>Desired-state model</strong></td><td>Imperative scripts, manual reconciliation</td><td>Declare what you want in YAML; k8s reconciles continuously</td></tr>
+  </tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>Analogy — the thermostat:</strong> you do not stand next to a heater and manually turn it on and off to keep your house at 20°C. You set a desired temperature on the thermostat; the thermostat continuously measures and adjusts. Kubernetes is a thermostat for containers: you declare "I want 5 replicas of my backend", and Kubernetes continuously adjusts the actual state (adds/removes pods) to match that target.
+</div>
+
+<h4>What k8s does NOT replace</h4>
+<ul>
+  <li>Managed databases (RDS, Neon, CockroachDB) — do NOT run your production database in a pod. Pods are ephemeral; pod storage dies with the pod. Use persistent volumes only if you know what you are doing, or better, use a managed DB service.</li>
+  <li>A CDN for static frontends — React/Next.js static sites still belong on S3 + CloudFront.</li>
+  <li>Small startups moving fast — Kubernetes adds operational complexity. A single EC2 with Docker is fine until you have scale or multi-cloud requirements.</li>
+</ul>
+</article>
+
+<h3>The "spec" model — desired state vs actual state</h3>
+<p>A core concept in Kubernetes is the <strong>desired state</strong>. You write a YAML manifest that says "I want 3 replicas of image X". Kubernetes stores this in etcd (its distributed database). Then every control loop in Kubernetes is an infinite loop asking "is actual == desired? If not, fix it." This is what makes k8s self-healing.</p>
+<pre><code># The developer's entire deployment responsibility after k8s:
+kubectl apply -f deployment.yaml   # declare desired state
+# k8s handles the rest: scheduling, health checks, restarts, rolling updates</code></pre>
+</section>
+
+<!-- ═══════════════════════════════ CLUSTER ARCHITECTURE ═══════════════════════════════ -->
+<section id="cluster-architecture">
+<h2>&#127963; Cluster Architecture</h2>
+
+<article class="concept">
+<h3>What is a Kubernetes cluster?</h3>
+<p>A <strong>cluster</strong> is a group of machines (physical or virtual) that are all running the Kubernetes software, working together as one unified compute pool. You point kubectl at the cluster's API endpoint and forget that multiple machines exist — Kubernetes handles distribution internally.</p>
+<div class="callout analogy">
+  <strong>Analogy — the warehouse:</strong> a cluster is like a large fulfilment warehouse with many staff members. Some staff (control plane nodes) do only coordination — deciding which shelf products go on, tracking inventory. Other staff (worker nodes) do only physical work — picking, packing, running the actual containers. The manager (the developer with kubectl) gives high-level instructions; the warehouse runs itself.
+</div>
+</article>
+
+<article class="concept">
+<h3>Node types</h3>
+<p>Every machine in a cluster is a <strong>node</strong>. Nodes are of two types:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Control Plane Node (Master)</h4>
+    <p>The brain of the cluster. The developer talks to this. It receives commands, stores desired state, schedules pods onto workers. You can have multiple control plane nodes for high availability (HA). Modern Kubernetes uses the term <em>control plane</em> rather than <em>master</em>.</p>
+    <p><strong>Components running inside:</strong> API Server, etcd, Scheduler, Controller Manager, (optionally) Cloud Controller Manager.</p>
+  </div>
+  <div class="card">
+    <h4>Worker Node</h4>
+    <p>The muscle. This is where your containers actually run. A worker node has no say in decisions — it receives assignments from the control plane and executes them.</p>
+    <p><strong>Components running inside:</strong> kubelet, Container Runtime (e.g. containerd), kube-proxy.</p>
+  </div>
+</div>
+</article>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  subgraph CP["Control Plane Node"]
+    A["API Server<br/>(HTTP REST endpoint)"]
+    B["etcd<br/>(distributed KV store)"]
+    C["Scheduler<br/>(assigns pods to nodes)"]
+    D["Controller Manager<br/>(ReplicaSet, Deployment controllers)"]
+    A -. "read/write desired state" .-> B
+    C -. "watches unscheduled pods" .-> B
+    D -. "watches resource state" .-> B
+  end
+  subgraph W1["Worker Node 1"]
+    K1["kubelet"]
+    R1["Container Runtime"]
+    P1["Pod A<br/>(Container 1)"]
+    K1 --> R1 --> P1
+  end
+  subgraph W2["Worker Node 2"]
+    K2["kubelet"]
+    R2["Container Runtime"]
+    P2["Pod B<br/>(Container 1)"]
+    K2 --> R2 --> P2
+  end
+  DEV["Developer<br/>(kubectl)"] -->|"HTTP + credentials"| A
+  C -->|"assigns node to pod"| B
+  K1 -. "polls API Server<br/>for new pod assignments" .-> A
+  K2 -. "polls API Server<br/>for new pod assignments" .-> A
+</div>
+<figcaption>Kubernetes cluster architecture: developer talks to the API Server; etcd stores desired state; Scheduler assigns pods to nodes; kubelet on each worker node executes the assignments.</figcaption>
+</figure>
+
+<h3>Control Plane Components — deep dive</h3>
+
+<article class="concept">
+<h4>1. API Server — the single gateway</h4>
+<p>Every action in Kubernetes is an HTTP request to the <strong>API Server</strong>. <code>kubectl get pods</code> hits <code>GET /api/v1/pods</code>. <code>kubectl apply -f deployment.yaml</code> hits <code>POST /apis/apps/v1/namespaces/default/deployments</code>. The API Server:</p>
+<ul>
+  <li><strong>Authenticates</strong> — verifies your credentials (from <code>~/.kube/config</code>).</li>
+  <li><strong>Authorises</strong> — checks RBAC rules: are you allowed to create pods in this namespace?</li>
+  <li><strong>Validates</strong> — checks the YAML/JSON is well-formed and the spec is valid.</li>
+  <li><strong>Persists</strong> — writes the accepted desired state to etcd.</li>
+</ul>
+<p>Nothing else in the cluster talks directly to etcd — all reads and writes go via the API Server. This makes the API Server the single source of truth gateway.</p>
+</article>
+
+<article class="concept">
+<h4>2. etcd — the cluster's distributed database</h4>
+<p><strong>etcd</strong> is a strongly-consistent, distributed key-value store (similar conceptually to Redis, but distributed and built for correctness over pure speed). It stores the entire desired state of the cluster: every resource definition (Deployments, Pods, Services, ConfigMaps, Secrets). If etcd is lost, the cluster is lost. This is why production clusters always back up etcd.</p>
+<div class="callout warn">
+  <strong>etcd vs Redis:</strong> Redis runs single-threaded on one machine — fast but a single point of failure. etcd uses the Raft consensus algorithm across multiple nodes — slower but correct even if some nodes fail. When you have 3 control plane nodes they each run an etcd instance; the three form a Raft cluster so any one can fail without losing data.
+</div>
+</article>
+
+<article class="concept">
+<h4>3. Scheduler — the placement engine</h4>
+<p>The <strong>Scheduler</strong> runs an infinite control loop watching etcd (via the API Server) for pods that have been created but not yet assigned to a node. When it finds one, it calculates the best worker node based on: available CPU/RAM, node affinity rules, pod anti-affinity (don't put two replicas on the same node), taints and tolerations, etc. It then writes the node assignment back to etcd.</p>
+<p>It does not start the pod — it only decides <em>where</em> the pod should run and records that decision.</p>
+</article>
+
+<article class="concept">
+<h4>4. Controller Manager — the reconciliation engine</h4>
+<p>The <strong>Controller Manager</strong> runs a bundle of smaller control loops (controllers), each responsible for one resource type. The instructor described a controller as "basically an infinite loop." Examples:</p>
+<ul>
+  <li><strong>ReplicaSet Controller:</strong> "Are there always N replicas of this pod running? If not, create or delete pods."</li>
+  <li><strong>Deployment Controller:</strong> "Is the Deployment's rollout complete? Should I trigger a rolling update?"</li>
+  <li><strong>Job Controller:</strong> "Has this one-off job finished? Should I clean up its pods?"</li>
+</ul>
+<p>Each controller watches the API Server for its resource type and takes corrective action to drive actual state toward desired state.</p>
+</article>
+
+<h3>Worker Node Components</h3>
+
+<article class="concept">
+<h4>kubelet — the node agent</h4>
+<p>Every worker node runs a <strong>kubelet</strong> — a daemon that continuously polls the API Server: "Are there any pods assigned to my node that I have not yet started?" When it finds an assignment, it instructs the container runtime to pull the image and start the container(s). The kubelet also monitors running containers and reports their health back to the API Server.</p>
+</article>
+
+<article class="concept">
+<h4>Container Runtime</h4>
+<p>The <strong>container runtime</strong> is the software that actually executes containers on the node. Docker was the original runtime. Modern Kubernetes uses <strong>containerd</strong> (which Docker itself uses under the hood) via the Container Runtime Interface (CRI). Kubernetes does not care which runtime you use as long as it speaks CRI.</p>
+</article>
+
+<article class="concept">
+<h4>kube-proxy — the network plumber</h4>
+<p><strong>kube-proxy</strong> runs on every worker node and maintains the network rules (iptables or ipvs rules) that allow pods to communicate with each other and with Services. It is what allows you to hit a Service's ClusterIP and have traffic routed to one of the backing pods.</p>
+</article>
+
+<h3>The full request flow — developer → running pod</h3>
+<div class="mermaid">
+sequenceDiagram
+  participant Dev as "Developer<br/>(kubectl)"
+  participant API as "API Server<br/>(Control Plane)"
+  participant ETCD as "etcd<br/>(KV Store)"
+  participant Sched as "Scheduler"
+  participant Kubelet as "kubelet<br/>(Worker Node)"
+  participant CRT as "Container Runtime"
+
+  Dev->>API: kubectl apply -f deployment.yaml<br/>(HTTP POST with credentials)
+  API->>ETCD: Store desired state<br/>{"replicas":3, "image":"nginx"}
+  Sched->>API: Any unscheduled pods?
+  API->>ETCD: Fetch pending pods
+  ETCD-->>API: Pod X is pending
+  API-->>Sched: Pod X needs a node
+  Sched->>API: Assign Pod X to worker-node-2
+  API->>ETCD: Update Pod X.node = worker-node-2
+  Kubelet->>API: Any pods assigned to me?
+  API-->>Kubelet: Pod X assigned to you (image nginx)
+  Kubelet->>CRT: Pull nginx image, start container
+  CRT-->>Kubelet: Container running, port 80
+  Kubelet->>API: Pod X status = Running
+</div>
+
+<details>
+<summary>PlantUML formal companion — cluster component diagram</summary>
+<pre class="uml">
+@startuml
+skinparam backgroundColor #1a1b1d
+skinparam componentBackgroundColor #2c2e31
+skinparam componentBorderColor #3a3c40
+skinparam arrowColor #b9bdc2
+skinparam fontColor #e9eaec
+
+package "Control Plane" {
+  component [API Server] as API
+  component [etcd] as ETCD
+  component [Scheduler] as SCHED
+  component [Controller Manager] as CM
+}
+
+package "Worker Node 1" {
+  component [kubelet] as KL1
+  component [Container Runtime] as CR1
+  component [kube-proxy] as KP1
+  component [Pod A] as PA
+}
+
+package "Worker Node 2" {
+  component [kubelet] as KL2
+  component [Container Runtime] as CR2
+  component [kube-proxy] as KP2
+  component [Pod B] as PB
+}
+
+actor Developer
+
+Developer --> API : kubectl (HTTP + kubeconfig)
+API --> ETCD : read/write desired state
+SCHED --> API : watch unscheduled pods
+CM --> API : watch resource state
+KL1 --> API : poll assigned pods
+KL2 --> API : poll assigned pods
+KL1 --> CR1 : start/stop containers
+KL2 --> CR2 : start/stop containers
+CR1 --> PA : executes
+CR2 --> PB : executes
+@enduml
+</pre>
+<p class="muted">Formal UML component diagram showing the Kubernetes cluster. Paste into plantuml.com to render. The Mermaid diagram above is the primary visual; this is the UML companion.</p>
+</details>
+
+<pre class="art">
+┌──────────────────────────────────────────────────────┐
+│                   KUBERNETES CLUSTER                  │
+│  ┌─────────────────────────────────────────────────┐  │
+│  │            Control Plane Node                    │  │
+│  │  ┌──────────┐ ┌──────┐ ┌───────────┐ ┌──────┐  │  │
+│  │  │API Server│ │ etcd │ │ Scheduler │ │CtrlMgr│ │  │
+│  │  └────┬─────┘ └──────┘ └───────────┘ └──────┘  │  │
+│  └────── │ ───────────────────────────────────────┘  │
+│           │ (HTTP/TLS with credentials)               │
+│           │                                           │
+│  ┌────────▼──────┐       ┌────────────────────┐       │
+│  │ Worker Node 1 │       │  Worker Node 2     │       │
+│  │ ┌───────────┐ │       │  ┌───────────┐     │       │
+│  │ │  kubelet  │ │       │  │  kubelet  │     │       │
+│  │ └─────┬─────┘ │       │  └─────┬─────┘    │       │
+│  │ ┌─────▼─────┐ │       │  ┌─────▼─────┐    │       │
+│  │ │ Pod A     │ │       │  │ Pod B     │    │       │
+│  │ │ [Ctr 1]   │ │       │  │ [Ctr 1]   │    │       │
+│  │ └───────────┘ │       │  └───────────┘    │       │
+│  └───────────────┘       └────────────────────┘       │
+└──────────────────────────────────────────────────────┘
+</pre>
+</section>
+
+<!-- ═══════════════════════════════ PODS ═══════════════════════════════ -->
+<section id="pods">
+<h2>&#127758; Pods</h2>
+
+<article class="concept">
+<h3>Beginner definition</h3>
+<p>A <strong>Pod</strong> is the smallest deployable unit in Kubernetes. You cannot ask Kubernetes to run a bare container — you ask it to run a Pod. A Pod wraps one or more containers that always run together on the same node, sharing the same network namespace (same IP address, same ports) and optionally the same volumes.</p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — The shared apartment:</strong> if containers are roommates, a Pod is their shared apartment. Roommates (containers) share the same front door (IP address) but live in separate rooms (process isolation). They can talk to each other by knocking on the wall (via localhost), but the outside world only sees the apartment door. If the lease ends (pod is deleted), all roommates leave together.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — The satellite + its thrusters:</strong> a satellite (main app container) always needs its attitude-control thrusters (sidecar container) to function. They are not the same piece of machinery, but they are always launched together, always co-located, and communicating over very short internal signals. A Pod groups them.
+</div>
+</article>
+
+<article class="concept">
+<h3>Why not just a container?</h3>
+<p>The instructor explained this in response to a student question: if there was no Pod abstraction and only containers existed, Kubernetes might schedule two tightly-coupled containers (say, backend-1 and backend-2 that share a local Redis) onto <em>different machines</em>. They could not share a Unix socket or local filesystem. A Pod guarantees co-location: all containers in a Pod always land on the same node and share localhost networking.</p>
+<p>In practice, <strong>most Pods run exactly one container</strong>. The multi-container Pod is used for sidecars: log shippers, monitoring agents, proxies (Envoy sidecar in service meshes), or init containers that set up the environment before the main container starts.</p>
+</article>
+
+<article class="concept">
+<h3>Pod manifest — the YAML you write</h3>
+<pre><code>apiVersion: v1                  # Pod was introduced in k8s v1
+kind: Pod                       # resource type
+metadata:
+  name: nginx-pod               # name visible in kubectl get pods
+  labels:
+    app: nginx                  # labels used by Services &amp; ReplicaSets to select this pod
+spec:
+  containers:                   # list of containers in this pod
+    - name: nginx-container     # internal container name (not the pod name)
+      image: nginx              # image from Docker Hub
+      ports:
+        - containerPort: 80     # port the container listens on</code></pre>
+
+<details>
+<summary>Manifest Walkthrough</summary>
+<ol>
+  <li><strong>apiVersion: v1</strong> — tells Kubernetes which API group/version this resource belongs to. Pods are core resources, hence plain <code>v1</code>. Deployments use <code>apps/v1</code>.</li>
+  <li><strong>kind: Pod</strong> — the resource type. Kubernetes knows exactly what object to create based on this field.</li>
+  <li><strong>metadata.name</strong> — the human-readable name. You see this in <code>kubectl get pods</code> output. Must be unique within the namespace.</li>
+  <li><strong>metadata.labels</strong> — key-value tags. Services and ReplicaSets use <strong>label selectors</strong> to find which pods belong to them.</li>
+  <li><strong>spec.containers</strong> — an array. One entry here = one container. Add a second object to this array to run two containers in the same pod.</li>
+  <li><strong>containers[].name</strong> — internal identifier for the container within the pod. Different from <code>metadata.name</code> (the pod name).</li>
+  <li><strong>containers[].image</strong> — the Docker image to pull. Can be <code>nginx</code> (Docker Hub), <code>gcr.io/myproject/backend:v2</code> (private registry), etc.</li>
+  <li><strong>containers[].ports[].containerPort</strong> — documents which port the container uses. Informational — does not actually open or map the port to the host.</li>
+</ol>
+</details>
+
+<h4>Imperative vs declarative pod creation</h4>
+<pre><code># Imperative (quick test only — not recommended for production)
+kubectl run nginx --image=nginx --port=80
+
+# Declarative (production approach — always use this)
+kubectl apply -f pod.yaml</code></pre>
+<p>The declarative approach stores the manifest in version control. When you update the image tag in the YAML and re-run <code>kubectl apply</code>, Kubernetes shows "pod/nginx configured" (if something changed) or "pod/nginx unchanged" (if identical). This integrates naturally with CI/CD pipelines.</p>
+
+<h4>Essential kubectl pod commands</h4>
+<table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>kubectl get pods</code></td><td>List all pods in the default namespace with status (Running/Pending/CrashLoopBackOff)</td></tr>
+    <tr><td><code>kubectl get pods -o wide</code></td><td>Same but adds the node the pod is running on and its cluster IP</td></tr>
+    <tr><td><code>kubectl describe pod &lt;name&gt;</code></td><td>Full details: events, node assignment, resource usage, conditions — invaluable for debugging</td></tr>
+    <tr><td><code>kubectl logs &lt;name&gt;</code></td><td>Stdout/stderr from the container — equivalent to <code>docker logs</code></td></tr>
+    <tr><td><code>kubectl delete pod &lt;name&gt;</code></td><td>Delete the pod. If managed by a ReplicaSet/Deployment, a replacement will be created automatically.</td></tr>
+    <tr><td><code>kubectl exec -it &lt;name&gt; -- /bin/sh</code></td><td>Shell into the running container — equivalent to <code>docker exec -it</code></td></tr>
+  </tbody>
+</table>
+
+<h4>Pod lifecycle — the states</h4>
+<div class="mermaid">
+stateDiagram-v2
+  [*] --> Pending : kubectl apply / kubectl run
+  Pending --> Running : Scheduler assigns node, kubelet pulls image &amp; starts container
+  Running --> Succeeded : container exits with code 0 (batch job complete)
+  Running --> Failed : container exits with non-zero code
+  Running --> CrashLoopBackOff : container keeps crashing; k8s retries with backoff
+  Failed --> [*]
+  Succeeded --> [*]
+  CrashLoopBackOff --> Running : retry after backoff delay
+</div>
+<p><strong>CrashLoopBackOff</strong> is a very common state beginners encounter — it means the container starts, crashes (e.g. missing env var like POSTGRES_PASSWORD), and Kubernetes keeps restarting it with exponential backoff. Check the logs with <code>kubectl logs &lt;pod&gt;</code> to find the cause.</p>
+</article>
+
+<div class="callout warn">
+  <strong>Pods are ephemeral!</strong> Never store data in a pod's filesystem expecting it to persist. When a pod is deleted, all data in its writable layer is gone. For persistent data use PersistentVolumes — but more commonly, use a managed database service (RDS, Neon, CockroachDB) outside the cluster entirely.
+</div>
+</section>
+
+<!-- ═══════════════════════════════ REPLICASETS ═══════════════════════════════ -->
+<section id="replicasets">
+<h2>&#128260; ReplicaSets</h2>
+
+<article class="concept">
+<h3>Beginner definition</h3>
+<p>A <strong>ReplicaSet</strong> is a Kubernetes controller that ensures a specified number of identical pod replicas are running at any given time. If you ask for 3 replicas and one pod dies, the ReplicaSet immediately creates a replacement. If a machine crashes taking 2 pods with it, the ReplicaSet schedules 2 new pods on other available nodes.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — the hotel night manager:</strong> a hotel with 10 guest rooms always keeps all 10 available. If a room goes out of service (pod crashes), the night manager (ReplicaSet controller) immediately arranges a replacement room. Guests (requests) always find a room to check into. The number 10 is the "desired replica count".
+</div>
+</article>
+
+<article class="concept">
+<h3>ReplicaSet manifest</h3>
+<pre><code>apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: nginx-replicaset
+spec:
+  replicas: 3                      # desired number of pod replicas
+  selector:
+    matchLabels:
+      app: nginx                   # manages pods with this label
+  template:                        # pod template — same structure as a pod spec
+    metadata:
+      labels:
+        app: nginx                 # MUST match selector.matchLabels
+    spec:
+      containers:
+        - name: nginx
+          image: nginx
+          ports:
+            - containerPort: 80</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><strong>apiVersion: apps/v1</strong> — ReplicaSet is in the <code>apps</code> API group.</li>
+  <li><strong>spec.replicas: 3</strong> — the desired count. Change this number and re-apply to scale.</li>
+  <li><strong>spec.selector.matchLabels</strong> — the ReplicaSet finds "its" pods by matching this label. Any pod in the namespace with <code>app: nginx</code> is considered owned by this ReplicaSet.</li>
+  <li><strong>spec.template</strong> — the pod blueprint. When the ReplicaSet needs to create a new pod, it uses this template. The labels here must match the selector.</li>
+</ol>
+</details>
+
+<h4>Self-healing in action</h4>
+<pre><code># Check replicas
+kubectl get replicasets
+# NAME               DESIRED   CURRENT   READY   AGE
+# nginx-replicaset   3         3         3       5m
+
+# Delete a pod manually (simulating a crash)
+kubectl delete pod nginx-replicaset-abc12
+
+# Immediately after:
+kubectl get pods
+# nginx-replicaset-abc12   Terminating
+# nginx-replicaset-xyz99   ContainerCreating   &lt;-- k8s already creating replacement</code></pre>
+</article>
+
+<div class="callout">
+  <strong>In practice you rarely write a ReplicaSet directly.</strong> You write a <strong>Deployment</strong> (next section) which internally creates and manages a ReplicaSet for you. Deployments add rolling-update and rollback capabilities on top of ReplicaSets.
+</div>
+</section>
+
+<!-- ═══════════════════════════════ DEPLOYMENTS ═══════════════════════════════ -->
+<section id="deployments">
+<h2>&#128640; Deployments</h2>
+
+<article class="concept">
+<h3>Beginner definition</h3>
+<p>A <strong>Deployment</strong> is the object you write when you want to deploy a long-running application. It manages a ReplicaSet (which manages Pods) on your behalf, adding two critical capabilities: <strong>rolling updates</strong> (upgrade from v1 to v2 with zero downtime) and <strong>rollbacks</strong> (if v2 is broken, roll back to v1 in one command).</p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — the thermostat:</strong> a Deployment is a smart thermostat for your pods. You set the target temperature (desired image version, desired replica count). It continuously adjusts the actual state to match. Change the target — it smoothly transitions without shutting the whole system down.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy 2 — a deployment manager at a show:</strong> imagine a concert venue that must always have 5 performers on stage. If a performer gets sick (pod crashes), the deployment manager brings a replacement. When the band changes their set list (image update), the manager swaps performers one at a time so the show never stops. That is a rolling update.
+</div>
+</article>
+
+<article class="concept">
+<h3>Complete Deployment manifest</h3>
+<pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  labels:
+    app: nginx
+spec:
+  replicas: 3                         # keep 3 pods running at all times
+  selector:
+    matchLabels:
+      app: nginx
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                     # can have 1 extra pod during update
+      maxUnavailable: 0               # never go below 3 available pods
+  template:                           # pod blueprint (same as ReplicaSet template)
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25           # pin to a specific version
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"             # 0.1 CPU core minimum
+              memory: "128Mi"
+            limits:
+              cpu: "500m"             # 0.5 CPU core maximum
+              memory: "256Mi"</code></pre>
+
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><strong>spec.replicas</strong> — desired pod count. Change and re-apply to scale. Or use <code>kubectl scale deployment nginx-deployment --replicas=5</code>.</li>
+  <li><strong>spec.strategy.type: RollingUpdate</strong> — default strategy. Gradually replaces old pods with new ones. The alternative is <code>Recreate</code> (stop all old pods first, then start new ones — causes downtime).</li>
+  <li><strong>maxSurge: 1</strong> — during a rolling update, Kubernetes can temporarily create one extra pod (so you have 4 during the transition), ensuring no availability gap.</li>
+  <li><strong>maxUnavailable: 0</strong> — never allow fewer than 3 ready pods during the update. Combined with maxSurge:1 this gives zero-downtime deploys.</li>
+  <li><strong>resources.requests</strong> — minimum resources guaranteed to the container. The Scheduler uses this to find a node with enough capacity.</li>
+  <li><strong>resources.limits</strong> — hard cap. If the container exceeds its CPU limit it gets throttled; if it exceeds memory it is OOM-killed.</li>
+</ol>
+</details>
+
+<h4>Applying and inspecting a Deployment</h4>
+<pre><code># Apply
+kubectl apply -f deployment.yaml
+# deployment.apps/nginx-deployment created
+
+# Status
+kubectl get deployments
+# NAME               READY   UP-TO-DATE   AVAILABLE   AGE
+# nginx-deployment   3/3     3            3           30s
+
+# See the pods the deployment created (named with a hash suffix)
+kubectl get pods
+# nginx-deployment-7fb96c846b-5vxzq   1/1   Running   0   30s
+# nginx-deployment-7fb96c846b-8nwp4   1/1   Running   0   30s
+# nginx-deployment-7fb96c846b-k2xpj   1/1   Running   0   30s</code></pre>
+
+<h4>Rolling update — the zero-downtime deploy</h4>
+<pre><code># Update the image (edit deployment.yaml and change image: nginx:1.25 to nginx:1.26)
+kubectl apply -f deployment.yaml
+
+# Watch the rollout in real-time
+kubectl rollout status deployment/nginx-deployment
+
+# Deployment history
+kubectl rollout history deployment/nginx-deployment
+
+# Rollback to previous version if v1.26 is broken
+kubectl rollout undo deployment/nginx-deployment</code></pre>
+
+<h4>How a rolling update works internally</h4>
+<div class="mermaid">
+flowchart LR
+  subgraph Before["Before Update (v1.25)"]
+    P1["Pod 1<br/>nginx:1.25"]
+    P2["Pod 2<br/>nginx:1.25"]
+    P3["Pod 3<br/>nginx:1.25"]
+  end
+  subgraph During["During Rolling Update"]
+    P4["Pod 4<br/>nginx:1.26<br/>(new — surge)"]
+    P5["Pod 2<br/>nginx:1.25"]
+    P6["Pod 3<br/>nginx:1.25"]
+    P4 -. "v1.25 pod 1<br/>terminated" .-> P5
+  end
+  subgraph After["After Update (v1.26)"]
+    P7["Pod A<br/>nginx:1.26"]
+    P8["Pod B<br/>nginx:1.26"]
+    P9["Pod C<br/>nginx:1.26"]
+  end
+  Before --> During --> After
+</div>
+</article>
+
+<h3>Deployment → ReplicaSet → Pod hierarchy</h3>
+<pre class="art">
+Deployment  nginx-deployment
+    │
+    ├── ReplicaSet  nginx-deployment-7fb96c846b   (current — v1.26)
+    │       ├── Pod  nginx-deployment-7fb96c846b-5vxzq  (Running)
+    │       ├── Pod  nginx-deployment-7fb96c846b-8nwp4  (Running)
+    │       └── Pod  nginx-deployment-7fb96c846b-k2xpj  (Running)
+    │
+    └── ReplicaSet  nginx-deployment-5d94b9f6d4   (old — v1.25, scaled to 0)
+</pre>
+<p>Each time you update a Deployment, it creates a new ReplicaSet (with the new pod template hash) and gradually scales it up while scaling the old one down. Old ReplicaSets are kept for rollback purposes.</p>
+</section>
+
+<!-- ═══════════════════════════════ SERVICES ═══════════════════════════════ -->
+<section id="services">
+<h2>&#128268; Services</h2>
+
+<div class="callout warn">
+  <strong>Part 1 intro only:</strong> Services deep-dive (Ingress, cloud load balancer provisioning, DNS, headless services) is the primary topic of <strong>Part 2</strong>. This section covers the concept and the three main types as introduced in this lecture.
+</div>
+
+<article class="concept">
+<h3>The problem Services solve</h3>
+<p>Pods are ephemeral. When a Pod crashes and is recreated, it gets a new IP address. When you scale from 3 replicas to 5, you add 2 new pods each with new IPs. If your frontend is hard-coded with the IP of a specific backend pod, it will break the moment that pod is replaced.</p>
+<p>A <strong>Service</strong> is a stable, permanent endpoint in front of a set of pods. It has a fixed virtual IP (ClusterIP) and DNS name that never changes. Traffic hitting the Service is load-balanced across all healthy backing pods. The Service uses the same label-selector mechanism as ReplicaSets to discover which pods belong to it.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — the building's front desk:</strong> imagine a company's headquarters. Employees (pods) move around — people get hired and leave, offices change. But the front desk (Service) always has the same address and phone number. Visitors (requests) always come to the front desk, which routes them to the right employee, regardless of which specific person is in which office today.
+</div>
+</article>
+
+<article class="concept">
+<h3>Service types</h3>
+<table>
+  <thead><tr><th>Type</th><th>Accessible from</th><th>When to use</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>ClusterIP</strong> (default)</td>
+      <td>Only within the cluster (pod-to-pod communication)</td>
+      <td>Internal microservices — frontend pods calling backend pods, backend calling database</td>
+    </tr>
+    <tr>
+      <td><strong>NodePort</strong></td>
+      <td>From outside the cluster via <code>&lt;NodeIP&gt;:&lt;NodePort&gt;</code> (port range 30000–32767)</td>
+      <td>Simple external access during development; not suitable for production</td>
+    </tr>
+    <tr>
+      <td><strong>LoadBalancer</strong></td>
+      <td>A cloud provider's load balancer (AWS ALB, GCP LB, etc.) gets provisioned automatically</td>
+      <td>Production external traffic; the service integration with cloud-specific infrastructure</td>
+    </tr>
+    <tr>
+      <td><strong>ExternalName</strong></td>
+      <td>DNS alias pointing to an external hostname</td>
+      <td>Making an external service (e.g. a managed DB hostname) addressable inside the cluster</td>
+    </tr>
+  </tbody>
+</table>
+
+<h4>Service manifest (ClusterIP example)</h4>
+<pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+spec:
+  selector:
+    app: nginx                # routes to all pods with label app: nginx
+  ports:
+    - protocol: TCP
+      port: 80                # port the Service listens on (internal cluster port)
+      targetPort: 80          # port on the pod's container
+  type: ClusterIP             # default; only reachable inside the cluster</code></pre>
+
+<h4>NodePort example</h4>
+<pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-nodeport
+spec:
+  selector:
+    app: nginx
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+      nodePort: 30080         # access via &lt;any-node-IP&gt;:30080 from outside
+  type: NodePort</code></pre>
+
+<details>
+<summary>How Service traffic routing works</summary>
+<ol>
+  <li>A client (inside the cluster) sends a request to the Service's ClusterIP (e.g. <code>10.96.43.21:80</code>).</li>
+  <li>The kube-proxy on the node intercepts this using iptables rules.</li>
+  <li>It picks one of the healthy pods with matching labels using a load-balancing algorithm (default: round-robin).</li>
+  <li>It DNAT-rewrites the destination to the selected pod's actual IP and port.</li>
+  <li>The packet reaches the pod directly. The response returns via the same NAT path.</li>
+</ol>
+</details>
+</article>
+</section>
+
+<!-- ═══════════════════════════════ KUBECTL & MINIKUBE ═══════════════════════════════ -->
+<section id="kubectl-minikube">
+<h2>&#9881; kubectl &amp; minikube / KIND</h2>
+
+<article class="concept">
+<h3>kubectl — the command line interface</h3>
+<p><strong>kubectl</strong> is the primary developer tool for interacting with any Kubernetes cluster. Under the hood, it is simply an HTTP client — every <code>kubectl</code> command translates to an authenticated REST API call to the cluster's API Server. You can verify this by adding <code>--v=8</code> to any command to see the full HTTP request and response.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Postman for Kubernetes:</strong> kubectl is to the Kubernetes API Server what Postman is to a REST API. You could use Postman with the right URL, headers, and credentials to do everything kubectl does. kubectl just makes it convenient — it reads credentials from <code>~/.kube/config</code> automatically and parses the JSON responses into human-readable tables.
+</div>
+
+<h4>How kubectl finds the cluster — ~/.kube/config</h4>
+<p>When you create a cluster (with KIND, minikube, AWS EKS, GCP GKE, DigitalOcean), the tool writes credentials to <code>~/.kube/config</code>. This file contains:</p>
+<ul>
+  <li><strong>clusters</strong> — API Server URL(s) and their TLS certificates</li>
+  <li><strong>users</strong> — authentication credentials (tokens, client certificates)</li>
+  <li><strong>contexts</strong> — a named combination of cluster + user + namespace</li>
+  <li><strong>current-context</strong> — which context kubectl uses by default</li>
+</ul>
+<pre><code># See your current kubeconfig
+cat ~/.kube/config
+
+# See all contexts (clusters you can switch between)
+kubectl config get-contexts
+
+# Switch context (switch which cluster you're talking to)
+kubectl config use-context kind-local2    # switch to your local KIND cluster
+kubectl config use-context arn:aws:eks:us-east-1:123456:cluster/prod  # switch to AWS</code></pre>
+<p>This is why Kubernetes is cloud-agnostic for the developer: you change one line in a config file (or run <code>use-context</code>) and all subsequent <code>kubectl apply</code> commands hit the new cluster.</p>
+</article>
+
+<article class="concept">
+<h3>Local cluster tools — KIND vs minikube</h3>
+<p>Before deploying to a cloud provider, you want a cluster on your laptop for development and learning.</p>
+
+<div class="grid2">
+  <div class="card">
+    <h4>KIND (Kubernetes IN Docker)</h4>
+    <p>Creates each cluster node as a Docker container. Supports multi-node clusters (multiple control-plane + workers). The instructor's recommended tool for learning because it mirrors production topology.</p>
+    <pre><code># Install (macOS)
+brew install kind
+
+# Create a single-node cluster
+kind create cluster --name local
+
+# Create a multi-node cluster from a config file
+kind create cluster --config cluster.yaml --name local2
+
+# Delete a cluster
+kind delete cluster --name local2</code></pre>
+  </div>
+  <div class="card">
+    <h4>minikube</h4>
+    <p>Starts a single-node cluster in a VM or Docker container. Simpler to get started with but only gives you one node (acting as both control-plane and worker). Fine for basic Pod/Service experiments.</p>
+    <pre><code># Install (macOS)
+brew install minikube
+
+# Start
+minikube start
+
+# Stop
+minikube stop
+
+# Access the cluster
+kubectl get nodes   # shows one node: minikube</code></pre>
+  </div>
+</div>
+
+<h4>KIND multi-node cluster config file</h4>
+<pre><code># cluster.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane    # the master node
+  - role: worker           # worker node 1
+  - role: worker           # worker node 2</code></pre>
+<p>After running <code>kind create cluster --config cluster.yaml --name local2</code>, check with <code>docker ps</code> — you will see three Docker containers: <code>local2-control-plane</code>, <code>local2-worker</code>, <code>local2-worker2</code>.</p>
+</article>
+
+<article class="concept">
+<h3>Essential kubectl commands — the daily workflow</h3>
+<table>
+  <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>kubectl get nodes</code></td><td>List all nodes in the cluster and their status</td></tr>
+    <tr><td><code>kubectl get pods</code></td><td>List all pods in the default namespace</td></tr>
+    <tr><td><code>kubectl get pods -A</code></td><td>List pods in ALL namespaces (including system pods)</td></tr>
+    <tr><td><code>kubectl get pods -w</code></td><td>Watch pods in real-time (auto-refreshes)</td></tr>
+    <tr><td><code>kubectl apply -f &lt;file&gt;</code></td><td>Create or update resources from a YAML file (idempotent)</td></tr>
+    <tr><td><code>kubectl delete -f &lt;file&gt;</code></td><td>Delete all resources defined in the YAML file</td></tr>
+    <tr><td><code>kubectl describe pod &lt;name&gt;</code></td><td>Full details of a pod including events (crucial for debugging)</td></tr>
+    <tr><td><code>kubectl logs &lt;pod&gt;</code></td><td>Print container stdout/stderr</td></tr>
+    <tr><td><code>kubectl logs &lt;pod&gt; -f</code></td><td>Follow/tail logs in real time</td></tr>
+    <tr><td><code>kubectl exec -it &lt;pod&gt; -- /bin/sh</code></td><td>Interactive shell inside the container</td></tr>
+    <tr><td><code>kubectl port-forward pod/&lt;pod&gt; 8080:80</code></td><td>Tunnel port 8080 on your machine to port 80 in the pod (for local testing)</td></tr>
+    <tr><td><code>kubectl scale deployment &lt;name&gt; --replicas=5</code></td><td>Scale a Deployment imperatively</td></tr>
+    <tr><td><code>kubectl rollout undo deployment/&lt;name&gt;</code></td><td>Roll back a Deployment to its previous version</td></tr>
+    <tr><td><code>kubectl cluster-info</code></td><td>Show the API Server URL and other cluster endpoints</td></tr>
+    <tr><td><code>kubectl get all</code></td><td>List pods, services, deployments, replicasets in current namespace</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>Complete worked example — local KIND cluster to running Nginx Pod</h3>
+<ol class="flow">
+  <li>Install Docker (prerequisite), KIND, and kubectl.</li>
+  <li>Create the cluster config file <code>cluster.yaml</code> (shown above) and run <code>kind create cluster --config cluster.yaml --name local2</code>. KIND automatically populates <code>~/.kube/config</code>.</li>
+  <li>Verify: <code>kubectl get nodes</code> — you should see 3 nodes (1 control-plane, 2 workers), all Ready.</li>
+  <li>Create <code>nginx-pod.yaml</code> with the Pod manifest shown in the Pods section.</li>
+  <li><code>kubectl apply -f nginx-pod.yaml</code> — Kubernetes creates the Pod, kubelet pulls the image, container starts.</li>
+  <li><code>kubectl get pods</code> — status should be <code>Running 1/1</code>.</li>
+  <li><code>kubectl describe pod nginx-pod</code> — note the "Node:" field showing which worker it landed on.</li>
+  <li><code>kubectl logs nginx-pod</code> — you see nginx startup logs (same as <code>docker run nginx</code>).</li>
+  <li><code>kubectl port-forward pod/nginx-pod 8080:80</code> — visit <code>http://localhost:8080</code> and see the nginx welcome page.</li>
+  <li><code>kubectl delete pod nginx-pod</code> and <code>kind delete cluster --name local2</code> to clean up.</li>
+</ol>
+</article>
+</section>
+
+<!-- ═══════════════════════════════ MENTAL MODELS ═══════════════════════════════ -->
+<section id="mental-models">
+<h2>&#129504; Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1 — The Desired State / Reconciliation Loop</h3>
+<p><strong>Model:</strong> Kubernetes is not a command executor — it is a <em>reconciliation engine</em>. Every component in Kubernetes is an infinite loop that asks "Does actual state match desired state? If not, fix it."</p>
+<p><strong>Why it works:</strong> this model explains every behaviour in Kubernetes. Why does a pod restart after crashing? Because the ReplicaSet controller detected actual (2 pods) != desired (3 pods) and created a replacement. Why does a deployment rollout proceed slowly? Because the Deployment controller updates the ReplicaSet target one replica at a time, waiting for health checks before proceeding.</p>
+<p><strong>How to remember it:</strong> thermostat. You set target temperature, it drives actual temperature toward it, forever. Never think "I told Kubernetes to start a pod." Think "I told Kubernetes what I want the cluster to look like."</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2 — The Abstraction Tower (Cluster → Node → Pod → Container → Image)</h3>
+<p><strong>Model:</strong> Kubernetes objects form a strict containment hierarchy. Each layer owns and manages the layer below it.</p>
+<pre class="art">
+CLUSTER  ─── your entire compute pool
+  └── NODE  ─── one EC2/GCP/bare-metal machine running k8s
+        └── POD  ─── smallest schedulable unit; always on one node
+              └── CONTAINER  ─── Docker container (the thing that runs)
+                    └── IMAGE  ─── immutable snapshot pulled from a registry
+</pre>
+<p><strong>Why it works:</strong> when you ask "where does my app actually run?", you trace down the tower. When something breaks, you trace up to find the responsible controller. "Pod crashed" → "Which ReplicaSet owns it?" → "Which Deployment owns the ReplicaSet?"</p>
+<p><strong>How to remember it:</strong> Russian nesting dolls. The outer doll (cluster) holds the inner dolls. You can't have a pod without a node, a container without a pod, a running process without an image.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3 — Labels as the Universal Glue</h3>
+<p><strong>Model:</strong> Kubernetes objects are loosely coupled through <strong>labels</strong> and <strong>label selectors</strong>. A Service does not "know about" specific pods — it just knows "give me all pods with label <code>app: nginx</code>". A ReplicaSet does not "own" specific pods — it manages any pod that matches its selector.</p>
+<p><strong>Why it works:</strong> this explains why the selector in a ReplicaSet must match the template labels. And why you can accidentally have a "rogue" pod adopted by a ReplicaSet if you manually create a pod with the same labels as the selector.</p>
+<p><strong>How to remember it:</strong> name tags at a conference. The organiser does not track specific people — they say "everyone wearing the red 'Speaker' tag, please go to Room A". The label is the tag; the selector is the rule.</p>
+</article>
+</section>
+
+<!-- ═══════════════════════════════ COMMON MISTAKES ═══════════════════════════════ -->
+<section id="mistakes">
+<h2>&#9888; Common Mistakes</h2>
+
+<ol>
+  <li>
+    <article class="concept">
+      <h3>Mistake 1 — Deleting a pod managed by a Deployment and expecting it to stay gone</h3>
+      <p><strong>Wrong:</strong> <code>kubectl delete pod nginx-deployment-abc12</code> to remove a pod permanently.</p>
+      <p><strong>Why it happens:</strong> beginners think pods are like standalone containers. They are not — if a ReplicaSet/Deployment owns the pod, its controller will immediately create a replacement.</p>
+      <p><strong>Fix:</strong> to permanently remove pods, delete (or scale down) the Deployment: <code>kubectl delete deployment nginx-deployment</code> or <code>kubectl scale deployment nginx-deployment --replicas=0</code>.</p>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 2 — Running a production database in a Pod without a PersistentVolume</h3>
+      <p><strong>Wrong:</strong> <code>kubectl run postgres --image=postgres -e POSTGRES_PASSWORD=secret</code> and storing application data there.</p>
+      <p><strong>Why it happens:</strong> works fine for testing, so developers assume it is production-safe.</p>
+      <p><strong>Fix:</strong> pods are ephemeral — any data in the container's writable layer is destroyed when the pod is deleted or rescheduled. For development, use a PersistentVolumeClaim. For production, use a managed service (AWS RDS, Cloud SQL, Neon, CockroachDB) entirely outside the cluster. The instructor explicitly recommended: "most companies never use Kubernetes for their database."</p>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 3 — Mismatched selector labels cause zero pods to be managed</h3>
+      <p><strong>Wrong:</strong></p>
+      <pre><code>spec:
+  selector:
+    matchLabels:
+      app: backend       # selector looks for "backend"
+  template:
+    metadata:
+      labels:
+        app: nginx       # template labels say "nginx" — MISMATCH</code></pre>
+      <p><strong>Why it happens:</strong> copy-pasting a manifest and changing only part of it.</p>
+      <p><strong>Fix:</strong> the <code>selector.matchLabels</code> must be a subset of the pod template's <code>metadata.labels</code>. Kubernetes will reject the manifest with a validation error if they do not match. Always double-check both locations when editing.</p>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 4 — Using <code>kubectl run</code> for everything instead of YAML manifests</h3>
+      <p><strong>Wrong:</strong> running <code>kubectl run nginx --image=nginx --port=80</code> in every environment (dev, staging, prod).</p>
+      <p><strong>Why it happens:</strong> imperative commands are quicker to type and give immediate feedback.</p>
+      <p><strong>Fix:</strong> always maintain YAML manifests in version control. The manifest is the single source of truth. In a CI/CD pipeline you cannot run interactive commands — you apply a file. Use <code>kubectl run</code> only for quick throwaway experiments, then immediately codify the config in YAML.</p>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 5 — Not setting resource requests/limits</h3>
+      <p><strong>Wrong:</strong> deploying pods with no <code>resources.requests</code> or <code>resources.limits</code> in a shared cluster.</p>
+      <p><strong>Why it happens:</strong> it works in development where only your pods run.</p>
+      <p><strong>Fix:</strong> without requests, the Scheduler has no information to make good placement decisions. Without limits, a single misbehaving pod can consume all CPU/RAM on a node, starving other pods. Always specify both, especially in production.</p>
+    </article>
+  </li>
+</ol>
+</section>
+
+<!-- ═══════════════════════════════ BEGINNER CONFUSIONS ═══════════════════════════════ -->
+<section id="confusions">
+<h2>&#129300; Beginner Confusions</h2>
+
+<details>
+<summary>Is a Pod the same as a container? When are they different?</summary>
+<p>A pod is not exactly a container. A pod is a wrapper that can run <em>one or more</em> containers. In most real-world cases a pod runs exactly one container — in that common case you can mentally treat them as equivalent. But technically they are different: a pod always has an IP address assigned by Kubernetes, and all containers inside a pod share that IP. The containers differentiate themselves by port. The distinct abstraction becomes important when you need containers to share localhost networking or volumes — e.g. an application container + a sidecar log-shipper.</p>
+</details>
+
+<details>
+<summary>What is the difference between metadata.name and containers[].name in a Pod manifest?</summary>
+<p><code>metadata.name</code> is the name of the Pod object itself — what you see in <code>kubectl get pods</code>. <code>containers[].name</code> is an internal identifier for a specific container within the pod. If a pod runs two containers they each need a distinct name inside the pod. The pod name must be unique within the namespace; the container name only needs to be unique within the pod.</p>
+</details>
+
+<details>
+<summary>Why is Kubernetes better than AWS Auto Scaling Groups? Isn't ASG also auto-scaling?</summary>
+<p>ASG auto-scales <em>machines</em>. Kubernetes auto-scales <em>containers</em> across a fixed pool of machines, and can also scale the pool when needed. The key differences: (1) Kubernetes is cloud-agnostic — the same YAML works on AWS, GCP, or your own server; ASG locks you into AWS. (2) Kubernetes gives you container-level granularity — you can run 50 different services on 10 machines each with precise resource limits; ASG just gives you more/fewer copies of the same machine. (3) Kubernetes has self-healing, rolling updates, canary deploys, and sidecar patterns that ASG does not.</p>
+</details>
+
+<details>
+<summary>How do nodes "know" they are in the same cluster?</summary>
+<p>When you start Kubernetes on a machine and tell it to join as a worker, it registers itself with the API Server on the control plane. The API Server gives the node a certificate. From then on, the kubelet on that node authenticates to the API Server with this certificate when polling for work. There is no magic — it is mutual TLS authentication over HTTP. The "cluster" is just a logical concept; physically it is machines making authenticated API calls to the same API Server.</p>
+</details>
+
+<details>
+<summary>kubectl vs docker — are they the same kind of tool?</summary>
+<p>No. <code>docker</code> CLI talks to the <strong>Docker daemon</strong> (<code>dockerd</code>) on your local machine. <code>kubectl</code> talks to the <strong>Kubernetes API Server</strong>, which may be on a remote machine. They are analogous in structure (both CLI → HTTP server → execution layer) but entirely separate tools pointing at entirely separate systems. On a Kubernetes worker node, Docker (or containerd) is running, but you would never use <code>docker run</code> to start pods — that bypasses Kubernetes entirely.</p>
+</details>
+
+<details>
+<summary>If Kubernetes automatically restarts crashed containers, why do I see CrashLoopBackOff instead of Running?</summary>
+<p>CrashLoopBackOff means Kubernetes IS restarting the container — but the container keeps crashing immediately every time. The "BackOff" part means Kubernetes adds an exponential delay between retries (1s, 2s, 4s, 8s... up to 5 minutes) to avoid hammering broken infrastructure. The root cause is almost always a configuration problem: a missing required environment variable (like POSTGRES_PASSWORD), a wrong image name, or a bug in the application startup code. Run <code>kubectl logs &lt;pod&gt;</code> to see why the container crashed.</p>
+</details>
+</section>
+
+<!-- ═══════════════════════════════ INTERVIEW ═══════════════════════════════ -->
+<section id="interview">
+<h2>&#127891; Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa">
+  <p class="q">Q: What is Kubernetes and why would you use it?</p>
+  <p class="a">A: Kubernetes is a container orchestration platform — a system that automates deployment, scaling, and management of containerised applications across a cluster of machines. You use it when you need self-healing (automatic restart of crashed containers), zero-downtime rolling deploys, easy horizontal scaling by changing a single number, fleet visibility via a unified dashboard, and cloud-agnosticism (same YAML on any provider). It is overkill for a simple single-server application; it shines when you have multiple services, multiple machines, and reliability requirements.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What is a Pod? How is it different from a Docker container?</p>
+  <p class="a">A: A Pod is the smallest deployable unit in Kubernetes. It wraps one or more containers that always co-run on the same node, sharing the same network namespace (same IP, communicate via localhost) and optionally storage volumes. A Docker container is the execution primitive — it actually runs a process. In most cases a pod holds exactly one container; the distinction matters when you need sidecar patterns (log shipping, service mesh proxy) where two containers must be co-located and tightly coupled.</p>
+</div>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa">
+  <p class="q">Q: What is etcd and why is it important in Kubernetes?</p>
+  <p class="a">A: etcd is a distributed, strongly-consistent key-value store that serves as Kubernetes' entire source of truth. The desired state of every resource (Deployments, Pods, Services, Secrets, etc.) is stored in etcd. If etcd is lost, the cluster's operational history and configuration are lost. All reads and writes go through the API Server — nothing else touches etcd directly. In production, etcd is run as a multi-node cluster (using Raft consensus) for high availability and backed up regularly.</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa">
+  <p class="q">Q: Explain the difference between a ReplicaSet and a Deployment. When would you use each?</p>
+  <p class="a">A: A ReplicaSet ensures a desired number of identical pod replicas are running at all times — pure self-healing. A Deployment manages a ReplicaSet and adds rolling update and rollback capabilities. When you update the pod template in a Deployment (e.g. change the image tag), it creates a new ReplicaSet and gradually scales it up while scaling down the old one, keeping old ReplicaSets for rollback. In practice you almost never write a raw ReplicaSet — you always write a Deployment because you always want rolling updates and rollback history.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What happens internally when you run <code>kubectl apply -f deployment.yaml</code>?</p>
+  <p class="a">A: kubectl reads <code>~/.kube/config</code> for credentials and the API Server URL. It sends an authenticated HTTP POST/PATCH to the API Server. The API Server validates the request, authorises it, and writes the desired state to etcd. The Deployment Controller (inside Controller Manager) detects a new or changed Deployment and creates/updates a ReplicaSet. The Scheduler detects unscheduled pods, selects an appropriate worker node for each, and writes the assignment to etcd. The kubelet on the selected node detects the assignment, instructs the container runtime to pull the image and start the container(s), and reports the pod status back to the API Server.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa">
+  <p class="q">Q: Explain the Kubernetes controller pattern. What is a control loop?</p>
+  <p class="a">A: A controller is a software component that runs an infinite loop: (1) observe actual state; (2) compare to desired state; (3) take action to reconcile. This is the core design philosophy of Kubernetes — declarative desired-state management. The ReplicaSet controller is a control loop that continuously checks "number of healthy pods == spec.replicas? If not, create or delete pods." The Deployment controller is a loop that checks "is the rollout complete? Is the right ReplicaSet scaled correctly?" By composing many small, independent control loops, Kubernetes achieves complex orchestration behaviour from simple rules.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Why should you avoid running databases inside Kubernetes pods?</p>
+  <p class="a">A: Pods are ephemeral — they can be rescheduled to different nodes at any time. A pod's container filesystem is lost when the pod is deleted or rescheduled. Running a database requires persistent storage (PersistentVolumes/PersistentVolumeClaims), complex StatefulSets to give stable network identity, careful management of storage classes and backup, and expertise to handle leader election in replicated setups. Managed database services (AWS RDS, Cloud SQL, Neon) handle all of this — availability, replication, backups, failover — far more reliably. The recommended pattern: run stateless application containers in Kubernetes, connect to a managed stateful service outside the cluster.</p>
+</div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa">
+  <p class="q">Q: Design the Kubernetes deployment architecture for a high-traffic e-commerce backend. What would you consider?</p>
+  <p class="a">A: Multi-node cluster on a cloud provider (AWS EKS or GCP GKE) with separate node pools for different workload types. Microservices (product, order, payment, notification) each as separate Deployments with appropriate replica counts. HorizontalPodAutoscaler for each Deployment based on CPU/memory metrics from Prometheus. ClusterIP Services for internal service-to-service communication. LoadBalancer Service or Ingress with an external load balancer for public traffic. PodDisruptionBudgets to ensure rolling updates never take too many replicas down simultaneously. Resource requests and limits on every container. Database workloads kept on managed RDS / Aurora outside the cluster. Separate namespaces for prod/staging. RBAC policies limiting developer access. etcd backed up to S3 every 5 minutes.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: How does Kubernetes achieve multi-cloud portability? What are its limits?</p>
+  <p class="a">A: Kubernetes standardises the control plane API — every cloud's managed k8s offering (EKS, GKE, AKS) exposes the same kubectl-compatible API. Application workloads (Deployments, Services, ConfigMaps) are written once in YAML and apply identically to any cluster. The limits: cloud-specific features break portability — AWS LoadBalancer Services provision an AWS ALB, not portable. StorageClasses are cloud-specific. IAM/IRSA for pod identity is AWS-specific. Managed offerings differ in version support, CNI plugins, and logging integrations. True multi-cloud requires abstracting these with Terraform, Crossplane, or a service mesh, and testing on each target environment.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════ Q&A ═══════════════════════════════ -->
+<section id="qna">
+<h2>&#128172; Live Lecture Q&amp;A</h2>
+<p>Questions asked by students during the live lecture, cleaned and grouped by theme.</p>
+
+<h3>Theme 1 — Containers, Pods, and the abstraction layer</h3>
+
+<details>
+<summary>Are pods and containers different things?</summary>
+<p>Yes. A pod can run multiple containers. The instructor explained: "If this is a node, it can have a pod which is running both a frontend container and a backend container. A pod and a container are different things." In the common case where a pod has a single container, you can mentally equate them for simplicity — but technically a pod is an abstraction that owns the containers inside it and ensures they always run on the same machine.</p>
+</details>
+
+<details>
+<summary>What is the need for a pod abstraction? Why not just run containers directly?</summary>
+<p>The instructor answered this in depth: if pod did not exist as a concept, and you had backend-1 and backend-2 that need to share a local filesystem, Kubernetes might schedule one on Worker 1 and the other on Worker 2 — they cannot share the filesystem. With pods, you group them together: "this is a pod that runs two containers." They always land on the same node, share the same localhost network, and can communicate without any network overhead. "The point is they can talk to each other much more easily when they are in the same pod."</p>
+</details>
+
+<details>
+<summary>Do containers within a pod share the same IP address?</summary>
+<p>Yes. All containers in a pod share the same IP address assigned to the pod. They differentiate by port. So if container A listens on port 3000 and container B on port 5432, they are both reachable at the same pod IP but on different ports. Inside the pod, containers can reach each other via <code>localhost:&lt;port&gt;</code>.</p>
+</details>
+
+<h3>Theme 2 — Cluster architecture and components</h3>
+
+<details>
+<summary>Why is the control plane called "control plane" and not "master node"?</summary>
+<p>The instructor explained that the original term was "master node" but it was renamed to "control plane" as part of an industry-wide move away from master/slave terminology. Modern Kubernetes documentation and tooling exclusively uses "control plane" and "worker node."</p>
+</details>
+
+<details>
+<summary>Kubernetes does not deploy directly. Don't we need a load balancer?</summary>
+<p>Yes — if your cluster has multiple worker nodes handling external traffic, you do need a load balancer. The instructor explained: "A lot of times this load balancer exists outside the container cluster." Kubernetes itself has a Service type called <code>LoadBalancer</code> which, when deployed on a cloud provider like AWS or GCP, automatically provisions a cloud load balancer (ALB/NLB on AWS). This is cloud-specific and is covered in Part 2 when Services are covered in depth.</p>
+</details>
+
+<details>
+<summary>Is kubectl a wrapper over Docker?</summary>
+<p>No. The instructor was clear: "docker command line interface is to talk to the Docker daemon. kubectl command line interface is to talk to the Kubernetes API Server. They are different." <code>docker run</code> makes a local socket call to <code>dockerd</code>. <code>kubectl get pods</code> makes an authenticated HTTPS request to <code>https://&lt;api-server-ip&gt;:6443/api/v1/pods</code>. Both are HTTP clients talking to different HTTP servers.</p>
+</details>
+
+<h3>Theme 3 — Kubernetes vs alternatives</h3>
+
+<details>
+<summary>Why use Kubernetes after all if we have Auto Scaling Groups in AWS?</summary>
+<p>The instructor listed several reasons: "(1) cloud-agnostic — the biggest benefit is moving from one cloud provider to another; you just create a Kubernetes cluster on the new provider and run the same command. (2) Self-healing — just run a few commands and tell it five pods need to run; if one goes down it automatically starts another. (3) Container-level orchestration — AWS ASG scales EC2 machines; Kubernetes orchestrates containers across a swarm of compute. (4) Visibility — you can see all nodes, all containers in a unified view." He also acknowledged: "you can auto-scale without Kubernetes, but Kubernetes makes it much simpler via specification files."</p>
+</details>
+
+<details>
+<summary>What is the difference between Kubernetes and Docker Swarm?</summary>
+<p>Docker Swarm is Docker's own built-in orchestration mode — simpler to set up, native to Docker, but with a much smaller feature set. It never achieved wide industry adoption. Kubernetes is more complex to learn but is the industry standard, has a larger ecosystem, and is supported by every major cloud provider. The instructor mentioned Docker Swarm as something that "would have been a good foundation for Kubernetes" conceptually.</p>
+</details>
+
+<h3>Theme 4 — Databases and persistent state</h3>
+
+<details>
+<summary>Where is the production database stored if pods are ephemeral?</summary>
+<p>The instructor strongly recommended not running databases in Kubernetes pods at all. "Most companies — probably 95% — never use Kubernetes for their database. They will use it for their API servers, they might use it for their frontends, they will never use it for the database." The recommended approach: use a managed service (AWS RDS, Cloud SQL, Neon, CockroachDB) outside the cluster. If you must self-host, use Kubernetes PersistentVolumes with StatefulSets — but this adds significant operational complexity.</p>
+</details>
+
+<h3>Theme 5 — Career and industry context</h3>
+
+<details>
+<summary>Is Kubernetes important for college students and early-career developers?</summary>
+<p>The instructor gave a nuanced answer: "Most companies don't use Kubernetes unfortunately — this is used at very big companies. Startups will avoid it for good reasons — it adds extra complexity." He recommended it specifically for those targeting DevOps/cloud companies (Civo, VMware, Nutanix) or aiming for the CKA (Certified Kubernetes Administrator) certification. "If you want to go to a full-stack role, it's less critical. If you're targeting cloud/DevOps companies, it's a great skill to have because there's less competition — not a lot of people are doing it right now."</p>
+</details>
+
+<p class="muted">Instructor note at end of session: "80% understood at least the fundamentals (per poll), 20% found it jarring — will recap with real-world examples in Part 2." Recommended next step: install KIND, run <code>kind create cluster</code>, deploy the nginx pod, inspect it. "Hands-on will make all of this click."</p>
+</section>
+
+<!-- ═══════════════════════════════ COMMANDS & TOOLS ═══════════════════════════════ -->
+<section id="commands-tools">
+<h2>&#128295; Commands &amp; Tools</h2>
+
+<h3>Tool: docker</h3>
+<table>
+  <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Name</strong></td><td>docker CLI</td></tr>
+    <tr><td><strong>Purpose</strong></td><td>Build container images, push/pull from registries, run containers locally. Used as a prerequisite to Kubernetes — build your image with Docker, push to Docker Hub, then deploy from Kubernetes.</td></tr>
+    <tr><td><strong>Key syntax</strong></td><td><code>docker build -t &lt;image&gt;:&lt;tag&gt; .</code> | <code>docker run -p &lt;host&gt;:&lt;container&gt; &lt;image&gt;</code> | <code>docker push &lt;image&gt;</code> | <code>docker ps</code></td></tr>
+    <tr><td><strong>Example</strong></td><td><code>docker run -p 3000:80 nginx</code> — starts nginx, maps host port 3000 to container port 80. Visit <code>localhost:3000</code>.</td></tr>
+    <tr><td><strong>Common errors</strong></td><td><code>Cannot connect to Docker daemon</code> — Docker is not running. Start Docker Desktop or <code>sudo systemctl start docker</code>.</td></tr>
+    <tr><td><strong>Troubleshooting</strong></td><td><code>docker logs &lt;container&gt;</code> for crash reasons; <code>docker exec -it &lt;container&gt; /bin/sh</code> for interactive debug.</td></tr>
+  </tbody>
+</table>
+
+<h3>Tool: kubectl</h3>
+<table>
+  <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Name</strong></td><td>kubectl (pronounced "cube control" or "cube cuddle" by the instructor)</td></tr>
+    <tr><td><strong>Purpose</strong></td><td>The primary CLI for interacting with any Kubernetes cluster. Makes authenticated HTTP calls to the API Server. Reads credentials from <code>~/.kube/config</code> automatically.</td></tr>
+    <tr><td><strong>Key syntax</strong></td><td>
+      <code>kubectl apply -f &lt;file.yaml&gt;</code> — create/update resources<br/>
+      <code>kubectl get &lt;resource&gt;</code> — list resources<br/>
+      <code>kubectl describe &lt;resource&gt; &lt;name&gt;</code> — full details<br/>
+      <code>kubectl delete &lt;resource&gt; &lt;name&gt;</code> — delete<br/>
+      <code>kubectl logs &lt;pod&gt;</code> — view container logs<br/>
+      <code>kubectl exec -it &lt;pod&gt; -- /bin/sh</code> — shell into container<br/>
+      <code>kubectl port-forward pod/&lt;pod&gt; &lt;local&gt;:&lt;container&gt;</code> — port forward
+    </td></tr>
+    <tr><td><strong>Example</strong></td><td><code>kubectl get nodes --v=8</code> — lists nodes and shows the full HTTP request to <code>/api/v1/nodes</code></td></tr>
+    <tr><td><strong>Common errors</strong></td><td>
+      <code>Unable to connect to the server</code> — cluster is not running or kubeconfig points to wrong cluster.<br/>
+      <code>Forbidden</code> — RBAC permissions insufficient.<br/>
+      <code>no resources found in default namespace</code> — normal when no pods have been created yet.
+    </td></tr>
+    <tr><td><strong>Troubleshooting</strong></td><td><code>kubectl config current-context</code> to verify which cluster you are targeting. <code>kubectl describe pod &lt;name&gt;</code> → look at Events section for scheduling failures or image pull errors.</td></tr>
+  </tbody>
+</table>
+
+<h3>Tool: KIND (Kubernetes IN Docker)</h3>
+<table>
+  <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Name</strong></td><td>kind</td></tr>
+    <tr><td><strong>Purpose</strong></td><td>Create local multi-node Kubernetes clusters using Docker containers as nodes. Best tool for learning and local development because it mirrors production topology (separate control-plane and worker nodes).</td></tr>
+    <tr><td><strong>Installation</strong></td><td><code>brew install kind</code> (macOS) or download binary from <a href="https://kind.sigs.k8s.io/docs/user/quick-start/#installation">kind.sigs.k8s.io</a>. Requires Docker to be installed and running.</td></tr>
+    <tr><td><strong>Key commands</strong></td><td>
+      <code>kind create cluster --name &lt;name&gt;</code> — single-node cluster<br/>
+      <code>kind create cluster --config cluster.yaml --name &lt;name&gt;</code> — multi-node from config<br/>
+      <code>kind delete cluster --name &lt;name&gt;</code> — destroy cluster<br/>
+      <code>kind get clusters</code> — list all local KIND clusters
+    </td></tr>
+    <tr><td><strong>Common errors</strong></td><td><code>ERROR: failed to create cluster: failed to init node... error waiting for control-plane</code> — usually insufficient Docker resources. Increase Docker Desktop memory to at least 4GB.</td></tr>
+    <tr><td><strong>Troubleshooting</strong></td><td>Run <code>docker ps</code> after creating a cluster — you should see containers named <code>&lt;cluster-name&gt;-control-plane</code> and <code>&lt;cluster-name&gt;-worker</code>.</td></tr>
+  </tbody>
+</table>
+
+<h3>Tool: minikube</h3>
+<table>
+  <thead><tr><th>Field</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Name</strong></td><td>minikube</td></tr>
+    <tr><td><strong>Purpose</strong></td><td>Simple single-node Kubernetes cluster for local development. Easier to start than KIND but creates only one node acting as both control-plane and worker. Good for absolute beginners; KIND preferred once you understand multi-node concepts.</td></tr>
+    <tr><td><strong>Installation</strong></td><td><code>brew install minikube</code> (macOS). Requires Docker, Hyperkit, or VirtualBox.</td></tr>
+    <tr><td><strong>Key commands</strong></td><td>
+      <code>minikube start</code> — create and start the cluster<br/>
+      <code>minikube stop</code> — stop without deleting<br/>
+      <code>minikube delete</code> — delete the cluster<br/>
+      <code>minikube dashboard</code> — open the Kubernetes web UI in browser
+    </td></tr>
+    <tr><td><strong>Common errors</strong></td><td><code>Exiting due to PROVIDER_DOCKER_NOT_RUNNING</code> — start Docker first.</td></tr>
+    <tr><td><strong>Note</strong></td><td>The instructor recommended KIND over minikube because KIND supports multiple worker nodes. Use minikube only if KIND is not working on your machine.</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ═══════════════════════════════ ACTION ITEMS ═══════════════════════════════ -->
+<section id="action-items">
+<h2>&#9989; Action Items</h2>
+
+<h3>Mini-lab — spin up a local cluster and deploy your first pod (30 minutes)</h3>
+<ol class="flow">
+  <li>
+    <strong>Install prerequisites</strong><br/>
+    Install Docker Desktop (if not already installed). Install KIND: <code>brew install kind</code>. Install kubectl: <code>brew install kubectl</code>. Verify: <code>docker --version</code>, <code>kind --version</code>, <code>kubectl version --client</code>.
+  </li>
+  <li>
+    <strong>Create a multi-node cluster</strong><br/>
+    Create <code>cluster.yaml</code>:
+    <pre><code>kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker</code></pre>
+    Run: <code>kind create cluster --config cluster.yaml --name k8s-lab</code>
+  </li>
+  <li>
+    <strong>Inspect the cluster</strong><br/>
+    <code>kubectl get nodes</code> — should show 3 nodes (1 control-plane, 2 workers, all Ready).<br/>
+    <code>docker ps</code> — should show 3 Docker containers acting as nodes.
+  </li>
+  <li>
+    <strong>Deploy a Pod</strong><br/>
+    Create <code>nginx-pod.yaml</code> with the manifest from the Pods section. Run: <code>kubectl apply -f nginx-pod.yaml</code>. Then: <code>kubectl get pods</code> — wait until status is Running.
+  </li>
+  <li>
+    <strong>Inspect the Pod</strong><br/>
+    <code>kubectl describe pod nginx-pod</code> — note which worker node it was scheduled to.<br/>
+    <code>kubectl logs nginx-pod</code> — see the nginx startup logs.
+  </li>
+  <li>
+    <strong>Port-forward and visit in browser</strong><br/>
+    <code>kubectl port-forward pod/nginx-pod 8080:80</code> — visit <code>http://localhost:8080</code> to see the nginx welcome page.
+  </li>
+  <li>
+    <strong>Create a Deployment</strong><br/>
+    Create <code>nginx-deployment.yaml</code> with the Deployment manifest from the Deployments section. <code>kubectl apply -f nginx-deployment.yaml</code>. Run <code>kubectl get pods</code> — should show 3 pods. Delete one pod and watch it get recreated: <code>kubectl delete pod &lt;pod-name&gt;</code>, then <code>kubectl get pods -w</code>.
+  </li>
+  <li>
+    <strong>Scale and rollback</strong><br/>
+    Scale up: <code>kubectl scale deployment nginx-deployment --replicas=5</code>. Scale down to 1: <code>kubectl scale deployment nginx-deployment --replicas=1</code>. Update the image: edit YAML to <code>nginx:alpine</code>, re-apply, watch rollout with <code>kubectl rollout status deployment/nginx-deployment</code>. Then rollback: <code>kubectl rollout undo deployment/nginx-deployment</code>.
+  </li>
+  <li>
+    <strong>Clean up</strong><br/>
+    <code>kubectl delete -f nginx-deployment.yaml</code> and <code>kind delete cluster --name k8s-lab</code>.
+  </li>
+</ol>
+
+<h3>Extended projects</h3>
+<ul>
+  <li><strong>Deploy a full-stack app:</strong> create a Node.js/Express backend Docker image, push to Docker Hub, write a Deployment + Service YAML, deploy in KIND, port-forward and test.</li>
+  <li><strong>Recreate the 100xdevs production setup:</strong> take any project from the bootcamp, containerise it with a Dockerfile, and deploy it to your local KIND cluster with a Deployment and ClusterIP Service.</li>
+  <li><strong>Try on a cloud provider:</strong> create a Vultr ($200 free credits) or DigitalOcean Kubernetes cluster, download the kubeconfig, point kubectl at it, and re-run the same lab. Experience the portability.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════ REVISION ═══════════════════════════════ -->
+<section id="revision">
+<h2>&#128260; Revision Notes</h2>
+
+<h3>Key Concepts</h3>
+<ul>
+  <li><strong>Container</strong> — self-sufficient mini-machine packaging app + runtime + dependencies; docker run &lt;image&gt; starts it anywhere.</li>
+  <li><strong>Container Orchestration</strong> — a system coordinating many containers across a fleet: self-healing, scaling, rolling deploys, fleet visibility.</li>
+  <li><strong>Kubernetes (k8s)</strong> — dominant container orchestrator; desired-state model; cloud-agnostic.</li>
+  <li><strong>Cluster</strong> — pool of machines running Kubernetes together.</li>
+  <li><strong>Node</strong> — a single machine (EC2, GCP VM, etc.) in the cluster. Control Plane node or Worker node.</li>
+  <li><strong>Control Plane</strong> — the brain: API Server, etcd, Scheduler, Controller Manager.</li>
+  <li><strong>API Server</strong> — the single HTTP gateway; all cluster operations go through it.</li>
+  <li><strong>etcd</strong> — distributed KV store; entire desired state of the cluster lives here.</li>
+  <li><strong>Scheduler</strong> — assigns unscheduled pods to appropriate worker nodes.</li>
+  <li><strong>kubelet</strong> — agent on every worker node; polls API Server, instructs container runtime.</li>
+  <li><strong>Pod</strong> — smallest deployable unit; wraps 1+ containers sharing network + storage.</li>
+  <li><strong>ReplicaSet</strong> — ensures N identical pod replicas always running; self-healing controller.</li>
+  <li><strong>Deployment</strong> — manages ReplicaSets; adds rolling updates + rollbacks.</li>
+  <li><strong>Service</strong> — stable endpoint (fixed IP/DNS) routing to a set of ephemeral pods.</li>
+  <li><strong>kubectl</strong> — CLI for the Kubernetes API Server; reads credentials from ~/.kube/config.</li>
+  <li><strong>KIND / minikube</strong> — tools for running a Kubernetes cluster locally for development.</li>
+</ul>
+
+<h3>Key Commands</h3>
+<pre><code>kubectl get nodes                          # list cluster nodes
+kubectl get pods                           # list pods (default namespace)
+kubectl apply -f &lt;file&gt;.yaml               # create/update from manifest
+kubectl delete -f &lt;file&gt;.yaml              # delete resources
+kubectl describe pod &lt;name&gt;                # debug a pod
+kubectl logs &lt;pod&gt;                         # view container output
+kubectl exec -it &lt;pod&gt; -- /bin/sh          # shell into container
+kubectl scale deployment &lt;name&gt; --replicas=N  # scale
+kubectl rollout undo deployment/&lt;name&gt;     # rollback
+kubectl port-forward pod/&lt;pod&gt; 8080:80    # local port forward
+kind create cluster --config c.yaml --name lab  # local multi-node cluster
+kind delete cluster --name lab</code></pre>
+
+<h3>Key Definitions (flashcard style)</h3>
+<table>
+  <thead><tr><th>Term</th><th>One-line definition</th></tr></thead>
+  <tbody>
+    <tr><td>Container</td><td>Isolated process + filesystem bundle; runs any image; ephemeral</td></tr>
+    <tr><td>Pod</td><td>Smallest k8s unit; 1+ containers sharing IP + storage; always on same node</td></tr>
+    <tr><td>ReplicaSet</td><td>Controller that keeps N pod replicas alive; reconciliation loop</td></tr>
+    <tr><td>Deployment</td><td>Manages ReplicaSet + rolling updates + rollback history</td></tr>
+    <tr><td>Service</td><td>Stable virtual endpoint routing traffic to matching pods via label selector</td></tr>
+    <tr><td>etcd</td><td>Distributed KV store; single source of truth for all cluster state</td></tr>
+    <tr><td>Scheduler</td><td>Assigns unscheduled pods to best worker nodes based on resources</td></tr>
+    <tr><td>kubelet</td><td>Node agent; polls API Server and tells container runtime to start/stop pods</td></tr>
+    <tr><td>kubectl</td><td>CLI that makes authenticated HTTP calls to the API Server</td></tr>
+    <tr><td>kubeconfig</td><td>File at ~/.kube/config storing cluster credentials and context</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ═══════════════════════════════ CHEATSHEET ═══════════════════════════════ -->
+<section id="cheatsheet">
+<h2>&#128203; Cheat Sheet</h2>
+
+<div class="grid2">
+<div class="card">
+<h4>Part 1 — Key Concepts</h4>
+<ul>
+  <li>Container = app + runtime + deps, one docker run anywhere</li>
+  <li>Orchestration = someone manages the fleet for you</li>
+  <li>Cluster = pool of nodes (machines) running k8s</li>
+  <li>Control Plane = API Server + etcd + Scheduler + CtrlMgr</li>
+  <li>Worker Node = kubelet + container runtime + kube-proxy</li>
+  <li>Pod = 1+ containers, same IP, same node</li>
+  <li>ReplicaSet = keep N pods alive (self-healing)</li>
+  <li>Deployment = ReplicaSet + rolling updates + rollback</li>
+  <li>Service = stable endpoint in front of ephemeral pods</li>
+  <li>Desired state vs Actual state → reconciliation loops</li>
+</ul>
+</div>
+<div class="card">
+<h4>Part 2 — Key Commands</h4>
+<pre style="font-size:.78rem;">kubectl get nodes
+kubectl get pods [-A] [-w]
+kubectl apply -f manifest.yaml
+kubectl delete -f manifest.yaml
+kubectl describe pod &lt;name&gt;
+kubectl logs &lt;pod&gt; [-f]
+kubectl exec -it &lt;pod&gt; -- sh
+kubectl port-forward pod/&lt;p&gt; L:C
+kubectl scale deploy &lt;n&gt; --replicas=N
+kubectl rollout undo deploy/&lt;n&gt;
+kubectl config use-context &lt;ctx&gt;
+kind create cluster --config c.yaml
+kind delete cluster --name &lt;n&gt;</pre>
+</div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="card">
+<h4>Part 3 — Key Diagrams (mental pictures)</h4>
+<pre style="font-size:.78rem;">CLUSTER
+  └─ Control Plane Node
+      ├─ API Server  (HTTP gateway)
+      ├─ etcd        (desired state DB)
+      ├─ Scheduler   (place pods on nodes)
+      └─ CtrlMgr     (reconcile loops)
+  └─ Worker Node
+      ├─ kubelet     (run pods)
+      ├─ runtime     (containerd)
+      └─ kube-proxy  (network rules)
+          └─ Pod
+              └─ Container  ← Image
+
+Deployment → ReplicaSet → Pod(s) → Container(s)
+Service → label-selector → Pods</pre>
+</div>
+<div class="card">
+<h4>Part 4 — Key Definitions</h4>
+<ul style="font-size:.88rem;">
+  <li><strong>k8s</strong> = Kubernetes (k + 8 chars + s)</li>
+  <li><strong>kubectl</strong> = "cube control" CLI</li>
+  <li><strong>etcd</strong> = distributed KV store (cluster state)</li>
+  <li><strong>Pending</strong> = pod created, not yet on a node</li>
+  <li><strong>CrashLoopBackOff</strong> = crashing repeatedly</li>
+  <li><strong>ClusterIP</strong> = Service reachable only inside cluster</li>
+  <li><strong>NodePort</strong> = Service on &lt;NodeIP&gt;:3XXXX</li>
+  <li><strong>LoadBalancer</strong> = cloud LB provisioned automatically</li>
+  <li><strong>kubeconfig</strong> = ~/.kube/config credentials file</li>
+  <li><strong>KIND</strong> = Kubernetes IN Docker (local cluster)</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════ 80/20 ═══════════════════════════════ -->
+<section id="8020">
+<h2>&#127919; 80/20 Priority</h2>
+<p>These are the 20% of concepts that give you 80% of the practical value. Master these first.</p>
+
+<ol>
+  <li>
+    <p><span class="rank">1</span><strong>The desired-state model</strong> — the single most important mental shift. Kubernetes is a reconciliation engine. You declare what you want; it makes it happen and keeps it that way. Everything else is a corollary of this.</p>
+  </li>
+  <li>
+    <p><span class="rank">2</span><strong>Deployment YAML + kubectl apply</strong> — this is 90% of your day-to-day interaction with Kubernetes. Write a Deployment manifest, apply it, scale it, roll it back. Know this cold.</p>
+  </li>
+  <li>
+    <p><span class="rank">3</span><strong>The Cluster → Node → Pod → Container → Image hierarchy</strong> — knowing this hierarchy lets you reason about any Kubernetes problem. When something breaks, trace the hierarchy up and down to isolate the failure.</p>
+  </li>
+  <li>
+    <p><span class="rank">4</span><strong>kubectl get / describe / logs / exec</strong> — the four commands that solve 90% of debugging problems. <code>get</code> to survey, <code>describe</code> for events, <code>logs</code> for application output, <code>exec</code> to inspect live state.</p>
+  </li>
+  <li>
+    <p><span class="rank">5</span><strong>Control Plane: API Server + etcd + Scheduler</strong> — understand that the API Server is the single gateway, etcd stores state, and the Scheduler assigns pods to nodes. This explains every behaviour when a pod is created.</p>
+  </li>
+  <li>
+    <p><span class="rank">6</span><strong>Services — stable endpoints over ephemeral pods</strong> — pod IPs change; Service IPs don't. ClusterIP for internal, LoadBalancer for external. Critical for production multi-service systems.</p>
+  </li>
+  <li>
+    <p><span class="rank">7</span><strong>Labels and selectors as the glue</strong> — Services, ReplicaSets, and Deployments all find "their" pods via label selectors. Mismatched labels are a top source of bugs. Always check selectors match template labels.</p>
+  </li>
+  <li>
+    <p><span class="rank">8</span><strong>Cloud-agnosticism and kubeconfig</strong> — understanding that the same YAML works on any cluster and you switch clusters by switching context in kubeconfig. This is Kubernetes' core value proposition for multi-cloud.</p>
+  </li>
+</ol>
+
+<h3>Low ROI for beginners (save for later)</h3>
+<ul>
+  <li>Cloud Controller Manager internals</li>
+  <li>etcd Raft consensus details</li>
+  <li>Custom Resource Definitions (CRDs)</li>
+  <li>Horizontal Pod Autoscaler configuration</li>
+  <li>Persistent Volumes and StatefulSets</li>
+  <li>Network policies and CNI plugin selection</li>
+  <li>Service mesh (Istio/Linkerd)</li>
+  <li>Helm chart authoring</li>
+</ul>
+
+<h3>Engineering insights — production considerations</h3>
+<ul>
+  <li><strong>Never run databases in Kubernetes pods</strong> without deep expertise in PersistentVolumes and StatefulSets. Use managed services instead.</li>
+  <li><strong>Always set resource requests and limits</strong> — without them, the Scheduler places pods poorly and a runaway process can starve neighbours.</li>
+  <li><strong>Use Deployments, not raw Pods</strong> — bare pods are not self-healing; Deployments are.</li>
+  <li><strong>Rolling updates are the default for zero-downtime deploys</strong> — combine with readiness probes (not covered in Part 1) to ensure traffic only goes to healthy pods during rollout.</li>
+  <li><strong>etcd is sacred</strong> — back it up. A lost etcd means a lost cluster. All cloud-managed k8s offerings handle this automatically.</li>
+  <li><strong>Kubernetes adds operational overhead</strong> — do not introduce it prematurely. A single EC2 with Docker Compose is appropriate for many early-stage products.</li>
+</ul>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Kubernetes Part 1 Knowledge Base &mdash; Generated 2026-06-24. Snippets are illustrative YAML/CLI references; not executed/runtime-verified. Part 2 (Services deep-dive) coming in the next session.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Next.js Backend — Route Handlers, Server Actions &amp; Prisma — Knowledge Base</title>
+<meta name="description" content="Next.js Backend: Route Handlers, Server Actions, Server Component data-fetching, and Prisma+Postgres. App Router patterns, TypeScript, full-stack architecture. Concept-centric knowledge base." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Next.js Knowledge Base &middot; Part 2 &middot; Backend &amp; Full-Stack</div>
+  <h1>Next.js Backend — Route Handlers, Server Actions &amp; Prisma</h1>
+  <p class="sub">How Next.js turns a React project into a full-stack application: writing HTTP endpoints with Route Handlers, skipping the API layer with Server Actions, fetching data directly in Server Components, and connecting a Postgres database through Prisma ORM. App Router, TypeScript throughout.</p>
+  <div class="badges">
+    <span class="badge">Framework: Next.js 14+ (App Router)</span>
+    <span class="badge">Language: TypeScript</span>
+    <span class="badge">ORM: Prisma + Postgres</span>
+    <span class="badge">Concepts: Route Handlers &bull; Server Actions &bull; Server Components</span>
+    <span class="badge">Date: 2026-06-24</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Orientation</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <a href="#fullstack-framework">Next.js as Full-Stack Framework</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#route-handlers">Route Handlers (API Routes)</a>
+  <a href="#server-component-fetching">Server Component Fetching</a>
+  <a href="#server-actions">Server Actions</a>
+  <a href="#prisma-postgres">Prisma + Postgres</a>
+
+  <h2>Synthesis</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers how Next.js (App Router, v13+) transforms a React project into a full-stack application — letting you write HTTP route handlers, connect to a Postgres database via Prisma, and call server-side logic from a form click without a hand-written API endpoint. The lecture series (live session 14.2 + cleaner offline re-recording 14.3) builds the same signup-and-user-display app twice: once in plain React to show the pain points, then in Next.js to show the solutions.</p>
+  <div class="callout analogy">
+    <strong>One-sentence takeaway:</strong> Next.js is a kitchen and dining room under one roof — the same process that renders your HTML pages also handles your database-backed API routes, so you deploy once and maintain one codebase.
+  </div>
+  <h3>What this KB covers</h3>
+  <ol>
+    <li><strong>Next.js as a full-stack framework</strong> — architecture comparison with React + separate backend; benefits (no CORS, single deployment).</li>
+    <li><strong>Route Handlers</strong> — <code>app/api/&lt;name&gt;/route.ts</code> with <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>DELETE</code> exports; the <code>Request</code>/<code>Response</code> contract; dynamic routes.</li>
+    <li><strong>Server Component data-fetching</strong> — async components, avoiding the waterfall, <code>loading.tsx</code>; when to use a route handler vs. direct DB call.</li>
+    <li><strong>Server Actions</strong> — <code>"use server"</code> functions as type-safe RPC; progressive enhancement with forms.</li>
+    <li><strong>Prisma + Postgres</strong> — schema definition, <code>prisma migrate dev</code>, querying from route handlers and server components, and the singleton client pattern.</li>
+  </ol>
+  <div class="callout warn">
+    <strong>No runtime verification:</strong> All code snippets are syntactically faithful to the lecture and hand-verified, but are not executed in the build environment. Copy them into a real Next.js project to test.
+  </div>
+  <p>Cross-links: <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Part 1 — Next.js Intro &amp; Frontend (prerequisite)</a> | <a href="NextJS-Middlewares-Knowledge-Base.html">Next.js Middlewares &amp; Auth Gating (follow-up)</a></p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After working through this KB you will be able to:</p>
+  <ol class="flow">
+    <li>Explain why Next.js is called a "full-stack framework" and describe what runs on the server vs. the browser.</li>
+    <li>Create a Route Handler at <code>app/api/users/route.ts</code> that exports <code>GET</code> and <code>POST</code>, reads the request body, and returns a <code>NextResponse.json()</code>.</li>
+    <li>Create a dynamic Route Handler at <code>app/api/users/[id]/route.ts</code> and extract the id param.</li>
+    <li>Write an async Server Component that <code>await</code>s a database call and renders the result — with a <code>loading.tsx</code> fallback.</li>
+    <li>Explain the difference between: (a) route handler, (b) server-component direct fetch, and (c) server action — and choose the right one for a given scenario.</li>
+    <li>Define a Prisma schema, run <code>prisma migrate dev</code>, and query the DB inside a route handler or server component.</li>
+    <li>Write and use a singleton Prisma client (<code>lib/db.ts</code>) to avoid connection exhaustion in dev hot-reload.</li>
+    <li>Create a server action with <code>"use server"</code> and call it from a client component form without writing an <code>axios.post</code>.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Required</h4>
+      <ul>
+        <li><a href="NextJS-Part-1-Intro-Knowledge-Base.html">Next.js Part 1 — Intro &amp; Frontend</a>: file-based router, <code>page.tsx</code>, <code>layout.tsx</code>, client vs. server components, <code>"use client"</code></li>
+        <li>React fundamentals: <code>useState</code>, <code>useEffect</code>, component lifecycle</li>
+        <li>TypeScript basics: interfaces, async/await, type annotations</li>
+        <li>Basic Node.js / Express mental model (what a route handler is)</li>
+        <li>SQL / relational DB concepts: tables, columns, primary keys, foreign keys</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful (not required)</h4>
+      <ul>
+        <li>Prior experience with Prisma ORM (the lecture re-covers it from scratch)</li>
+        <li>Familiarity with REST conventions (GET/POST/PUT/DELETE)</li>
+        <li>Experience with any managed Postgres provider (Neon, Aiven, Railway, Supabase)</li>
+        <li>gRPC / tRPC concepts (the server-action section draws a parallel)</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout">
+    <strong>Quick self-check:</strong> If you can explain what <code>"use client"</code> does and why a server component cannot use <code>useState</code>, you are ready for this KB.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>The fundamental shift Next.js makes: in a traditional React + Node stack you have two separate projects, two deployments, and two processes. In a Next.js project everything runs in one process on one server. When a request comes in for <code>/dashboard</code> the server renders HTML; when a request comes in for <code>/api/user</code> the same server returns JSON. The instructor demonstrated this live with <code>app.100xdevs.com</code> — the slash route returns a webpage, while <code>/api/user</code> returns JSON from a JWT-decoded database query, yet both are handled by the exact same Next.js process.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  subgraph React["React + Express (old stack)"]
+    direction TB
+    B1["Browser"] -- "GET /index.html" --> CDN["CDN / S3<br/>(frontend)"]
+    B1 -- "POST /api/signup" --> API["EC2 Node.js<br/>(backend)"]
+    API --> DB1["Postgres DB"]
+  end
+  subgraph Next["Next.js (new stack)"]
+    direction TB
+    B2["Browser"] -- "Any request" --> NS["Next.js Server<br/>(single process)"]
+    NS -- "page route" --> HTML["Returns HTML<br/>(SSR)"]
+    NS -- "api/ route" --> JSON["Returns JSON<br/>(route handler)"]
+    NS -- "server action" --> SA["Runs server fn<br/>returns result"]
+    NS --> DB2["Postgres DB<br/>(via Prisma)"]
+  end
+    </div>
+    <figcaption>Left: classic React + Express — two separate deployments, two separate processes, CORS required. Right: Next.js — one process, one deployment, no CORS.</figcaption>
+  </figure>
+
+  <h3>The Three Backend Patterns</h3>
+  <p>Next.js offers three ways your application can talk to a database or run server-side logic. Understanding which to use when is the central skill of this lecture.</p>
+  <table>
+    <thead><tr><th>Pattern</th><th>File / Syntax</th><th>Who calls it</th><th>Best for</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Route Handler</strong></td><td><code>app/api/*/route.ts</code></td><td>Any HTTP client (browser, mobile app, cURL, another service)</td><td>Public REST API, webhooks, external clients</td></tr>
+      <tr><td><strong>Server Component direct fetch</strong></td><td><code>async function Page()</code> in <code>page.tsx</code></td><td>Next.js server itself at render time</td><td>Reading data to render a page (SEO-friendly, no waterfall)</td></tr>
+      <tr><td><strong>Server Action</strong></td><td><code>"use server"</code> function</td><td>Client form / client component <em>or</em> another server component</td><td>Mutations initiated by user interaction, type-safe RPC</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>The concepts in this lecture build on each other in a clear order. You need Route Handlers before you can understand why Server Actions are better in some situations; you need Prisma before the singleton pattern makes sense.</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Next.js as full-stack framework<br/>(same process, same deploy)"]
+  B["Route Handlers<br/>app/api/*/route.ts"]
+  C["Server Component<br/>async data-fetch"]
+  D["loading.tsx skeleton"]
+  E["Prisma + Postgres<br/>(schema, migrate, query)"]
+  F["Singleton Prisma client<br/>(lib/db.ts)"]
+  G["Server Actions<br/>use server"]
+  H["Form + Server Action<br/>progressive enhancement"]
+  A --> B
+  A --> C
+  C --> D
+  B --> E
+  C --> E
+  E --> F
+  B --> G
+  G --> H
+    </div>
+    <figcaption>Concept dependency graph for this lecture. Arrows mean "requires understanding of."</figcaption>
+  </figure>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="fullstack-framework">
+  <h2>Next.js as a Full-Stack Framework</h2>
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>A <strong>full-stack framework</strong> is one that handles both the part of an app that runs in the user's browser (frontend) <em>and</em> the part that runs on a server doing database queries and business logic (backend). Next.js is one — unlike plain React, which only handles the browser part.</p>
+    <p>Before Next.js, a typical web project had two separate codebases: a React repo deployed to a CDN (S3 + CloudFront), and an Express/Node.js repo deployed to an EC2 machine. They talked to each other over HTTP, and you had to configure CORS. Every change required two deployments. Next.js collapses this into a single repository deployed in one place.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy 1 — Kitchen + Dining Room Under One Roof:</strong> In the old React + Express model, the kitchen (backend) and the dining room (frontend) are in separate buildings — food has to be carried across a street (HTTP) and the door (CORS) is locked by default. Next.js is a restaurant where both are under one roof: the kitchen can plate food and hand it directly through a window to the dining room without ever leaving the building.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy 2 — Full-Service Hotel vs. Room + Separate Restaurant:</strong> Deploying React + Express is like booking a hotel room and a separate restaurant — two reservations, two addresses, two bills. Deploying Next.js is like an all-inclusive resort: one address, one reservation, one bill, and the chef is in the same building as your bed.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Analogy 3 — Monolith vs. Microservice for beginners:</strong> Imagine a Swiss Army knife vs. carrying a separate knife, scissors, bottle-opener, and screwdriver. For a team of 1–5 engineers shipping fast, Next.js is the Swiss Army knife: everything you need is in one tool, in one pocket, with one update cycle.
+  </div>
+
+  <h3>What the Instructor Demonstrated</h3>
+  <p>The instructor opened <code>app.100xdevs.com</code> live in class. Visiting the root <code>/</code> returned an HTML page — a fully rendered React UI. Visiting <code>/api/user</code> returned JSON (the logged-in user's details after JWT decoding and a database lookup). Both responses came from the same Next.js process on the same AWS machine. This is the "same process can handle both frontends and backends" claim made concrete.</p>
+
+  <h3>Benefits (verbatim from the lecture slides)</h3>
+  <ul>
+    <li><strong>Single codebase</strong> — frontend and backend code live in the same repo. One PR to change both. One CI/CD pipeline.</li>
+    <li><strong>No CORS issues</strong> — because frontend and backend share the same origin (same URL), the browser never blocks requests. CORS is only needed when the two are on different domains.</li>
+    <li><strong>Ease of deployment</strong> — one <code>vercel deploy</code> (or one EC2 process) handles everything. Compare to: build React → upload to S3 → update CloudFront → separately deploy Node.js → restart PM2 — two pipelines, two failure points.</li>
+    <li><strong>Server components can query the DB directly</strong> — no intermediate HTTP hop from Next.js server to a separate backend when both are in the same codebase.</li>
+  </ul>
+
+  <h3>Deployment Topology</h3>
+  <p>A Next.js application is not a static bundle you can drop into S3. It is a running HTTP server (Node.js). You deploy it like a backend: on EC2, on Vercel's edge network, on Netlify Functions, or in a Docker container on Kubernetes. The instructor's rule of thumb: "Deploy Next.js just like you deploy any backend application — it just happens to also return HTML sometimes."</p>
+  <div class="callout warn">
+    <strong>Edge networks ≠ CDNs:</strong> Vercel and Netlify use edge networks (code running close to the user), not a simple CDN cache, because Next.js responses are often dynamic — each user's feed is different, so you cannot cache them the way you cache a static logo.
+  </div>
+
+  <h3>The Waterfall Problem Next.js Solves</h3>
+  <p>In a React SPA, the browser must complete three sequential (waterfall) steps before the user sees any data:</p>
+  <ol>
+    <li>GET <code>index.html</code> — returns a nearly empty shell with a <code>&lt;div id="root"&gt;</code></li>
+    <li>GET <code>main.js</code> — the bundled JavaScript</li>
+    <li>POST/GET to the actual API — only triggered <em>after</em> step 2 runs in the browser</li>
+  </ol>
+  <p>In a Next.js Server Component, steps 2 and 3 happen on the server before the browser receives anything. The browser gets back fully-rendered HTML with the data already embedded. One round-trip instead of three. The instructor confirmed this by showing the raw HTML response for <code>localhost:3000/user</code> — it already contained <code>harkirath@gmail.com</code>, not an empty div.</p>
+  <div class="callout">
+    <strong>SEO bonus:</strong> Search engine crawlers see the data-filled HTML directly, not an empty shell that requires JavaScript to populate. This is why server-side rendering is considered critical for SEO.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="route-handlers">
+  <h2>Route Handlers (API Routes)</h2>
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>A <strong>Route Handler</strong> is a server-side function that Next.js maps to an HTTP endpoint. When a request arrives at <code>/api/users</code>, Next.js calls the exported <code>GET</code> or <code>POST</code> function in <code>app/api/users/route.ts</code> and sends back whatever that function returns. It is the Next.js equivalent of Express's <code>app.get('/api/users', handler)</code>.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy 1 — Service Window:</strong> Imagine a fast-food service window. You (the HTTP client) pull up and say "I want a user list" (GET) or "I want to create an account" (POST). The Route Handler is the person at the window: they take your order (request), talk to the kitchen (database/Prisma), and hand back your food in a bag (JSON response). The window is always at the same address (<code>/api/users</code>) and the menu items are the HTTP verbs exported from <code>route.ts</code>.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 2 — Hotel Concierge:</strong> A Route Handler is like a hotel concierge desk. Different people come with different requests: "I want information about room 42" (GET with an ID), "I want to book a room" (POST with a body). The concierge always sits at the same desk and dispatches each request to the right back-office staff. The desk address is the URL; the HTTP method is the type of request.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 3 — Vending Machine:</strong> Push the right button (HTTP verb) with the right coins (request body/headers), get back the correct item (JSON). The machine is at a fixed location (URL path), the buttons are <code>GET</code>/<code>POST</code> etc., and the items are JSON responses.
+  </div>
+
+  <h3>File-System Convention</h3>
+  <p>The convention the Next.js team has chosen: place all backend route files inside an <code>api</code> folder under <code>app/</code>. The filename must be <code>route.ts</code> (never <code>page.tsx</code> — that is reserved for frontend pages).</p>
+  <pre class="art">
+app/
+├── api/
+│   ├── users/
+│   │   └── route.ts        ← handles  GET/POST /api/users
+│   └── users/
+│       └── [id]/
+│           └── route.ts    ← handles  GET/PUT/DELETE /api/users/:id
+├── page.tsx                ← frontend: /
+└── signup/
+    └── page.tsx            ← frontend: /signup
+  </pre>
+  <div class="callout warn">
+    <strong>route.ts vs page.tsx:</strong> <code>route.ts</code> = backend, returns JSON/text. <code>page.tsx</code> = frontend, returns React JSX. They cannot coexist in the same folder — Next.js will throw if both are present at the same path segment.
+  </div>
+
+  <h3>A Complete Route Handler</h3>
+  <p>The following is a production-style route handler for <code>app/api/users/route.ts</code>. It handles both GET (list users) and POST (create user), reads the request body, and returns typed JSON.</p>
+  <pre><code>// app/api/users/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";          // singleton Prisma client — see §Prisma
+
+// ── GET /api/users ──────────────────────────────────────────────────
+// Returns all users from the database as JSON.
+export async function GET(req: NextRequest) {
+  const users = await prisma.user.findMany({
+    select: { id: true, username: true }    // never return passwords
+  });
+  return NextResponse.json(users);          // status 200 by default
+}
+
+// ── POST /api/users ─────────────────────────────────────────────────
+// Creates a new user.  Expects { username: string, password: string }.
+export async function POST(req: NextRequest) {
+  // 1. Parse the JSON body from the incoming request
+  const body = await req.json();
+
+  // 2. Basic validation (production code would use Zod here)
+  if (!body.username || !body.password) {
+    return NextResponse.json(
+      { error: "username and password are required" },
+      { status: 400 }
+    );
+  }
+
+  // 3. Write to database
+  try {
+    const user = await prisma.user.create({
+      data: {
+        username: body.username,
+        password: body.password,            // hash in production!
+      },
+    });
+    return NextResponse.json(
+      { message: "User created", id: user.id },
+      { status: 201 }
+    );
+  } catch (e) {
+    // Prisma throws P2002 on unique constraint violations
+    return NextResponse.json(
+      { error: "Username already taken" },
+      { status: 409 }
+    );
+  }
+}</code></pre>
+  <details>
+    <summary>Walkthrough — line by line</summary>
+    <ol>
+      <li><strong>Imports:</strong> <code>NextRequest</code> extends the standard Web API <code>Request</code> and adds Next-specific helpers. <code>NextResponse</code> extends <code>Response</code> with a convenient <code>.json()</code> factory.</li>
+      <li><strong>Exported function names = HTTP verbs:</strong> Exporting a function called <code>GET</code> registers it as the handler for HTTP GET requests to this file's route. Export <code>POST</code> for POST, <code>PUT</code> for PUT, <code>DELETE</code> for DELETE. If you do not export a verb, Next.js returns <code>405 Method Not Allowed</code>.</li>
+      <li><strong><code>req.json()</code>:</strong> Parses the incoming request body as JSON. This is the Web API way; in Express you would access <code>req.body</code> after applying the <code>express.json()</code> middleware. Here, no middleware is needed.</li>
+      <li><strong><code>NextResponse.json(data, options)</code>:</strong> Creates a <code>Content-Type: application/json</code> response. The second argument accepts <code>{ status: number, headers: HeadersInit }</code>.</li>
+      <li><strong>Error handling:</strong> Prisma error code <code>P2002</code> is the unique-constraint violation code. In a real app, inspect <code>e.code</code> to differentiate DB errors from programming bugs.</li>
+    </ol>
+  </details>
+
+  <h3>Dynamic Route Handler — <code>[id]</code></h3>
+  <p>Just like <code>page.tsx</code> can be dynamic (<code>app/users/[id]/page.tsx</code>), a route handler can be dynamic. The second argument to the handler function receives the route params.</p>
+  <pre><code>// app/api/users/[id]/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+
+// GET /api/users/42  →  returns the user with id 42
+export async function GET(
+  req: NextRequest,
+  { params }: { params: { id: string } }   // ← dynamic segment injected here
+) {
+  const userId = parseInt(params.id, 10);
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, username: true },
+  });
+
+  if (!user) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  return NextResponse.json(user);
+}</code></pre>
+
+  <h3>The Express Comparison</h3>
+  <p>The instructor explicitly drew this parallel. The table below makes it concrete so you can map your existing Express knowledge:</p>
+  <table>
+    <thead><tr><th>Express</th><th>Next.js Route Handler</th></tr></thead>
+    <tbody>
+      <tr><td><code>app.get('/api/users', handler)</code></td><td>Export <code>GET</code> from <code>app/api/users/route.ts</code></td></tr>
+      <tr><td><code>app.post('/api/users', handler)</code></td><td>Export <code>POST</code> from <code>app/api/users/route.ts</code></td></tr>
+      <tr><td><code>req.body.username</code></td><td><code>const body = await req.json(); body.username</code></td></tr>
+      <tr><td><code>req.params.id</code></td><td><code>params.id</code> from second argument</td></tr>
+      <tr><td><code>req.headers.authorization</code></td><td><code>req.headers.get('authorization')</code></td></tr>
+      <tr><td><code>res.status(201).json({ ... })</code></td><td><code>NextResponse.json({ ... }, { status: 201 })</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Diagram — Route Handler Request Flow</h3>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  participant C as ["Browser / Mobile App"]
+  participant N as ["Next.js Server"]
+  participant P as ["Prisma Client"]
+  participant DB as ["Postgres DB"]
+
+  C ->> N: POST /api/users<br/>{username, password}
+  N ->> N: route.ts POST handler<br/>await req.json()
+  N ->> P: prisma.user.create({data})
+  P ->> DB: INSERT INTO users ...
+  DB -->> P: returns new row
+  P -->> N: user object
+  N -->> C: 201 {message, id}
+    </div>
+    <figcaption>Full round-trip for a POST request through a Route Handler to Postgres via Prisma. The entire right side (N, P, DB) happens server-side — the browser never touches the DB directly.</figcaption>
+  </figure>
+
+  <details>
+    <summary>PlantUML — Component diagram (formal)</summary>
+    <pre>
+@startuml
+skinparam componentStyle rectangle
+component Browser
+component "Next.js Server" as NS {
+  component "app/api/users/route.ts" as RT
+  component "Prisma Client" as PC
+}
+database "Postgres" as PG
+
+Browser -right-> RT : HTTP POST /api/users
+RT -down-> PC : prisma.user.create()
+PC -right-> PG : SQL INSERT
+PG --left--> PC : row
+PC --up--> RT : user object
+RT --right--> Browser : 201 JSON
+@enduml
+    </pre>
+    <p>This component diagram shows the ownership boundary: the browser is external; Route Handler and Prisma Client run inside the Next.js server process; Postgres is a separate service.</p>
+  </details>
+
+  <div class="callout">
+    <strong>When to use a Route Handler (vs. other patterns):</strong>
+    <ul>
+      <li>External clients (mobile apps, other microservices, webhooks) need to call your backend — use a route handler.</li>
+      <li>You need a standardized REST API that other teams consume — use a route handler.</li>
+      <li>A mutation is triggered by a button click in a client component — you can use a route handler OR a server action (server actions are usually cleaner; see §Server Actions).</li>
+      <li>You just need to read data to render a server component — skip the route handler, query the DB directly in the component (see §Server Component Fetching).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="server-component-fetching">
+  <h2>Server Component Fetching</h2>
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>A <strong>Server Component</strong> in Next.js is a React component that runs only on the server — it never ships to the browser. Because it runs on the server, it can do things a normal React component cannot: read files, access environment variables, and — most importantly — <strong>query the database directly</strong> or <code>await fetch()</code> before rendering. The result is that the HTML returned to the browser already contains the data; no second round-trip is needed.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Chef Who Plates Before Service:</strong> In React SPA data-fetching, the waiter brings you an empty plate and you have to call the kitchen yourself from your phone. In a Next.js Server Component, the chef plates the food on the server, puts it on a tray, and the waiter brings you a fully-plated dish the moment you sit down. You never had to call the kitchen.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy — Wikipedia article generation:</strong> When Wikipedia generates a page, it hits its own database, assembles the HTML on the server, and sends you the finished article. You do not get an empty page that then fires a JavaScript request to get the text. Server components work exactly like this for React applications.
+  </div>
+
+  <h3>Async Components — the New Pattern</h3>
+  <p>The key syntax that surprises React developers: you can mark a server component <code>async</code> and use <code>await</code> at the top level of the component function. React does not support this in client components, but Next.js server components do (as of Next.js 13).</p>
+
+  <p><strong>React SPA approach (client-side rendering — the old way):</strong></p>
+  <pre><code>// React client component — client-side data fetching
+"use client";
+import { useState, useEffect } from "react";
+import axios from "axios";
+
+export default function UserCard() {
+  const [userData, setUserData] = useState&lt;{ name: string; email: string } | null&gt;(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() =&gt; {               // runs in the browser AFTER the JS bundle loads
+    axios.get("https://api.example.com/user/1")
+      .then(res =&gt; {
+        setUserData(res.data);
+        setLoading(false);
+      });
+  }, []);
+
+  if (loading) return &lt;p&gt;Loading...&lt;/p&gt;;
+  return &lt;div&gt;{userData?.name} — {userData?.email}&lt;/div&gt;;
+}</code></pre>
+
+  <p><strong>Next.js Server Component approach (the new way):</strong></p>
+  <pre><code>// app/user/page.tsx — server component (default — no "use client")
+import { prisma } from "@/lib/db";
+
+// 1. Mark the component async — only works in server components
+async function fetchUserData(userId: number) {
+  // 2. Query the DB directly — no HTTP round-trip needed
+  return await prisma.user.findUnique({
+    where: { id: userId },
+    select: { username: true, email: true },
+  });
+}
+
+export default async function UserPage() {
+  // 3. Await at the top level — counterintuitive but valid
+  const user = await fetchUserData(1);
+
+  // 4. Render — the data is already here; no useState needed
+  if (!user) return &lt;p&gt;User not found&lt;/p&gt;;
+  return (
+    &lt;div&gt;
+      &lt;h1&gt;{user.username}&lt;/h1&gt;
+      &lt;p&gt;{user.email}&lt;/p&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>No <code>"use client"</code> at the top → this is a server component by default.</li>
+      <li>The function is <code>async</code> — React and Next.js handle the suspension internally.</li>
+      <li><code>await fetchUserData()</code> runs on the Next.js server process, hitting Prisma directly. The browser never sees this line of code and never connects to the database.</li>
+      <li>The returned JSX is serialised to HTML on the server with the data already populated, then sent to the browser. The HTML response contains the real username and email, not a loader.</li>
+      <li>There is no <code>useState</code> and no <code>useEffect</code> because both are browser-only APIs. The data is obtained synchronously (from the server's perspective) before rendering begins.</li>
+    </ol>
+  </details>
+
+  <h3>Confirming Server-Side Execution</h3>
+  <p>The instructor verified this by adding a <code>console.log</code> inside the <code>fetchUserData</code> function. The log appeared in the <strong>terminal</strong> (where Next.js runs), not in the browser's DevTools console. This proves the function is executing on the server.</p>
+  <p>Similarly, inspecting the raw HTML response in DevTools → Network tab showed the user's email and name already embedded in the initial <code>text/html</code> response, before any JavaScript executed.</p>
+
+  <h3>loading.tsx — Skeleton / Fallback</h3>
+  <p>When a server component is awaiting an asynchronous operation, the browser would otherwise see a blank page. Next.js solves this with a special file: <code>loading.tsx</code> placed in the same folder as <code>page.tsx</code>. Whatever this file exports is rendered immediately while the async operation is in progress. When the await completes, Next.js swaps in the real page.</p>
+  <pre><code>// app/user/loading.tsx
+export default function Loading() {
+  // This renders instantly while page.tsx is awaiting fetchUserData()
+  return (
+    &lt;div className="flex items-center justify-center h-screen"&gt;
+      &lt;div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900" /&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+  <div class="callout">
+    <strong>loading.tsx only makes sense with async server components.</strong> If your component is synchronous (returns JSX immediately with no awaits), there is nothing to wait for and loading.tsx never shows. You need it when an <code>await</code> operation could take hundreds of milliseconds.
+  </div>
+
+  <h3>When to Fetch Directly vs. Use a Route Handler</h3>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  Q{"Who needs<br/>this data?"}
+  Q -- "Only this page<br/>(SSR, SEO)" --> D["Query DB directly<br/>in async server component"]
+  Q -- "External clients:<br/>mobile, other service" --> R["Create a Route Handler<br/>app/api/.../route.ts"]
+  Q -- "Client component<br/>after user action" --> SA["Use a Server Action<br/>or Route Handler"]
+  D --> L["Fast, no HTTP overhead,<br/>DB secrets stay on server"]
+  R --> L2["Public REST API,<br/>cacheable, discoverable"]
+    </div>
+    <figcaption>Decision tree: direct DB fetch (server component) vs. Route Handler vs. Server Action.</figcaption>
+  </figure>
+
+  <div class="callout warn">
+    <strong>If you add <code>"use client"</code> to a component that imports Prisma, you get an error:</strong> <em>"PrismaClient is unable to run in the browser environment."</em> Client components run in the browser; Prisma is a Node.js library. Always keep DB calls in server components or route handlers — never in client components.
+  </div>
+
+  <h3>Connecting to an External Backend (the Intermediate Case)</h3>
+  <p>Sometimes you have an existing backend API (e.g., a Cloudflare Worker) and your Next.js server component wants to fetch from it. You use <code>fetch</code> or <code>axios</code> inside the async server component. The HTTP request goes from the Next.js server to the external backend — not from the browser. This means: the external backend URL is never exposed to the browser, your secrets (API keys in headers) are never shipped to the client, and the external backend can be on a private network.</p>
+  <pre><code>// Fetching from an external backend inside a server component
+async function fetchUserFromExternalAPI() {
+  const res = await fetch("https://week13offline.kelettechnologies.worker.dev/details");
+  if (!res.ok) throw new Error("Failed to fetch user");
+  return res.json() as Promise&lt;{ name: string; email: string }&gt;;
+}
+
+export default async function UserPage() {
+  const user = await fetchUserFromExternalAPI(); // runs on Next.js server
+  return &lt;div&gt;{user.name}&lt;/div&gt;;
+}</code></pre>
+  <p>The instructor used this exact pattern with the Cloudflare Workers endpoint (<code>week13offline.kelettechnologies.worker.dev</code>) before introducing Prisma. It demonstrates that "server component data fetching" works regardless of whether the data source is an external API or a local database.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="server-actions">
+  <h2>Server Actions</h2>
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>A <strong>Server Action</strong> is a TypeScript function marked with <code>"use server"</code> that runs on the Next.js server but can be called as if it were a regular function — from a client component, a form, or another server component. Under the hood, when a client component calls a server action, Next.js automatically serialises the arguments, sends an HTTP POST request to an internal endpoint, executes the function on the server, and returns the result. You never write <code>axios.post</code> yourself.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy 1 — Telling the kitchen directly from your table:</strong> With a route handler, you fill out an order slip (write <code>axios.post</code> with a URL and body), hand it to the waiter (HTTP), the waiter walks it to the kitchen, the kitchen cooks and returns food. With a server action, you call through the restaurant's intercom directly: "Table 5 wants a burger." You skip writing the slip and the intercom handles the transport. The food still comes from the kitchen (server) but you used a function call, not a hand-written slip.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 2 — RPC (Remote Procedure Call) in disguise:</strong> If you have heard of gRPC or tRPC, a server action is the same idea in disguise. You define a function on the server; the client calls it with typed arguments and gets back a typed result. The network transport is hidden. The instructor explicitly said: "Server actions are very similar to tRPC — they give you very nice types on both the frontend and the backend."
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 3 — AWS Lambda invocation:</strong> Calling a server action from the browser is like invoking a Lambda function by name: you pass arguments, the function runs in a managed environment, and you get back a result. You do not need to know the HTTP endpoint, the method, or the serialisation format.
+  </div>
+
+  <h3>Motivation — The Problem with Route Handlers for Simple Mutations</h3>
+  <p>The instructor introduced server actions by pointing out a slight friction with route handlers when you want to call the same logic from both a client component and a server component:</p>
+  <ul>
+    <li>If the logic is in a route handler at <code>/api/users</code>, a client component calls it via <code>axios.post('/api/users', body)</code>.</li>
+    <li>If a server component wants to run the same logic, it would have to send an HTTP request to its own server — absurd overhead.</li>
+    <li>Alternatively, you abstract the logic into a helper function and call it from both — but now you have a route handler that's mostly a thin wrapper, plus a separate function.</li>
+  </ul>
+  <p>Server actions solve this: define the function once with <code>"use server"</code>. Client components call it as a function (Next.js handles the HTTP under the hood). Server components call it directly as a function (no HTTP overhead). Same code, two call sites.</p>
+
+  <h3>Creating a Server Action</h3>
+  <p>Convention: create an <code>app/actions/</code> folder and put server action files there. Each file starts with <code>"use server"</code>.</p>
+  <pre><code>// app/actions/user.ts
+"use server";                                // ← REQUIRED: marks ALL exports as server actions
+
+import { prisma } from "@/lib/db";
+
+// signUp is a server action.
+// It accepts plain arguments (not a Request object).
+export async function signUp(username: string, password: string): Promise&lt;boolean&gt; {
+  try {
+    await prisma.user.create({
+      data: { username, password },           // hash password in production
+    });
+    return true;
+  } catch (e) {
+    // unique constraint violation → user already exists
+    return false;
+  }
+}</code></pre>
+
+  <h3>Calling a Server Action from a Client Component</h3>
+  <pre><code>// components/SignUp.tsx
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { signUp } from "@/app/actions/user";   // import the server action directly
+
+export default function SignUp() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const router = useRouter();
+
+  async function handleSubmit() {
+    // This looks like a normal function call.
+    // Under the hood, Next.js POSTs to an internal route and runs signUp on the server.
+    const success = await signUp(username, password);  // typed: success is boolean
+
+    if (success) {
+      router.push("/");                        // redirect on success
+    } else {
+      alert("Username already taken.");
+    }
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;input
+        placeholder="Username"
+        value={username}
+        onChange={(e) =&gt; setUsername(e.target.value)}
+      /&gt;
+      &lt;input
+        type="password"
+        placeholder="Password"
+        value={password}
+        onChange={(e) =&gt; setPassword(e.target.value)}
+      /&gt;
+      &lt;button onClick={handleSubmit}&gt;Sign Up&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>The file has <code>"use client"</code> — it is a client component with <code>useState</code> and click handlers.</li>
+      <li><code>signUp</code> is imported from a server-side file (<code>"use server"</code>). Next.js recognises this at build time and replaces the direct function reference with a stub that sends an HTTP POST to an internal Next.js-managed endpoint.</li>
+      <li>When the user clicks Sign Up, <code>handleSubmit</code> calls <code>signUp(username, password)</code>. This looks synchronous but is actually an async HTTP request generated by the Next.js framework.</li>
+      <li>The return type <code>Promise&lt;boolean&gt;</code> is preserved end-to-end — TypeScript knows <code>success</code> is a boolean without any manual type annotation on the callsite. This is the "types on both ends" benefit the instructor highlighted.</li>
+      <li><code>router.push("/")</code> redirects the user after successful signup — from the Next.js <code>useRouter</code> hook imported from <code>next/navigation</code> (not the old Pages Router <code>next/router</code>).</li>
+    </ol>
+  </details>
+
+  <h3>What Actually Happens on the Network</h3>
+  <p>The instructor verified this live in DevTools. When the signup button is clicked, a network request <strong>does</strong> go out. The URL is Next.js's internal endpoint (something like <code>/signup</code> with a special header). The payload is the serialised arguments (<code>username</code> and <code>password</code> as positional items). The server receives it, runs the <code>signUp</code> function, and returns the result. The client receives the return value.</p>
+  <div class="callout warn">
+    <strong>Why <code>"use server"</code> is mandatory:</strong> Without it, when a client component imports the function, Next.js would bundle the entire function body — including the Prisma import — into the browser JavaScript. This would fail at runtime (Prisma can't run in the browser) and expose your DB connection string in the client bundle. The <code>"use server"</code> directive is the signal to the build toolchain: "never ship this code to the browser — always route calls through the server."
+  </div>
+
+  <h3>Benefits of Server Actions vs. Route Handlers</h3>
+  <table>
+    <thead><tr><th>Feature</th><th>Route Handler</th><th>Server Action</th></tr></thead>
+    <tbody>
+      <tr><td>Callable from client component</td><td>Yes (via axios/fetch)</td><td>Yes (direct function call)</td></tr>
+      <tr><td>Callable from server component</td><td>Technically yes (extra HTTP hop)</td><td>Yes (direct, no HTTP)</td></tr>
+      <tr><td>TypeScript end-to-end types</td><td>No (response is <code>any</code> unless you cast)</td><td>Yes (return type is preserved)</td></tr>
+      <tr><td>Progressive enhancement with forms</td><td>Needs client JS</td><td>Works even without JS (via <code>&lt;form action={serverAction}&gt;</code>)</td></tr>
+      <tr><td>Requires writing HTTP boilerplate</td><td>Yes (<code>req.json()</code>, <code>NextResponse.json()</code>)</td><td>No — just a function signature</td></tr>
+      <tr><td>Publicly accessible REST endpoint</td><td>Yes — external clients can hit it</td><td>No — not a stable public API</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Server Action with a Form (Progressive Enhancement)</h3>
+  <p>Server actions also integrate natively with HTML <code>&lt;form&gt;</code> elements. When you pass a server action as the form's <code>action</code> prop, the form works even without JavaScript (the browser submits the form normally and the server action handles it). With JS loaded, the submission is intercepted and done as an AJAX-style call.</p>
+  <pre><code>// app/signup/page.tsx — progressive enhancement pattern
+import { signUp } from "@/app/actions/user";
+
+export default function SignupPage() {
+  // formAction wraps signUp to accept FormData (the form-submit contract)
+  async function formAction(formData: FormData) {
+    "use server";
+    const username = formData.get("username") as string;
+    const password = formData.get("password") as string;
+    await signUp(username, password);
+  }
+
+  return (
+    &lt;form action={formAction}&gt;
+      &lt;input name="username" placeholder="Username" /&gt;
+      &lt;input name="password" type="password" placeholder="Password" /&gt;
+      &lt;button type="submit"&gt;Sign Up&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+  <div class="callout">
+    <strong>Inline <code>"use server"</code>:</strong> You can also write <code>"use server"</code> inside a function body (not just at the top of a file). This creates an <em>inline</em> server action scoped to that function. The instructor recommended a dedicated <code>app/actions/</code> folder for organisation, but the inline form is common in tutorials.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="prisma-postgres">
+  <h2>Prisma + Postgres</h2>
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p><strong>Prisma</strong> is a TypeScript ORM (Object-Relational Mapper) — a layer that lets you write TypeScript to interact with a relational database instead of raw SQL. You define your data models in a schema file; Prisma generates a fully-typed client from it. Instead of writing <code>SELECT * FROM users WHERE id = 42</code>, you write <code>prisma.user.findUnique({ where: { id: 42 } })</code> and get back a TypeScript object.</p>
+    <p><strong>Postgres</strong> is the relational database the instructor uses for this stack. It stores data in tables, each row matching one record. The actual Postgres instance can be local or cloud-hosted (the instructor used Neon.tech and Aiven.io as free cloud options).</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy 1 — Prisma as a Translator:</strong> Imagine you speak TypeScript and the database speaks SQL — two different languages. Prisma is a professional interpreter sitting between you: you whisper TypeScript objects to it, it shouts SQL at the database, and when the database shouts back rows, Prisma translates them back into TypeScript objects for you. You never have to learn SQL fluently; the interpreter handles the grammar.
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 2 — Prisma schema as a blueprint:</strong> Your <code>schema.prisma</code> file is like an architect's blueprint for a building (the database). The blueprint says "this building has a Users wing with columns for id, username, and password." Running <code>prisma migrate dev</code> is like handing the blueprint to a construction crew — they actually build the wing (create the SQL table). The Prisma client is then the set of master keys and door-handles that let you enter every room (run queries).
+  </div>
+  <div class="callout analogy">
+    <strong>Analogy 3 — Prisma generate vs migrate:</strong> <code>prisma generate</code> is like printing new company ID cards that match the current org chart. <code>prisma migrate dev</code> is like restructuring the org chart itself — adding new departments, removing old ones. You run migrate when the schema changes (creates SQL migration files and applies them); you run generate when you need a fresh client matching the current schema (usually happens automatically after migrate).
+  </div>
+
+  <h3>Step-by-Step Setup in a Next.js Project</h3>
+  <ol class="flow">
+    <li><strong>Install Prisma:</strong> <code>npm install prisma @prisma/client</code></li>
+    <li><strong>Initialise:</strong> <code>npx prisma init</code> — creates <code>prisma/schema.prisma</code> and a <code>.env</code> file with a placeholder <code>DATABASE_URL</code></li>
+    <li><strong>Set your DB URL:</strong> Replace <code>DATABASE_URL</code> in <code>.env</code> with your Postgres connection string from Neon/Aiven/local</li>
+    <li><strong>Define your schema:</strong> Edit <code>prisma/schema.prisma</code></li>
+    <li><strong>Migrate:</strong> <code>npx prisma migrate dev --name init</code> — applies SQL migrations, creates tables, and auto-runs <code>generate</code></li>
+    <li><strong>Create singleton client:</strong> <code>lib/db.ts</code> (see below)</li>
+    <li><strong>Query:</strong> Import and use the client in route handlers or server components</li>
+  </ol>
+
+  <h3>Prisma Schema — Complete Example</h3>
+  <pre><code>// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"       // generates the TypeScript client
+}
+
+datasource db {
+  provider = "postgresql"             // can also be mysql, sqlite, mongodb
+  url      = env("DATABASE_URL")      // reads from .env — never hardcode credentials
+}
+
+// User model — maps to a "users" table in Postgres
+model User {
+  id        Int      @id @default(autoincrement())  // primary key, auto-increments
+  username  String   @unique                         // unique constraint
+  password  String                                   // store a bcrypt hash in production
+  createdAt DateTime @default(now())
+
+  @@map("users")                       // optional: rename the SQL table
+}</code></pre>
+  <details>
+    <summary>Schema Walkthrough</summary>
+    <ol>
+      <li><code>generator client</code> — tells Prisma to generate a Node.js/TypeScript client in <code>node_modules/@prisma/client</code>.</li>
+      <li><code>datasource db</code> — the connection. <code>provider = "postgresql"</code> tells Prisma which SQL dialect to use. <code>env("DATABASE_URL")</code> reads from the <code>.env</code> file so secrets never enter source control.</li>
+      <li><code>model User</code> — a model maps to a DB table. Field names become column names. TypeScript types (Int, String, DateTime) map to SQL types (INTEGER, VARCHAR, TIMESTAMP).</li>
+      <li><code>@id @default(autoincrement())</code> — <code>@id</code> marks the primary key; <code>@default(autoincrement())</code> makes the DB generate sequential integers on insert.</li>
+      <li><code>@unique</code> — adds a unique index. Attempting to insert a duplicate username raises a <code>P2002</code> Prisma error.</li>
+      <li><code>@@map("users")</code> — optional; by default Prisma uses the model name as the table name (<code>User</code> → table <code>User</code>). This line renames it to lowercase <code>users</code> for SQL convention.</li>
+    </ol>
+  </details>
+
+  <h3>The Singleton Prisma Client — lib/db.ts</h3>
+  <p>In development, Next.js hot-reloads modules on every file save. If you naively write <code>const prisma = new PrismaClient()</code> inside your route handler or page, a new Prisma client (and thus a new database connection pool) is created on every hot-reload. You will quickly hit the Postgres maximum connection limit and see the error: <em>"There are already 10 instances of PrismaClient actively running."</em></p>
+  <p>The fix — recommended in the official Prisma docs — is to create the client once and store it on the <code>globalThis</code> object, which persists across hot-reloads in development:</p>
+  <pre><code>// lib/db.ts
+import { PrismaClient } from "@prisma/client";
+
+// TypeScript: augment the global type to include our prisma instance
+declare global {
+  var prisma: PrismaClient | undefined;     // eslint-disable-line no-var
+}
+
+// The singleton factory — runs only once per server process
+function prismaClientSingleton() {
+  return new PrismaClient();
+}
+
+// In development: store on globalThis so hot-reloads re-use the existing instance.
+// In production: each process starts fresh — globalThis logic is harmless.
+const prisma: PrismaClient =
+  globalThis.prisma ?? prismaClientSingleton();   // ?? = "if null/undefined, create"
+
+if (process.env.NODE_ENV !== "production") {
+  globalThis.prisma = prisma;       // save for next hot-reload
+}
+
+export { prisma };</code></pre>
+  <details>
+    <summary>Walkthrough — the singleton pattern</summary>
+    <ol>
+      <li><code>globalThis</code> is the JavaScript global object that persists for the lifetime of the Node.js process. Unlike module-level variables (which are discarded on hot-reload), values set on <code>globalThis</code> survive.</li>
+      <li><code>globalThis.prisma ?? prismaClientSingleton()</code> — on first run, <code>globalThis.prisma</code> is <code>undefined</code>, so the factory runs and creates a new <code>PrismaClient</code>. On subsequent hot-reloads, <code>globalThis.prisma</code> already holds the instance, so the factory is skipped.</li>
+      <li><code>if (process.env.NODE_ENV !== "production")</code> — in production there is only one long-lived process; module caching already prevents duplication. The globalThis assignment is only needed for dev. In production, running this would be harmless but unnecessary.</li>
+      <li>The instructor confirmed this by adding a log line <code>console.log("Prisma client instantiated")</code> inside the factory. With the singleton, the log appeared only once even after saving files multiple times. Without it, the log appeared on every hot-reload.</li>
+    </ol>
+  </details>
+  <div class="callout analogy">
+    <strong>Analogy — One Shared Phone Line:</strong> Creating a new <code>PrismaClient()</code> per request or per hot-reload is like installing a new dedicated phone line to the database for every call — you quickly run out of phone sockets. The singleton is one shared phone line: everyone takes turns using it, and you never need more than a handful of lines in the pool.
+  </div>
+
+  <h3>Using Prisma in a Route Handler</h3>
+  <pre><code>// app/api/users/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";                  // import the singleton
+
+export async function GET(_req: NextRequest) {
+  // prisma.user matches the "User" model in schema.prisma
+  const users = await prisma.user.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 20,                                        // pagination
+    select: { id: true, username: true },            // never return passwords
+  });
+  return NextResponse.json(users);
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json();
+
+  const user = await prisma.user.create({
+    data: {
+      username: body.username,
+      password: body.password,
+    },
+  });
+  return NextResponse.json({ id: user.id, username: user.username }, { status: 201 });
+}</code></pre>
+
+  <h3>Using Prisma Directly in a Server Component</h3>
+  <pre><code>// app/users/page.tsx — async server component, no route handler needed
+import { prisma } from "@/lib/db";
+
+export default async function UsersPage() {
+  // Direct DB query — no HTTP round-trip
+  const users = await prisma.user.findMany({
+    select: { id: true, username: true },
+    orderBy: { id: "asc" },
+  });
+
+  return (
+    &lt;ul&gt;
+      {users.map((u) =&gt; (
+        &lt;li key={u.id}&gt;{u.username}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre>
+
+  <h3>Prisma CLI Reference</h3>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th><th>When to run</th></tr></thead>
+    <tbody>
+      <tr><td><code>npx prisma init</code></td><td>Creates <code>prisma/schema.prisma</code> and <code>.env</code></td><td>Once, when starting a new project</td></tr>
+      <tr><td><code>npx prisma migrate dev --name &lt;label&gt;</code></td><td>Generates a SQL migration file, applies it to the DB, and runs generate</td><td>Every time you change the schema</td></tr>
+      <tr><td><code>npx prisma generate</code></td><td>Re-generates the TypeScript client from the current schema</td><td>After pulling schema changes from git (usually migrate already runs this)</td></tr>
+      <tr><td><code>npx prisma studio</code></td><td>Opens a web GUI to browse and edit your database data</td><td>During development / debugging</td></tr>
+      <tr><td><code>npx prisma migrate reset</code></td><td>Drops the DB, re-applies all migrations from scratch</td><td>During development to start fresh</td></tr>
+      <tr><td><code>npx prisma db push</code></td><td>Pushes schema changes without creating a migration file</td><td>Rapid prototyping only — not for production</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Real-World Reference: 100xdevs CMS</h3>
+  <p>The instructor pointed to the open-source codebase of <code>app.100xdevs.com</code> as a production example. It uses precisely this stack: Next.js + Prisma + Postgres. The pattern can be seen in <code>src/db/index.ts</code> (the singleton client) and in numerous <code>app/</code> page files that do direct async Prisma queries at the top of server components — exactly the patterns taught in this lecture. 95% of the codebase uses what is covered in this lecture series.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — "Where Does This Code Run?"</h3>
+    <p>The single most important mental model for Next.js development is asking: <strong>where does this code run?</strong> Every file and every function has an execution context.</p>
+    <table>
+      <thead><tr><th>File / Syntax</th><th>Runs on</th><th>Can access</th><th>Cannot</th></tr></thead>
+      <tbody>
+        <tr><td><code>page.tsx</code> (default)</td><td>Server (SSR)</td><td>DB, env vars, filesystem</td><td><code>useState</code>, DOM APIs, browser events</td></tr>
+        <tr><td><code>"use client"</code> component</td><td>Browser</td><td>DOM, browser APIs, React hooks</td><td>DB directly, secret env vars</td></tr>
+        <tr><td><code>route.ts</code> exports</td><td>Server</td><td>DB, headers, full Node.js</td><td>Browser APIs</td></tr>
+        <tr><td><code>"use server"</code> function</td><td>Server (called remotely)</td><td>DB, full Node.js</td><td>Browser APIs, cannot return non-serialisable values</td></tr>
+        <tr><td><code>loading.tsx</code></td><td>Client (rendered first, replaced when server data arrives)</td><td>Basic React</td><td>Async data, DB</td></tr>
+      </tbody>
+    </table>
+    <p>If you ever see an error like "PrismaClient is unable to run in the browser" or "useState is not defined", your first question should be: <em>did I mix up server-only and client-only code?</em></p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — "Data Flows Downward, Mutations Flow Upward"</h3>
+    <p>In a well-structured Next.js app, data follows a clear directional pattern:</p>
+    <ul>
+      <li><strong>Reading data</strong> (GET): Flows from DB → Prisma → Server Component → rendered HTML → browser. The browser is a passive recipient.</li>
+      <li><strong>Writing data</strong> (mutations): Flows from browser → Server Action or Route Handler → Prisma → DB. The browser initiates but the server executes.</li>
+    </ul>
+    <p>This directional model prevents the most common security mistake: browser-initiated DB writes that bypass server-side validation. Every mutation must pass through a server boundary (<code>route.ts</code> or <code>"use server"</code>).</p>
+    <figure>
+      <div class="mermaid">
+flowchart LR
+  DB["Postgres DB"]
+  P["Prisma Client"]
+  SC["Server Component"]
+  CC["Client Component<br/>(browser)"]
+  SA["Server Action"]
+
+  DB -- "read" --> P
+  P -- "read" --> SC
+  SC -- "renders" --> CC
+
+  CC -- "calls" --> SA
+  SA -- "write" --> P
+  P -- "write" --> DB
+      </div>
+      <figcaption>Data flows downward for reads (server → browser) and upward for writes (browser → server → DB).</figcaption>
+    </figure>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — "The Transport is Hidden, The Logic is Yours"</h3>
+    <p>Next.js's value proposition is that it manages the HTTP transport layer for you so you can focus on logic. Compare:</p>
+    <ul>
+      <li><strong>Old approach:</strong> You write a route handler, write <code>axios.post</code> in the component, manually match URL strings, manually type the response with <code>as SomeType</code>.</li>
+      <li><strong>New approach:</strong> You write a <code>"use server"</code> function. Next.js figures out that calling it from the browser requires an HTTP POST, serialises the args, and gives you back a typed return value. You never specified a URL.</li>
+    </ul>
+    <p>The evolution mirrors what happened with gRPC vs. hand-written REST: gRPC generates the transport boilerplate from a proto definition; server actions generate the transport boilerplate from your TypeScript function signature. In both cases, the developer owns the logic, the framework owns the wire.</p>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <h3>Mistake 1 — Creating a new PrismaClient on every request</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code>// app/api/users/route.ts — BAD
+import { PrismaClient } from "@prisma/client";
+
+export async function GET() {
+  const prisma = new PrismaClient();   // NEW client on every request!
+  const users = await prisma.user.findMany();
+  return Response.json(users);
+}</code></pre>
+    <strong>Why it breaks:</strong> Each <code>new PrismaClient()</code> opens its own connection pool to Postgres. In dev with hot-reload, or under any load, you quickly exhaust the database's maximum connection limit (typically 10–20 for free-tier Postgres). You see: <em>"Too many connections"</em> or Prisma's <em>"There are already 10 instances of PrismaClient actively running."</em><br/><br/>
+    <strong>Fix:</strong> Import from the singleton in <code>lib/db.ts</code>:
+    <pre><code>import { prisma } from "@/lib/db";   // ← one shared instance</code></pre>
+  </div>
+
+  <h3>Mistake 2 — Calling your own Route Handler from a Server Component</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code>// app/page.tsx — BAD: server component making HTTP call to itself
+export default async function Home() {
+  const res = await fetch("http://localhost:3000/api/users");  // HTTP hop to itself
+  const users = await res.json();
+  return &lt;ul&gt;{users.map(u =&gt; &lt;li&gt;{u.username}&lt;/li&gt;)}&lt;/ul&gt;;
+}</code></pre>
+    <strong>Why it is wasteful:</strong> You are making an HTTP request from the Next.js server process to the same Next.js server process. This adds a full TCP round-trip, requires the server to be running (breaks static generation), and serialises/deserialises JSON for no reason when you could query Prisma directly.<br/><br/>
+    <strong>Fix:</strong> Call Prisma directly in the server component — it is in the same process.
+    <pre><code>const users = await prisma.user.findMany({ select: { username: true } });</code></pre>
+  </div>
+
+  <h3>Mistake 3 — Putting DB calls or secrets in a client component</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code>// components/UserList.tsx — BAD: "use client" + Prisma import
+"use client";
+import { prisma } from "@/lib/db";   // THIS WILL FAIL at runtime
+
+export default function UserList() {
+  // ...
+}</code></pre>
+    <strong>Why it breaks:</strong> Client components are bundled into the JavaScript that ships to the browser. Importing Prisma in a client component causes two problems: (1) Prisma is a Node.js-only library and crashes in the browser, and (2) your <code>DATABASE_URL</code> env variable gets embedded in the browser bundle, exposing it to any visitor.<br/><br/>
+    <strong>Fix:</strong> All DB access must be in server components (<code>page.tsx</code> without <code>"use client"</code>), <code>route.ts</code> files, or <code>"use server"</code> functions.
+  </div>
+
+  <h3>Mistake 4 — Not validating the request body in a Route Handler</h3>
+  <div class="callout danger">
+    <strong>Wrong:</strong>
+    <pre><code>export async function POST(req: NextRequest) {
+  const body = await req.json();
+  // Directly use body without checking if fields exist or have the right type
+  await prisma.user.create({ data: { username: body.username, password: body.password } });
+  return NextResponse.json({ ok: true });
+}</code></pre>
+    <strong>Why it is dangerous:</strong> If <code>body.username</code> is <code>undefined</code> or contains a malformed value, Prisma will throw and your server will return a 500 with a stack trace. Worse, if someone sends crafted input, you may get unexpected DB state or even bypass your schema constraints.<br/><br/>
+    <strong>Fix:</strong> Validate with Zod (or at minimum, explicit type checks) before touching the DB:
+    <pre><code>import { z } from "zod";
+
+const CreateUserSchema = z.object({
+  username: z.string().min(3).max(50),
+  password: z.string().min(8),
+});
+
+export async function POST(req: NextRequest) {
+  const parsed = CreateUserSchema.safeParse(await req.json());
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.format() }, { status: 400 });
+  }
+  // now parsed.data is fully typed and validated
+  await prisma.user.create({ data: parsed.data });
+  return NextResponse.json({ ok: true }, { status: 201 });
+}</code></pre>
+  </div>
+
+  <h3>Mistake 5 — Using <code>next/router</code> instead of <code>next/navigation</code></h3>
+  <div class="callout warn">
+    <strong>Wrong:</strong> <code>import { useRouter } from 'next/router'</code><br/>
+    <strong>Why:</strong> <code>next/router</code> is the Pages Router (pre-Next.js 13) hook. In the App Router (Next.js 13+), you must use <code>next/navigation</code>. Using the wrong import results in runtime errors or hooks that silently do nothing.<br/>
+    <strong>Fix:</strong> <code>import { useRouter, redirect } from 'next/navigation'</code>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="card">
+    <h4>Confusion 1 — "What is the difference between a Route Handler, a Server Action, and a Server Component fetch?"</h4>
+    <p>All three run server-side code. The difference is <em>who calls it and how</em>:</p>
+    <ul>
+      <li><strong>Route Handler</strong>: an HTTP endpoint at a stable URL (<code>/api/users</code>). External clients (mobile apps, other services, curl) can call it. It is the classic REST API approach.</li>
+      <li><strong>Server Component fetch</strong>: runs at <em>render time</em> for a specific page. The "caller" is the Next.js server itself when building the HTML response. Not callable externally.</li>
+      <li><strong>Server Action</strong>: a function that <em>any</em> component can call — server or client — but it always executes on the server. It has no stable public URL. It is like a private RPC endpoint generated automatically by Next.js.</li>
+    </ul>
+    <p><strong>Rule of thumb:</strong> Need a public API? Route Handler. Rendering initial page data? Server Component. Handling a form submit or mutation? Server Action.</p>
+  </div>
+
+  <div class="card">
+    <h4>Confusion 2 — "Where exactly does my backend code run? Is it the same machine as my frontend?"</h4>
+    <p>In development (<code>npm run dev</code>), everything runs on your local machine on one Node.js process. In production, when deployed to Vercel, the server components and route handlers run on Vercel's serverless / edge infrastructure (not your laptop). They do run server-side (not in the browser), but "the same machine as the frontend" depends on your deployment: on EC2 it is literally the same EC2 instance; on Vercel it is the same Vercel project but potentially different edge nodes for different requests.</p>
+    <p>Key insight: server components are <em>never</em> shipped to the browser as executable JavaScript. Only client components are bundled for the browser.</p>
+  </div>
+
+  <div class="card">
+    <h4>Confusion 3 — "What is the difference between <code>prisma migrate dev</code> and <code>prisma generate</code>?"</h4>
+    <p><code>prisma migrate dev</code> changes the <em>database</em>: it reads your <code>schema.prisma</code>, creates a new SQL migration file, and runs it against your Postgres database to create/alter/drop tables. It also runs <code>generate</code> automatically at the end.</p>
+    <p><code>prisma generate</code> changes the <em>TypeScript client</em> in <code>node_modules/@prisma/client</code>: it reads your current schema and re-generates the typed query builder. It does NOT touch the database.</p>
+    <p><strong>Mnemonic:</strong> migrate = change the real building (DB); generate = update the floor plan (TS types).</p>
+  </div>
+
+  <div class="card">
+    <h4>Confusion 4 — "Can I use <code>useEffect</code> and <code>useState</code> in a server component?"</h4>
+    <p>No. <code>useEffect</code> and <code>useState</code> are React hooks designed for the browser. They rely on the browser's event loop and the React reconciler's client-side lifecycle. Server components render once on the server and produce static HTML — there is no reconciler, no event loop, and no browser. Calling these hooks in a server component will throw a runtime error. If you need them, add <code>"use client"</code> to make it a client component.</p>
+  </div>
+
+  <div class="card">
+    <h4>Confusion 5 — "Does creating a Route Handler at <code>app/api/users/route.ts</code> mean the frontend at <code>app/users/page.tsx</code> automatically connects to it?"</h4>
+    <p>No. The two are completely independent. A frontend page at <code>app/users/page.tsx</code> does not automatically call <code>app/api/users/route.ts</code>. You connect them explicitly: either by calling <code>fetch('/api/users')</code> in a client component's <code>useEffect</code>, or by calling Prisma directly in the server component (skipping the route handler entirely), or by calling a server action from a client component. The file system convention (<code>route.ts</code> vs <code>page.tsx</code>) only tells Next.js how to handle incoming HTTP requests — it does not create any automatic data wiring.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa">
+    <p class="q">Q: What makes Next.js a "full-stack" framework compared to React?</p>
+    <p class="a">A: React is a UI library — it only handles what runs in the browser. Next.js extends React with a server: you can write Route Handlers (HTTP endpoints returning JSON), Server Components that query a database, and Server Actions that run mutations — all in the same codebase and deployed as one unit. The same Next.js server process handles both HTML-rendering requests (frontend) and JSON API requests (backend).</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What file do you create to add a GET endpoint at <code>/api/products</code> in a Next.js App Router project?</p>
+    <p class="a">A: <code>app/api/products/route.ts</code>. Export an <code>async function GET(req: NextRequest)</code> that returns a <code>NextResponse.json(data)</code>. The filename must be exactly <code>route.ts</code>; the directory path determines the URL.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What is <code>loading.tsx</code> used for?</p>
+    <p class="a">A: It provides a fallback UI that renders immediately while a Server Component's async operations (database calls, external fetches) are in progress. Once the await resolves, Next.js swaps in the real page content. Without it, the user sees a blank white screen during loading.</p>
+  </div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa">
+    <p class="q">Q: When should you use a Server Action instead of a Route Handler for a mutation?</p>
+    <p class="a">A: Use a Server Action when: (1) only your own Next.js frontend calls the mutation (not an external client), (2) you want TypeScript end-to-end types without manual casting, (3) you want to call the same logic from both a client component and a server component without duplication. Use a Route Handler when: you need a stable, publicly discoverable REST endpoint for external consumers (mobile app, partner integration, webhook receiver).</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Explain why you must not call <code>new PrismaClient()</code> in every route handler function, and what the correct pattern is.</p>
+    <p class="a">A: Each <code>new PrismaClient()</code> opens its own database connection pool. In development, hot-reloads trigger re-evaluation of module-level code, creating a new pool on every file save. In production under load, one pool per request exhausts the database's connection limit. The fix: a singleton stored on <code>globalThis</code> (in <code>lib/db.ts</code>) — created once per process, reused for every request.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: What happens on the network when a client component calls a server action?</p>
+    <p class="a">A: Next.js generates an HTTP POST request from the browser to an internal Next.js endpoint (not a user-defined URL). The function arguments are serialised and sent as the POST body. The server receives the POST, deserialises the arguments, executes the server action function, serialises the return value, and sends it back as the HTTP response. The client receives the return value as the result of the awaited function call. The developer never writes the URL, method, or serialisation logic.</p>
+  </div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa">
+    <p class="q">Q: A colleague adds <code>"use client"</code> to a server component that imports Prisma to fix a React hook error. What problems does this introduce?</p>
+    <p class="a">A: Three problems: (1) Runtime crash — Prisma is a Node.js library with filesystem access and TCP connections; it cannot run in the browser. (2) Security leak — the <code>DATABASE_URL</code> environment variable gets embedded in the JavaScript bundle shipped to every browser visitor. (3) Architecture violation — the database should never be directly accessible from untrusted client environments. The correct fix: keep DB access in a server component, extract the state-driven part into a separate <code>"use client"</code> child component that receives data as props.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: How does server-side rendering in Next.js improve SEO compared to a React SPA, and what is the mechanism?</p>
+    <p class="a">A: React SPAs return an empty HTML shell; the actual content is inserted by JavaScript after the JS bundle executes. Search engine crawlers may not execute JavaScript at all, or may time out before the content loads — so they index empty pages. Next.js server components return fully populated HTML in the initial response: the crawler GETs the URL and the HTML body already contains the text, headings, and structured data. Additionally, the absence of the waterfall (HTML → JS → API → render) means the Largest Contentful Paint (LCP) metric is better, which affects Google's ranking signals.</p>
+  </div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa">
+    <p class="q">Q: You have a Next.js app deployed on Vercel (serverless) with a Postgres database. Under high traffic, users start seeing "too many connections" errors. Diagnose and fix.</p>
+    <p class="a">A: Serverless deployments create a new Node.js instance per request, and each instance creates its own PrismaClient connection pool. With 500 concurrent requests, you get 500 pools — each trying to maintain multiple DB connections — quickly exceeding Postgres's limit.<br/>Fixes in order of preference: (1) Use a connection pooler like PgBouncer or Neon's built-in pooler (use the <code>?pgbouncer=true&amp;connection_limit=1</code> URL). (2) Use Prisma Accelerate (Prisma's managed connection pooler). (3) If on EC2/traditional servers, the singleton pattern is sufficient because there is one long-lived process. (4) Reduce <code>connection_limit</code> in the Prisma datasource to 1 per serverless function and rely on the external pooler for multiplexing.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: When would you choose to NOT use Next.js for a project, and use a separate React frontend + Node backend instead?</p>
+    <p class="a">A: (1) Microservices architecture — if different teams own different services, a Next.js monolith is harder to break apart than separate repos. (2) Backend is not TypeScript/Node — if the backend is Go, Java, or Python, the "same codebase" benefit disappears. (3) The backend needs to be consumed by multiple frontends (web, mobile, third-party) — a standalone REST API is better. (4) Your frontend team and backend team deploy on different cadences or need independent scaling. (5) Heavy background processing (message queues, cron jobs, WebSocket servers) — these often belong outside Next.js.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p class="muted">Questions from the live session (14.2) and offline recording (14.3), cleaned and grouped by theme.</p>
+
+  <h3>Theme — Data Fetching &amp; Waterfalling</h3>
+  <div class="qa">
+    <p class="q">Q: "Why can't we do async components in React? Is this a new thing?" (live session)</p>
+    <p class="a">A: React itself does not support async component functions (as of React 18). Next.js server components are a Next.js-specific extension of the React component model that enables async at the top level — but only for server components (no <code>"use client"</code>). If you mark a client component async, you get an error. This was introduced in Next.js 13 with the App Router.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Instead of async components, can we use <code>getServerSideProps</code>?" (live session)</p>
+    <p class="a">A: <code>getServerSideProps</code> is the Pages Router (pre-Next.js 13) equivalent. It works but is considered legacy. The App Router's async server components are the idiomatic modern approach. The instructor covered <code>getServerSideProps</code> in a previous cohort — videos exist for it — but new projects should use async server components.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "How do crawlers index the website if the application has a loader initially?" (live session)</p>
+    <p class="a">A: Loaders (<code>loading.tsx</code>) only appear for server-rendered pages during the async window. If your page is server-rendered and completes quickly, crawlers see the final HTML. For pages that are inherently slow or heavily personalised, use Static Site Generation (SSG) or incremental static regeneration (ISR). The instructor cited his own daily-code website: the course listing page is statically generated, so hiding a course in Firebase doesn't immediately update the site — because the page is baked at build time and cached. Crawlers always see the full static content.</p>
+  </div>
+
+  <h3>Theme — Route Handlers &amp; API Routes</h3>
+  <div class="qa">
+    <p class="q">Q: "Is the API folder mandatory? Can I put route.ts anywhere?" (live session)</p>
+    <p class="a">A: The <code>api/</code> folder is convention, not a hard requirement. If you create <code>app/random/user/route.ts</code>, it becomes accessible at <code>/random/user</code> and works exactly like an API route. The convention of using <code>api/</code> is recommended so frontend developers can immediately tell what is a page and what is an API — but Next.js does not enforce it.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "How do you create multiple POST routes in the same file?" (live session)</p>
+    <p class="a">A: A single <code>route.ts</code> file handles one URL path. It can export multiple verbs (GET, POST, PUT, DELETE) at the same path, but not two different POST handlers at the same path. For two different POST endpoints, create two different folders/files: <code>app/api/users/route.ts</code> for creating users and <code>app/api/posts/route.ts</code> for creating posts.</p>
+  </div>
+
+  <h3>Theme — Prisma &amp; Database</h3>
+  <div class="qa">
+    <p class="q">Q: "Do we need the singleton for Prisma in production?" (live session)</p>
+    <p class="a">A: In production, Next.js runs as a stable long-lived server process (not hot-reloading). Module-level variables are initialised once per process and shared across requests, so the connection pool exhaustion problem does not arise. The singleton (globalThis check) is only for development. However, if you deploy to serverless (Vercel, Netlify), each invocation may be a fresh process — in that case you need a connection pooler (Neon's built-in pooler or Prisma Accelerate), not just the singleton.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Can we use SQLite instead of Postgres?" (Q&amp;A section)</p>
+    <p class="a">A: Yes. Prisma supports SQLite (<code>provider = "sqlite"</code>). For local development and learning, SQLite is simpler (no external service needed). For production, use Postgres (or MySQL/PlanetScale/MongoDB). Change the <code>provider</code> in <code>schema.prisma</code> and update the <code>DATABASE_URL</code> format.</p>
+  </div>
+
+  <h3>Theme — Server Actions</h3>
+  <div class="qa">
+    <p class="q">Q: "Here we have async components. Then do we really need API routes?" (live session)</p>
+    <p class="a">A: Great question. For reading data to render a page, no — async server components with direct Prisma calls are cleaner and more efficient. For mutations triggered by user interaction (button clicks, form submits), you need either a route handler or a server action. The instructor said server actions are generally preferred for mutations from your own frontend, and route handlers for exposing a public API to external consumers.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Purpose</th><th>Syntax / Example</th><th>Common Errors</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>npx create-next-app@latest</code></td>
+        <td>Bootstrap a new Next.js project with App Router, TypeScript, Tailwind</td>
+        <td><code>npx create-next-app@latest my-app</code><br/>Accept defaults; opens in VS Code</td>
+        <td>Slow first run (downloads dependencies). If stuck, check Node version ≥ 18.</td>
+      </tr>
+      <tr>
+        <td><code>npm run dev</code></td>
+        <td>Start the Next.js development server with hot-reload</td>
+        <td><code>npm run dev</code> → visit <code>localhost:3000</code></td>
+        <td>"Port 3000 already in use" → kill other processes or add <code>-p 3001</code></td>
+      </tr>
+      <tr>
+        <td><code>npm install prisma @prisma/client</code></td>
+        <td>Add Prisma ORM and its generated client to the project</td>
+        <td><code>npm install prisma @prisma/client</code></td>
+        <td>If you forget <code>@prisma/client</code>, Prisma queries throw "Cannot find module"</td>
+      </tr>
+      <tr>
+        <td><code>npx prisma init</code></td>
+        <td>Creates <code>prisma/schema.prisma</code> scaffold and <code>.env</code> with <code>DATABASE_URL</code> placeholder</td>
+        <td><code>npx prisma init</code></td>
+        <td>If <code>.env</code> already exists, it appends. Remove duplicate <code>DATABASE_URL</code>s.</td>
+      </tr>
+      <tr>
+        <td><code>npx prisma migrate dev</code></td>
+        <td>Creates a SQL migration file and applies it to your Postgres database; auto-runs generate</td>
+        <td><code>npx prisma migrate dev --name add-users</code></td>
+        <td>"P1001: Can't reach database server" → check <code>DATABASE_URL</code> in <code>.env</code>; check network/firewall (hotel Wi-Fi often blocks custom ports)</td>
+      </tr>
+      <tr>
+        <td><code>npx prisma generate</code></td>
+        <td>Re-generates the TypeScript Prisma client from the current schema (updates types in node_modules)</td>
+        <td><code>npx prisma generate</code></td>
+        <td>Run this after pulling a schema change from git if migrate was not run</td>
+      </tr>
+      <tr>
+        <td><code>npx prisma studio</code></td>
+        <td>Opens a browser-based GUI to browse/edit database records</td>
+        <td><code>npx prisma studio</code> → <code>localhost:5555</code></td>
+        <td>Requires a live database connection</td>
+      </tr>
+      <tr>
+        <td><code>npx prisma migrate reset</code></td>
+        <td>Drops and re-creates the database, re-applies all migrations from scratch</td>
+        <td><code>npx prisma migrate reset</code> (dev only)</td>
+        <td>DESTRUCTIVE — deletes all data. Never use in production.</td>
+      </tr>
+      <tr>
+        <td><code>NextResponse.json()</code></td>
+        <td>Helper to create a JSON HTTP response in a Route Handler</td>
+        <td><code>return NextResponse.json({ ok: true }, { status: 201 });</code></td>
+        <td>Forgetting to <code>return</code> causes Next.js to throw "body already used" or a hang</td>
+      </tr>
+      <tr>
+        <td><code>redirect()</code> from <code>next/navigation</code></td>
+        <td>Redirects the user to another route (server-side, from a server component or server action)</td>
+        <td><code>import { redirect } from 'next/navigation';<br/>redirect('/login');</code></td>
+        <td>Works only in server components / server actions. In client components use <code>router.push()</code>.</td>
+      </tr>
+      <tr>
+        <td><code>useRouter()</code> from <code>next/navigation</code></td>
+        <td>Programmatic client-side navigation (after a button click, after a form submit)</td>
+        <td><code>const router = useRouter();<br/>router.push('/dashboard');</code></td>
+        <td>Importing from <code>next/router</code> (Pages Router) instead of <code>next/navigation</code> is the #1 mistake. Always use <code>next/navigation</code> in App Router projects.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Engineering Insights</h3>
+  <ul>
+    <li><strong>Performance:</strong> Server components that query the DB directly eliminate one full HTTP round-trip per page load vs. a client component calling a route handler. At scale (hundreds of requests/second) this halves the latency for read-heavy pages.</li>
+    <li><strong>Security:</strong> The boundary between <code>"use server"</code> / server components and <code>"use client"</code> components is the main security boundary in Next.js. Violating it (DB calls in client components) exposes credentials. Treat it with the same seriousness as a network boundary.</li>
+    <li><strong>Reliability — connection pooling:</strong> Serverless deployments (Vercel) must use an external connection pooler (Neon pooler, PgBouncer, Prisma Accelerate) because each serverless invocation creates a new process. The singleton pattern only helps for long-lived server processes.</li>
+    <li><strong>Ops — environment variables:</strong> Never commit <code>.env</code> to git. Use <code>.env.example</code> with placeholder values. All secrets must be configured as environment variables in the deployment platform (Vercel dashboard, EC2 user data, Kubernetes secrets). Server-only secrets should use <code>NEXT_SERVER_ONLY_</code> prefix convention to prevent accidental client exposure.</li>
+    <li><strong>Scaling:</strong> Next.js is not microservice-native — it is a monolith. If different services need different scaling policies (the signup service gets 10x the load of the admin dashboard), you cannot independently scale them in a single Next.js deployment. For those workloads, extract high-load routes into separate services.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Work through these in order. Each builds on the last.</p>
+  <ol class="flow">
+    <li>
+      <strong>Build a GET+POST Route Handler backed by Prisma</strong><br/>
+      Create a new Next.js app. Add a Prisma schema with a <code>Post</code> model (id, title, content, createdAt). Migrate. Create <code>app/api/posts/route.ts</code> with a GET handler (return all posts) and a POST handler (create a post from the request body). Test with cURL or Postman. Confirm data in <code>npx prisma studio</code>.
+    </li>
+    <li>
+      <strong>Add a Server Component page that reads from the DB directly</strong><br/>
+      Create <code>app/posts/page.tsx</code> as an async server component that calls <code>prisma.post.findMany()</code> directly (no HTTP call to <code>/api/posts</code>). Add a <code>loading.tsx</code> in the same folder. Artificially add a 3-second delay and confirm the loader shows.
+    </li>
+    <li>
+      <strong>Add a Server Action form</strong><br/>
+      Create <code>app/actions/posts.ts</code> with a <code>createPost(title: string, content: string)</code> server action. Create a <code>components/NewPost.tsx</code> client component with a form that calls the action on submit. Use <code>router.push('/posts')</code> after success to redirect to the listing page.
+    </li>
+    <li>
+      <strong>Add the singleton Prisma client</strong><br/>
+      Create <code>lib/db.ts</code> with the singleton pattern. Replace all <code>new PrismaClient()</code> calls with <code>import { prisma } from '@/lib/db'</code>. Verify in terminal that "Prisma client instantiated" prints only once even after multiple file saves.
+    </li>
+    <li>
+      <strong>Explore a real codebase</strong><br/>
+      Fork or clone the 100xdevs CMS (<code>github.com/code100x/cms</code>). Find <code>src/db/index.ts</code> (singleton), an async server component page, and a route handler. Trace a complete request flow from URL to DB query to HTML response. This is the capstone — applying everything in a production codebase.
+    </li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="revision">
+  <h2>Revision Notes</h2>
+  <p>A structured summary for spaced-repetition review. Re-read 24 hours after first study, then 1 week later.</p>
+  <h3>Five Core Facts to Memorise</h3>
+  <ol>
+    <li><code>app/api/&lt;name&gt;/route.ts</code> → Route Handler. Export <code>GET</code>, <code>POST</code>, etc. by name. Take a <code>NextRequest</code>, return a <code>NextResponse.json()</code>.</li>
+    <li>Server components are async by default. <code>await</code> DB calls at the top. No <code>useState</code>, no <code>useEffect</code>.</li>
+    <li><code>loading.tsx</code> in the same folder as <code>page.tsx</code> renders while the async component awaits.</li>
+    <li><code>"use server"</code> at the top of a file or function makes it a server action — callable from client components without writing <code>axios.post</code>.</li>
+    <li><code>lib/db.ts</code> singleton: <code>globalThis.prisma ?? new PrismaClient()</code> — never create a new client per request.</li>
+  </ol>
+  <h3>Decision Flowchart (text)</h3>
+  <ul>
+    <li>Need to render data on page load? → Async server component + direct Prisma query</li>
+    <li>Need a public REST endpoint for external clients? → Route Handler (<code>route.ts</code>)</li>
+    <li>User clicks a button that should mutate data? → Server Action (<code>"use server"</code>)</li>
+    <li>Need state / browser events in a component? → Client component (<code>"use client"</code>), never put DB calls here</li>
+  </ul>
+  <h3>Common Error → Cause → Fix</h3>
+  <table>
+    <thead><tr><th>Error message</th><th>Root cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>PrismaClient is unable to run in the browser environment</td><td>Prisma imported in a <code>"use client"</code> component</td><td>Move DB logic to a server component or server action</td></tr>
+      <tr><td>There are already 10 instances of PrismaClient actively running</td><td>New PrismaClient per hot-reload</td><td>Use the <code>lib/db.ts</code> singleton pattern</td></tr>
+      <tr><td>Method Not Allowed (405)</td><td>No export matching the HTTP verb</td><td>Export the required function name (e.g., export <code>POST</code>)</td></tr>
+      <tr><td>useRouter is not a function / undefined</td><td>Imported from <code>next/router</code> instead of <code>next/navigation</code></td><td>Change import to <code>next/navigation</code></td></tr>
+      <tr><td>Can't reach database server (P1001)</td><td>Wrong <code>DATABASE_URL</code> or network blocks the port</td><td>Check <code>.env</code>; try a different network; use <code>localhost</code> for local Postgres</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1 — Key Concepts</h4>
+      <ul>
+        <li><strong>Full-stack Next.js:</strong> One process, one codebase. Same URL, same deploy for HTML + JSON.</li>
+        <li><strong>Route Handler:</strong> <code>app/api/*/route.ts</code> exporting <code>GET</code>/<code>POST</code>/etc.</li>
+        <li><strong>Server Component fetch:</strong> Async component function, direct DB/API call, no <code>useState</code>.</li>
+        <li><strong>Server Action:</strong> <code>"use server"</code> function; callable from client or server; auto-typed.</li>
+        <li><strong>Prisma:</strong> TypeScript ORM. Schema → migrate → generate → query.</li>
+        <li><strong>Singleton:</strong> <code>globalThis.prisma ?? new PrismaClient()</code> — prevents connection exhaustion in dev.</li>
+        <li><strong>loading.tsx:</strong> Renders during async server component await. Same folder as <code>page.tsx</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Part 2 — Key Commands</h4>
+      <pre><code># Create project
+npx create-next-app@latest my-app
+
+# Install Prisma
+npm install prisma @prisma/client
+
+# Initialise
+npx prisma init
+
+# Migrate DB (create tables)
+npx prisma migrate dev --name init
+
+# Regenerate client only
+npx prisma generate
+
+# Browse DB visually
+npx prisma studio
+
+# Start dev server
+npm run dev</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 3 — Key File Structure</h4>
+      <pre><code>app/
+├── api/
+│   └── users/
+│       ├── route.ts        # GET + POST /api/users
+│       └── [id]/
+│           └── route.ts    # GET /api/users/:id
+├── actions/
+│   └── user.ts             # "use server" functions
+├── signup/
+│   ├── page.tsx            # frontend /signup
+│   └── loading.tsx         # shown while awaiting
+├── page.tsx                # frontend /
+lib/
+└── db.ts                   # singleton PrismaClient
+prisma/
+└── schema.prisma           # data models
+.env                        # DATABASE_URL</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 4 — Key Patterns (copy-paste snippets)</h4>
+      <pre><code>// Route Handler
+export async function POST(req: NextRequest) {
+  const body = await req.json();
+  const user = await prisma.user.create({ data: body });
+  return NextResponse.json(user, { status: 201 });
+}
+
+// Server Component
+export default async function Page() {
+  const items = await prisma.item.findMany();
+  return &lt;ul&gt;{items.map(i =&gt; &lt;li&gt;{i.name}&lt;/li&gt;)}&lt;/ul&gt;;
+}
+
+// Server Action
+"use server";
+export async function create(name: string) {
+  await prisma.item.create({ data: { name } });
+}
+
+// Call from client
+const result = await create(username); // no axios needed</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="8020">
+  <h2>80/20 Priorities</h2>
+  <p>These items represent ~80% of real-world Next.js backend work. Master them first.</p>
+  <ol class="flow">
+    <li>
+      <span class="rank">#1</span><strong>Async Server Component + direct Prisma query</strong><br/>
+      This is the most common pattern in a Next.js + Prisma codebase. Master <code>async function Page()</code> + <code>prisma.model.findMany()</code> + <code>loading.tsx</code>. Every read-heavy page uses this.
+    </li>
+    <li>
+      <span class="rank">#2</span><strong>Route Handler — POST with body parsing</strong><br/>
+      All external integrations, REST APIs, and client-component mutations go through route handlers. Know <code>await req.json()</code>, validation, <code>NextResponse.json(data, { status })</code> cold.
+    </li>
+    <li>
+      <span class="rank">#3</span><strong>Server Action for form mutations</strong><br/>
+      The modern, type-safe alternative to writing route handlers for your own frontend. Eliminates <code>axios.post</code> boilerplate and adds end-to-end TypeScript types. Will become the dominant pattern as Next.js matures.
+    </li>
+    <li>
+      <span class="rank">#4</span><strong>Singleton Prisma client (<code>lib/db.ts</code>)</strong><br/>
+      Copy this pattern once, use it forever. Forgetting it causes random "too many connections" errors that are hard to diagnose under load or with aggressive hot-reload.
+    </li>
+    <li>
+      <span class="rank">#5</span><strong>Prisma schema + migrate workflow</strong><br/>
+      You change the schema first, then migrate, then code. Getting this sequence backwards causes mysterious type errors. The mantra: schema → <code>prisma migrate dev</code> → code.
+    </li>
+    <li>
+      <span class="rank">#6</span><strong>Client component boundaries</strong><br/>
+      Know exactly what you cannot do in a server component (hooks, DOM APIs) and what you cannot do in a client component (DB, secrets). Mixing them is the source of 90% of Next.js beginner bugs.
+    </li>
+    <li>
+      <span class="rank">#7</span><strong>Dynamic route handlers with <code>[id]</code></strong><br/>
+      Needed for any resource-by-ID API (GET /users/42, DELETE /posts/17). The <code>params</code> second argument is non-obvious but follows the same pattern as dynamic page routes.
+    </li>
+    <li>
+      <span class="rank">#8</span><strong>loading.tsx + Suspense skeleton</strong><br/>
+      Users notice blank screens. Adding a <code>loading.tsx</code> is a 10-line change that dramatically improves perceived performance. Combine with a skeleton UI component for polish.
+    </li>
+  </ol>
+
+  <h3>Long-tail (the remaining 20%)</h3>
+  <ul>
+    <li>Middleware for auth gating (<a href="NextJS-Middlewares-Knowledge-Base.html">see Middlewares KB</a>)</li>
+    <li>Connection pooling for Vercel/serverless deployments (Neon pooler, Prisma Accelerate)</li>
+    <li>Static Site Generation (SSG) and ISR for SEO-critical, mostly-static pages</li>
+    <li>Edge Runtime route handlers for ultra-low-latency APIs</li>
+    <li>Progressive enhancement forms with server actions and <code>useFormState</code></li>
+    <li>Streaming server responses with <code>ReadableStream</code> and <code>Suspense</code> boundaries</li>
+    <li>Rate limiting, request validation with Zod, and error boundaries</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Next.js Backend Knowledge Base &mdash; Route Handlers, Server Actions &amp; Prisma &mdash; 2026-06-24</p>
+  <p class="muted">Part of the Next.js series. See also: <a href="NextJS-Part-1-Intro-Knowledge-Base.html">Part 1 &mdash; Next.js Intro</a> &bull; <a href="NextJS-Middlewares-Knowledge-Base.html">Next.js Middlewares &amp; Auth Gating</a></p>
+</footer>
+</body>
+</html>

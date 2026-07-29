@@ -1,0 +1,5292 @@
+1
+00:00:00,000 --> 00:00:04,180
+ understanding some advanced concepts in both databases as well as in servers. Yesterday we
+
+2
+00:00:04,180 --> 00:00:09,060
+ discussed about vertical scaling in Node.js and something called the cluster module that lets you
+
+3
+00:00:09,060 --> 00:00:12,020
+ vertically scale Node.js. What is vertical scaling? You'll get to very soon. I'll revise
+
+4
+00:00:12,020 --> 00:00:15,240
+ everything from yesterday for the first five minutes or so. Then we did some capacity estimation
+
+5
+00:00:15,240 --> 00:00:18,680
+ yesterday. I shared that there is something called auto scaling groups in AWS that let you
+
+6
+00:00:18,680 --> 00:00:23,040
+ scale horizontally and also discuss a little bit what does horizontal scaling mean. Today we'll
+
+7
+00:00:23,040 --> 00:00:25,800
+ first revise for five minutes everything we did yesterday. Then we'll discuss a little bit more
+
+8
+00:00:25,800 --> 00:00:29,080
+ about horizontal scaling. Then we'll go through auto scaling groups, load balancers and a bunch
+
+9
+00:00:29,080 --> 00:00:32,920
+ of other AWS constructs. I think that'll be it for today. All database advanced stuff will
+
+10
+00:00:32,920 --> 00:00:36,300
+ probably be an offline video for this week. That's my current sense based on how slow the
+
+11
+00:00:36,300 --> 00:00:40,080
+ class went yesterday. That's enough context I think. Anything else I want to share? No. That's it. Let me
+
+12
+00:00:40,080 --> 00:00:44,820
+ quickly revise what we did yesterday. Yesterday we first discussed scaling is a thing in a Node.js
+
+13
+00:00:44,820 --> 00:00:52,660
+ application. If you're building a back end of anything you want to scale it up. And what does
+
+14
+00:00:52,660 --> 00:00:56,760
+ scaling it up mean? It means you want to increase the number of servers. You want to have much more
+
+15
+00:00:56,760 --> 00:01:00,600
+ powerful machines for example. If this is your AWS machine that is currently
+
+16
+00:01:00,600 --> 00:01:04,680
+ T2.medium which is you know let's say a two core machine with 4gb RAM. If you have a lot of load you
+
+17
+00:01:04,680 --> 00:01:11,320
+ will try to increase it to T2.large or T2.xlarge so on and so forth. So this is one way to scale your
+
+18
+00:01:11,320 --> 00:01:15,720
+ application. What is this called? This is called vertical scaling. You are increasing the size of your
+
+19
+00:01:15,720 --> 00:01:22,600
+ machine. But the problem is that JavaScript is single threaded. Which basically means it doesn't matter how many cores your
+
+20
+00:01:22,600 --> 00:01:26,440
+ machine has. For example my mac has a 10 core machine. My mac is a 10 core machine. The
+
+21
+00:01:26,440 --> 00:01:30,200
+ JavaScript can run on a single core of my machine. It cannot run on multiple cores. So there is no point
+
+22
+00:01:30,200 --> 00:01:34,600
+ of vertically scaling your machine unless you change your JavaScript code a bit. How can you change your
+
+23
+00:01:34,600 --> 00:01:39,720
+ JavaScript code? We discussed in this slide called implementing this should be vertical scaling in a
+
+24
+00:01:39,720 --> 00:01:44,520
+ Node.js project. We said there is something called the cluster module that lets you spin a bunch of
+
+25
+00:01:44,520 --> 00:01:49,880
+ child processes using cluster.fork. Very similar to if you have done forking in C/C++. You can fork a
+
+26
+00:01:49,880 --> 00:01:55,640
+ process which means if my machine has X number of CPUs let's say 10 CPUs. I will fork my process 10 times
+
+27
+00:01:55,640 --> 00:01:59,880
+ by calling cluster.fork which means I will have 10 Node.js processes running locally which will all be
+
+28
+00:01:59,880 --> 00:02:03,800
+ running this express code right here. What is this express code? Just creates an app instance for express,
+
+29
+00:02:04,600 --> 00:02:08,280
+ defines a simple route, defines a more complex route and then listens on a specific port which in this case is
+
+30
+00:02:08,280 --> 00:02:16,280
+ port 3000. I was able to start the Node.js process 10 times yet have it listen on the same port even
+
+31
+00:02:16,280 --> 00:02:20,280
+ though I'm running if this is my very beefy machine usually what do we do? We start a single Node.js
+
+32
+00:02:20,280 --> 00:02:24,040
+ process which means if your load increases your single Node.js process can get overwhelmed. So what did
+
+33
+00:02:24,040 --> 00:02:28,920
+ we do? We started multiple Node.js processes and we also said all of them are listening on the same
+
+34
+00:02:28,920 --> 00:02:33,960
+ port specifically the port 3000 in this case and the requests are getting routed to you know each of the
+
+35
+00:02:33,960 --> 00:02:38,440
+ process based on some ground robin or whoever has the least load whatever that algorithm is the requests
+
+36
+00:02:38,440 --> 00:02:43,480
+ are getting routed to one of these type processes. That is when you can vertically scale Node.js process.
+
+37
+00:02:43,480 --> 00:02:46,760
+ You cannot vertically scale a Node.js process if you write code the way we have written it until now.
+
+38
+00:02:46,760 --> 00:02:50,280
+ Unless you use the cluster module or some other way for you to start multiple processes together,
+
+39
+00:02:50,280 --> 00:02:54,440
+ for example a naive way is to just start 10 Node.js in 10 terminals, unless you do this your
+
+40
+00:02:54,440 --> 00:02:58,360
+ vertical scaling makes no sense in a Node.js application. That is what we discussed yesterday.
+
+41
+00:02:58,360 --> 00:03:02,920
+ Then we spent some more time on capacity estimation. Here vertical scaling is one way but there is some
+
+42
+00:03:02,920 --> 00:03:06,360
+ limit to how much vertically you can scale. You can get a 20-core machine, 40-core machine, 50-core
+
+43
+00:03:06,360 --> 00:03:09,720
+ machine but at some point you know if you have a very big machine and everyone's sending the
+
+44
+00:03:09,720 --> 00:03:14,040
+ requests to the same machine that's problematic because you will have bandwidth restrictions.
+
+45
+00:03:14,040 --> 00:03:17,480
+ If you have a billion users doesn't mean you will infinitely vertically scale. Here I will create a
+
+46
+00:03:17,480 --> 00:03:20,600
+ very big machine the biggest supercomputer that is out there and it will handle all the requests.
+
+47
+00:03:20,600 --> 00:03:23,720
+ No that's not the best idea because you know number one you are being too dependent on a single
+
+48
+00:03:23,720 --> 00:03:27,080
+ machine. If the machine goes down you have a single point of failure. Number two you are telling all
+
+49
+00:03:27,080 --> 00:03:30,680
+ million people to connect to the same machine. What if someone is in India, someone is in the U.S. Your machine can only be in the U.S.
+
+50
+00:03:30,680 --> 00:03:34,120
+ And hence India people have a lot of latency. So ideally you should horizontally scale. What does
+
+51
+00:03:34,120 --> 00:03:37,320
+ horizontally scaling mean? Here you should have a bunch of servers not just one. Each server can
+
+52
+00:03:37,320 --> 00:03:41,000
+ be very powerful that is fine. Each server can have node.js running in cluster module that is fine as
+
+53
+00:03:41,000 --> 00:03:45,720
+ well. But there should be multiple servers. And whenever a user goes to your website which is let's say
+
+54
+00:03:45,720 --> 00:03:51,800
+ you know app.handx devs.com let's say the request goes to a load balancer which you know is a machine
+
+55
+00:03:51,800 --> 00:03:57,880
+ in itself which as the name suggests this is a load balancer. As the name suggests balances the load.
+
+56
+00:03:57,880 --> 00:04:01,320
+ So sends the request to one of many servers. That is how you horizontally scale. Why is it called
+
+57
+00:04:01,320 --> 00:04:04,120
+ horizontal scaling? Because you know at least theoretically you can say catch I'm adding more
+
+58
+00:04:04,120 --> 00:04:07,960
+ machines horizontally. I'm adding a bunch of machines right next to each other. That is why it is called
+
+59
+00:04:07,960 --> 00:04:10,760
+ horizontal scaling. And what is vertical scaling? If you increase the size of your machine that is
+
+60
+00:04:10,760 --> 00:04:14,280
+ vertical scaling. Horizontal scaling is more popular. You usually have you know a single instance
+
+61
+00:04:14,280 --> 00:04:18,760
+ type. Let me choose a T2 medium machine and then I'll auto scale it up and down as the load comes and goes.
+
+62
+00:04:18,760 --> 00:04:22,440
+ If you feel like you have a lot of load then you might choose you know whatever see T2 dot x large
+
+63
+00:04:22,440 --> 00:04:26,120
+ machine. But in the end you can only vertically scale until a point after which you begin to
+
+64
+00:04:26,120 --> 00:04:30,200
+ horizontally scale. Today we'll understand how do you horizontally scale by using some AWS constructs
+
+65
+00:04:30,200 --> 00:04:34,280
+ specifically something called an auto scaling group. That is what most of today's class is going to be.
+
+66
+00:04:34,920 --> 00:04:39,000
+ One quick call out of two architectures that we discussed yesterday. These are slightly complex
+
+67
+00:04:39,000 --> 00:04:43,240
+ architectures so even if you don't understand them it's fine. The easiest way to do auto scaling is
+
+68
+00:04:43,240 --> 00:04:48,280
+ here I will have only one machine initially but as the load on this machine goes above 50%
+
+69
+00:04:48,280 --> 00:04:53,240
+ I will add another machine. And now the load should probably be 25% because I doubled the number of
+
+70
+00:04:53,240 --> 00:04:56,760
+ machines. Load should half on each of the machines. Then let's say more traffic came and then the load
+
+71
+00:04:56,760 --> 00:05:01,000
+ again became 50%. What do I mean when I say load? I mean CPU usage. If it became 50% again then I
+
+72
+00:05:01,000 --> 00:05:04,280
+ will scale up one more time. Then you know the net load on the system would be 33%. Then let's say
+
+73
+00:05:04,280 --> 00:05:07,480
+ you know more requests came it became 60% again then I will scale up again so on and so forth.
+
+74
+00:05:08,520 --> 00:05:13,640
+ This will come now whatever which 40%. Now let's say load went away and this went down to 25%.
+
+75
+00:05:13,640 --> 00:05:17,640
+ Then we'll be like let's scale down. If we scale down then also this will become go from 25% to 35%.
+
+76
+00:05:17,640 --> 00:05:20,600
+ That is fine. Then let's say it went down further then you can delete another machine. This is the
+
+77
+00:05:20,600 --> 00:05:28,520
+ easiest way to auto scale based on either incoming bandwidth or incoming request count or CPU usage
+
+78
+00:05:28,520 --> 00:05:34,600
+ or average CPU usage of your cluster. So these are the easier ways to scale where you don't have any ad hoc
+
+79
+00:05:34,600 --> 00:05:39,400
+ logic. What do I mean when I say ad hoc logic? I mean here something like this architecture. For example,
+
+80
+00:05:39,400 --> 00:05:43,400
+ yesterday we discussed if you have a chess like game, if you have a real-time game like chess, then you
+
+81
+00:05:43,400 --> 00:05:46,840
+ will have a bunch of machines. Let's say this is an AWS machine which has six cores. So I'm running it
+
+82
+00:05:46,840 --> 00:05:50,440
+ in cluster module. I have six processes running here, six processes running here, so on and so forth.
+
+83
+00:05:50,440 --> 00:05:54,200
+ And all of these have persistent connections to the users. All of these have web socket connections
+
+84
+00:05:54,200 --> 00:05:56,840
+ to the user. So this guy also has web socket connections, this guy also has web socket connections,
+
+85
+00:05:56,840 --> 00:06:01,480
+ so on and so forth. And let's say you know in Node.js if you are creating web socket connections,
+
+86
+00:06:01,480 --> 00:06:04,520
+ 10,000 is a good number. If you have more than 10,000 users, you will start to create issues
+
+87
+00:06:04,520 --> 00:06:08,840
+ or you will start to face issues. So here you are not dependent on CPU usage or something else. You are dependent on what?
+
+88
+00:06:08,840 --> 00:06:12,600
+ You are dependent on some number. How many people are currently playing? If 88,000 people are
+
+89
+00:06:12,600 --> 00:06:15,880
+ currently playing, then you want nine machines. Because what did we say? If more than 10,000 people
+
+90
+00:06:15,880 --> 00:06:19,720
+ come, it's a problem. So this is ad hoc scaling. There is a metric that you own. These metrics
+
+91
+00:06:19,720 --> 00:06:22,760
+ that we talked about are something that the cloud provider is able to automatically get. So you don't
+
+92
+00:06:22,760 --> 00:06:27,800
+ have to do a lot of effort when it comes to scaling like this. You just have to tell the cloud provider,
+
+93
+00:06:27,800 --> 00:06:31,640
+ in this case AWS, these are my rules. If the incoming bandwidth average should be 50%, goes up,
+
+94
+00:06:31,640 --> 00:06:33,560
+ you increase the number of servers, go down, you decrease the number of servers.
+
+95
+00:06:34,520 --> 00:06:38,280
+ This is more ad hoc logic. Okay. And the cloud provider doesn't know this. There is no option
+
+96
+00:06:38,280 --> 00:06:41,720
+ to see the current open connections. Or for example, you know, something like this. What are
+
+97
+00:06:41,720 --> 00:06:43,720
+ the number of requests? When requests per second, you can actually see here, you're going to a load
+
+98
+00:06:43,720 --> 00:06:47,000
+ balancer. So you don't really need this specific architecture for, you know, a Paytm-like application.
+
+99
+00:06:47,000 --> 00:06:51,560
+ You can just tell AWS, yeah, please scale up or scale down based on CPU usage. But here, you know,
+
+100
+00:06:51,560 --> 00:06:55,720
+ you aggregate a metric, you throw it out. And then this metric is what tells the auto-scaling group in
+
+101
+00:06:55,720 --> 00:07:00,680
+ AWS. Okay. Please increase to 10 servers. I now have 88,000 people. That's a lot of people. My website server cannot handle them.
+
+102
+00:07:00,680 --> 00:07:03,640
+ This is called ad hoc scaling. I don't know what it's called. This is just, this is something I named
+
+103
+00:07:03,640 --> 00:07:07,080
+ ad hoc scaling in this class, whatever this is called, which in which case you own the metric
+
+104
+00:07:07,080 --> 00:07:10,680
+ based on which you scale. And it's a very, you know, your system dependent metric. What can be another
+
+105
+00:07:10,680 --> 00:07:15,720
+ good metric for a use case? Another use case we discussed yesterday was YouTube-like platform
+
+106
+00:07:15,720 --> 00:07:21,160
+ that transcodes videos. So here, as people come to your YouTube platform and upload a video in 1080p,
+
+107
+00:07:21,160 --> 00:07:27,880
+ let's say this 1080p video needs to be converted into three videos, 720, 1080, and 360. And hence,
+
+108
+00:07:27,880 --> 00:07:30,520
+ this process can take a really long time. If I upload a two hour video on YouTube,
+
+109
+00:07:30,520 --> 00:07:34,840
+ this transcoding can also take two hours sometimes. So here also, you know, if people come and upload
+
+110
+00:07:34,840 --> 00:07:38,680
+ to your website, you need to start machines for them. You need to start machines for them that are
+
+111
+00:07:38,680 --> 00:07:41,640
+ transcoding their videos. So if three people have uploaded videos, you might have three servers
+
+112
+00:07:41,640 --> 00:07:45,400
+ which are currently transcoding their videos. Here, a good metric on which you should, you know,
+
+113
+00:07:45,400 --> 00:07:49,240
+ decide the number of machines that are up could be a queue length, the length of the queue,
+
+114
+00:07:49,240 --> 00:07:53,560
+ which stores the currently pending videos. As people upload to your platform, you push their
+
+115
+00:07:53,560 --> 00:07:56,920
+ video to a queue. Okay, this person has uploaded a video. What ideally happens is, you know, you
+
+116
+00:07:56,920 --> 00:08:01,480
+ upload a video to a cloud provider. You upload your official video, your 1080p video, whatever your
+
+117
+00:08:01,480 --> 00:08:06,680
+ video editor gave to you, you upload, and it actually first goes to whatever, S3 or, you know,
+
+118
+00:08:06,680 --> 00:08:11,320
+ some object store. Of course, it doesn't go to S3 for, you know, YouTube because YouTube is owned by
+
+119
+00:08:11,320 --> 00:08:14,920
+ Google. Google would never use Amazon or AWS, but it goes to some object store. So firstly, you are on a
+
+120
+00:08:14,920 --> 00:08:17,400
+ dashboard. Whenever you upload a video on YouTube, if you're trying, you're on a dashboard,
+
+121
+00:08:17,400 --> 00:08:20,920
+ the video is getting uploaded from your browser up to some object store. Once this is done,
+
+122
+00:08:20,920 --> 00:08:24,520
+ then this location of the video is pushed onto a queue. Okay, there is this video ID that
+
+123
+00:08:24,520 --> 00:08:28,600
+ Hakirath has posted, ID 1, user ID 2 has posted a video, which is present, you know, in the object
+
+124
+00:08:28,600 --> 00:08:32,920
+ store somewhere here, S3 coin slash, some location, Hakirath videos slash 123, let me.
+
+125
+00:08:35,640 --> 00:08:39,320
+ This is the first thing that goes into the queue. And as more people upload, this queue keeps on
+
+126
+00:08:39,320 --> 00:08:42,920
+ getting filled. Why am I doing a queue architecture? Because we don't want, this system cannot
+
+127
+00:08:42,920 --> 00:08:46,680
+ directly tell a worker here, please transport. This worker might be busy transcoding someone else's
+
+128
+00:08:46,680 --> 00:08:50,520
+ video. So you asynchronously handle this task, you send it here. And then this queue length keeps on
+
+129
+00:08:50,520 --> 00:08:53,240
+ increasing. Let's say there's a spike. Everyone starts to upload. Then this queue length will become
+
+130
+00:08:53,240 --> 00:08:58,200
+ 100. And this is the metric that based on which you scale now. Oh, 100 videos are pending. We should
+
+131
+00:08:58,200 --> 00:09:02,600
+ probably scale up to, you know, 200 or like 50 servers so that, you know, at least 50% gets
+
+132
+00:09:02,600 --> 00:09:06,920
+ transferred in the next hour and then 50, the rest 50% in the next one hour. So here, again, it's an ad hoc
+
+133
+00:09:06,920 --> 00:09:11,080
+ metric. Yeah, the queue length is what decides the number of currently active workers. So this is the third way.
+
+134
+00:09:11,080 --> 00:09:14,280
+ Today, we will discuss both of these architectures as an implement, not discuss. We will implement
+
+135
+00:09:14,280 --> 00:09:17,160
+ both of these architectures. How do you do auto scaling using both of these metrics, either an
+
+136
+00:09:17,160 --> 00:09:21,800
+ ad hoc metric like this or a simple metric like CPU usage. How do you scale up and down on AWS? Cool.
+
+137
+00:09:21,800 --> 00:09:24,840
+ Let's get right into it. Let's get into some coding. I think that's enough context and the rest,
+
+138
+00:09:24,840 --> 00:09:27,080
+ whatever you do not understand in case you do not, even though I feel like this is very slow,
+
+139
+00:09:27,080 --> 00:09:29,800
+ I'm happy to take doubts eventually. Anyways, when we code a little bit, you know,
+
+140
+00:09:29,800 --> 00:09:33,800
+ you'll understand this maybe a little bit better. Horizontal scaling. Horizontal scaling represents
+
+141
+00:09:33,800 --> 00:09:37,720
+ increasing the number of instances you have based on a metric you're able to, based on a metric,
+
+142
+00:09:37,720 --> 00:09:39,800
+ to be able to support more load. If you want to support more load,
+
+143
+00:09:39,800 --> 00:09:44,840
+ based on a metric, you scale up or you scale down. AWS has the concept of auto scaling groups,
+
+144
+00:09:44,840 --> 00:09:49,640
+ which as the name suggests, lets you auto scale the number of machines on a certain metric.
+
+145
+00:09:49,640 --> 00:09:52,120
+ Now a call out here. This isn't the cleanest approach to do this.
+
+146
+00:09:52,120 --> 00:09:55,800
+ Auto scaling. There are a bunch of ways to auto scale. The better way to auto scale usually
+
+147
+00:09:55,800 --> 00:10:01,080
+ is using containers. Okay. You don't start a machine again and again. You have some either
+
+148
+00:10:01,080 --> 00:10:05,720
+ very big machine somewhere where you start containers. You know, as the load increases,
+
+149
+00:10:05,720 --> 00:10:08,760
+ you start more and more continuous. Your containers are much more lightweight and easier to start compared
+
+150
+00:10:08,760 --> 00:10:12,680
+ to what we're doing right now. What we're doing right now is literally starting multiple EC2 machines
+
+151
+00:10:12,680 --> 00:10:24,920
+ And each. Hello. One second. Who are? Who are?
+
+152
+00:10:24,920 --> 00:10:25,720
+ My phone number got leaked in the video and now everyone in the court has my video.
+
+153
+00:10:25,720 --> 00:10:40,680
+ My phone number. Sorry. All right. What was I saying? Yeah. What we're doing is literally starting
+
+154
+00:10:40,680 --> 00:10:45,800
+ multiple machines. Basically by the end of what we're doing today, what will happen is you will
+
+155
+00:10:45,800 --> 00:10:49,880
+ literally go to your console and you can see more machines are being created here in EC2 and then
+
+156
+00:10:49,880 --> 00:10:53,560
+ machines are going down as well. It's the most raw way to, you know, auto scale. How people would
+
+157
+00:10:53,560 --> 00:10:57,160
+ have auto scaled before containers weren't a thing. Today auto scaling happens usually via containers
+
+158
+00:10:57,160 --> 00:11:00,600
+ because they're much more lightweight, which means much more easier to start and easy to machine takes
+
+159
+00:11:00,600 --> 00:11:03,160
+ at least 20, 30 seconds to start. Right. So that is why, you know, this isn't the best approach,
+
+160
+00:11:03,160 --> 00:11:05,720
+ but it's a great approach for a long time. If you want to avoid Kubernetes, if you want to avoid
+
+161
+00:11:05,720 --> 00:11:08,840
+ containers, if you don't have containers in your company right now, the easiest to make the most raw
+
+162
+00:11:08,840 --> 00:11:12,280
+ way to auto scale is this. In AWS, it's called auto scaling groups. I'm sure every, you know,
+
+163
+00:11:12,280 --> 00:11:14,440
+ cloud provider has some flavor of this where you can auto scale up on now.
+
+164
+00:11:14,440 --> 00:11:19,400
+ Auto scaling, you know, in itself requires a bunch of things. You need to, you are starting a bunch
+
+165
+00:11:19,400 --> 00:11:22,920
+ of machines. This machine needs to have Node.js installed. This machine needs to have your code
+
+166
+00:11:22,920 --> 00:11:26,440
+ that actually needs to execute JavaScript or TypeScript code. So you have to somehow create a
+
+167
+00:11:26,440 --> 00:11:30,680
+ snapshot of your machine. Okay. This is the machine that I want to bring up or bring down as my scale
+
+168
+00:11:30,680 --> 00:11:35,320
+ increases. So there are a bunch of buzzwords to know before we actually proceed. These are AWS or
+
+169
+00:11:35,320 --> 00:11:38,600
+ Amazon specific buzzwords, but you know, you'll find them in some form or fashion in other cloud
+
+170
+00:11:38,600 --> 00:11:42,920
+ providers, either with a different name or a very similar name. The first buzzword to know is something called
+
+171
+00:11:42,920 --> 00:11:47,880
+ images or Amazon machine images, AMIs. AMIs are snapshots of a machine from which you,
+
+172
+00:11:47,880 --> 00:11:51,320
+ from which you can recreate more machines. What are we going to do today? We will take a simple
+
+173
+00:11:51,320 --> 00:11:55,800
+ Node.js application. And the first thing we will do is we will create an EC2 machine and here we will
+
+174
+00:11:55,800 --> 00:12:01,880
+ install NPM node. And then, you know, get our code from GitHub. Then we will create a snapshot of it.
+
+175
+00:12:01,880 --> 00:12:08,760
+ We will create an image from this EC2 machine. This is the first buzzword to know. What is the benefit of
+
+176
+00:12:08,760 --> 00:12:12,680
+ creating an image? If you have an image ever, right? You can create multiple EC2 machines from it. You
+
+177
+00:12:12,680 --> 00:12:16,200
+ don't even need an auto scaling group, even without it. Even if you have just an EC2 machine from which
+
+178
+00:12:16,200 --> 00:12:20,600
+ you created an image, now you have a snapshot of that machine. So you can keep recreating this machine,
+
+179
+00:12:20,600 --> 00:12:24,760
+ which will have NPM node code, whatever was the current state of this machine, the file system,
+
+180
+00:12:24,760 --> 00:12:28,040
+ all the libraries that you have installed, you have a snapshot of it. And why is this useful? Because
+
+181
+00:12:28,040 --> 00:12:32,360
+ using this snapshot, we can create more EC2 machines as time goes by. This snapshot is something
+
+182
+00:12:32,360 --> 00:12:36,680
+ we will have to give to the auto scaling group so that the auto scaling group knows this is how I want
+
+183
+00:12:36,680 --> 00:12:41,480
+ to start my new servers as the scale goes up. So that is the first thing to know. What is the second
+
+184
+00:12:41,480 --> 00:12:46,440
+ thing to know? Load balancer. Hoping it's self-explanatory. What does the name say? Load balancer.
+
+185
+00:12:46,440 --> 00:12:51,080
+ As you have multiple machines, one, two, three, four, they will have their own IPs. They will have their
+
+186
+00:12:51,080 --> 00:12:56,840
+ own domain names, but your end user only usually sees what? Your user sees api.100xdevs.com, right? So your end
+
+187
+00:12:56,840 --> 00:13:00,760
+ user only sees this. What does that mean? That means this request needs to be handled by either a single
+
+188
+00:13:00,760 --> 00:13:04,280
+ machine or something else. It's not necessary that a load balancer is a single machine, but something
+
+189
+00:13:04,280 --> 00:13:07,960
+ needs to handle this and, you know, route the requests to one of many machines that exist based
+
+190
+00:13:07,960 --> 00:13:12,680
+ on the load. And hence, this thing is called a load balancer. Harkirath, can I create a load balancer
+
+191
+00:13:12,680 --> 00:13:16,760
+ myself? Can I just start an EC2 machine, which takes requests from the user and then routes them to
+
+192
+00:13:16,760 --> 00:13:20,360
+ various machines based on the load of the machines? Yes. You don't necessarily need to create a load
+
+193
+00:13:20,360 --> 00:13:25,880
+ balancer in AWS. You can just create an EC2 machine, start some sort of a load balancer, you know, proxy
+
+194
+00:13:25,880 --> 00:13:29,080
+ implementation there. And that can just handle incoming requests and forward them to here.
+
+195
+00:13:29,080 --> 00:13:32,120
+ NGINX lets you do pretty much what we're talking about. So if you want, you can own this as well,
+
+196
+00:13:32,120 --> 00:13:37,480
+ but usually you defer this to AWS. Why? Because it is a fully managed service, which means you don't
+
+197
+00:13:37,480 --> 00:13:42,280
+ have to worry about scaling it ever. It might happen. Your load balancer becomes a bottleneck.
+
+198
+00:13:42,280 --> 00:13:45,240
+ What if there are a billion users on your website? They cannot be handled by a single machine.
+
+199
+00:13:45,240 --> 00:13:48,600
+ You have a thousand machines to handle the billion requests, but if you have a single load balancer,
+
+200
+00:13:48,600 --> 00:13:52,360
+ then this will be a problem. So AWS, thankfully, spends a lot of time, effort here because they know
+
+201
+00:13:52,360 --> 00:13:55,640
+ this is a load balancer. This will be the first entry point for all the users. So they make sure
+
+202
+00:13:55,640 --> 00:13:58,440
+ they scale up, scale down, have machines in various regions, so that whenever your load increases,
+
+203
+00:13:58,440 --> 00:14:02,120
+ for whatever reason, they're able to handle that incoming loop. That is why it's a good idea for
+
+204
+00:14:02,120 --> 00:14:06,040
+ you to use load balancers from AWS rather than create your fresh machine and deploy one there.
+
+205
+00:14:07,000 --> 00:14:10,120
+ Target group. This is another, this is very AWS specific. So this might not exist in any other
+
+206
+00:14:10,120 --> 00:14:14,360
+ cloud provider. A group of EC2 instances that a load balancer can send requests to. Whenever you
+
+207
+00:14:14,360 --> 00:14:17,480
+ start a load balancer, how do you tell it here? If you're receiving a request, please send it to
+
+208
+00:14:17,480 --> 00:14:21,560
+ this machine. You tell it, you are part of this target group, and then you attach every machine that's
+
+209
+00:14:21,560 --> 00:14:27,000
+ here to that target group. You are part of target group T1, T1, T1 and T1. This is just how AWS
+
+210
+00:14:27,000 --> 00:14:32,520
+ expects you to link a load balancer to your machines. It says, don't give me the actual IPs
+
+211
+00:14:32,520 --> 00:14:36,520
+ of your machine or actual IDs of your machines. Give me a target group. And the target group is what
+
+212
+00:14:36,520 --> 00:14:41,480
+ will, you know, be connected to various machines. It just creates a easy distinction. If you have a
+
+213
+00:14:41,480 --> 00:14:45,160
+ target group, because then, you know, I can have another load balancer, where also I can say, you also,
+
+214
+00:14:45,160 --> 00:14:50,680
+ will route all requests to the target group T1. And we can say this guy also will route
+
+215
+00:14:50,680 --> 00:14:54,600
+ requests to a target group T1. Another place this will be useful is because when you create an auto
+
+216
+00:14:54,600 --> 00:14:58,120
+ scaling group, the auto scaling group, whenever it adds more machines, it can simply tag those
+
+217
+00:14:58,120 --> 00:15:02,040
+ machines with T1, so that the load balancer can send requests to them. We'll come to this very
+
+218
+00:15:02,040 --> 00:15:05,640
+ soon when we're implementing it. But one buzzword to keep in mind for now is target groups,
+
+219
+00:15:06,360 --> 00:15:10,760
+ which let you attach to instances slash machines. And whenever you start a load balancer,
+
+220
+00:15:10,760 --> 00:15:13,240
+ you tell the load balancer, whenever you're receiving a request on port 443,
+
+221
+00:15:13,240 --> 00:15:18,600
+ you will be forwarding it to this target group. Lastly, a launch template. A template that can be
+
+222
+00:15:18,600 --> 00:15:22,760
+ used to start new machines. You might say that is what an image was. Image was exactly this. You
+
+223
+00:15:22,760 --> 00:15:25,880
+ create an image and using this image, you can start multiple machines. What is a template?
+
+224
+00:15:26,600 --> 00:15:31,640
+ The thing is, image just takes a snapshot of your machine. It does not take a snapshot of these
+
+225
+00:15:31,640 --> 00:15:35,400
+ are the ports that were currently open on this machine. It doesn't attach the storage on this
+
+226
+00:15:35,400 --> 00:15:40,920
+ machine was 8 GB and a bunch of other things. For example, when this machine starts, this script should
+
+227
+00:15:40,920 --> 00:15:47,240
+ run, node index.js to run or pm2 start index.js to run. All of these things cannot be part of the
+
+228
+00:15:47,240 --> 00:15:50,440
+ image. Image only is the file system and the current snapshot. It looked like this. It had these
+
+229
+00:15:50,440 --> 00:15:55,080
+ libraries in these folders. A launch template has the image also here. This is the image that we
+
+230
+00:15:55,080 --> 00:15:58,200
+ will be starting with. This is the image that we want to launch other things with. And this is the
+
+231
+00:15:58,200 --> 00:16:01,960
+ security group of it. What is the security group? What all incoming requests are possible? This is the
+
+232
+00:16:02,920 --> 00:16:07,720
+ keeper that can access this machine. This is the starter code here. When the machine starts, we need to run
+
+233
+00:16:07,720 --> 00:16:12,680
+ PM2 start index.js in this machine, so on and so forth. That is what a launch template is. So there's a
+
+234
+00:16:12,680 --> 00:16:17,560
+ big difference between AMI's images and this. When you start an image, when you start an instance using
+
+235
+00:16:17,560 --> 00:16:22,040
+ just an image, if this is an image and you start an instance using it, you have to tell explicitly,
+
+236
+00:16:22,040 --> 00:16:26,440
+ yeah, this new instance that I'm starting, this is its security group. This is the space that it needs
+
+237
+00:16:26,440 --> 00:16:30,120
+ to have, 16 GB. Versus if you have a launch template, every machine that starts will have the same
+
+238
+00:16:30,120 --> 00:16:34,600
+ security group, same key pair that can connect to it, same command that will run and start so on and so forth.
+
+239
+00:16:34,600 --> 00:16:37,480
+ So that's the last password. Again, this will get very easy once we start implementing it.
+
+240
+00:16:37,480 --> 00:16:40,840
+ So let's just get right into, you know, the AWS dashboard. If you have it, I will do a very big
+
+241
+00:16:40,840 --> 00:16:43,720
+ call out here. There are a lot of resources we are creating. We will create images today. We will
+
+242
+00:16:43,720 --> 00:16:45,960
+ create launch templates. We will create load balancers. And these are, you know, expensive
+
+243
+00:16:45,960 --> 00:16:49,320
+ they get charged. And whenever you are stopping machines, they, you forget, you just stop your
+
+244
+00:16:49,320 --> 00:16:52,840
+ machine and you forget about it. But you know, one thing about auto scaling groups is, okay.
+
+245
+00:16:53,560 --> 00:16:57,080
+ To an auto scaling group, you tell bro, I need 10 machines ready. And if you go to your AWS
+
+246
+00:16:57,080 --> 00:17:00,520
+ dashboard and stop 10 machines, it will restart them. So if you are coding along or you know,
+
+247
+00:17:00,520 --> 00:17:04,440
+ trying this along today, make sure you do a very nice cleanup at the end. I will do it myself. But, you know,
+
+248
+00:17:04,440 --> 00:17:07,640
+ long story short, then it's going to be, you have to go here to AMIs and delete all the images that
+
+249
+00:17:07,640 --> 00:17:10,760
+ you have. Go here to auto scaling groups and, you know, delete the actual auto scaling group over
+
+250
+00:17:10,760 --> 00:17:14,360
+ here and not just stop your EC2 machines. If you stop your EC2 machines, they will just restart.
+
+251
+00:17:14,360 --> 00:17:19,320
+ The auto scaling group will just restart them. All right. Cool. Let's get into it guys. Let's start to
+
+252
+00:17:19,320 --> 00:17:22,360
+ deploy an application. I already sort of did this before the class. Let me quickly show you what we're
+
+253
+00:17:22,360 --> 00:17:25,880
+ doing. As you can see, let me give a brief of what's happening. I currently have zero instances.
+
+254
+00:17:25,880 --> 00:17:31,240
+ I have zero EC2 machines. Let's say I want to deploy some Node.js application here. What can I do? I can either
+
+255
+00:17:31,240 --> 00:17:34,280
+ launch an instance, install Node.js there, start it, and it doesn't even
+
+256
+00:17:34,280 --> 00:17:38,680
+ auto scale or I can create an auto scaling group and I can tell the auto scaling group.
+
+257
+00:17:38,680 --> 00:17:43,800
+ My desired capacity is three. My desired capacity, the number of machines that I want started is three.
+
+258
+00:17:43,800 --> 00:17:47,640
+ Minimum desired capacity is three. Maximum desired capacity is three. What is minimum and maximum?
+
+259
+00:17:47,640 --> 00:17:51,400
+ This is an auto scaling group, right? It can go up and it can go down. Minimum and maximum means it
+
+260
+00:17:51,400 --> 00:17:54,120
+ shouldn't be less than three. It shouldn't be more than 10. You will have at least three machines.
+
+261
+00:17:54,120 --> 00:17:57,960
+ You will have maximum 10 machines and based on some metric, they'll go up and down. I updated this.
+
+262
+00:17:57,960 --> 00:18:04,120
+ I said three is my desired capacity, which means three instances will now automatically start. I have an image attached to
+
+263
+00:18:04,120 --> 00:18:07,720
+ this auto scaling group, which is why, you know, they will know. Okay. This is the code that we have
+
+264
+00:18:07,720 --> 00:18:09,960
+ to start. This is the image that we have to start from and it will start to run my application.
+
+265
+00:18:09,960 --> 00:18:15,880
+ But if I go to EC2 here now, and wait for like 10, 15 seconds, you will see instances will get
+
+266
+00:18:15,880 --> 00:18:18,680
+ started. I can also go here to instant management and see there are three instances here. They're
+
+267
+00:18:18,680 --> 00:18:23,160
+ currently pending, which means they're currently starting. But once they start, I should see them
+
+268
+00:18:23,160 --> 00:18:27,800
+ here as well. As you can see, it said two. There you go. I have two instances initializing,
+
+269
+00:18:27,800 --> 00:18:31,160
+ eventually they will run. And if I wait for a bit, the third one will also start. I have three of them now.
+
+270
+00:18:31,160 --> 00:18:34,840
+ Did I go here and click on launch instance stop? They automatically started. If I delete them from
+
+271
+00:18:34,840 --> 00:18:40,680
+ here, if I do this actions, instant state, stop. If I stop them, the auto scaling group will restart
+
+272
+00:18:40,680 --> 00:18:43,480
+ them, which is why I'm saying by the end of the class, don't feel like you will stop. And you know,
+
+273
+00:18:43,480 --> 00:18:46,440
+ that's good to go. You have to go to the auto scaling group and either decrease the capacity to zero.
+
+274
+00:18:46,440 --> 00:18:50,440
+ Ideally just delete your auto scaling group. By the end of the class, this specific application is
+
+275
+00:18:50,440 --> 00:18:54,520
+ actually deployed on a URL, lb.hendex.com, which stands for, you know, load balancer.hendex.com. It
+
+276
+00:18:54,520 --> 00:18:58,360
+ isn't working right now, probably because the machines haven't started. But once the machines start,
+
+277
+00:18:58,360 --> 00:19:01,720
+ they actually start the Node.js process that's running there. LB, which stands for load balancer.hendex.com,
+
+278
+00:19:01,720 --> 00:19:04,600
+ should, you know, go to one of these three machines and, you know, we'll have an internet
+
+279
+00:19:04,600 --> 00:19:08,520
+ deployed URL here. Notice one more thing. If you look at this lb.hendex.com, it is deployed on
+
+280
+00:19:08,520 --> 00:19:14,200
+ HTTPS and the certificate that you will see here is an Amazon certificate. It's not a cert bot certificate,
+
+281
+00:19:14,200 --> 00:19:16,920
+ if you remember the certificate management class. So we'll also discuss how do you create
+
+282
+00:19:16,920 --> 00:19:20,040
+ certificates in Amazon. All right. The website is deployed. And as you can see now,
+
+283
+00:19:20,040 --> 00:19:26,200
+ lb.hendex.com returns hello world. If I go to lb.hendex.com/count/1 or API/1, I think is the route
+
+284
+00:19:26,200 --> 00:19:31,080
+ of the code. There you go. What does it say? Final count is 1, 950, which means what is 950? We'll
+
+285
+00:19:31,080 --> 00:19:35,160
+ look at the code very soon. This is the code from yesterday. 950 is the process ID of, you know,
+
+286
+00:19:35,160 --> 00:19:38,040
+ the Node.js process that's running on that machine. If I press this, you will see it keeps changing.
+
+287
+00:19:38,040 --> 00:19:41,480
+ What does that tell you? Tells you my requests are going to various machines and also in every machine,
+
+288
+00:19:41,480 --> 00:19:44,200
+ they're going to multiple cores. So, you know, as optimal as it can get. We have both horizontally and
+
+289
+00:19:44,200 --> 00:19:47,400
+ vertically scale. So that's the final thing we're arriving at by the end of the class. Let's start from the
+
+290
+00:19:47,400 --> 00:19:51,800
+ top and let's see how you can do it. Let me quickly scale down my infrastructure and make these zero.
+
+291
+00:19:54,280 --> 00:19:57,080
+ Anyway, that's all I have to do. If I go to EC2 dashboard now, you will see they'll start to
+
+292
+00:19:57,080 --> 00:20:01,400
+ spin off now. And, you know, these will go to stop very soon. That's the benefit. It's very easy to,
+
+293
+00:20:01,400 --> 00:20:04,760
+ you know, scale up and scale down. All right. With that, let's see. What's the first step here?
+
+294
+00:20:04,760 --> 00:20:08,840
+ What do you think? The first thing is you need to create the image from which, you know,
+
+295
+00:20:08,840 --> 00:20:13,080
+ other instances will start for which you first need to create an instance of your own. So step one is
+
+296
+00:20:13,080 --> 00:20:17,320
+ launching an instance in which will bring Node and your code base. The code base
+
+297
+00:20:17,320 --> 00:20:20,840
+ that we're dealing for today is this one. I feel you use your own code base. But if you look at this
+
+298
+00:20:20,840 --> 00:20:24,840
+ file, this is the code that we had yesterday, which is it hardcodes total CPUs. Ideally,
+
+299
+00:20:24,840 --> 00:20:27,160
+ this would come from the OS library, something we discussed yesterday. If you don't understand,
+
+300
+00:20:27,160 --> 00:20:30,680
+ it's fine. And it starts multiple processes on the same machine, which pretty much do this.
+
+301
+00:20:30,680 --> 00:20:35,800
+ Onstapp=express, app.get/app.get/api/: and then, you know, app.listencode. So they
+
+302
+00:20:35,800 --> 00:20:39,400
+ start an express application. If this is too complicated, remove all of this, you know,
+
+303
+00:20:39,400 --> 00:20:43,480
+ cluster logic that we have. Simply have a simple express application code from here to here. That is also
+
+304
+00:20:43,480 --> 00:20:46,200
+ fine. You don't have to worry about application logic at all today. You can deploy any
+
+305
+00:20:46,200 --> 00:20:49,560
+ application. Doesn't matter what. Step one is cloning this on the machine. So let's create a
+
+306
+00:20:49,560 --> 00:20:55,000
+ machine first. Let's click on launch instance and fill up all the things that are needed here. Now,
+
+307
+00:20:55,000 --> 00:20:57,080
+ we have already done this a few times, but I'll still take you through all the steps. But I'm
+
+308
+00:20:57,080 --> 00:21:02,920
+ hoping that's straightforward. Let me call my machine week 22 auto scaling group class.
+
+309
+00:21:03,720 --> 00:21:09,160
+ Let me select Ubuntu as the operating system. Instance type can be anything. Doesn't matter.
+
+310
+00:21:09,160 --> 00:21:13,000
+ Micro should be fine because, you know, doesn't matter what you create your image with.
+
+311
+00:21:13,000 --> 00:21:16,120
+ You can always, you know, whenever you're spinning up more machines, you can always select more beefier
+
+312
+00:21:16,120 --> 00:21:20,520
+ machine. So T2 Micro is fine. Key pair, I'm hoping some of you already know. Those of you who don't
+
+313
+00:21:20,520 --> 00:21:24,840
+ know, let me quickly share. Key pair lets you connect to the AWS machine. Whenever your machine
+
+314
+00:21:24,840 --> 00:21:27,720
+ starts somewhere on the internet, you want to be able to connect to it. And to be able to connect
+
+315
+00:21:27,720 --> 00:21:30,840
+ to it, you need some sort of a password, right? You don't want anyone to be able to connect to it.
+
+316
+00:21:30,840 --> 00:21:34,760
+ This key pair is the easiest way for you to connect to it. It uses a protocol called Secure Shell,
+
+317
+00:21:34,760 --> 00:21:39,400
+ if you've heard of it. SSH, which is something used to, you know, connect from here to a machine
+
+318
+00:21:39,400 --> 00:21:44,120
+ on the internet. For example, if I go to my terminal here and type SSH dash Ikeedath dot
+
+319
+00:21:46,200 --> 00:21:53,720
+ Mkeedath dash AWS dot CER Ubuntu at the rate of projects dot 100x types dot com. If I type this
+
+320
+00:21:53,720 --> 00:21:58,840
+ command, which starts with what? Starts with SSH, Secure Shell. It needs to have a key pair as an input,
+
+321
+00:21:58,840 --> 00:22:01,880
+ which, you know, assume it's a very long file for now. If I share this file with you,
+
+322
+00:22:01,880 --> 00:22:04,760
+ then you can also connect to my machine. And what is this machine? This is the machine that
+
+323
+00:22:04,760 --> 00:22:09,560
+ deploys projects dot 100x types dot com. If you look at it, now I'm connected to Ubuntu at some
+
+324
+00:22:09,560 --> 00:22:12,440
+ specific IP, which means I'm connected to that machine. I have a Secure Shell to that machine.
+
+325
+00:22:12,440 --> 00:22:16,360
+ If I press LS here, I see all the folders that currently exist on this machine. So that we can
+
+326
+00:22:16,360 --> 00:22:20,440
+ eventually connect to our machines in our auto scaling group, it's a good idea for us to either
+
+327
+00:22:20,440 --> 00:22:25,240
+ create a new key pair or select an existing one. Let me create a new one just so that people who are
+
+328
+00:22:25,240 --> 00:22:30,680
+ creating one with me can follow along, create a new key pair, give it whatever name, week 22 AWS class
+
+329
+00:22:31,560 --> 00:22:35,000
+ and doesn't matter either of the key pair type, choose either of the format and download the file.
+
+330
+00:22:35,000 --> 00:22:39,000
+ Now, this is my PEM file that has been downloaded. Let me copy it and move it to
+
+331
+00:22:42,440 --> 00:22:46,760
+ a folder here on my machine. You might have downloaded the same thing and moved it somewhere.
+
+332
+00:22:46,760 --> 00:22:50,760
+ One very important step you have to do next is change the permissions on this file. If you don't
+
+333
+00:22:50,760 --> 00:22:54,760
+ change the permissions on this file, you will not be able to SSH, which means just go to your terminal
+
+334
+00:22:54,760 --> 00:23:05,400
+ and run the command chmod 700 the name of your PEM file, which in my case was week-20-22-AWS class.
+
+335
+00:23:05,400 --> 00:23:07,480
+ So this is the command that you have to run. What does this command do?
+
+336
+00:23:07,480 --> 00:23:12,120
+ It restricts the permission on week 22 AWS class. 700 means it will have a lot of permissions as this
+
+337
+00:23:12,120 --> 00:23:15,640
+ admin of this specific account, but the other accounts on this specific machine, my Mac machine,
+
+338
+00:23:15,640 --> 00:23:19,240
+ will not have read/write access to this PEM file, which is something that AWS expects you to do before
+
+339
+00:23:19,240 --> 00:23:21,720
+ you connect to the machine. Otherwise, they will give you a very standard warning. If you Google
+
+340
+00:23:21,720 --> 00:23:24,360
+ that warning, it will give you this command. Just put this command and that fixes it. All right.
+
+341
+00:23:24,360 --> 00:23:26,840
+ Cool. Done with three steps. Quick recap. What did we do? Give it a name.
+
+342
+00:23:27,720 --> 00:23:31,160
+ Selected Ubuntu over here. Selected T2.micro over here.
+
+343
+00:23:31,160 --> 00:23:35,880
+ Created a new key pair file and downloaded it. You can create a security group here. Even if you don't,
+
+344
+00:23:35,880 --> 00:23:38,600
+ it's fine. You can eventually, whenever you create your auto-skilling group, overwrite it.
+
+345
+00:23:38,600 --> 00:23:42,280
+ I'll just leave the defaults here for now. Allow SSH traffic from anywhere, which means after this
+
+346
+00:23:42,280 --> 00:23:46,120
+ machine is started, I can connect to it using SSH. Size doesn't matter. You can change it later on.
+
+347
+00:23:46,120 --> 00:23:49,000
+ So 8GB is good enough. That's it. Click on launch instance. And that's good.
+
+348
+00:23:49,000 --> 00:23:59,480
+ Start your machine. Now if I go to my AWS dashboard, I will see this machine that is starting.
+
+349
+00:23:59,480 --> 00:24:03,080
+ And what are the next steps? I need to go to this machine, install Node.js, clone my code. These
+
+350
+00:24:03,080 --> 00:24:07,080
+ are the two things I have to do before I proceed to image creation. So let's wait for this machine
+
+351
+00:24:07,080 --> 00:24:14,760
+ to start and then we go from there. Just to get a quick check, how many of you are doing this along
+
+352
+00:24:14,760 --> 00:24:19,800
+ with me? Are you doing this along with me? Yes or no? Are you coding along on your own Amazon machine?
+
+353
+00:24:19,800 --> 00:24:24,040
+ Okay, mostly only. Yeah, that makes sense. Cool. Then I can, you know, increase the speed a bit
+
+354
+00:24:24,040 --> 00:24:28,200
+ because you'll always come back to the offline video. Alrighty. The machine is running, which
+
+355
+00:24:28,200 --> 00:24:32,440
+ means I can connect to it. How do I connect to it? Copy the public DNS or the IP. Doesn't matter.
+
+356
+00:24:32,440 --> 00:24:36,840
+ Either one of these things. Open the terminal and run the same command. I ran a few minutes ago to
+
+357
+00:24:36,840 --> 00:24:43,240
+ connect to my other machine. What is the command? SSH dash I, your PEM file name. Mine was week dash 22
+
+358
+00:24:43,240 --> 00:24:51,080
+ dash AWS dash class dot M. Ubuntu add the rate of the address. And you will see, I am now connected
+
+359
+00:24:51,080 --> 00:24:54,760
+ to the machine that I just started. This is the machine running. I can see it here on my AWS dashboard.
+
+360
+00:24:54,760 --> 00:24:57,400
+ This is me connected to it. What is it? This is effectively a machine somewhere in the US or,
+
+361
+00:24:57,400 --> 00:25:00,440
+ you know, currently I'm in Mumbai region, which means somewhere in Mumbai and I'm connected to it.
+
+362
+00:25:00,440 --> 00:25:03,320
+ I have access to it. Cool, right? You can rank machines on the internet. All right.
+
+363
+00:25:03,320 --> 00:25:06,840
+ Next step, install Node.js. There are many ways. There is my favorite blog post over here by
+
+364
+00:25:06,840 --> 00:25:10,840
+ DigitalOcean, which I just use, you know, copy commands from here to here to install Node.js.
+
+365
+00:25:10,840 --> 00:25:14,040
+ This also shows you multiple ways to install Node.js for the purpose of this tutorial, whatever,
+
+366
+00:25:14,040 --> 00:25:18,280
+ follow along. I would urge that you install it using NVM, which is node version manager,
+
+367
+00:25:18,280 --> 00:25:21,320
+ which is how I am going to install it as well. If you install it using the other method,
+
+368
+00:25:21,320 --> 00:25:23,960
+ it will mostly be fine, but it might become problematic later on when we reach something
+
+369
+00:25:23,960 --> 00:25:27,880
+ called the user data in the launch templates. So I would urge you to just, you know, do the same thing
+
+370
+00:25:27,880 --> 00:25:32,440
+ I'm doing, else you might run into some things that you can debug, but yeah, it's just easier if you just follow along.
+
+371
+00:25:32,440 --> 00:25:35,720
+ All right. So that is NVM. So there are a few ways you can do it. The easiest one that I usually use
+
+372
+00:25:35,720 --> 00:25:40,280
+ as well is using NVM. NVM stands for node version manager, installing node using the node version
+
+373
+00:25:40,280 --> 00:25:43,720
+ manager. This is the first command to copy. Ignore this command over here. This is the very first
+
+374
+00:25:43,720 --> 00:25:48,280
+ command and paste it here. This will install not node.js, but node version manager on my machine.
+
+375
+00:25:48,280 --> 00:25:51,720
+ And what is node version manager? As the name suggests, it lets you bring various versions of
+
+376
+00:25:51,720 --> 00:25:55,880
+ node.js to your machine. When you copy this command and paste it here, it will give you an export that
+
+377
+00:25:55,880 --> 00:26:00,920
+ you have to sort of copy and paste. You can also just exit from this terminal and then you re-assessh,
+
+378
+00:26:00,920 --> 00:26:05,880
+ that will also work. Or you can just copy the export that it gave you by the end and paste it over here.
+
+379
+00:26:05,880 --> 00:26:11,320
+ And you should have access to something called NVM, a CLI command line interface called NVM that you
+
+380
+00:26:11,320 --> 00:26:23,720
+ can now use to install node.js. The next command to run is NVM install node.
+
+381
+00:26:26,680 --> 00:26:31,320
+ All right. This will install node.js on the machine. What was the next step? Cloning your repository on
+
+382
+00:26:31,320 --> 00:26:36,760
+ this machine. That should be straightforward. Go to the repository, happy to link it in the chat as well.
+
+383
+00:26:36,760 --> 00:26:41,160
+ And then just quickly clone it on the machine. Make sure you select HTTPS over here and not SSH.
+
+384
+00:26:42,840 --> 00:26:46,680
+ Copy this URL to the repository or just copy this as well. That will work. And then run the command,
+
+385
+00:26:47,320 --> 00:26:55,400
+ git clone and you know, whatever the URL is. Then just try to see if it works. Go to week 22,
+
+386
+00:26:55,400 --> 00:27:02,840
+ try running NPM install. Try running NPM run start and see if it works. And I see some logs,
+
+387
+00:27:02,840 --> 00:27:08,760
+ which means it does work. I can also test if it works or not by doing what? By going to first the
+
+388
+00:27:08,760 --> 00:27:13,560
+ security group over here and opening port 3000. The problem is that port 3000 is where this specific,
+
+389
+00:27:13,560 --> 00:27:17,960
+ you know, application is hosted. And we haven't yet added an inbound rule for port 3000. So just to
+
+390
+00:27:17,960 --> 00:27:21,960
+ check here, you can ignore this as well. As long as you see, you know, some listing here logs here,
+
+391
+00:27:21,960 --> 00:27:25,080
+ it means your application is working, but if you want to really confirm, what you can do is go to
+
+392
+00:27:25,080 --> 00:27:28,120
+ your security group. So basically click on your instance here, click on security, select the
+
+393
+00:27:28,120 --> 00:27:33,480
+ security group here and edit the inbound rules. What does it say? You have one inbound rules. I am
+
+394
+00:27:33,480 --> 00:27:38,040
+ allowing SSH access from anywhere. Anyone can hit the port 22. Now I will add a rule that says,
+
+395
+00:27:38,040 --> 00:27:42,840
+ anyone can hit the port 3000 as well, because the port 3000 is where this application runs. If you go to
+
+396
+00:27:42,840 --> 00:27:47,160
+ index.trs, the port that we have here is port 3000. So I go here and you know, add an inbound rule,
+
+397
+00:27:48,440 --> 00:27:55,720
+ custom TCP 3000, anywhere IPv4 should be fine, save. And now if I go to EC2 machines and try to hit
+
+398
+00:27:55,720 --> 00:27:59,880
+ my machine on the port 3000, you will see, hello world, which means my application is deployed on
+
+399
+00:27:59,880 --> 00:28:03,720
+ the internet. Now it has a bunch of problems. Problem number one, the URL is very ugly, has a colon 3000
+
+400
+00:28:03,720 --> 00:28:07,800
+ at the end. Problem number two, it says not secure over here. Problem number three, it is not auto scale.
+
+401
+00:28:07,800 --> 00:28:11,240
+ If a lot of people hit this, we're screwed. That is what we fix slowly and steadily through the rest of the video.
+
+402
+00:28:11,240 --> 00:28:14,920
+ All right. Step one is done, which was installing all the things on your machine. Step two is
+
+403
+00:28:14,920 --> 00:28:19,880
+ creating an image out of it. So click on whatever the input boxes, like your specific instance that
+
+404
+00:28:19,880 --> 00:28:24,440
+ you want to create an image from and select actions, images and templates, create image.
+
+405
+00:28:25,400 --> 00:28:29,400
+ That should create, create a snapshot of your instance at the current point. So if at the
+
+406
+00:28:29,400 --> 00:28:34,440
+ current point, my instance has, you know, a folder called week 22, then my image will also have it.
+
+407
+00:28:34,440 --> 00:28:37,880
+ And any machine that I start from it will also have it. It'll be a snapshot of this machine.
+
+408
+00:28:37,880 --> 00:28:45,240
+ Let me name it, week 22 image. You can 8gb is fine to increase or decrease it and then click on create image.
+
+409
+00:28:47,080 --> 00:28:51,320
+ What does it say at the top? Currently creating an Amazon image called this from instance this.
+
+410
+00:28:51,320 --> 00:28:54,360
+ Check the status to see if the image is created. So it'll take some time for the image to be created.
+
+411
+00:28:54,360 --> 00:28:58,600
+ Let's go back to the steps. What was step one? Create an EC2 machine, install node.js and clone the repository there.
+
+412
+00:28:58,600 --> 00:29:02,520
+ We have done that. What was step two? Create an image from your machine. That is also done.
+
+413
+00:29:02,520 --> 00:29:07,720
+ Step three is creating a security group for your final auto scaling group. Your final auto scaling group will
+
+414
+00:29:07,720 --> 00:29:12,440
+ have some, you know, inbound rules, things that you want to open up. And you can create it later on as
+
+415
+00:29:12,440 --> 00:29:15,880
+ well. So you don't really need this step basically. But yeah, feel free to create a fresh one just for
+
+416
+00:29:15,880 --> 00:29:20,040
+ consistency. What can you do? You can click on security groups here. This is like an optional step.
+
+417
+00:29:20,040 --> 00:29:23,480
+ Feel free to skip as well. But if I'm doing it, feel free to do it. Click on security group and create a new
+
+418
+00:29:23,480 --> 00:29:32,280
+ security group. Call it week 22 class. Allow 3000 and 22 access. And add a few inbound rules here.
+
+419
+00:29:33,560 --> 00:29:38,920
+ Not outbound, inbound rules. Anything that's hitting port 3000 should be allowed. Anything that's hitting
+
+420
+00:29:38,920 --> 00:29:46,440
+ port 22 should be allowed. So that the final machines that get created, I can SSH into them
+
+421
+00:29:46,440 --> 00:29:51,480
+ and see what is happening. Is that, are there any issues? If I want to see the logs, let's say,
+
+422
+00:29:51,480 --> 00:29:55,400
+ I'm opening port 22. I'm also opening port 3000. You can close this as well. Or you can restrict
+
+423
+00:29:55,400 --> 00:29:59,320
+ this a little bit more to be like only allow traffic from the load balancer to the instance.
+
+424
+00:29:59,320 --> 00:30:02,840
+ What are we doing finally? We are saying, okay, the final machines that we are creating,
+
+425
+00:30:04,040 --> 00:30:07,720
+ that will, you know, horizontally scale. And this will be the load balancer. We are saying the port,
+
+426
+00:30:07,720 --> 00:30:12,360
+ there are two ports open here. 3000 and 22. Why 22? So that I can connect to them later and see
+
+427
+00:30:12,360 --> 00:30:18,120
+ what's happening inside. And why 3000? So that the load balancer can, what's the word? Access them or,
+
+428
+00:30:18,120 --> 00:30:21,320
+ you know, discover them. Discover what I was looking for. But you can make this more restrictive.
+
+429
+00:30:21,320 --> 00:30:24,520
+ Here, 3000 here shouldn't be open to the world because now the world can also hit this on port 3000,
+
+430
+00:30:24,520 --> 00:30:27,800
+ which is fine. But it's generally, you want to make sure that this is not open to the world and
+
+431
+00:30:27,800 --> 00:30:31,080
+ only open to the load balancer. So you can make it more restrictive. We have opened it up for now,
+
+432
+00:30:31,080 --> 00:30:35,240
+ just for debugging purposes so that we can actually see the EC2 instance:3000 as well. That's it.
+
+433
+00:30:35,240 --> 00:30:37,640
+ That's all that you have to do. Make sure you give it a name because this name will come later on
+
+434
+00:30:37,640 --> 00:30:42,600
+ when we're attaching the security group to the launch template. Create security group. Is the pace okay?
+
+435
+00:30:44,600 --> 00:30:46,520
+ Are we good to go guys? Or should I recap? Are we good to go? Yes or no?
+
+436
+00:30:49,720 --> 00:30:54,920
+ No. Oh, you're not good to go. All right. Taking a pause here, guys. What's up? Let's open Q&A.
+
+437
+00:30:54,920 --> 00:30:58,680
+ Recap. Unable to create image. What error do you see when you create an image? What is the security
+
+438
+00:30:58,680 --> 00:31:02,280
+ group? You should go back to the EC2 instance class. But security group says, here, any machine
+
+439
+00:31:02,280 --> 00:31:06,120
+ that you start, right? I will not allow anyone to access it. I will not allow... It's like a firewall rule,
+
+440
+00:31:06,120 --> 00:31:10,440
+ if you've heard of firewall rules. Okay. I don't want people to... Every machine is closed. Machine has zero ports open.
+
+441
+00:31:10,440 --> 00:31:14,600
+ People cannot hit the machine at whatever. App.100xdevs.com:443, let's say, 80, let's say,
+
+442
+00:31:14,600 --> 00:31:19,560
+ 3000. By default, Amazon does not allow external traffic access. You have to specify. Okay. These
+
+443
+00:31:19,560 --> 00:31:22,680
+ are the ports that are open. Everything else is closed. So you can't even SSH into a machine,
+
+444
+00:31:22,680 --> 00:31:26,520
+ basically. You can only SSH into a machine if port 22 is open, which is what you describe in a security
+
+445
+00:31:26,520 --> 00:31:30,520
+ group. For this security group, port 3000 and port 22 are open. And every instance that you start,
+
+446
+00:31:30,520 --> 00:31:33,800
+ for example, if I look at the EC2 dashboard right now, I have one instance running. Every instance that you
+
+447
+00:31:33,800 --> 00:31:38,120
+ start will have an associated security group. And in the security group, you know, you will see the
+
+448
+00:31:38,120 --> 00:31:41,800
+ current tools for inbound traffic and also outbound traffic. By default, we open all outbound traffic
+
+449
+00:31:41,800 --> 00:31:44,680
+ because it doesn't matter. But inbound traffic is what you control from time to time.
+
+450
+00:31:45,720 --> 00:31:50,760
+ Recap, recap, recap. Is it asking for a load balancer template in the auto scaling group? It is
+
+451
+00:31:50,760 --> 00:31:54,200
+ asking, why did you create an instance? Did I miss something? Short recap. Yeah. So I'll go from the top.
+
+452
+00:31:55,400 --> 00:31:59,000
+ So whenever you want to create an auto scaling group, if this is your final thing that you're
+
+453
+00:31:59,000 --> 00:32:02,200
+ creating, what will we finally create? Finally, we will reach this section called the auto scaling group.
+
+454
+00:32:02,200 --> 00:32:06,200
+ Whenever you're creating this, it needs a few things. Number one, it needs an image.
+
+455
+00:32:06,200 --> 00:32:09,800
+ Here, when I start the machine, what should it look like? Now you can be like the image would
+
+456
+00:32:09,800 --> 00:32:14,600
+ be an Ubuntu image bro. You can totally start an auto scaling group with a native Ubuntu image,
+
+457
+00:32:14,600 --> 00:32:17,880
+ no code on top. But what do we want? We want, here, when the auto scaling group starts,
+
+458
+00:32:17,880 --> 00:32:21,880
+ it should start this application with it. So what do we do? We say, number one, I will create
+
+459
+00:32:22,440 --> 00:32:27,800
+ a normal EC2 machine. We created an EC2 machine. And we added our code over here. We added the node.js
+
+460
+00:32:27,800 --> 00:32:34,200
+ library over here. And we created an image from it. We created an image from this EC2 machine by, so that we can
+
+461
+00:32:34,200 --> 00:32:37,880
+ give this special image to the auto scaling group. They are yellow. The code is also here.
+
+462
+00:32:37,880 --> 00:32:42,440
+ Node.js is also installed. Of course, there is Ubuntu here as well. So Ubuntu plus code plus Node.js is
+
+463
+00:32:42,440 --> 00:32:47,240
+ what we gave to the auto scaling group. Could we have just given Ubuntu? Yes, you can just give Ubuntu.
+
+464
+00:32:47,240 --> 00:32:51,320
+ And in your start script, in your start script of the auto scaling group, you can be like, yeah,
+
+465
+00:32:51,320 --> 00:32:56,680
+ I will install node. Then I will do a git clone. And then I will do an npm install. And then I'll do a
+
+466
+00:32:56,680 --> 00:33:00,600
+ npm run start. So you can also do this. If you want to avoid creating your own custom image,
+
+467
+00:33:00,600 --> 00:33:04,200
+ you can always just use an Ubuntu image. And in your starter script, what is the starter script?
+
+468
+00:33:04,200 --> 00:33:07,960
+ The script that runs when the machine starts is where you can, you know, write all of this code.
+
+469
+00:33:07,960 --> 00:33:11,480
+ Or you can be like, yeah, this is my custom image. This already has Ubuntu and the code
+
+470
+00:33:11,480 --> 00:33:15,000
+ and the Node.js library. So all I have to finally run, my starter script will be so small,
+
+471
+00:33:15,000 --> 00:33:18,920
+ I will simply run npm run start here. Why is this approach better? Because whenever a machine
+
+472
+00:33:18,920 --> 00:33:22,760
+ starts, now it doesn't need to install Node.js and get the code. You can simply run npm run start.
+
+473
+00:33:22,760 --> 00:33:26,280
+ Maybe one small thing you should add here is you should first do a git pull and then you should
+
+474
+00:33:26,280 --> 00:33:30,200
+ do a npm run start. Because when you created the image, you might have some very old code. Now,
+
+475
+00:33:30,200 --> 00:33:33,640
+ let's say after a hundred days, the image is still the same. It still has that old code. So you should
+
+476
+00:33:33,640 --> 00:33:37,160
+ first do a git pull so that whenever a new machine starts, it pulls the latest code and then runs
+
+477
+00:33:37,160 --> 00:33:40,360
+ npm run start, but it doesn't need to install Node.js again. That is what we're trying to achieve.
+
+478
+00:33:40,360 --> 00:33:43,400
+ We're trying to first create an EC2 instance that has my code and the Node.js library,
+
+479
+00:33:43,400 --> 00:33:46,520
+ creating an image from it. And then eventually you will give this image to the auto scaling group.
+
+480
+00:33:46,520 --> 00:33:52,200
+ Are we good to go now? I think this was a recap, but happy to go slower if need be.
+
+481
+00:33:53,800 --> 00:33:59,880
+ All right. Sounds great. So next up, what have we done? Step one, created an EC2 instance. Step two,
+
+482
+00:33:59,880 --> 00:34:04,280
+ created an image. I also create a security group that I will finally attach to my auto scaling group.
+
+483
+00:34:04,920 --> 00:34:09,160
+ Now I want to create a launch template. What is a launch template? Let's just look at the dashboard
+
+484
+00:34:09,160 --> 00:34:12,360
+ and see what all it asks us. Amongst the many things that exist here, there exists launch
+
+485
+00:34:12,360 --> 00:34:16,760
+ instance, launch templates. As the name suggests, this is something you create from which you can
+
+486
+00:34:16,760 --> 00:34:20,840
+ launch other instances. But you might ask Akirat, images also do the same thing. If I go to AMIs here,
+
+487
+00:34:20,840 --> 00:34:24,840
+ now Akirat, we created this image. This image has everything. I can just click on launch instance
+
+488
+00:34:24,840 --> 00:34:29,320
+ from AMI and I will launch instance. Why do I need a launch template? Why can't I just go to the image
+
+489
+00:34:29,320 --> 00:34:33,960
+ and click over here and go from there? The answer is, when you go to the image IP, if you go to AMIs here,
+
+490
+00:34:33,960 --> 00:34:38,600
+ click on the image and click on launch instance from AMI, it asks you a bunch of things. It asks you, hey,
+
+491
+00:34:38,600 --> 00:34:41,640
+ what is the machine size you need? What is the instance type you need? Hey, what is the key pair that you want to
+
+492
+00:34:41,640 --> 00:34:45,960
+ attach to this image? Do you want to create a new security group? Do you want to change the space?
+
+493
+00:34:45,960 --> 00:34:49,960
+ I cannot specify all of these in the image, which is where the launch template comes into the picture.
+
+494
+00:34:49,960 --> 00:34:54,920
+ The launch template says, Akirat, create launch. So go to launch templates, click on create launch
+
+495
+00:34:54,920 --> 00:34:58,040
+ templates. It says, bro, give me a template. You give me the image also. You tell me the security
+
+496
+00:34:58,040 --> 00:35:01,400
+ group also. You tell me the space also, everything you tell me. And I'm going to create a launch
+
+497
+00:35:01,400 --> 00:35:04,440
+ template. Now whoever wants to start an instance, they can start it like this. They don't have to
+
+498
+00:35:04,440 --> 00:35:08,040
+ necessarily go through, you know, re-specifying the security group or something else. That is the benefit of a launch
+
+499
+00:35:08,040 --> 00:35:10,920
+ template. This is the third thing we are creating. What did we create? This instance,
+
+500
+00:35:10,920 --> 00:35:14,680
+ we created an AMI security group. This is the fourth thing that we are creating now. A launch template.
+
+501
+00:35:15,320 --> 00:35:19,880
+ Give the launch template a name. I'm going to call it week 22 launch template.
+
+502
+00:35:21,960 --> 00:35:24,440
+ It asks you, what image do you want this template from?
+
+503
+00:35:26,440 --> 00:35:28,840
+ And we have a bunch of our own images. You can also select an Ubuntu image as I said. You can select
+
+504
+00:35:28,840 --> 00:35:32,600
+ a raw Ubuntu image, but we have created our custom image. We want to use our custom image over here.
+
+505
+00:35:32,600 --> 00:35:36,360
+ So what do we do? We click on my AMIs and we select the right one. The name of my custom image was
+
+506
+00:35:36,360 --> 00:35:40,680
+ weak 22 image. What is this? This is the thing that we created in the second step. Create an AMI of your
+
+507
+00:35:40,680 --> 00:35:45,720
+ image. So that is what I select over here, weak 22 image. And then I specify everything else.
+
+508
+00:35:45,720 --> 00:35:49,400
+ Here, what is the instance type? Now you can choose to ignore this. Whenever I'm starting the machine,
+
+509
+00:35:49,400 --> 00:35:53,080
+ then I will specify if it's a big or a small instance type. Or you can attach this in the launch
+
+510
+00:35:53,080 --> 00:35:55,880
+ template as well. So that you don't have to specify when you start a machine. Either is fine.
+
+511
+00:35:55,880 --> 00:35:59,240
+ I'm just going to leave it. But if you do specify one, then whenever the auto scaling group starts,
+
+512
+00:35:59,240 --> 00:36:02,280
+ it knows what to start with. If you don't specify anything here, then in the auto scaling group,
+
+513
+00:36:02,280 --> 00:36:05,800
+ you can configure here. I want to start half machines that are T2 medium, half machines that
+
+514
+00:36:05,800 --> 00:36:10,360
+ are T2 large, so on and so forth. For now, PLT2. Like PLT2, keep it like this. Key pair. Whenever the
+
+515
+00:36:10,360 --> 00:36:14,600
+ machine starts, do you want to allow SSH access using a key pair? The answer is yes. And I will select
+
+516
+00:36:15,560 --> 00:36:19,160
+ weak 22 AWS class, the key pair that I just created that's present in my downloads over here.
+
+517
+00:36:20,920 --> 00:36:25,000
+ Lastly, storage. Defaults are fine, whatever storage it provides you. The volume with 8 GB
+
+518
+00:36:25,720 --> 00:36:30,120
+ is more than enough. And lastly, one extra thing. All of this is pretty small, easy,
+
+519
+00:36:30,120 --> 00:36:34,840
+ straightforward stuff. Hopefully. This is the image that we want to start the instances from.
+
+520
+00:36:34,840 --> 00:36:37,560
+ This might be the instance type if you want to select an instance type. This is the key pair that
+
+521
+00:36:37,560 --> 00:36:41,240
+ will be able to connect to the instances. This is the security group I totally forgot. We also have to
+
+522
+00:36:41,960 --> 00:36:45,560
+ select a security group. What did we do in step number three? We created a security group. We can
+
+523
+00:36:45,560 --> 00:36:50,840
+ attach it to the launch instance. What was it called? It was called week 22 class for me. What is this?
+
+524
+00:36:50,840 --> 00:36:53,880
+ The security group that we created. If you remember a while back, what did I do? I went to the
+
+525
+00:36:53,880 --> 00:36:59,720
+ security group section over here and I created a new security group. I said week 22 class will have
+
+526
+00:37:00,440 --> 00:37:05,240
+ port 3000 and port 22 open. I created this security group by clicking on this button and selecting these
+
+527
+00:37:05,240 --> 00:37:10,200
+ two inbound tools. I'm attaching this to my instance over here. When I say the network settings, I will
+
+528
+00:37:10,200 --> 00:37:13,560
+ attach the security group to all the instances that will be created using this launch template.
+
+529
+00:37:14,280 --> 00:37:18,280
+ One last thing is left, which is, you know, very important, very weird the way AWS does it and takes
+
+530
+00:37:18,280 --> 00:37:22,120
+ a lot of debugging. And the answer is this last section called advanced details,
+
+531
+00:37:22,120 --> 00:37:28,360
+ where you put something called the user data. When you hear user data, what do you think user data
+
+532
+00:37:28,360 --> 00:37:33,640
+ might mean? This section represents what code should run when the machine starts. That is what user
+
+533
+00:37:33,640 --> 00:37:39,720
+ data means. Isn't it weird? It is. The first time I did ASGs three years ago, it took me a few days to,
+
+534
+00:37:39,720 --> 00:37:43,240
+ you know, figure out, actually user data means here is where I put my starter script. What is my starter
+
+535
+00:37:43,240 --> 00:37:46,920
+ script? NPM run starter, you know, whatever needs to run once the machine starts. But this is like,
+
+536
+00:37:46,920 --> 00:37:50,520
+ number one, very hard to find. Number two, it's very weird the way you have to write it. In fact,
+
+537
+00:37:50,520 --> 00:37:55,640
+ I have a gist from years ago, gist.github.com/skirath. Because once I was able to figure this out,
+
+538
+00:37:55,640 --> 00:38:00,040
+ I sort of, you know, cached it somewhere. I will forget about this. So I have, I was going to this
+
+539
+00:38:00,040 --> 00:38:02,600
+ today. So I realized I have this gist from, you know, a few years ago.
+
+540
+00:38:09,800 --> 00:38:13,720
+ Can't even find it. There you go. This gist right here. Let me also paste it in chat. When was
+
+541
+00:38:13,720 --> 00:38:18,440
+ this created? Oh, eight months ago. Probably have more similar gists back in my github. Sorry,
+
+542
+00:38:18,440 --> 00:38:23,480
+ in my github gist. This script, which, you know, if you look at it, it's not as easy as, you know,
+
+543
+00:38:23,480 --> 00:38:28,760
+ pm2 start index.js. It first sets node.js binary in the path, which if you don't understand,
+
+544
+00:38:28,760 --> 00:38:32,760
+ I will explain very soon. Then it sets an environment variable, exports a variable called pm2. Then it
+
+545
+00:38:32,760 --> 00:38:36,920
+ exports another variable. Then it does something called su, which means super user or, you know, switch
+
+546
+00:38:36,920 --> 00:38:40,680
+ user to Ubuntu and then run this command as Ubuntu, which also is a very weird command. You know,
+
+547
+00:38:40,680 --> 00:38:46,120
+ first go to some folder, then sets path again, then sets pm2 home again, then sets pm2, runs the pm2
+
+548
+00:38:46,120 --> 00:38:50,520
+ binary, which is, you know, this thing right here, then start, then npm and start. This is one way
+
+549
+00:38:50,520 --> 00:38:54,600
+ for you to like one starter script that you can give. If your folder, the application that I was working
+
+550
+00:38:54,600 --> 00:38:59,800
+ on was called streamdrm. It was present on ubuntu/streammodules, which is a monorepo/modules/streamdrm.
+
+551
+00:38:59,800 --> 00:39:03,320
+ That's where my code was sort of stored. Today, where is our code stored? If you remember from the
+
+552
+00:39:03,320 --> 00:39:06,680
+ instance that we had, our code was stored in week 22, this thing right here.
+
+553
+00:39:06,680 --> 00:39:10,360
+ So this week 22 is what I will put here. You know, this script, I was able to write after a lot of
+
+554
+00:39:10,360 --> 00:39:13,880
+ trial and error. So if you want to use pm2 with node, this is one way. And so there's a cleaner,
+
+555
+00:39:13,880 --> 00:39:17,240
+ cleaner script that you can think of as well. But this came after a lot of trial and error. Today,
+
+556
+00:39:17,240 --> 00:39:20,760
+ same thing happened. This is the script that I was able to create that, you know, start,
+
+557
+00:39:20,760 --> 00:39:23,880
+ or this seems like I used pm2 as well. So this is probably a cleaner way to do the starter script.
+
+558
+00:39:23,880 --> 00:39:27,160
+ But here also, if you look at it, I first had to export node. Then I've added some debugging
+
+559
+00:39:27,160 --> 00:39:30,440
+ statements here. I sort of debugged this for a while because this did not work. If you go to the other
+
+560
+00:39:30,440 --> 00:39:34,280
+ launch template that I have right next to it, you will see the one that I was testing with before the class.
+
+561
+00:39:34,280 --> 00:39:38,040
+ It has nine versions. So I tried nine iterations after which I was able to, this script,
+
+562
+00:39:38,040 --> 00:39:41,240
+ which, you know, is the starter script that you can run. Of course, you don't need these echoes,
+
+563
+00:39:41,240 --> 00:39:45,720
+ but you know, first export node.js on the path so that npm is accessible. And then, you know,
+
+564
+00:39:45,720 --> 00:39:49,720
+ globally install pm2, go to your folder and then do a pm2 start index. I think this is good enough.
+
+565
+00:39:49,720 --> 00:39:52,360
+ I don't think you need these two. This was again for debugging. So pretty sure, you know,
+
+566
+00:39:52,360 --> 00:39:55,080
+ you can ignore these as well. So not too difficult as you can see. But you know,
+
+567
+00:39:56,040 --> 00:40:00,840
+ this script is easy because I install pm2 after startup, after the machine starts is when I install
+
+568
+00:40:00,840 --> 00:40:05,480
+ pm2. If you had installed pm2 in your image over here itself is when you might have to go down this
+
+569
+00:40:05,480 --> 00:40:08,840
+ hour. So either way, I guess you get the idea. This is the starter script. I'm just saying it won't be,
+
+570
+00:40:08,840 --> 00:40:15,000
+ if you thought, you know, I will just put cd./v22 and do an mpm and it'll work. It doesn't work.
+
+571
+00:40:15,000 --> 00:40:18,680
+ Or you know, do whatever. pm2 start, it will not work. Try it out and you know, you will fail.
+
+572
+00:40:18,680 --> 00:40:21,800
+ But yeah, if you want to try it out yourself, debug it because you'll learn a lot when you debug it. For
+
+573
+00:40:21,800 --> 00:40:25,720
+ example, the way to debug it is, you know, find a file in the machine that is started. You can find
+
+574
+00:40:25,720 --> 00:40:30,600
+ more details here. I'll stop there. Either way, this is the starter script. So if I paste the starter
+
+575
+00:40:30,600 --> 00:40:33,720
+ script here, that's good enough. This is the last thing I have to do in the launch template. Again,
+
+576
+00:40:33,720 --> 00:40:38,600
+ to repeat, what did we do in the launch template? First, we gave it a name. Then we told it,
+
+577
+00:40:38,600 --> 00:40:44,520
+ we told it, please start with this v22 image, which has ubuntu plus node.js plus your code base.
+
+578
+00:40:45,640 --> 00:40:49,400
+ Number three, we said no instance type directly, you know, attached to launch template. Whenever I'm
+
+579
+00:40:49,400 --> 00:40:52,280
+ starting the machine is when I will tell what the size of the instance would be. Then we gave it
+
+580
+00:40:52,280 --> 00:40:55,400
+ a key pair that I recently installed or like recently downloaded. I gave it a security queue
+
+581
+00:40:55,400 --> 00:41:01,320
+ that we had recently created. And I added this user data, which finally starts the code on the
+
+582
+00:41:01,320 --> 00:41:04,440
+ machine whenever the machine starts. What does this user data do? It just runs all of these commands
+
+583
+00:41:04,440 --> 00:41:06,840
+ that are written here. The first command, you know, putting it in the path, which, you know,
+
+584
+00:41:06,840 --> 00:41:10,920
+ you should confirm. I repeat, you should confirm, have you installed version 22? Because this script
+
+585
+00:41:10,920 --> 00:41:15,080
+ would change if your machine has a different version of node.js. So whatever was your original image,
+
+586
+00:41:15,080 --> 00:41:19,080
+ whatever was your original EC2 machine from which you created the image, try to go to this folder.
+
+587
+00:41:19,080 --> 00:41:22,120
+ And make sure this folder actually, you know, exists because you might have installed node.js
+
+588
+00:41:22,120 --> 00:41:25,400
+ version 21. And if that is the case, then, you know, that is what you have to put there to get
+
+589
+00:41:25,400 --> 00:41:30,040
+ node in the path. So if I go here, yeah, this is fine for me and most probably will be fine for you
+
+590
+00:41:30,040 --> 00:41:33,400
+ as well. But you know, if it isn't, then go to this node folder and then, you know, find what comes
+
+591
+00:41:33,400 --> 00:41:36,680
+ here. And if version 21.0.0 comes, that is what you need over here. If a different version comes,
+
+592
+00:41:36,680 --> 00:41:39,640
+ that is what you need over here. What is this specific command? It puts node on the path,
+
+593
+00:41:39,640 --> 00:41:42,360
+ npm on the path. What does putting on the path mean? Basically means whenever the machine starts,
+
+594
+00:41:42,360 --> 00:41:47,240
+ it will not have access to npm because this starter script will probably run before npm is put here on the path,
+
+595
+00:41:47,240 --> 00:41:51,320
+ which is why you have to explicitly put it. This starter script runs as soon as the machine starts.
+
+596
+00:41:51,320 --> 00:41:54,600
+ And as soon as the machine starts, it does not have access to this npm binary. Another thing that
+
+597
+00:41:54,600 --> 00:41:58,280
+ you can do is, you know, wherever you're using npm install, you can also just, you know, use this.
+
+598
+00:41:58,280 --> 00:42:04,280
+ Here I will do slash bin slash npm install. So you can do this as well, or you can just bring
+
+599
+00:42:04,280 --> 00:42:08,760
+ node.js to the path, which is what this line of code does. All right. Let's do a poll to see where
+
+600
+00:42:08,760 --> 00:42:13,560
+ we're at. And then we'll go from there. If this, if you're able to do this, it's pretty smooth right
+
+601
+00:42:13,560 --> 00:42:25,080
+ from here. But are you good to go guys? 82%, pretty decent. Let me just spend, anyway,
+
+602
+00:42:25,080 --> 00:42:27,640
+ I think it's time for a break. Let's just spend three more minutes looking at QN and then we'll go from
+
+603
+00:42:27,640 --> 00:42:32,760
+ there. Does not allowing 0.0.0.0 IP2420, it gives everyone access, but not everyone has your key pair,
+
+604
+00:42:32,760 --> 00:42:36,840
+ right? Yes, you should make it restrictive. Either way, you should make it restricted. And how, how it figures out
+
+605
+00:42:36,840 --> 00:42:41,240
+ that 22 needs access and 3000 does not, because both have same settings. Whenever you start a
+
+606
+00:42:41,240 --> 00:42:46,600
+ machine, it is by default listening on port 22. And only someone who has a password, has a key pair,
+
+607
+00:42:46,600 --> 00:42:51,480
+ can connect to port 22. That is the only thing that's on by default. 3000 and whatever is running,
+
+608
+00:42:51,480 --> 00:42:56,520
+ we actually started ourselves. We go to the folder v22 and we started over here, which is why, you know,
+
+609
+00:42:58,200 --> 00:43:00,840
+ this is sort of accessible to everyone because I haven't added a password here. If I add a password
+
+610
+00:43:00,840 --> 00:43:03,560
+ over here or, you know, some restriction over here, my website is only accessible to some people
+
+611
+00:43:03,560 --> 00:43:06,520
+ and they will also have to give a password, right? So that's what that is. What is PM2?
+
+612
+00:43:06,520 --> 00:43:09,160
+ It's a process manager, it pretty much lets you, you know, start a node.js application in the
+
+613
+00:43:09,160 --> 00:43:13,000
+ background. Yeah. Big, big confusing. Okay. I'll create something on the way. What is
+
+614
+00:43:13,000 --> 00:43:17,480
+ PM2? Yeah. PM2, we've done in a few classes, but basically I can either do NPM and start here,
+
+615
+00:43:17,480 --> 00:43:20,920
+ but if I do NPM and start here and, you know, stop my Mac machine or, you know, this connection
+
+616
+00:43:20,920 --> 00:43:25,400
+ disconnects, then this will also exit. So it's generally a good idea to use PM2, which is a process
+
+617
+00:43:25,400 --> 00:43:30,120
+ manager and do like a PM2 start, you know, PM2 start index.js or whatever, which will start in the
+
+618
+00:43:30,120 --> 00:43:33,960
+ background, which means even if I close this terminal, even if I stop my Mac machine over here, it will still be running.
+
+619
+00:43:35,240 --> 00:43:37,800
+ Is there any preference of operating system to be chosen in case, you know, you can select any,
+
+620
+00:43:37,800 --> 00:43:40,040
+ doesn't matter. Whatever your image has is the operating system to be chosen.
+
+621
+00:43:41,800 --> 00:43:44,600
+ My doubt from yesterday, if we have a maximum number of machines in an auto scaling group set
+
+622
+00:43:44,600 --> 00:43:49,160
+ to 50 and someone DDoS attacks and it was not able to choke up all the systems, the DDoS is unsuccessful.
+
+623
+00:43:50,520 --> 00:43:54,040
+ If someone DDoS attacks, you will, and if they're not able to choke, like auto scale, then yes,
+
+624
+00:43:54,040 --> 00:43:58,600
+ choke, like if they don't have enough, you know, bots to attack the cluster and you know, 50 machines are
+
+625
+00:43:58,600 --> 00:44:01,640
+ good enough to handle all the traffic, then yes. The problem they do is they increase expenses for the
+
+626
+00:44:01,640 --> 00:44:04,920
+ companies because the company had to bring up 50 machines. So it's still a problem. You should
+
+627
+00:44:04,920 --> 00:44:09,240
+ still have, you know, DDoS protection even before the request reaches your AWS cluster, which means
+
+628
+00:44:09,240 --> 00:44:11,960
+ you should have, you know, on the DNS level, DDoS protection, which is something you can do with
+
+629
+00:44:11,960 --> 00:44:17,400
+ Cloudflare, we discussed in the Cloudflare class. A security group type section TCP means
+
+630
+00:44:17,400 --> 00:44:22,120
+ allowing HTTP requests and SSH means you can access into the machine. It is TCP for both. You look at the
+
+631
+00:44:22,120 --> 00:44:28,760
+ security group. This is just the name. The protocol is TCP for both of them. So it's a TCP connection
+
+632
+00:44:28,760 --> 00:44:33,400
+ on port 3000, TCP connection on port 22. By default port 22 is listening for SSH connections. This is
+
+633
+00:44:33,400 --> 00:44:37,720
+ something you don't even have to start on a machine. Port 3000 is something we deploy an application,
+
+634
+00:44:37,720 --> 00:44:41,640
+ right? On port 3000, we start a NodeJS application. So sort of we own this specific application. This
+
+635
+00:44:41,640 --> 00:44:45,080
+ by default starts on, you know, AWS machine. Let's do four more minutes guys, like until
+
+636
+00:44:46,600 --> 00:44:52,200
+ 7:15, 8:15. 8:15, 8:15. And then we'll proceed. So four more minutes. Why are we using pms.node.start?
+
+637
+00:44:52,200 --> 00:44:55,000
+ I think I answered that. Why can't we use nvm? Why can't we run this code in different node
+
+638
+00:44:55,000 --> 00:44:58,760
+ versions? No, you can run it in different node versions. I'm using nvm because of personal preferences.
+
+639
+00:44:58,760 --> 00:45:02,920
+ You can use whatever you want. It doesn't matter. In the end, however you install NodeJS, your final node
+
+640
+00:45:02,920 --> 00:45:05,800
+ binary will be present in some folder. Whenever you run a command, let's say you run, you know, whatever,
+
+641
+00:45:07,080 --> 00:45:11,320
+ google-chorm. This is one command that starts Google code. This doesn't exist. This isn't a file in this folder.
+
+642
+00:45:11,320 --> 00:45:16,360
+ This is a binary somewhere present, right? It's present in some weirdish folder. It's like a shortcut to the actual folder.
+
+643
+00:45:16,600 --> 00:45:20,760
+ So what happens when we start or when this user data executes when the machine starts this,
+
+644
+00:45:21,400 --> 00:45:25,800
+ Node is not accessible. Node as a command or npm as a command is not accessible, which is why you have
+
+645
+00:45:25,800 --> 00:45:30,120
+ to tell the bash session, okay, please find a bunch of binaries here. If you go to this folder,
+
+646
+00:45:30,120 --> 00:45:35,800
+ what will you find? If you go to this folder, you'll find node, npm, npx. So if you run this command,
+
+647
+00:45:35,800 --> 00:45:40,440
+ if you add this folder to your path, it means all of these four binaries are now in your path,
+
+648
+00:45:40,440 --> 00:45:44,040
+ which means all these four binaries you can directly run. So you can now run npm install.
+
+649
+00:45:44,040 --> 00:45:47,160
+ If you don't run this command, then you cannot. Then why do you not have to run the same command
+
+650
+00:45:47,160 --> 00:45:51,560
+ when you start the machine? When I start this machine, when I SSH into it, then node is
+
+651
+00:45:51,560 --> 00:45:55,960
+ automatically added to the path already. But when this user data runs, it runs much before node gets
+
+652
+00:45:55,960 --> 00:45:58,200
+ added to the path, which is why you have to explicitly add it, but you can add any other version.
+
+653
+00:45:58,840 --> 00:46:00,840
+ You can try this on the free tier, yes, but you might get charged with the load balancer.
+
+654
+00:46:00,840 --> 00:46:03,480
+ Just stop it eventually, you know, just stop the resources. It'll be like less than five cents.
+
+655
+00:46:05,000 --> 00:46:08,200
+ Is it able to block the time? Yes, you can. As I said, if you go to the security group,
+
+656
+00:46:08,200 --> 00:46:12,040
+ you can specify, okay, what is the source? I have right now said 0.0.0.0.0.0, which means accessible from anywhere,
+
+657
+00:46:12,040 --> 00:46:17,400
+ but you can make it more restrictive if need. All right. Let's do a quick recap. We'll go from there.
+
+658
+00:46:17,400 --> 00:46:23,800
+ What did we do? Number one, we created an EC2 instance. We added node.js here. We added the code
+
+659
+00:46:23,800 --> 00:46:31,080
+ here. Number two, we created a image. We called it whatever we call it. And this image now has a
+
+660
+00:46:31,080 --> 00:46:36,840
+ snapshot of all of this. Number three, we created a security group. And we said, yeah, this will have
+
+661
+00:46:36,840 --> 00:46:43,240
+ port 3000 and port 22 open. So we can SSH into our final machines. And we can also have the load balancer,
+
+662
+00:46:43,240 --> 00:46:48,440
+ discover the services that we're running on this machine. Lastly, we started a launch template.
+
+663
+00:46:48,440 --> 00:46:51,560
+ We created a launch template. We haven't created it yet, but we created a launch template. What did we add?
+
+664
+00:46:51,560 --> 00:46:56,200
+ We added the security, we attached the security group, which basically means, you know, this thing right
+
+665
+00:46:56,200 --> 00:47:01,240
+ here is attached to this. We attach the image, which means this image is also attached to this launch template now.
+
+666
+00:47:02,840 --> 00:47:08,520
+ And we give it some user data. What was user data? The script that runs when the AWS machine finally
+
+667
+00:47:08,520 --> 00:47:12,120
+ starts. Creating this launch template will not start a machine. It will just create a template
+
+668
+00:47:12,120 --> 00:47:16,600
+ from which you can start other machines. Cool. That is what we've done until now. If you click on the
+
+669
+00:47:16,600 --> 00:47:20,760
+ create launch template button, which I will now, it will create a launch template. This is where we are
+
+670
+00:47:20,760 --> 00:47:23,880
+ currently at. This is what we have done. Can we proceed to the next section? Can we move to the final
+
+671
+00:47:23,880 --> 00:47:33,400
+ autoscaling group creation bits? Alrighty. So the next step is probably just creating the autoscaling
+
+672
+00:47:33,400 --> 00:47:38,200
+ group. Probably have to create. Yeah. When you create the autoscaling group, sorry, the launch
+
+673
+00:47:38,200 --> 00:47:42,440
+ template, it literally tells you, you have created your launch template. Next steps are you can either
+
+674
+00:47:42,440 --> 00:47:47,000
+ launch an instance yourself or create an autoscaling group from your template. It says you have created a
+
+675
+00:47:47,000 --> 00:47:51,880
+ template. Amazon EC2 autoscaling helps you maintain application availability and allows you to scale your
+
+676
+00:47:51,880 --> 00:47:56,120
+ Amazon EC2 capacity up or down automatically according to the conditions that you define.
+
+677
+00:47:56,120 --> 00:48:00,600
+ Beautiful, right? It itself is telling you, there you go. You can use autoscaling to help ensure that
+
+678
+00:48:00,600 --> 00:48:04,040
+ you are running your desired number of Amazon EC2 machines during demands of spikes and maintain
+
+679
+00:48:04,040 --> 00:48:07,400
+ performance and decrease capacity during lulls to reduce costs. Does that make sense? It's literally
+
+680
+00:48:07,400 --> 00:48:10,280
+ telling you, yeah, this is the next thing that you should do. What can you do? You can either click
+
+681
+00:48:10,280 --> 00:48:14,600
+ on the create autoscaling group button or you can go to autoscaling groups over here and then
+
+682
+00:48:14,600 --> 00:48:19,880
+ create a fresh autoscaling group. Let's give it a name. What name will we give it? Week 22
+
+683
+00:48:19,880 --> 00:48:24,920
+ class. What's the next thing it asks? Launch template. What is the template from which I will
+
+684
+00:48:24,920 --> 00:48:29,160
+ create these machines? Which one will we select? Week 22 launch template, the one that I just created.
+
+685
+00:48:30,200 --> 00:48:33,640
+ It asks for one more thing here, version. As I said, your application might change, you know,
+
+686
+00:48:34,280 --> 00:48:37,400
+ let's say in the future you add golang. So you might have to add golang here,
+
+687
+00:48:38,440 --> 00:48:43,880
+ create a fresh image called image2, which has golang. And then, you know, update your launch template to
+
+688
+00:48:43,880 --> 00:48:48,600
+ have this new image2. So you can create multiple versions of a launch template as your application
+
+689
+00:48:48,600 --> 00:48:51,960
+ changes. Right now we have a single version, which is why I will just select default. But you know,
+
+690
+00:48:52,520 --> 00:48:56,120
+ launch templates give you an option to update them. If I go to my launch template that I just created over
+
+691
+00:48:56,120 --> 00:49:01,880
+ here, I can click on actions and modify template. And when you modify template, a new version is created.
+
+692
+00:49:01,880 --> 00:49:05,400
+ Now I can select a different image. Let's say the image that has a golang as well. Cool. But by default,
+
+693
+00:49:05,400 --> 00:49:11,960
+ version 1 is what we need. Next. Specify instance type attributes. What kind of machines do you need?
+
+694
+00:49:11,960 --> 00:49:16,600
+ Do you need them based on some vCPU memory matrix? Or do you need them based on some instance types?
+
+695
+00:49:16,600 --> 00:49:20,520
+ Either is fine. Instance type is probably the one you should go with because the, you know, what is
+
+696
+00:49:20,520 --> 00:49:26,360
+ the T2 small? T2 smalls or micros, sorry, T2 micro. T2 micros are free peer eligible, which means,
+
+697
+00:49:26,360 --> 00:49:30,280
+ you know, you get 750 hours free for T2 micro. So let's just select T2 micro. Micro machines are fine.
+
+698
+00:49:30,280 --> 00:49:33,640
+ They can handle upload. So yeah, this one's free. So you can select this. It has a single vCPU,
+
+699
+00:49:33,640 --> 00:49:39,720
+ which is fine. It has one gp memory, which is also fine. Ignore this. It pretty much lets you,
+
+700
+00:49:39,720 --> 00:49:42,600
+ you know, choose between on-demand and spot instances. Spot instances are slightly cheaper,
+
+701
+00:49:42,600 --> 00:49:45,960
+ but they're also very, they go down a lot. Spot instances basically mean instances that are
+
+702
+00:49:45,960 --> 00:49:48,520
+ available. Amazon has a very good data center. Some of them are free. So, you know,
+
+703
+00:49:48,520 --> 00:49:51,160
+ they're available for cheap, but someone else can actually take them very soon. So they're very
+
+704
+00:49:51,160 --> 00:49:54,280
+ underlevel. So you should generally not select spot. On-demand is fine. On-demand is slightly more
+
+705
+00:49:54,280 --> 00:49:59,960
+ expensive, but that's fine. Next. Oh, select availability zones and subnets. Availability zones
+
+706
+00:49:59,960 --> 00:50:03,320
+ basically mean in the same data center or the same region, they might have multiple availability zones.
+
+707
+00:50:03,320 --> 00:50:06,680
+ A lot of time one goes down, but the other one is still available. So you can select multiple here,
+
+708
+00:50:06,680 --> 00:50:12,200
+ one here. I would, I can tell you one is better for some use cases because what will happen is when you
+
+709
+00:50:12,200 --> 00:50:16,040
+ get this auto-skilling group, it tries to balance the number of instances in various availability zones. So if you
+
+710
+00:50:16,040 --> 00:50:18,920
+ have three instances started in one availability zone, it will move one of them to the other one.
+
+711
+00:50:18,920 --> 00:50:21,640
+ So, you know, you see a bunch of terminations and new machines being created. And for some cases,
+
+712
+00:50:21,640 --> 00:50:24,600
+ you don't want terminations, which is why I've seen this in production ones. We created two of
+
+713
+00:50:24,600 --> 00:50:27,640
+ these. We created the auto-skilling group and then we're seeing here machines are being terminated
+
+714
+00:50:27,640 --> 00:50:30,440
+ randomly and, you know, being moved to a different availability zone. And then we realized,
+
+715
+00:50:30,440 --> 00:50:33,160
+ it tries to balance it. And hence we just stuck to a single availability zone. Either one is
+
+716
+00:50:33,160 --> 00:50:36,040
+ fine though. I'll discuss what that exact use case was when we reach the end of this slide
+
+717
+00:50:36,040 --> 00:50:40,920
+ over here. Next. Load balancing. Do you want a load balancer attached to it? Yes.
+
+718
+00:50:40,920 --> 00:50:45,320
+ Vito is an internet facing application that users will hit. So we do want a load balancer. But are
+
+719
+00:50:45,320 --> 00:50:49,000
+ there cases where there is no load balancer needed? Yes. Video transcoders is a classic example of
+
+720
+00:50:49,000 --> 00:50:53,320
+ this. If you are creating a YouTube like application, this machine needs to take some MP4 as an input
+
+721
+00:50:53,320 --> 00:50:57,400
+ and take out three MP4s as an output. It doesn't need to be exposed over the internet via some load
+
+722
+00:50:57,400 --> 00:51:01,080
+ balancer. It just needs to do its work. So you don't really need a load balancer in this case.
+
+723
+00:51:01,080 --> 00:51:04,920
+ But our case, since it's an HTTP server, we will need a load balancer. A lot of times you don't need a load balancer as well.
+
+724
+00:51:04,920 --> 00:51:07,960
+ You know, if your server is running some machine learning algorithm, it just has to use compute.
+
+725
+00:51:07,960 --> 00:51:11,000
+ It does not need to expose a server on the internet. Then you don't need a load balancer. But in our
+
+726
+00:51:11,000 --> 00:51:16,200
+ case, we do. So we attach to a new load balancer. We will create a fresh load balancer basically.
+
+727
+00:51:16,200 --> 00:51:19,560
+ Load balancers are of multiple types. We need just the application load balancer. We have,
+
+728
+00:51:19,560 --> 00:51:22,760
+ we are writing an application level thing. If you are writing a more low level TCP UDP sort of a thing is
+
+729
+00:51:22,760 --> 00:51:25,160
+ when the network load balancer comes to the picture. Rarely do you use it. I've never used it.
+
+730
+00:51:25,160 --> 00:51:28,600
+ Application load balancer is what we need. Our application is internet facing.
+
+731
+00:51:31,640 --> 00:51:38,840
+ Listeners and routing here is there. What is this port here? I always get confused. This is either
+
+732
+00:51:38,840 --> 00:51:43,240
+ the port, this is the port of the load balancer most probably, which means, you know, whenever
+
+733
+00:51:43,240 --> 00:51:46,680
+ a request comes to load balancer, what port are they coming on? And the port is 80 for now. Eventually,
+
+734
+00:51:46,680 --> 00:51:51,400
+ we will add 443 SL. So I think this should be 80. And it should route to where? It should route to a
+
+735
+00:51:51,400 --> 00:51:54,440
+ target group. So you also have to create a new target group, which is, you know, the other thing that
+
+736
+00:51:54,440 --> 00:51:58,360
+ we have discussed. What did we discuss? We discussed load balancers. And what did we say? Load
+
+737
+00:51:58,360 --> 00:52:03,320
+ balancers are attached to target groups. Load balancers don't know, I am attached to three
+
+738
+00:52:03,320 --> 00:52:06,520
+ instances. Load balancers know I am attached to a target group and target group knows I am attached
+
+739
+00:52:06,520 --> 00:52:10,440
+ to instances. I repeat. Load balancer, this is a load balancer. When you're creating a load balancer,
+
+740
+00:52:10,440 --> 00:52:13,480
+ you attach it to something called a target group.
+
+741
+00:52:16,120 --> 00:52:20,600
+ And whenever your auto scaling group eventually starts instances, if these are your five instances that
+
+742
+00:52:20,600 --> 00:52:24,520
+ are let's say created, we need to attach these to this target group over here. So that is how,
+
+743
+00:52:24,520 --> 00:52:28,920
+ you know, that's how the flow is expected in AWS. You can't directly tell the load balancer. Hey,
+
+744
+00:52:28,920 --> 00:52:31,800
+ you go to these machines. You have to tell it, Hey, please go to this target group. And you have to
+
+745
+00:52:31,800 --> 00:52:34,920
+ attach your instances to the target group. So what is it asking us to do? It is saying,
+
+746
+00:52:34,920 --> 00:52:38,440
+ do you want an old target group or do you want me to create a new one? And we will create a new one.
+
+747
+00:52:38,440 --> 00:52:40,600
+ Give it whatever name you want. Week 22 class one is fine.
+
+748
+00:52:43,400 --> 00:52:48,440
+ No health checks, no additional settings. Next. Group size. How many machines do you need? Let's say we just
+
+749
+00:52:48,440 --> 00:52:51,240
+ need one for now. Eventually we will auto scale, but for now one is fine. Minimum is one,
+
+750
+00:52:51,240 --> 00:52:55,240
+ maximum is fine. Design one, design is fine. We're not changing the setting at all. No scaling policies,
+
+751
+00:52:55,240 --> 00:52:58,520
+ no auto scaling up, auto scaling down right now. Just creating the auto scaling group. No policy on
+
+752
+00:52:58,520 --> 00:53:01,320
+ instance management, which is fine. How does the machine start? How does the machine end? Should
+
+753
+00:53:01,320 --> 00:53:03,960
+ I first start a machine before terminating the other one? Things like these. We don't care. Mixed
+
+754
+00:53:03,960 --> 00:53:09,320
+ behavior is fine. Next. We don't need any notifications. Ignore. We don't need any tags. Ignore. Review.
+
+755
+00:53:09,320 --> 00:53:12,600
+ To quickly review, what have we done? We gave it a launch template. Here we are creating an auto
+
+756
+00:53:12,600 --> 00:53:17,560
+ scaling group called week 22 class. It needs to be attached to this launch template. It will have
+
+757
+00:53:17,560 --> 00:53:21,560
+ this instance type of selected two, which is fine. Like it'll have, it can either be a micro machine
+
+758
+00:53:21,560 --> 00:53:26,840
+ or a small machine, a hundred percent on demand, no spot instances is attached to a load balancer,
+
+759
+00:53:26,840 --> 00:53:31,320
+ which is, which will forward request to this target group. And auto scaling group also knows here,
+
+760
+00:53:31,320 --> 00:53:35,080
+ you have given me a target group. Whenever I start an instance, whenever I start an instance,
+
+761
+00:53:35,080 --> 00:53:38,680
+ I will attach it to this target group. So that the load balancer is forwarding requests here.
+
+762
+00:53:39,560 --> 00:53:43,720
+ This is sort of important. Whatever target group you see here is where the instances will get patched.
+
+763
+00:53:43,720 --> 00:53:46,920
+ And that is it. Let me create auto scaling group. And now let me look at Q and A because I feel like
+
+764
+00:53:46,920 --> 00:53:51,560
+ there were a few questions. Let's see. Is there any way to automate this whole process? Yes,
+
+765
+00:53:51,560 --> 00:53:55,960
+ you can use CLIs or Terraform is exactly this. I'm unsure if Terraform. I'm pretty sure Terraform
+
+766
+00:53:55,960 --> 00:53:58,760
+ should have some, you know, maybe or maybe not, probably should have, you know, a way to create
+
+767
+00:53:58,760 --> 00:54:01,800
+ auto scaling, all of this. Yes, but yes, there is definitely a CLI that lets you do it. So you don't have to go
+
+768
+00:54:01,800 --> 00:54:04,760
+ through all of these steps. And that is also a good idea because, you know, if you ever want to move
+
+769
+00:54:04,760 --> 00:54:11,080
+ AWS accounts, then you can simply run a few commands. Why is it taking 8GB image and security
+
+770
+00:54:11,080 --> 00:54:15,720
+ groups? It is not 8GB in the SSD. It is not how much space it needs. How do you group these instances?
+
+771
+00:54:15,720 --> 00:54:20,200
+ Is it done by AWS? How do it under the hood make a single target group? Yes. So if you,
+
+772
+00:54:20,200 --> 00:54:23,160
+ when you create the auto scaling group, we created this one. We, let's create a new target group.
+
+773
+00:54:23,720 --> 00:54:26,040
+ Then you just have to do that because that current target group will be slightly incorrect.
+
+774
+00:54:26,040 --> 00:54:31,880
+ But maybe before that, should we, should we see if it's working? Let me just see,
+
+775
+00:54:31,880 --> 00:54:33,880
+ let's see if it works or not. And then let's do some more Q and A, you know,
+
+776
+00:54:33,880 --> 00:54:35,960
+ fix a few things that have broken. Let me quickly revise. What have we done?
+
+777
+00:54:36,600 --> 00:54:39,560
+ Created EC2 instance, created AMI, created security group, created launch template.
+
+778
+00:54:39,560 --> 00:54:42,840
+ And lastly, we created an auto scaling group. When we were creating it,
+
+779
+00:54:43,560 --> 00:54:47,480
+ we selected a few things, specifically attached the launch template that we had,
+
+780
+00:54:47,480 --> 00:54:49,960
+ created a new load balancer and created a new target group.
+
+781
+00:54:51,960 --> 00:54:55,640
+ And lastly, the auto scaling group was created. If I open the auto scaling group now
+
+782
+00:54:56,360 --> 00:54:59,480
+ and see instances, you will see there is one instance that is currently running.
+
+783
+00:54:59,480 --> 00:55:05,480
+ If I go to this instance, copy the URL and try to hit URL:3000, it says nothing is working.
+
+784
+00:55:05,480 --> 00:55:08,440
+ No, it is working. Very quick started. So it says, hello world over here, which means,
+
+785
+00:55:09,400 --> 00:55:11,720
+ seems like it worked. We'll have to see if it works behind the load balancer.
+
+786
+00:55:12,360 --> 00:55:16,040
+ But all of the manner that we did, all the effort that we put in, seems like it is working.
+
+787
+00:55:16,920 --> 00:55:19,960
+ If you want to ignore the auto scaling group creation, you can do that as well. You can be like,
+
+788
+00:55:19,960 --> 00:55:23,240
+ take it, I have the launch template. From this launch template, I will create my own machines.
+
+789
+00:55:23,240 --> 00:55:26,680
+ I will click on actions, launch instance from template. So you don't have to use an auto scaling
+
+790
+00:55:26,680 --> 00:55:29,480
+ group if you have a launch template, you can create your own instances. Or you can attach it to an
+
+791
+00:55:29,480 --> 00:55:33,080
+ auto scaling group. Why? Because if you have an auto scaling group, like we do over here,
+
+792
+00:55:33,080 --> 00:55:37,720
+ I can just increase the number of machines to, you know, whatever, four over here, and it will
+
+793
+00:55:37,720 --> 00:55:41,320
+ create four machines for me automatically. All four of them will have something exposed on port 3000
+
+794
+00:55:41,320 --> 00:55:44,280
+ like this one, and they can be accessed on the internet. The problem still remains if you're not
+
+795
+00:55:44,280 --> 00:55:48,520
+ accessing it via a load balancer, but we can fix that very soon. Now let me look at Q&A for
+
+796
+00:55:48,520 --> 00:55:51,800
+ two minutes, and then we will proceed to the load balancer bit. ASG first run launch template,
+
+797
+00:55:51,800 --> 00:55:55,480
+ then image. ASG first, what does that mean? I don't understand what that means. Is there a way to
+
+798
+00:55:55,480 --> 00:55:59,720
+ terminate EC2 instances created directly if say our bill is now more than 50 dollars? Budget alerts,
+
+799
+00:55:59,720 --> 00:56:02,120
+ there should be budget alerts in the dashboard somewhere. Pretty cost management section will
+
+800
+00:56:02,120 --> 00:56:04,920
+ probably have some sort of budget alerts. Yeah, if it goes over 50 dollars, you know, send me an email.
+
+801
+00:56:05,640 --> 00:56:09,160
+ How will you deploy a new version of the app list on the ASG? Yes, so as I said, you can do a git pull
+
+802
+00:56:09,800 --> 00:56:13,240
+ in your user app, whatever is your user data, along with, you know, setting the path variable,
+
+803
+00:56:13,240 --> 00:56:16,840
+ and before you do npm run start, you can do, you know, cdweek22, then you can do a git pull,
+
+804
+00:56:16,840 --> 00:56:20,280
+ and then you can do an npm run start. Or maybe even npm install, because you might have new dependencies
+
+805
+00:56:20,360 --> 00:56:24,920
+ from the git pull, and then do an npm run start. Is the target group similar to resource group?
+
+806
+00:56:24,920 --> 00:56:28,040
+ What is the resource group? If don't attach load balancer, transcoding use case, what will be the
+
+807
+00:56:28,040 --> 00:56:32,520
+ point of auto scaling? How will it know which EC2 instance to send the request from? You are not
+
+808
+00:56:32,520 --> 00:56:35,720
+ sending a request in case of a transcoder. If you have multiple machines that have started,
+
+809
+00:56:36,520 --> 00:56:42,120
+ these machines pick up requests from a queue. There is a queue, and these machines pick up
+
+810
+00:56:42,120 --> 00:56:46,360
+ requests from here. So, they sort of pull the data from here to here. No one calls an API endpoint,
+
+811
+00:56:46,360 --> 00:56:49,800
+ and then hey, you should start this. They pick it up themselves. So, basically, the arrow should be the
+
+812
+00:56:49,800 --> 00:56:52,680
+ other way. They hit a queue and ask, hey, is there something I can do for you? And then the queue is
+
+813
+00:56:52,680 --> 00:56:56,600
+ like, yes, there you go. Since outbound traffic is allowed, they can still ask the queue for the next
+
+814
+00:56:56,600 --> 00:56:59,960
+ row. So, that's why they don't need to be internet facing. I'm naive in interviews. How can I try out
+
+815
+00:56:59,960 --> 00:57:04,840
+ this without getting unduly charged? So, if you want to try out this, use something called elastic
+
+816
+00:57:04,840 --> 00:57:08,600
+ beanstalk, which will, number one, make it very easy to do this. Number two, you just have to delete one
+
+817
+00:57:08,600 --> 00:57:12,360
+ thing, which is the elastic beanstalk application, and it'll clean up all of your resources. That's a callout I've made
+
+818
+00:57:12,360 --> 00:57:15,960
+ probably in the end. You know, try using elastic beanstalk. It gives you the same benefits without
+
+819
+00:57:15,960 --> 00:57:18,440
+ the developer having to create all of these. So, the effort that we went through, we actually don't
+
+820
+00:57:18,440 --> 00:57:21,720
+ have to do any of that. If you use elastic beanstalk, it creates all of these for you, a launch template,
+
+821
+00:57:21,720 --> 00:57:25,800
+ an image, an autoscaling group. And when you delete the elastic beanstalk application, it cleans it up
+
+822
+00:57:25,800 --> 00:57:27,880
+ for you as well. So, that's the easier way to do everything that we've done right now.
+
+823
+00:57:31,080 --> 00:57:35,800
+ What if you have ML model, then what script we might have to write, whatever starts your Python process,
+
+824
+00:57:35,800 --> 00:57:38,840
+ right? The script is basically, the starter script is basically whatever starter application or whatever
+
+825
+00:57:38,840 --> 00:57:42,920
+ application is. You'll do Python A.py or, you know, go build or go run based on whatever application
+
+826
+00:57:42,920 --> 00:57:46,200
+ you're running. If it's a GoLang application, you'll run the binary. If it's a Python application, you'll
+
+827
+00:57:46,200 --> 00:57:49,640
+ run Python A.py. Can there be multiple target groups to which the load balancer can send? Yes,
+
+828
+00:57:49,640 --> 00:57:52,520
+ you can have multiple target groups. You can also be like here, load balancer, send the first target
+
+829
+00:57:52,520 --> 00:57:55,240
+ group 50% of the time, send the second target group 30% of the time, so on and so forth. What's
+
+830
+00:57:55,240 --> 00:57:58,840
+ the benefit of creating an image and having multiple snapshots of an EC2 machine? We don't have multiple snapshots,
+
+831
+00:57:58,840 --> 00:58:04,120
+ we just have one. And the benefit was k, your EC2 machine, the image that we're creating, we have
+
+832
+00:58:04,120 --> 00:58:09,080
+ not just Ubuntu, but also Node.js, also NPM, also your code. This is all in the same place for you
+
+833
+00:58:09,080 --> 00:58:12,520
+ that you're going to start from. I have an application for BlogEx in GoLang. I have a
+
+834
+00:58:12,520 --> 00:58:17,320
+ Docker compose in EC2 inside BlogEx folder. So launch template, this thing, this thing should work.
+
+835
+00:58:17,320 --> 00:58:22,360
+ I have added the Docker user to user group and hence don't need to do sudo. Currently on EC2 instance,
+
+836
+00:58:22,360 --> 00:58:24,040
+ BlogCompose works well. Nice. Yeah, probably might work.
+
+837
+00:58:26,120 --> 00:58:29,720
+ How will you deploy new accounts of that? Okay. Let's do a poll and if the poll does
+
+838
+00:58:29,720 --> 00:58:31,960
+ decently well, then we'll proceed. This is one thing left, like two things left.
+
+839
+00:58:32,680 --> 00:58:36,440
+ The load balancer bit and then attaching a certificate and your own domain name to the
+
+840
+00:58:36,440 --> 00:58:39,720
+ thing and then you're good to go. All right, this is good enough, 86%. So let's quickly see,
+
+841
+00:58:39,720 --> 00:58:43,480
+ does the load balancer work or have we missed something? Let's go to, when we created this,
+
+842
+00:58:43,480 --> 00:58:46,440
+ it also gave us the option to, you know, create a load balancer. We did. So let's go to the load,
+
+843
+00:58:46,440 --> 00:58:50,120
+ let's go to the load balancers here and you might see one or two over here. The one that we are
+
+844
+00:58:50,120 --> 00:58:55,000
+ focused on is week 22 class. We look at it, you will have a URL that you can go to. This is your
+
+845
+00:58:56,200 --> 00:58:59,160
+ load balancer URL. This is your, you know, this thing right here, the URL that your
+
+846
+00:58:59,720 --> 00:59:06,840
+ end users are supposed to hit. This load balancer URL for me is this. We will see eventually how
+
+847
+00:59:06,840 --> 00:59:09,880
+ this can become, you know, app.100x.com, how you can bring it to your own domain name,
+
+848
+00:59:09,880 --> 00:59:14,920
+ but for now it is this. Let's see if it works. If I go here, the request remains hung for a long time.
+
+849
+00:59:16,520 --> 00:59:17,560
+ That should have happened unless,
+
+850
+00:59:21,720 --> 00:59:25,240
+ oh, not reachable. There you go. The security group for your load balancer doesn't allow traffic
+
+851
+00:59:25,240 --> 00:59:28,280
+ on this listener port. Manage your security group in security staff. I would have assumed
+
+852
+00:59:28,280 --> 00:59:31,800
+ we added this somewhere, but okay. There is a new security group created for our load balancer as
+
+853
+00:59:31,800 --> 00:59:36,760
+ well. Here also let's add inbound rules. What ports do we want to open on our load balancer?
+
+854
+00:59:36,760 --> 00:59:41,720
+ People will either send request on port 80, which is the HTTP port or port 443, which is the HTTPS port.
+
+855
+00:59:41,720 --> 00:59:47,240
+ So what do I have to add here? Edit inbound rules. I need to add a 443 and a port 80.
+
+856
+00:59:47,960 --> 00:59:52,120
+ Anywhere IPv4, anywhere IPv4. Save me this. Now, if I refresh the load balancer,
+
+857
+00:59:53,160 --> 00:59:57,960
+ you will see the warning went away. Now, if I go to this load balancer URL, it still says 502 bad gateway.
+
+858
+00:59:57,960 --> 01:00:02,040
+ Why is it not working here? You created a load balancer. You have an auto scaling group,
+
+859
+01:00:02,040 --> 01:00:05,960
+ which currently has four machines running. Why is my load balancer not able to send requests there?
+
+860
+01:00:05,960 --> 01:00:10,120
+ Let's try to debug it. Week 22 class one sends requests to what target group? What was the
+
+861
+01:00:11,080 --> 01:00:14,520
+ target group that we were sending requests to? Any request that's coming on port 80 should go to
+
+862
+01:00:14,520 --> 01:00:19,800
+ week 22 class, this target group. If I open this target group, what does it say? It says 0 healthy,
+
+863
+01:00:19,800 --> 01:00:23,560
+ 4 unhealthy. So our four instances are attached to this target group. If you look at it, I have
+
+864
+01:00:23,560 --> 01:00:27,400
+ four instances here and four of them are attached, but they're all unhealthy. Why? Because the port
+
+865
+01:00:27,400 --> 01:00:30,200
+ they're trying to hit is port 80. And where is our application running over there? It's running on
+
+866
+01:00:30,200 --> 01:00:40,200
+ port 443. So we can not edit this. We probably have to create a new one. So we will create a new target group,
+
+867
+01:00:40,200 --> 01:00:43,080
+ unless someone knows how to edit it. Seems like you cannot edit this though. So let's just create a
+
+868
+01:00:43,080 --> 01:00:46,840
+ fresh target group and update our load balancer to point to the fresh target group. What will I do?
+
+869
+01:00:46,840 --> 01:00:53,160
+ I will go to the target groups here. I will click on create target group and I will attach it to
+
+870
+01:00:53,160 --> 01:00:55,640
+ instances is signed for now. Eventually we will give it to auto scaling group. So it will be able to
+
+871
+01:00:55,640 --> 01:00:59,160
+ attach all the instances here. The only thing is what port is our application running on? Not 80,
+
+872
+01:00:59,160 --> 01:01:08,360
+ it is running on port 3000. Everything else is fine. Target group name, week 20 target group 2. So what am I doing?
+
+873
+01:01:08,360 --> 01:01:11,560
+ Creating a fresh target group with the right port address. The port address on the other one was
+
+874
+01:01:11,560 --> 01:01:16,600
+ incorrect. Next. It's asking me, do you want to attach any instances to this target group? I'm not
+
+875
+01:01:16,600 --> 01:01:20,360
+ going to. I will give it to the auto scaling group. It will automatically attach them. Create target group.
+
+876
+01:01:21,400 --> 01:01:25,640
+ Now I have a fresh target group with zero instances because I've attached no instances to it.
+
+877
+01:01:25,640 --> 01:01:29,160
+ How can I tell the auto scaling group here? Now you're supposed to attach all the instances here.
+
+878
+01:01:29,800 --> 01:01:35,640
+ You can go to the auto scaling group. Click on edit over here.
+
+879
+01:01:38,840 --> 01:01:43,320
+ There you go. In load balancing, click on edit and change the target group to be, you know, whatever is
+
+880
+01:01:43,320 --> 01:01:48,120
+ the target group that you just created. That's fine. We will eventually associate this to the load balancer as
+
+881
+01:01:48,120 --> 01:01:51,800
+ well. It is giving you a warning, but that is fine. What did I do? I have now attached this auto
+
+882
+01:01:51,800 --> 01:01:55,880
+ scaling group to my newly created target group, which means all of my instances here will now go
+
+883
+01:01:55,880 --> 01:02:01,720
+ to the newly created target group. If I now refresh this, wait for a while. This will become like,
+
+884
+01:02:01,720 --> 01:02:05,960
+ you know, four and zero. And now all four of them will be healthy because the port we have changed to
+
+885
+01:02:05,960 --> 01:02:09,320
+ 3000 where the application is actually running. Hoping this is straight out. There are a lot of things.
+
+886
+01:02:09,320 --> 01:02:12,040
+ I also won't be surprised if you got confused a lot, but I will recap everything after we
+
+887
+01:02:12,040 --> 01:02:16,200
+ done with this. There you go. Four of the instances came over here. It's still trying to, you know,
+
+888
+01:02:16,200 --> 01:02:19,480
+ send them a health check, but once this health check succeeds is when we'll see four healthy over
+
+889
+01:02:19,480 --> 01:02:22,040
+ here. Hopefully, because, you know, all four of them have something running on port 3000. If I go
+
+890
+01:02:22,040 --> 01:02:27,480
+ to the auto scaling group and open any one of these four instances, you will see something is running on
+
+891
+01:02:27,480 --> 01:02:34,200
+ port, you know, 3000 over there. Cool. Let's refresh. This will eventually happen. Let's go to the load
+
+892
+01:02:34,200 --> 01:02:38,520
+ balancer and change the target group over there as well. What was the problem with the load balancer
+
+893
+01:02:38,520 --> 01:02:43,320
+ until now? The problem was, okay, this load balancer was pointing to a target group, which was pointing
+
+894
+01:02:43,320 --> 01:02:47,240
+ to the wrong port on our instances. So we created a new target group with the right port. We attached
+
+895
+01:02:47,240 --> 01:02:51,880
+ it to our auto scaling group. And now we're going to edit this specific listener. What is the listener?
+
+896
+01:02:51,880 --> 01:02:54,680
+ Here, any request that's coming on port 80 to the load balancer, where should it go?
+
+897
+01:02:54,680 --> 01:02:57,080
+ Currently, it says week 22 class. We are going to change this to be
+
+898
+01:03:03,080 --> 01:03:06,920
+ week 20 target group 2. This is the new target group that we had created. We're going to send
+
+899
+01:03:06,920 --> 01:03:08,920
+ all requests here. And for someone who asked, can you add multiple target groups here? Yes,
+
+900
+01:03:08,920 --> 01:03:11,240
+ you can add another one. And you know, you can specify what's the weight of each of them and
+
+901
+01:03:11,240 --> 01:03:17,480
+ you know, load will get balanced that way. Alrighty. That should be it guys. I think that should do it.
+
+902
+01:03:17,480 --> 01:03:22,440
+ Now our application should be available on the load balancer URL. If I copy this, paste it here,
+
+903
+01:03:22,440 --> 01:03:25,400
+ hello world works, which means, you know, I have a load balancer, which is sending
+
+904
+01:03:25,400 --> 01:03:29,880
+ requests to the instances. Did we understand this last part or should I recap? Are we good to go? Can I proceed?
+
+905
+01:03:33,080 --> 01:03:37,640
+ Now the last part was a little too difficult, which is why we will recap. What was the problem when we
+
+906
+01:03:37,640 --> 01:03:43,320
+ created the launch template? We did from the top, we did four things, created an EC2 instance,
+
+907
+01:03:43,320 --> 01:03:51,480
+ then created an image, then created a security group, then created a launch template. Now, when we were
+
+908
+01:03:51,480 --> 01:03:57,720
+ creating our final auto scaling group, we did a problem. What problem did we do? We said, hey,
+
+909
+01:03:57,720 --> 01:04:02,440
+ please create a new load balancer, which will point to this specific target group. So create a new target
+
+910
+01:04:02,440 --> 01:04:07,560
+ group as well. But we did not specify, okay, the target group should check the health of an instance
+
+911
+01:04:07,560 --> 01:04:12,840
+ on port 3000. The original target group that got created for us by default, if you look at it,
+
+912
+01:04:12,840 --> 01:04:16,280
+ the target group that was created for us by default, which was this one right here, it was trying to
+
+913
+01:04:16,280 --> 01:04:20,920
+ access port 80. Why is nothing happening on the instances port 80? Everything was unhealthy. If you
+
+914
+01:04:20,920 --> 01:04:25,000
+ remember, it said four unhealthy over here. Why was that? Because it was trying to hit our instances
+
+915
+01:04:25,000 --> 01:04:28,920
+ on port 80, but nothing was running on port 80. The process was running on port 3000, which is why
+
+916
+01:04:28,920 --> 01:04:33,720
+ we had to get rid of this target group and create a new one. So what did I do? I went to this target
+
+917
+01:04:33,720 --> 01:04:38,440
+ group section and I can delete this one if I want. But what did I do? I went to target groups and I
+
+918
+01:04:38,440 --> 01:04:42,120
+ created a fresh one. I created a fresh target group, which is this one right here. And over there,
+
+919
+01:04:42,120 --> 01:04:45,800
+ I said, bro, port 3000 is where the application is running. This health that you are checking of all
+
+920
+01:04:45,800 --> 01:04:49,800
+ of my instances, right? Please check if something is running on port 3000, not port 80, because if we
+
+921
+01:04:49,800 --> 01:04:54,760
+ check on port 80, nothing is running there. So I just changed this, created a new target group with port 3000,
+
+922
+01:04:55,240 --> 01:04:55,880
+ then what did I do?
+
+923
+01:04:59,000 --> 01:05:08,040
+ After this step, I created a new target group pointing to port 3000. These are all the steps
+
+924
+01:05:08,040 --> 01:05:12,440
+ from the beginning. Then I told my auto scaling group, originally my auto scaling group was putting
+
+925
+01:05:12,440 --> 01:05:17,880
+ all my instances here on the wrong target group. So I told it, Hey, please update the target group to be
+
+926
+01:05:17,880 --> 01:05:22,120
+ this new one right here. I have just created a fresh target group. All the instances that you have
+
+927
+01:05:22,120 --> 01:05:25,800
+ should connect to the freshly created target group. Please forget the original target group that was
+
+928
+01:05:25,800 --> 01:05:32,120
+ created. And lastly, I went to the load balancer again and said, Hey, you will route all requests.
+
+929
+01:05:32,920 --> 01:05:36,280
+ You will route all requests that are coming on port 80 to the newly created target group.
+
+930
+01:05:36,280 --> 01:05:40,520
+ I pretty much deleted this pointing that it had. It was originally pointing to this target group.
+
+931
+01:05:40,520 --> 01:05:44,280
+ I said, no, sorry, any request that's coming to you will go to this newly created target group.
+
+932
+01:05:44,280 --> 01:05:48,120
+ How did I do that? How did I do this step of changing the auto scaling groups target group?
+
+933
+01:05:48,680 --> 01:05:57,320
+ I went to auto scaling group here, selected node app one, the other one, and then clicked on edit over
+
+934
+01:05:57,320 --> 01:06:01,160
+ here in load balancing and change this target group. And what was the next step? The last step,
+
+935
+01:06:01,160 --> 01:06:07,400
+ I changed the load balancer target group, which I did by going here, followed by, you know, load balancer,
+
+936
+01:06:07,400 --> 01:06:11,800
+ followed by this section represents here. What are the listeners on this load balancer? Currently,
+
+937
+01:06:11,800 --> 01:06:16,360
+ we have a single listener on port 80, which forwards requests to this target group. So I said, I'm going to edit
+
+938
+01:06:16,360 --> 01:06:23,720
+ this, I'm going to edit this rule and change the target group to be the new target group that I had
+
+939
+01:06:23,720 --> 01:06:26,760
+ created. What did I do? I connected this load balancer to the freshly created target group,
+
+940
+01:06:26,760 --> 01:06:31,720
+ which has the right port for the health checks. Now click on save, everything worked and you know,
+
+941
+01:06:31,720 --> 01:06:35,240
+ the load balancer sort of is able to route requests, but do we understand what I did in the
+
+942
+01:06:35,240 --> 01:06:38,840
+ last few steps now? This was the whole history. Ideally, when I was creating the auto scaling group
+
+943
+01:06:38,840 --> 01:06:42,360
+ is when I should have been able to specify, yeah, the target group needs to point to port 3000,
+
+944
+01:06:42,360 --> 01:06:46,040
+ or I should have created the target group first and then attach the target group over here. When
+
+945
+01:06:46,040 --> 01:06:48,440
+ I was setting the auto scaling group, I did not specify the final port. Maybe you can't even do
+
+946
+01:06:48,440 --> 01:06:51,560
+ this. You know, there's no way to specify the target. It just assumes it's port 80. So that is
+
+947
+01:06:51,560 --> 01:06:55,080
+ why I had to create a fresh target group. Do we now understand why I had to create a fresh target
+
+948
+01:06:55,080 --> 01:06:57,480
+ group? And if you do this, you also have to attach it to the auto scaling group. You also have to
+
+949
+01:06:57,480 --> 01:07:01,960
+ attach it to the load balancer. So those are the next two steps that I did after I created the
+
+950
+01:07:01,960 --> 01:07:04,200
+ target group. Do we understand what I did in the last two steps now?
+
+951
+01:07:05,640 --> 01:07:11,320
+ Oh, okay. That sounds pretty good. 92% is great. What's left? Only one thing. If you could tell
+
+952
+01:07:11,320 --> 01:07:14,840
+ me, how can I point this to my own domain name? Then it would be very nice. And the answer there
+
+953
+01:07:14,840 --> 01:07:18,440
+ is thankfully, it's very straightforward. This is true. Irrespective of how you have a load balancer
+
+954
+01:07:18,440 --> 01:07:20,840
+ in an instance, you don't necessarily have load balancers only for auto scaling groups. You can,
+
+955
+01:07:20,840 --> 01:07:24,920
+ you know, create five EC2 machines yourself and attach them to a load balancer. Either way,
+
+956
+01:07:24,920 --> 01:07:29,800
+ the thing you have to do is go to your load balancer, create, sorry, select the one that you want to
+
+957
+01:07:29,800 --> 01:07:32,600
+ attach to your own domain, which in my case is, you know, this one right here,
+
+958
+01:07:32,600 --> 01:07:37,480
+ and add a listener on port, can you guess? Port 443. Port 443 is the port that listens to HTTPS,
+
+959
+01:07:37,480 --> 01:07:41,240
+ right? So I'll add a listener. I will say the port that you're listening on is HTTPS, which is 443.
+
+960
+01:07:41,880 --> 01:07:45,080
+ And it will forward the request to what target group again? The freshly created target group,
+
+961
+01:07:45,080 --> 01:07:50,840
+ which is week 20 target group 2. But whenever you have HTTPS connections, if you remember,
+
+962
+01:07:50,840 --> 01:07:56,120
+ you need a certificate attached. You need a certificate for your domain, which we used certbot for in the
+
+963
+01:07:56,120 --> 01:08:00,680
+ past. But today, we're going to use AWS's certificate manager. You can also use certbot and store it
+
+964
+01:08:00,680 --> 01:08:04,840
+ somewhere here yourself. But AWS has its own certificate manager. And it's a good idea for
+
+965
+01:08:04,840 --> 01:08:08,760
+ you to use that for two reasons. One, it is more authentic than certbot. Two, it will automatically
+
+966
+01:08:08,760 --> 01:08:12,200
+ renew your certificate. It will automatically tell you, hey, your certificate is expiring. Let me
+
+967
+01:08:12,200 --> 01:08:16,520
+ refresh, renew it, so on and so forth. Certbot doesn't do that. In certbot, you have to sort of keep
+
+968
+01:08:16,520 --> 01:08:20,920
+ renewing your certificate from time to time manually. So look at the secure listener settings. It will say,
+
+969
+01:08:20,920 --> 01:08:24,440
+ hey, do you have a certificate for this? And you will most obviously see nothing. I have one already,
+
+970
+01:08:24,440 --> 01:08:28,200
+ because I already created this one. But you will have no certificate. So you will have to generate a
+
+971
+01:08:28,200 --> 01:08:31,560
+ certificate for your domain name. What are you trying to do? You are trying to attach your own
+
+972
+01:08:31,560 --> 01:08:34,520
+ domain name to the load balancer. Before you do that, you have to create a certificate for your
+
+973
+01:08:34,520 --> 01:08:38,680
+ domain name. So you can request a new ACM certificate. This is similar to when we were
+
+974
+01:08:38,680 --> 01:08:41,640
+ running certbot on the terminal, we were trying to create a certificate directly on our machine.
+
+975
+01:08:41,640 --> 01:08:46,040
+ This is us asking AWS, yeah, please create a certificate for us. I own the domain.
+
+976
+01:08:46,040 --> 01:08:50,040
+ Class.100xTimes.com is owned by Harkirat. Please give me the certificate. I will prove to you that I own it,
+
+977
+01:08:50,040 --> 01:08:53,320
+ but please give me the certificate. So the question is, how can you prove to AWS that you own the
+
+978
+01:08:53,320 --> 01:08:57,640
+ domain name in the first place? And the answer is, you know, when you click on next and you tell it
+
+979
+01:08:57,640 --> 01:09:03,320
+ your domain name, okay, I want a certificate for, you know, class week 22.100xDevs.com. This is what
+
+980
+01:09:03,320 --> 01:09:07,960
+ I wanted domain name for. It gives you two options to pretty much, you know, verify that you own this
+
+981
+01:09:07,960 --> 01:09:12,040
+ domain name. DNS validation is the easiest one. And you know, any key algorithm here is fine. Request.
+
+982
+01:09:13,000 --> 01:09:17,720
+ And when you do that, if you refresh the page, you will see, I have two certificates. One is issued already.
+
+983
+01:09:17,720 --> 01:09:22,600
+ Other one is pending validation. I need to prove to AWS that I own this specific domain name. Class
+
+984
+01:09:23,320 --> 01:09:27,640
+ week 22.100xDevs.com. So if you go here, it will pretty much give you here, please add these DNS
+
+985
+01:09:27,640 --> 01:09:31,800
+ entries. This thing should point to this domain name. If it does, then I will assume or you slash,
+
+986
+01:09:31,800 --> 01:09:34,680
+ you know, you have proved to me that you own the domain. So what will I have to do? I will have to
+
+987
+01:09:34,680 --> 01:09:38,600
+ add these values to my DNS provider. What is my, what is the DNS provider? Where you buy your domain
+
+988
+01:09:38,600 --> 01:09:42,760
+ from, not DNS, yeah, domain name provider. Yes, yes. So if I go to domains.google.com, where my,
+
+989
+01:09:42,760 --> 01:09:45,480
+ where I buy domains from, you might buy from Squarespace or GoDaddy, doesn't matter.
+
+990
+01:09:45,480 --> 01:09:50,280
+ These are all the domains I own. If I click on 100xDevs.com, click on manage, select DNS on the left
+
+991
+01:09:51,160 --> 01:09:57,400
+ and click on manage custom records. Here, I have to add the record that they've asked me to,
+
+992
+01:09:57,400 --> 01:10:05,560
+ which is okay. You add a CNAME record, which means type is going to be CNAME for what is the URL?
+
+993
+01:10:05,560 --> 01:10:10,360
+ Underscore some long hash basically, dot classweek22.100xDevs.com, which means this is going
+
+994
+01:10:10,360 --> 01:10:15,240
+ to be my key for the domain. If I type this over here, what is the final domain this is pointing to?
+
+995
+01:10:15,240 --> 01:10:21,240
+ Whatever this prefix is, dot 100xDevs.com. And where should this point? It should point over here.
+
+996
+01:10:21,240 --> 01:10:25,320
+ Why am I doing this? To prove to AWS. Yeah, I own it. You asked me to put this. Yellow, I've put it.
+
+997
+01:10:25,320 --> 01:10:29,000
+ That is how I prove to AWS. Okay, I indeed own this domain. And then AWS looks like, sure,
+
+998
+01:10:29,000 --> 01:10:32,680
+ I will issue you a certificate. You have proved to me. Okay, you do indeed own this specific domain.
+
+999
+01:10:33,320 --> 01:10:36,840
+ Now, if you refresh after some time, this certificate will also get issued. Currently spending validation.
+
+1000
+01:10:36,840 --> 01:10:40,760
+ But if you wait for like two minutes, the certificate will get issued. And from there, it's pretty
+
+1001
+01:10:40,760 --> 01:10:44,520
+ smooth, right? Let's just wait for this to happen though. We'll look at Q&A until then.
+
+1002
+01:10:49,000 --> 01:10:52,360
+ Are AWS certificates also free? Yes, I think. I don't know. Maybe not. You should Google.
+
+1003
+01:10:52,920 --> 01:10:54,200
+ You should Google. I don't know. Maybe they're probably not free actually.
+
+1004
+01:10:55,320 --> 01:10:58,600
+ How load balancer device requests? Well, this depends on how AWS does it. If you don't have access to,
+
+1005
+01:10:58,600 --> 01:11:01,960
+ you know, the logic that they use, I would assume it's a load balancer. So either round robins,
+
+1006
+01:11:01,960 --> 01:11:03,880
+ for example, you know, first sends it to the first machine, then the second machine,
+
+1007
+01:11:03,880 --> 01:11:05,640
+ or checks the actual load and sends it. So it really depends on, you know,
+
+1008
+01:11:05,640 --> 01:11:09,160
+ how AWS has implemented it. Could you please let me know if you installed PM2 and started the node
+
+1009
+01:11:09,160 --> 01:11:13,560
+ process? Where? In the machines? Yes, we have. If you remember the user data that we had put,
+
+1010
+01:11:13,560 --> 01:11:20,200
+ what was the user data that we put? It was this. This was the user data that we put. So if you do put
+
+1011
+01:11:20,200 --> 01:11:24,280
+ this user data, as you can see here, we're installing PM2 here. Let's see if the certificate is issued.
+
+1012
+01:11:25,160 --> 01:11:30,680
+ And it indeed is, which means I can go back here and I can refresh the certificates. No, target group is
+
+1013
+01:11:30,680 --> 01:11:35,160
+ fine, sorry. Sorry, this is the wrong tab. There you go. This was the tab where I was trying to add a
+
+1014
+01:11:35,160 --> 01:11:41,160
+ new listener. I said, on port 443, I want you to forward to this new target group. And here is the
+
+1015
+01:11:41,160 --> 01:11:46,280
+ certificate for my domain name. My domain name is classweek22.100xf.com. Here is the certificate for it.
+
+1016
+01:11:49,240 --> 01:11:54,600
+ Now, can you guess the last thing I have to do? I still have to go here and add one more record.
+
+1017
+01:11:54,600 --> 01:11:58,040
+ This record that I added, the one that you saw a while back, was for proving to AWS.
+
+1018
+01:11:58,040 --> 01:12:01,160
+ I can delete that record. That's not needed anymore. What is needed is this actual domain,
+
+1019
+01:12:01,160 --> 01:12:13,080
+ which is, what was it called? Totally forgot. Class-week-22.100xf.com. I need to add the
+
+1020
+01:12:13,080 --> 01:12:16,760
+ record for the actual domain, not for proving to AWS, but you know, for the real thing. So if I put this
+
+1021
+01:12:16,760 --> 01:12:22,040
+ here, I again need to select a CNAME record here and the value is going to be the same thing that you
+
+1022
+01:12:22,040 --> 01:12:25,640
+ see over here, this DNS pretty much. So if I paste this DNS, click on save. That's the last thing you
+
+1023
+01:12:25,640 --> 01:12:29,880
+ have to do when you have an application running or slash, you know, deployed on your own domain name.
+
+1024
+01:12:29,880 --> 01:12:35,720
+ If I now go to week, whatever the domain was, week, naturally, this domain, I have added a CNAME
+
+1025
+01:12:35,720 --> 01:12:40,520
+ entry, which points to this specific load balancer URL. If I go to the load balancer URL on port
+
+1026
+01:12:41,640 --> 01:12:47,400
+ 80, I see it working. If I go to my class URL on port 80 or 443 either, it'll still work. As you can see,
+
+1027
+01:12:47,400 --> 01:12:53,080
+ it's working on port 443 HTTPS. If I go to the certificates, the certificate is issued by Amazon
+
+1028
+01:12:53,080 --> 01:12:57,000
+ now. The thing that we sort of did when we were here in the certificate manager, I now have
+
+1029
+01:12:57,000 --> 01:12:59,640
+ from a certificate that's created by Amazon, very similar to how we were creating one using
+
+1030
+01:12:59,640 --> 01:13:03,400
+ Certbot. It still has the private key and key things like these. It just, you know, has all my AWS
+
+1031
+01:13:03,400 --> 01:13:06,680
+ services and directly access it, which is, you know, cleaner than using Certbot. All right,
+
+1032
+01:13:06,680 --> 01:13:10,120
+ did we understand this part? It's just a bunch of experiments on auto scaling and then we'll try to
+
+1033
+01:13:10,120 --> 01:13:13,080
+ call it. Wow. It's almost been two hours. Can't believe it took so long. It was like,
+
+1034
+01:13:13,080 --> 01:13:16,920
+ usually pretty straight forwardish, but maybe not. Oh, pretty good. So we understand how to attach
+
+1035
+01:13:16,920 --> 01:13:20,120
+ our own certificate. The last experiment if you want to run is, it is an auto scaling group,
+
+1036
+01:13:20,120 --> 01:13:24,120
+ but we haven't done any auto scaling yet, Hakirath. You have done scaling. You have not done auto
+
+1037
+01:13:24,120 --> 01:13:27,800
+ scaling, Hakirath. You selected four and you kept it at four. How does it auto scale? How does it go up
+
+1038
+01:13:27,800 --> 01:13:30,280
+ and down? So I'm quickly going to run a few experiments and then, you know, you can try them
+
+1039
+01:13:30,280 --> 01:13:36,120
+ later on your own time. I'm going to set minimum 2b1, maximum 2b5 and desired capacity 2b1. So it will
+
+1040
+01:13:36,120 --> 01:13:40,280
+ downscale to a single machine, which is fine. If we go to instance management now, you will see I have four,
+
+1041
+01:13:40,280 --> 01:13:43,880
+ but three of them are terminating. Only one of them is in service. If I go to the URL, it still works.
+
+1042
+01:13:44,920 --> 01:13:49,560
+ Or even the load balance will work. The problem is, how do I auto scale? And the answer is an automatic
+
+1043
+01:13:49,560 --> 01:13:52,600
+ scaling section over here, where you can add the easy policies. What were the easy policies if you
+
+1044
+01:13:52,600 --> 01:13:56,840
+ remember? That are CPU usage. If CPU usage above something, do something. If it's down, downscale.
+
+1045
+01:13:56,840 --> 01:14:03,800
+ So you can create a new dynamic scaling policy. That target tracking scaling. There are a bunch of
+
+1046
+01:14:03,800 --> 01:14:09,240
+ types here. Step scaling is a little complicated. This is the easiest one. Average CPU utilization should be
+
+1047
+01:14:09,240 --> 01:14:12,440
+ 50%. If it goes above it, please increase the number of servers. If it goes below it, please
+
+1048
+01:14:12,440 --> 01:14:16,840
+ decrease it. This is the easiest way to create the, you know, the most basic auto-scaling policy that
+
+1049
+01:14:16,840 --> 01:14:20,520
+ just works. Because most use cases won't be very tough. What will you deploy? A simple pull stack
+
+1050
+01:14:20,520 --> 01:14:24,680
+ application, backend for a ATM application. As the load increases, the auto-scaling group will
+
+1051
+01:14:24,680 --> 01:14:29,080
+ automatically scale up. It will try to ensure that the average CPU usage is 50%. If it goes down to 20%,
+
+1052
+01:14:29,080 --> 01:14:34,280
+ it will downscale as well. So all you have to do is attach or create a dynamic scaling policy. And now,
+
+1053
+01:14:35,000 --> 01:14:39,000
+ what is my minimum? One. What is my maximum? Five. If my CPU usage goes up the roof now,
+
+1054
+01:14:39,000 --> 01:14:43,160
+ if I go to my instance that is currently running. So still, I only have one machine. I've added the
+
+1055
+01:14:43,160 --> 01:14:46,840
+ auto-scaling policy. But since no one's hitting my machine, the CPU usage is pretty much zero-right.
+
+1056
+01:14:46,840 --> 01:14:49,720
+ So it would not auto-scale up unless I go to this machine.
+
+1057
+01:14:56,360 --> 01:15:01,720
+ I go to this machine and start a very CPU intensive process over here. If I open an index.js file here,
+
+1058
+01:15:01,720 --> 01:15:07,160
+ where I write this code, let i equal to one, while one, i++. Let's say I write this code and run this
+
+1059
+01:15:07,160 --> 01:15:10,520
+ code on the machine. What is the code? An infinite by loop. If I run node index.js, what will happen?
+
+1060
+01:15:10,520 --> 01:15:14,920
+ The CPU usage of this machine will become really high. If I go and ssh into the machine again, ssh-i
+
+1061
+01:15:16,280 --> 01:15:26,680
+ week 22. And look at the CPU usage. You will see the CPU usage is now 100%. This is a simulated
+
+1062
+01:15:26,680 --> 01:15:29,960
+ CPU usage spike. Of course, real users are not hitting your service and even the CPU isn't going up
+
+1063
+01:15:29,960 --> 01:15:34,680
+ because of that and the simulating. If the CPU does become really high, does the thing auto-scale up?
+
+1064
+01:15:34,680 --> 01:15:39,960
+ You will see very soon. Anyway, I hope you get there. I'm just simulating the CPU usage going up.
+
+1065
+01:15:39,960 --> 01:15:44,040
+ Even if a lot of users visit the website, this CPU usage will go up then as well. And when it does,
+
+1066
+01:15:44,040 --> 01:15:47,080
+ we need it to auto-scale. So we're just simulating the same thing. But the same thing would happen if
+
+1067
+01:15:47,080 --> 01:15:50,040
+ we have a lot of traffic. So the final outcome of scaling up should still happen either way.
+
+1068
+01:15:50,920 --> 01:15:55,400
+ Let's look at the slides. Auto-scaling part. You understand we can add various types of policies.
+
+1069
+01:15:55,400 --> 01:15:59,080
+ This is the easiest one. Then try to play with min and maxes with decrease and increase and we'll
+
+1070
+01:15:59,080 --> 01:16:01,880
+ see number of instances go up and down. Simulator scale up. That's what we're doing right now.
+
+1071
+01:16:01,880 --> 01:16:05,160
+ We created this infinite by loop in one of the servers. We saw that the server usage is really high.
+
+1072
+01:16:05,160 --> 01:16:08,280
+ Let's see if it scales up or not. I mean, spoiler alert. I already tried it before the class site.
+
+1073
+01:16:08,280 --> 01:16:11,240
+ There is an activity section here in the auto-scaling group where you can pretty much track everything.
+
+1074
+01:16:11,240 --> 01:16:15,400
+ So if you go to week 20 to class and click on activity, it'll pretty much tell you whenever,
+
+1075
+01:16:15,400 --> 01:16:19,800
+ you know, the number goes up from 1 to 2 or 2 to 3 or 3 to 4. So you can track all of that here.
+
+1076
+01:16:19,800 --> 01:16:23,400
+ Eventually, you will see something like this. Okay. You know, an alarm was triggered, which led to
+
+1077
+01:16:23,400 --> 01:16:27,560
+ the capacity going from 1 to 2. And same thing will happen if I, you know, stop this process and it'll
+
+1078
+01:16:27,560 --> 01:16:31,080
+ go back from 2 to 1. It'll downscale. Last thing I want to discuss, we'll see the auto-scaling
+
+1079
+01:16:31,080 --> 01:16:35,160
+ very soon. If you remember, I told you there are ad hoc days of scaling as well. A lot of times,
+
+1080
+01:16:35,160 --> 01:16:39,320
+ the metric that you want is not CPU usage, but you know, some other random metric. I need 5 servers
+
+1081
+01:16:39,320 --> 01:16:43,880
+ right now because my queue length is 3 or I need 100 servers right now because of some metric that,
+
+1082
+01:16:43,880 --> 01:16:47,240
+ you know, you've decided yourself. The two types of things we discussed here. If you're creating a
+
+1083
+01:16:47,240 --> 01:16:50,600
+ chess-like application, then this final number, the number of people that you have is 80,000. You need
+
+1084
+01:16:50,600 --> 01:16:54,360
+ 80,000 web talking connections, then you probably need 10 servers. So the metric is something you own in
+
+1085
+01:16:54,360 --> 01:16:59,240
+ this case. Here, I want 10 machines because I have 80,000 users. So if you have an architecture like this, how can you tell the auto-scaling group?
+
+1086
+01:16:59,240 --> 01:17:03,560
+ Kr, please increase the size to 20 machines or 30 machines. And the answer is you can write a
+
+1087
+01:17:03,560 --> 01:17:07,560
+ process in Node.js in Golang, whatever language you want that, you know, connects to the auto-scaling
+
+1088
+01:17:07,560 --> 01:17:10,360
+ group and just tells it, hey, please increase the capacity, please decrease the capacity. The code in
+
+1089
+01:17:10,360 --> 01:17:17,160
+ Node.js looks something like this. Look at it. It's less than 10 lines of code or 20 lines of code.
+
+1090
+01:17:18,440 --> 01:17:22,120
+ AWS has something called the AWS SDK. It has it in Golang as well. It has it in Rust as well. It has it in
+
+1091
+01:17:22,120 --> 01:17:26,920
+ CLI form as well. So, you know, you can send a request to AWS from various places as long as you, of course,
+
+1092
+01:17:26,920 --> 01:17:30,280
+ have some secret password to your account. So the first thing you have to do before you write any
+
+1093
+01:17:30,280 --> 01:17:34,520
+ of this code is to create a new user in this section called security credentials. So you can go to the
+
+1094
+01:17:34,520 --> 01:17:39,720
+ section called security credentials in AWS and create a new user that has some restricted permissions.
+
+1095
+01:17:39,720 --> 01:17:43,320
+ You can ideally create these access keys and secrets for your own user as well. So what do you need in
+
+1096
+01:17:43,320 --> 01:17:46,200
+ the end? You need an access key and a secret to connect to your auto-scaling group and, you know,
+
+1097
+01:17:46,200 --> 01:17:49,320
+ change things there, change the desired capacity. But you shouldn't do it for your own user.
+
+1098
+01:17:49,320 --> 01:17:53,160
+ You should create a fresh user which has restricted permissions and use the access key and secret for that.
+
+1099
+01:17:53,160 --> 01:17:56,520
+ If that user account gets compromised, only your auto-scaling group gets compromised, not the whole
+
+1100
+01:17:56,520 --> 01:18:01,160
+ thing. So you can go to this section called security credentials, click on users, create a new user.
+
+1101
+01:18:01,160 --> 01:18:04,120
+ For example, I've created a user called auto-scaler and this user has, if you look at the permissions,
+
+1102
+01:18:04,120 --> 01:18:07,720
+ it only has one permission. Auto-scaling full access. It has full access to my auto-scaling group,
+
+1103
+01:18:07,720 --> 01:18:10,840
+ but nothing else. So it can't create images in S3. It can't delete my images from S3, things like
+
+1104
+01:18:10,840 --> 01:18:14,600
+ these. And why is this good? Because, you know, even if these, the credentials for this guy,
+
+1105
+01:18:14,600 --> 01:18:17,160
+ which you know are present here, if you click on security credentials, you can, you know,
+
+1106
+01:18:17,160 --> 01:18:20,760
+ create a fresh access key over here. I already have one that I created for four hours ago to try this
+
+1107
+01:18:20,760 --> 01:18:23,320
+ out. But you can create a fresh one. After you've created the user, you create an access key.
+
+1108
+01:18:23,320 --> 01:18:28,280
+ This will give you the access key and password that you need here. And then, you know, you can
+
+1109
+01:18:28,280 --> 01:18:31,080
+ pretty much do anything you want in your auto-scaling group. For example, you create a new instance
+
+1110
+01:18:31,080 --> 01:18:35,320
+ of auto-scaling by calling aws.autoscaling and then you call a function called update desired
+
+1111
+01:18:35,320 --> 01:18:39,000
+ capacity that you've defined here. You've defined the function called update desired capacity.
+
+1112
+01:18:39,000 --> 01:18:42,840
+ We call it with two arguments. Yeah, this is the auto-scaling group that I need to scale up or scale down.
+
+1113
+01:18:42,840 --> 01:18:46,040
+ What are our auto-scaling groups called right now? We have two. One that I created before the class,
+
+1114
+01:18:46,040 --> 01:18:49,400
+ which is node app one. Now we have a new one called week 22 class. So I would probably replace
+
+1115
+01:18:49,400 --> 01:18:53,720
+ this with week 22 class. And the desired capacity. This number depends on you. It might come from
+
+1116
+01:18:53,720 --> 01:18:57,000
+ your number of active users. It might come from your queue length. If you're using creating a YouTube
+
+1117
+01:18:57,000 --> 01:19:01,480
+ transporter service, whatever. And you know, you can pretty much just call auto-scaling.set desired capacity.
+
+1118
+01:19:01,480 --> 01:19:04,440
+ And that is just set the desired capacity. I tested it before the class it works. I built a very big
+
+1119
+01:19:04,440 --> 01:19:07,880
+ sort of transporting system pretty much following this architecture. It works pretty well. It worked for a year
+
+1120
+01:19:07,880 --> 01:19:12,040
+ almost before, you know, it was moved off to something else. But yeah, so this node just process pretty much, you know, sets the desired capacity.
+
+1121
+01:19:12,840 --> 01:19:15,080
+ The use case that I'm talking about that I made was very similar to YouTube. So, you know,
+
+1122
+01:19:15,080 --> 01:19:19,240
+ you would scale up based on a queue length and scale down and so on and so forth. So yeah,
+
+1123
+01:19:19,240 --> 01:19:22,440
+ if you write this code, you can do ad hoc scaling as well. If you don't want to offload the scaling to AWS,
+
+1124
+01:19:22,440 --> 01:19:27,400
+ or you can just offload it by CPU, there's our number, you don't think. All right. Cool. That's all.
+
+1125
+01:19:27,400 --> 01:19:33,000
+ Let's see if our server scaled up. If I go here now, two week 22 class, it's still at one. Oh, there you go.
+
+1126
+01:19:33,000 --> 01:19:36,920
+ Can you see the desired capacity went up? If I go to activity, and you know, sort it by time.
+
+1127
+01:19:41,480 --> 01:19:44,600
+ Yeah. What I was saying was, if you look at it, an alarm went off because, you know, under the
+
+1128
+01:19:44,600 --> 01:19:47,800
+ hood, this creates a monitoring system, which is monitoring your CPU usage and has an alarm. And
+
+1129
+01:19:47,800 --> 01:19:50,920
+ when the alarm goes off, it notifies the system. And then that is what scaled up from one to two.
+
+1130
+01:19:50,920 --> 01:19:54,360
+ I did not manually do it. If I stopped the while loop that I had running, if I stop this right here,
+
+1131
+01:19:54,360 --> 01:19:57,160
+ and this CPU usage goes down to zero, and then of course, the other machine also has zero usage
+
+1132
+01:19:57,160 --> 01:19:59,480
+ right now. No one's using an application. It will scale down to one as well. Cool.
+
+1133
+01:20:00,280 --> 01:20:02,040
+ Do we understand this? Are we good to go? The last thing that's left is cleaning up the resources,
+
+1134
+01:20:02,040 --> 01:20:04,600
+ which we should very aggressively. So let me just check first. Are we good to go?
+
+1135
+01:20:05,480 --> 01:20:07,000
+ Last thing I'll do is clean up the resources, then I'll do questions.
+
+1136
+01:20:08,200 --> 01:20:11,560
+ All right. Good to go. So let me quickly clean up resources now, and you should do the same.
+
+1137
+01:20:11,560 --> 01:20:14,040
+ The easiest thing you can do is, first of all, just make the desired capacity of everything zero.
+
+1138
+01:20:14,040 --> 01:20:17,720
+ This will take away most of your costs because, you know, your instances are not running anymore,
+
+1139
+01:20:17,720 --> 01:20:19,960
+ but you're still being charged for, you know, your load balancer, you're still being charged
+
+1140
+01:20:19,960 --> 01:20:22,680
+ for the images that you created. So you have to clean up everything. So I would, you know,
+
+1141
+01:20:22,680 --> 01:20:25,000
+ number one, delete the auto scaling groups completely.
+
+1142
+01:20:27,080 --> 01:20:31,000
+ Delete two. And when you delete them, if they had any instances currently running,
+
+1143
+01:20:31,000 --> 01:20:33,880
+ they will automatically get deleted as well. What is the next thing you should delete?
+
+1144
+01:20:33,880 --> 01:20:38,760
+ Probably the load balancers. Load balancers get expensive very quickly. So, you know, yeah,
+
+1145
+01:20:38,760 --> 01:20:42,840
+ delete them. Everything else isn't like a lot of money, but these two resources are, you know,
+
+1146
+01:20:42,840 --> 01:20:47,240
+ expensive. The actual instances and load balancers. Then the target group. I don't know if you get
+
+1147
+01:20:47,240 --> 01:20:50,840
+ charged for this. Probably, probably don't, but still delete them. Then the launch templates.
+
+1148
+01:20:53,000 --> 01:20:56,840
+ I don't think you get charged for these either, but I could be wrong. I think you cannot delete an image
+
+1149
+01:20:56,840 --> 01:21:00,920
+ if it's associated to a launch template. So you first have to delete all of your launch templates.
+
+1150
+01:21:02,440 --> 01:21:05,320
+ And then lastly, go to images, AMIs and delete them as well.
+
+1151
+01:21:09,720 --> 01:21:13,080
+ D-register. There you go. Then go to the EC2 dashboard. You will still have one machine. If you
+
+1152
+01:21:13,080 --> 01:21:16,840
+ remember, we had originally created an EC2 machine. Remember the steps that we took? The very first
+
+1153
+01:21:16,840 --> 01:21:19,880
+ step was creating an EC2 machine. We totally forgot to stop it. After you have created the image,
+
+1154
+01:21:19,880 --> 01:21:22,520
+ you no longer need this. You already have the snapshot of the machine. So we should have just
+
+1155
+01:21:22,520 --> 01:21:26,200
+ stopped this initially itself, but let me just stop it now. Click on terminate so that you know,
+
+1156
+01:21:26,200 --> 01:21:31,880
+ yeah, you don't get charged for it at all. All right. I think I've released all the resources.
+
+1157
+01:21:31,880 --> 01:21:35,800
+ I could be wrong. But yeah, I think this is pretty much. Yeah. Check your AWS dashboard in five days.
+
+1158
+01:21:35,800 --> 01:21:39,240
+ If you have some charts, then you have something missing. Opening up for Q and A guys. Long session.
+
+1159
+01:21:42,200 --> 01:21:46,360
+ All right. Starting from the bottom. Like we have mentioned everywhere. So like we have
+
+1160
+01:21:47,240 --> 01:21:51,080
+ we have mentioned port everywhere. And if the port changes in the code, then I have to change port everywhere.
+
+1161
+01:21:51,080 --> 01:21:53,960
+ Yes. If the port changes in the code, you have to change port everywhere. Not everywhere. Like
+
+1162
+01:21:53,960 --> 01:21:56,120
+ in your target group, right? The target group is the only place that was using an application
+
+1163
+01:21:56,120 --> 01:21:59,160
+ port. That's the only place you have to change it. Suppose like the OTP brute force thingy,
+
+1164
+01:21:59,160 --> 01:22:01,960
+ we set a loop that keeps hitting the service. We'll get an autoscale people. That's something
+
+1165
+01:22:01,960 --> 01:22:05,000
+ yesterday. Someone asked yesterday. Okay. What if you have a DDoS attack and you have a maximum
+
+1166
+01:22:05,000 --> 01:22:07,880
+ capacity of 50? You will scale up. Unless you have that. That's why you have the DDoS protection.
+
+1167
+01:22:07,880 --> 01:22:12,360
+ When you add DDoS protection, if you validate it by Cloudflare, let's say, the request won't even reach your servers.
+
+1168
+01:22:12,360 --> 01:22:15,800
+ So it will not reach your load balance only. It will get stopped by Cloudflare. So, you know,
+
+1169
+01:22:15,800 --> 01:22:18,040
+ you will, that is why you will not scale up. But if you don't have DDoS protection, yes,
+
+1170
+01:22:18,040 --> 01:22:20,760
+ you will scale up. Like you're sending, I get it. If you do that, if someone sends a lot of requests,
+
+1171
+01:22:20,760 --> 01:22:24,600
+ of course it will scale up. If we change something in our Git repo after auto scaling is up,
+
+1172
+01:22:24,600 --> 01:22:27,880
+ how do we update our instances in the CI/CD pipeline? Great question. So what you can do is,
+
+1173
+01:22:28,440 --> 01:22:32,520
+ you know, whenever you do this, you have made a push on GitHub while you delete this,
+
+1174
+01:22:32,520 --> 01:22:35,560
+ you can pretty much decrease the capacity to zero and then decrease it back to, you know, one or
+
+1175
+01:22:35,560 --> 01:22:39,000
+ something. You basically take it down to zero once. So that all of your old instances drain,
+
+1176
+01:22:39,000 --> 01:22:42,360
+ all of your new instances start. And in your user data, if you remember, I said, add a Git pool,
+
+1177
+01:22:42,360 --> 01:22:45,800
+ pull the data, pull the latest, you know, code from Git from time to time. So that's how you
+
+1178
+01:22:45,800 --> 01:22:50,280
+ do auto scaling. So in your CI/CD pipeline, add another sort of thingy, which will, you know,
+
+1179
+01:22:50,280 --> 01:22:52,120
+ take your auto scaling group down to zero. Yeah.
+
+1180
+01:22:55,320 --> 01:23:01,080
+ Alrighty. How data get duplicated when Postgres instance count is increased by auto scaling? Oh,
+
+1181
+01:23:01,080 --> 01:23:04,440
+ you don't do auto scaling in a Postgres instance. No, no, no, no, no. Databases? No.
+
+1182
+01:23:05,000 --> 01:23:08,200
+ You use this for an application. If you are doing databases yourself, which in itself you shouldn't do,
+
+1183
+01:23:08,200 --> 01:23:12,600
+ you should use RDS, you should use NeonDB, whatever. But in this, any auto scaling databases,
+
+1184
+01:23:12,600 --> 01:23:17,560
+ separate. Never. Never do database on, you know, container auto scaling, easy to auto scaling out.
+
+1185
+01:23:17,560 --> 01:23:21,400
+ How often should AMI snapshot be taken? Oh, only once, right? Only once if you're having a Git pool.
+
+1186
+01:23:21,400 --> 01:23:24,920
+ If you don't have a Git pool, then you need to keep creating images again and again.
+
+1187
+01:23:24,920 --> 01:23:27,560
+ Does the Elastic Beanstalk replace all the work we did for years? It replaces all the work,
+
+1188
+01:23:27,560 --> 01:23:30,120
+ as in it does everything under the hood. If you use Elastic Beanstalk, then, you know,
+
+1189
+01:23:30,120 --> 01:23:32,600
+ all you have to do is give it a Node.js application. Whenever you use Elastic Beanstalk,
+
+1190
+01:23:32,600 --> 01:23:35,800
+ you can create an application here and you give it some Node.js code. It will create your image,
+
+1191
+01:23:35,800 --> 01:23:38,200
+ create your auto scaling group, create your launch template, create your load balancer, everything.
+
+1192
+01:23:38,200 --> 01:23:40,680
+ So, you know, you don't have to write a lot of that. And the second benefit is you delete your
+
+1193
+01:23:40,680 --> 01:23:43,320
+ application here, it deletes everything for you. Under the hood, it still uses the same things.
+
+1194
+01:23:43,320 --> 01:23:46,440
+ All the things that we've learned today, auto scaling group, or sorry, Elastic Beanstalk,
+
+1195
+01:23:46,440 --> 01:23:50,040
+ will, you know, do all of it for you in one go. In load balancer, you can add resource map
+
+1196
+01:23:50,040 --> 01:23:55,800
+ in your app to see the flow of requests. Nice. PR view reminder, let me look like this.
+
+1197
+01:23:57,240 --> 01:24:03,000
+ Someone asked Jakarta or Hanoi question. I'm in Vietnam. If you've stuck all for so bad,
+
+1198
+01:24:03,000 --> 01:24:08,200
+ then you should know this. Usually, at what point does a website need to scale and how much?
+
+1199
+01:24:08,920 --> 01:24:12,200
+ Can you give some big points for scaling according to the machine number of users? Number of users
+
+1200
+01:24:12,200 --> 01:24:14,680
+ is a main metric. You might have an application, a trading application where people are sending
+
+1201
+01:24:14,680 --> 01:24:17,480
+ requests. You might have a simple chess application where people send requests, you know,
+
+1202
+01:24:17,480 --> 01:24:21,080
+ to one request a minute. But it's more about your CPU usage, less about the number of users.
+
+1203
+01:24:21,080 --> 01:24:24,680
+ You might have just 10 users who blow up your CPU and when they do, you should auto scale. You might have
+
+1204
+01:24:24,680 --> 01:24:27,880
+ a million users that send one request every five minutes. So, you don't need to scale beyond a
+
+1205
+01:24:27,880 --> 01:24:31,240
+ single, you know, instance. So, it depends more on how much CPU usage gets used based on the
+
+1206
+01:24:31,240 --> 01:24:35,400
+ content usage and based on how you scale up or not. Echo ki jage source dot bash your database.
+
+1207
+01:24:37,240 --> 01:24:39,800
+ You mean, rather than adding a path, I could have sourced the bash rcs. That might have worked.
+
+1208
+01:24:39,800 --> 01:24:43,480
+ Might not have worked. I haven't tried. It's not great. Port it is default for HTTP to get
+
+1209
+01:24:43,480 --> 01:24:47,320
+ webpages the first time through GET. Yes. What does that mean? When you go to a webpage,
+
+1210
+01:24:47,320 --> 01:24:50,920
+ it does hit port it. Yes. Was that the question or was it telling me that? Usually, at what? Okay, answer that.
+
+1211
+01:24:52,920 --> 01:24:55,800
+ How load balancer to device request is something AWS knows. There are a few policies, right? For
+
+1212
+01:24:55,800 --> 01:24:58,440
+ example, round robin is the famous one. Okay, you know, round robin means that I'll first hand
+
+1213
+01:24:58,440 --> 01:25:00,600
+ first to first server, second request to second server, third to third server, then again to
+
+1214
+01:25:00,600 --> 01:25:03,400
+ first server, second server, third server, like this. Or it could be based on load on the machines
+
+1215
+01:25:03,400 --> 01:25:05,960
+ because it's a load balancer. So, you should probably balance the load, right? If someone has,
+
+1216
+01:25:05,960 --> 01:25:08,120
+ if there's a single machine at 5% CPU, you should send the request to the other two.
+
+1217
+01:25:08,120 --> 01:25:10,920
+ So, you probably have to read. Okay, how does it release it? If they have, you know.
+
+1218
+01:25:16,440 --> 01:25:21,480
+ Start recording. Hello, hello. Mic testing. I was saying, okay, serverless and this are very
+
+1219
+01:25:21,480 --> 01:25:25,400
+ different things. You don't worry about autoscaling in serverless. Cloudflare does. You just tell it,
+
+1220
+01:25:25,400 --> 01:25:28,360
+ this is my code. If a million people come, their requests should be handled and then they handle
+
+1221
+01:25:28,360 --> 01:25:32,280
+ how to autoscale up and on. Which is the best cost effective in terms of pros and cons? Cost effective,
+
+1222
+01:25:32,280 --> 01:25:36,040
+ when you have less users, is serverless. Cost effective, when you have more users, by a margin,
+
+1223
+01:25:36,040 --> 01:25:38,360
+ is owning your own infrastructure, which means having your own machines and autoscaling the way we did
+
+1224
+01:25:38,360 --> 01:25:41,560
+ today. How to do load testing to check the setups I'm working on. You can, there are a bunch of
+
+1225
+01:25:41,560 --> 01:25:44,120
+ libraries that you send, you know, a thousand requests together. So, you can use them. Load
+
+1226
+01:25:44,120 --> 01:25:46,440
+ test is one of those libraries. Then you can, in a single command, send a thousand requests to a
+
+1227
+01:25:46,440 --> 01:25:51,800
+ server and then you keep sending it again and again. That's what you can decide. Okay, time for
+
+1228
+01:25:51,800 --> 01:25:56,840
+ some Notion docs and then we'll call it, guys. Why are we using NVM? Can't we run with different
+
+1229
+01:25:56,840 --> 01:25:59,960
+ node versions? I mean, you can. NVM lets you change versions as well. If you do an NVM install version
+
+1230
+01:25:59,960 --> 01:26:02,680
+ 20, it'll install version 20. You can install node just however you want. You don't have to use NVM. It's just my
+
+1231
+01:26:02,680 --> 01:26:06,280
+ popular, like my preferred choice. You added input tools using IP before. What is it? Then you should
+
+1232
+01:26:06,280 --> 01:26:09,320
+ add IP. I knew I went on IP before today, so I forgot to use it. But sure, you should add rules
+
+1233
+01:26:09,320 --> 01:26:13,480
+ for both IP. I initially thought image means Docker image and push it into elastic container
+
+1234
+01:26:13,480 --> 01:26:17,240
+ history mode. So, I hope you can get it. It's different from Docker images. I guess ASG is the
+
+1235
+01:26:17,240 --> 01:26:21,080
+ harder way. Kubernetes is the best approach. We will see, sir. We haven't reached Kubernetes yet.
+
+1236
+01:26:21,080 --> 01:26:23,720
+ Kubernetes is also very complicated. This is actually easier for if you don't want to get into
+
+1237
+01:26:23,720 --> 01:26:26,360
+ containers and you want to do a simple application, especially if you use elastic
+
+1238
+01:26:26,360 --> 01:26:29,640
+ beanstalk, you pretty much get the benefits of what you've done today without doing any of the effort you've done today.
+
+1239
+01:26:29,640 --> 01:26:33,400
+ So, you know, we will see. If you feel like Kubernetes is better, I'm telling you, we will see when we reach there.
+
+1240
+01:26:33,400 --> 01:26:37,560
+ And you know, you might be thinking a little ahead already. Kubernetes is not easy until you know.
+
+1241
+01:26:37,560 --> 01:26:40,680
+ It's a long learning curve. It's like TypeScript. Long learning curve, but eventually gives you benefits.
+
+1242
+01:26:40,680 --> 01:26:43,640
+ It's like Rust. Long learning curve gives you a lot of benefits. Same for this thing.
+
+1243
+01:26:43,640 --> 01:26:47,400
+ All right. With respect to post-autoscaling, I want to know how RDS manages data duplication if
+
+1244
+01:26:47,400 --> 01:26:50,440
+ we have multi-instances. I'm pretty sure even they don't auto-scale. They also ask you when they create
+
+1245
+01:26:50,440 --> 01:26:53,240
+ instances and then if you ever want to scale, they're like, okay, let me start another worker,
+
+1246
+01:26:53,240 --> 01:26:57,960
+ which will probably be, you know, either a replica, read replica or just a slave to a master-scale
+
+1247
+01:26:57,960 --> 01:27:00,760
+ architecture. And then, you know, it doesn't auto-scale it. I guess, so you can auto-scale
+
+1248
+01:27:00,760 --> 01:27:04,600
+ read replicas as long as your main machine isn't getting like spun down for whatever reason.
+
+1249
+01:27:04,600 --> 01:27:09,880
+ But yeah, I don't know how RDS does it. Yeah, so they're like, so NeonDB serverless,
+
+1250
+01:27:09,880 --> 01:27:12,920
+ right? It pretty much is, it does not tell you what instances it's running on and it's supposed
+
+1251
+01:27:12,920 --> 01:27:15,720
+ to at least theoretically handle a lot of load. If load increases, they should be able to scale up.
+
+1252
+01:27:15,720 --> 01:27:20,040
+ So how would they do it? I have no idea. But yeah, I would assume, you know, from time to time,
+
+1253
+01:27:20,040 --> 01:27:23,720
+ they would scale up the main master and then, you know, if they feel like, because most applications
+
+1254
+01:27:23,720 --> 01:27:26,040
+ are, you know, read heavy, they would probably have read replicas, is what I would assume.
+
+1255
+01:27:27,160 --> 01:27:31,560
+ So we're planning to cover AWS cloud formation, AWS CDK with server DB setup and AWS to be created
+
+1256
+01:27:31,560 --> 01:27:35,640
+ programmatically. AWS to be created programmatically, we might not. Cloud formation, we might not,
+
+1257
+01:27:35,640 --> 01:27:38,280
+ I don't know what CDK is. So pretty much, seems like most of the things we want. We'll probably
+
+1258
+01:27:38,280 --> 01:27:42,680
+ directly, not probably, we'll jump directly to EKS or, you know, Kubernetes, because it'll work
+
+1259
+01:27:42,680 --> 01:27:45,640
+ the same for any cloud. But if you want, and there was, there are some AWS constructs we have
+
+1260
+01:27:45,640 --> 01:27:50,040
+ to talk about like S3 and CloudFront. So, you know, we can take it up, but you know, it depends on how.
+
+1261
+01:27:50,040 --> 01:27:53,240
+ It will not be bad for sure. Can we practice container auto-scaling as well? What do we
+
+1262
+01:27:53,240 --> 01:27:56,920
+ mean practice? We will learn about it eventually, when we use Kubernetes. Okay. Follow-up question.
+
+1263
+01:27:56,920 --> 01:28:00,920
+ Is the target group a conceptual logical, it is a logical concept for a couple of machines? Now,
+
+1264
+01:28:00,920 --> 01:28:03,960
+ it could, in this case, our target group attaches everything in the auto-scaling group, but you know,
+
+1265
+01:28:03,960 --> 01:28:07,320
+ you can create your own target group, attach three machines of yours. Yeah, it's a logical concept.
+
+1266
+01:28:07,320 --> 01:28:11,800
+ Yeah, you're right. Cool. Cool. With that, let's call it guys. I cannot believe the class went for you.
+
+1267
+01:28:11,800 --> 01:28:15,560
+ A decent group. Really long time today, so I'm not feeling well. But this is a good class. We will do
+
+1268
+01:28:15,560 --> 01:28:18,440
+ database in offline videos next, and then we go from there. I will take the last set of questions.
+
+1269
+01:28:18,440 --> 01:28:22,760
+ Some questions are pending. Akash says, another NotionDoc that I've missed. So, Akash is NotionDoc,
+
+1270
+01:28:22,760 --> 01:28:26,200
+ and then another NotionDoc, and then we'll call it. Akash says some questions are pending. Oh,
+
+1271
+01:28:26,200 --> 01:28:28,440
+ off-topic questions. From a friend. Is man good enough for a remote job? Okay, these are off-topic,
+
+1272
+01:28:28,440 --> 01:28:33,160
+ but... Oh no, something worked. Previous topic. I deployed backend on render and added course URL for
+
+1273
+01:28:33,160 --> 01:28:37,320
+ front-end using ENV, but I still able to ping server using Postman Chrome browser. How is that possible?
+
+1274
+01:28:37,320 --> 01:28:43,480
+ Oh, great question. And course for front-end. What's the thing? Course is a concept. What does it say?
+
+1275
+01:28:43,480 --> 01:28:48,440
+ Cross origin resource sharing. If you send a request from Postman, you are not sending it from
+
+1276
+01:28:48,440 --> 01:28:53,880
+ an origin. You probably don't understand course then. Do you understand why course was introduced?
+
+1277
+01:28:53,880 --> 01:28:57,560
+ Course was introduced because what were people doing? If you come to myhackywebsite.com,
+
+1278
+01:28:57,560 --> 01:29:02,760
+ myhackywebsite.com, I could send a request. If I'm the developer of this website, I could write code
+
+1279
+01:29:02,760 --> 01:29:08,840
+ like this. axios.posthdfcbank.com/transfer to Harkirath. I could write code like this. I can write
+
+1280
+01:29:08,840 --> 01:29:13,160
+ maybe website, I write whatever code I want. So, if a request goes out internally from a website,
+
+1281
+01:29:13,160 --> 01:29:17,240
+ is when a course vulnerability happens. Yeah, shit. Net Banking servers got hit. So,
+
+1282
+01:29:17,240 --> 01:29:21,880
+ what can netbanking.hdfcbank do? They can be like, yeah, bro, we are enabling course only for HDFC
+
+1283
+01:29:22,440 --> 01:29:26,200
+ bank, which is something that you did. But that doesn't mean that this endpoint I can't hit from Postman
+
+1284
+01:29:26,200 --> 01:29:29,960
+ or from a browser. I can still do this. That is fine. I can still do this from the from Postman.
+
+1285
+01:29:29,960 --> 01:29:34,120
+ I cannot do it via a fetch call. A fetch call is where it will get blocked. It will not get
+
+1286
+01:29:34,120 --> 01:29:37,240
+ blocked on, you know, if I paste it here because, you know, then I'm sending, I'm not, it understands
+
+1287
+01:29:37,240 --> 01:29:40,040
+ it. I'm not internally sending it. The browser is what's blocking the course request. You know,
+
+1288
+01:29:40,040 --> 01:29:43,160
+ browsers implement course as a protocol to, you know, prevent requests going out and show you the red
+
+1289
+01:29:43,160 --> 01:29:45,960
+ thing. So, we do it in Postman. Postman doesn't care. Let's see, let's think through.
+
+1290
+01:29:47,080 --> 01:29:51,320
+ Good question. In week 16, you said cookies work differently on mobile apps. If I am accessing
+
+1291
+01:29:51,320 --> 01:29:54,840
+ by express backend using Diagnative, yes. So, the thing about cookies is when the
+
+1292
+01:29:54,840 --> 01:29:59,400
+ server sends you a set cookie header, you ask good questions. When the server, this is your client,
+
+1293
+01:29:59,400 --> 01:30:05,560
+ browser, and this is the server. Whenever you send the set cookie header from the server,
+
+1294
+01:30:06,200 --> 01:30:09,560
+ it automatically gets set slash sent in every future request, the cookie is set. Mobile app
+
+1295
+01:30:09,560 --> 01:30:12,520
+ doesn't get set. Mobile app, you have to just parse the set cookie header, store it somewhere,
+
+1296
+01:30:12,520 --> 01:30:15,320
+ you know, Async storage, and then keep sending it again and again. That's the difference. Finally,
+
+1297
+01:30:15,320 --> 01:30:18,680
+ I was able to do it with Docker. I was able to do it with bitmots. Nice. Sounds good. And now,
+
+1298
+01:30:18,680 --> 01:30:23,240
+ go guys. One more notion doc, and then we'll call it.
+
+1299
+01:30:23,240 --> 01:30:24,440
+ Where is it?
+
+1300
+01:30:28,440 --> 01:30:30,680
+ Nope. I don't see it. There were two, but yeah, never mind.
+
+1301
+01:30:31,880 --> 01:30:35,400
+ Akash, Akash, Akash, Tubby. There you go. Divyam ka notion doc.
+
+1302
+01:30:37,240 --> 01:30:41,720
+ Oh, wow. Rate limiting doubt. I tried the rate limiting on some website. The thing I noticed is
+
+1303
+01:30:41,720 --> 01:30:45,880
+ that no rate limiting can send as many requests as we want. Okay. But when we change the OTP
+
+1304
+01:30:45,880 --> 01:30:49,720
+ in the payload from Postmaster Shell, the response changed. But when the, and the different OTP
+
+1305
+01:30:49,720 --> 01:30:59,160
+ in the password, OTP not matched. Invalid details. And this gives you, but if I change the OTP on the
+
+1306
+01:30:59,160 --> 01:31:05,480
+ website, copy the request, there's no issue. Okay. OTPs. I have this thing. So they are sending
+
+1307
+01:31:05,480 --> 01:31:11,000
+ X request code, which changes with OTP. Can we extract a script? Oh, wow. Okay. So you went to
+
+1308
+01:31:11,000 --> 01:31:15,560
+ the website, you tried the standard OTP hack, and you said, it gives you invalid details for some OTPs,
+
+1309
+01:31:15,560 --> 01:31:18,200
+ but for some other set of OTPs, it gives you some random responses. Is that what happens?
+
+1310
+01:31:18,200 --> 01:31:22,520
+ Seems like that is what happens. But if you send the right OTP, then this doesn't happen. Why is there a
+
+1311
+01:31:22,520 --> 01:31:26,040
+ problem? Why can't you still brute force? Some of them might return you some weird data, but one of them
+
+1312
+01:31:26,040 --> 01:31:32,520
+ might return the right data is something I would assume. But yeah, tag me. I will have you. Share
+
+1313
+01:31:32,520 --> 01:31:36,520
+ details. Basically put the call, whatever you have in here, in a thread on Discord, and I'm sure people
+
+1314
+01:31:36,520 --> 01:31:41,560
+ can help as well. You want to explore this upside eventually, right? So yeah, if there's a, if there's
+
+1315
+01:31:41,560 --> 01:31:44,920
+ a bug, I'm sure people will be super excited to try to, you know, fix it or find it. Just post it on
+
+1316
+01:31:44,920 --> 01:31:50,040
+ Discord. I don't have the mental listening to debug this right now. But I understand your, if I understand
+
+1317
+01:31:50,040 --> 01:31:53,400
+ the problem correctly, you're saying with the right OTP, it gives, with some OTPs gives you some
+
+1318
+01:31:53,400 --> 01:31:56,920
+ response that says, you know, invalid token, the other OTP gives you some random response. And you
+
+1319
+01:31:56,920 --> 01:32:00,040
+ know, we don't know what the problem is after that, and why you cannot brute force. But let me know,
+
+1320
+01:32:00,040 --> 01:32:02,760
+ maybe there's a problem I don't understand yet. Create a, create a Discord, what do you call it?
+
+1321
+01:32:02,760 --> 01:32:06,120
+ Thread. Not thread. You get the idea, right? The feedback section with create a post. And let's
+
+1322
+01:32:06,120 --> 01:32:19,880
+ try to hack this together there. Calling it guys. Thank you. And have a good night. I will see you guys next week.
+
+1323
+01:32:19,880 --> 01:32:49,860
+ Thank you.
+

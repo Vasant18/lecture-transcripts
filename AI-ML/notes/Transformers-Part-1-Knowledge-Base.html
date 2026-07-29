@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Transformers — Part 1: Architecture Overview — Knowledge Base</title>
+<meta name="description" content="Concept-centric knowledge base on Transformer architecture (Part 1): tokenization, embeddings, positional embeddings, the transformer block (attention + MLP + residual + norm), and stacking to a full GPT-style model." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI &amp; ML Knowledge Base &middot; Week 3 &middot; Transformers Part 1</div>
+  <h1>Transformers &mdash; Part 1: Architecture Overview</h1>
+  <p class="sub">Concept-centric deep dive into the Transformer architecture: from raw text to next-token predictions. Covers tokenization, embeddings, positional embeddings, the transformer block (self-attention + MLP + residual + norm), and how stacking these blocks builds GPT-style language models.</p>
+  <div class="badges">
+    <span class="badge">Course: AI &amp; ML &mdash; Week 3</span>
+    <span class="badge">Date: 31 Jan 2026</span>
+    <span class="badge">Architecture: Transformer (decoder-only)</span>
+    <span class="badge">Framework: PyTorch (illustrative)</span>
+    <span class="badge">Cross-links: Part 2 (Attention), What Changed 2017, Tensors</span>
+    <span class="badge">Reading time: ~70 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Architecture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <a href="#what-is-transformer">What is a Transformer?</a>
+  <a href="#tokenization">Tokenization</a>
+  <a href="#embeddings">Embeddings</a>
+  <a href="#positional-embeddings">Positional Embeddings</a>
+  <a href="#transformer-block">The Transformer Block</a>
+  <a href="#stacking-to-model">Stacking to a Full Model</a>
+  <h2>Understanding</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers the Transformer architecture from first principles — specifically the <strong>decoder-only</strong> GPT-style model that powers ChatGPT, Claude, Gemini, and nearly every large language model in production today. The goal is conceptual clarity: you will finish this document understanding <em>why</em> every piece exists, not just <em>what</em> it is.</p>
+<p>We build the model as a stack: raw text is tokenised into subword IDs, each ID is looked up in an embedding matrix to get a dense vector, a positional embedding vector is added to inject sequence order, and the combined vectors flow through N identical transformer blocks (each = self-attention + MLP + residual + layer norm). A final linear projection over the vocabulary and a softmax produce the probability distribution for the next token. That is the complete forward pass of GPT.</p>
+<div class="callout warn">
+  <strong>Depth note:</strong> Part 1 covers tokenisation through the transformer block skeleton. The self-attention mechanism is introduced here with its formula (softmax(QK&#x1D40;/&radic;d&#x2096;)&middot;V) but the full derivation — query/key/value projections, multi-head attention, causal masking — is in <a href="Transformers-Part-2-Knowledge-Base.html">Part 2: Self-Attention Deep Dive</a>.
+</div>
+<div class="callout analogy">
+  <strong>Code snippets:</strong> Python/PyTorch snippets throughout this KB are <em>illustrative</em> — they show correct, idiomatic code but have not been executed on this build machine (no GPU/torch runtime). Treat them as a learning reference; verify with a notebook before running in production.
+</div>
+<h3>What you will learn</h3>
+<ul>
+  <li>Why transformers replaced RNNs and what the core architectural insight is.</li>
+  <li>How subword tokenisation (Byte Pair Encoding) works and why it beats character-level and word-level approaches.</li>
+  <li>What an embedding matrix is, how it is looked up, and what "768-dimensional vector space" means.</li>
+  <li>Why transformers lose positional information and how sinusoidal positional embeddings fix that without learned parameters.</li>
+  <li>What one transformer block contains: self-attention (intro), MLP, residual connections, and layer normalisation.</li>
+  <li>How stacking N blocks and adding a language-modelling head produces a complete GPT-style model.</li>
+</ul>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>After working through this KB you should be able to:</p>
+<ol>
+  <li>Trace a sentence end-to-end through tokenisation &rarr; embedding lookup &rarr; + positional embedding &rarr; transformer block &rarr; next-token probability.</li>
+  <li>Explain why subword tokenisation solves the vocabulary-explosion and OOV (out-of-vocabulary) problems.</li>
+  <li>Describe what an embedding vector is, why similar words cluster together, and how to compute King &minus; Man + Woman &asymp; Queen.</li>
+  <li>Articulate the positional-encoding problem unique to transformers (parallel processing loses sequence order) and explain the sinusoidal solution.</li>
+  <li>Name the four components of every transformer block and give the intuition behind each.</li>
+  <li>State the attention formula, label each term (Q, K, V, d&#x2096;), and explain why dividing by &radic;d&#x2096; matters.</li>
+  <li>Sketch a GPT-style decoder-only model with N blocks, a causal mask, and a linear + softmax head.</li>
+  <li>Write a PyTorch skeleton of an embedding layer, a positional encoding module, and a one-block transformer.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Required</h4>
+    <ul>
+      <li>Neural networks basics: forward pass, loss function, backpropagation, weight updates.</li>
+      <li>Vectors and matrix multiplication (dot products, shapes like [B, T, C]).</li>
+      <li>Python syntax (you do not need to run code — reading is enough).</li>
+      <li>Basic familiarity with <a href="Tensors-PyTorch-Knowledge-Base.html">PyTorch tensors</a> (shapes, indexing).</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful but not required</h4>
+    <ul>
+      <li>Week 1–2 AI/ML lectures (embeddings + attention intuition).</li>
+      <li>RNN/LSTM awareness — useful for contrast but not assumed.</li>
+      <li>Softmax function (we define it inline).</li>
+      <li><a href="What-Changed-Since-2017-Knowledge-Base.html">What Changed Since 2017</a> (RoPE, ALiBi, RMSNorm etc.) — deferred to that KB.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture: The Full Pipeline</h2>
+<p class="lead">Before diving into any single piece, understand the pipeline as a whole. A transformer language model takes a sequence of tokens and predicts the probability of every possible next token. That is it. Everything else is engineering to make that prediction accurate and efficient.</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Raw text<br/>'The cat sat'"] --> B["Tokeniser<br/>(BPE / tiktoken)"]
+  B --> C["Token IDs<br/>[464, 3797, 3332]"]
+  C --> D["Embedding lookup<br/>nn.Embedding(V, C)"]
+  D --> E["Token vectors<br/>[B, T, C]"]
+  F["Position index<br/>[0, 1, 2]"] --> G["Positional encoding<br/>sinusoidal or learned"]
+  G --> H["Position vectors<br/>[T, C]"]
+  E --> I["Add<br/>token + position"]
+  H --> I
+  I --> J["Input embeddings<br/>[B, T, C]"]
+  J --> K["Transformer Block 1<br/>Attn + MLP + Res + Norm"]
+  K --> L["Transformer Block 2..N"]
+  L --> M["Final hidden states<br/>[B, T, C]"]
+  M --> N["Linear projection<br/>C &#8594; V"]
+  N --> O["Softmax<br/>&#8594; probs&#91;V&#93;"]
+  O --> P["Next-token prediction"]
+</div>
+<figcaption>Full forward pass of a decoder-only transformer (GPT style). V = vocab size, B = batch, T = sequence length (tokens), C = d_model (embedding dimension).</figcaption>
+</figure>
+
+<p>Reading the diagram left to right: raw text enters a tokeniser which converts it to integer IDs. Each ID is looked up in a learned matrix of shape (V &times; C) to get a dense C-dimensional vector — the token embedding. A positional encoding vector of the same shape is added so that the model knows which position in the sequence each token occupies. The summed vector travels through N transformer blocks. Each block refines the representation using self-attention (every token gathers information from every other token) and a small MLP (position-wise feed-forward network), each with a residual connection and layer normalisation. After N blocks, the final hidden state for the last token is projected through a linear layer (C &rarr; V) and softmaxed to produce a probability over the vocabulary. The highest-probability token (or a sampled one) is appended to the sequence, and the whole process repeats — that is autoregressive generation.</p>
+
+<pre class="art">
+SHAPE WALKTHROUGH  (B=batch, T=seq_len, C=d_model, V=vocab_size)
+
+  Input:  token IDs          [B, T]         (integers 0..V-1)
+  Embed:  token vectors      [B, T, C]      (float32)
+  + pos:  + pos encoding     [B, T, C]
+  ──────────────────────────────────────────
+  ×N  transformer block      [B, T, C]      (shape preserved!)
+  ──────────────────────────────────────────
+  Linear: hidden → logits    [B, T, V]      (one logit per vocab item)
+  Softmax: logits → probs    [B, T, V]      (sums to 1 along V)
+  Predict: next token        [B, T]         (argmax or sample)
+</pre>
+
+<div class="callout analogy">
+  <strong>Analogy — The Editing Pipeline:</strong> Think of writing a book. First you draft raw sentences (tokenisation). Then you look up each word in an encyclopaedia to get its full meaning (embedding). You number the pages so the editor knows the order (positional encoding). Each editing pass (transformer block) lets every sentence consult every other sentence and revise itself. After N editing passes, you look at the last sentence and decide what word should come next (linear + softmax).
+</div>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The concepts in this KB build on each other in a strict order. You must understand each layer before the next makes sense.</p>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Neural Networks<br/>(forward pass, loss, backprop)"] --> B["Tokenisation<br/>(text &#8594; IDs)"]
+  B --> C["Embeddings<br/>(IDs &#8594; vectors)"]
+  C --> D["Positional Embeddings<br/>(add sequence order)"]
+  D --> E["Transformer Block<br/>(Attention + MLP + Res + Norm)"]
+  E --> F["Stacking Blocks<br/>(GPT = N &times; block)"]
+  F --> G["Language Modelling Head<br/>(linear + softmax)"]
+  G --> H["Autoregressive Generation<br/>(next-token loop)"]
+  H -. "Part 2" .-> I["Self-Attention Deep Dive<br/>(Q, K, V, multi-head, masking)"]
+  H -. "What Changed Since 2017" .-> J["RoPE, ALiBi, RMSNorm,<br/>Flash Attention, etc."]
+</div>
+<figcaption>Concept dependency graph. Dotted arrows point to separate knowledge bases.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML companion diagram — component view</summary>
+<pre><code>@startuml
+skinparam backgroundColor #1a1b1d
+skinparam componentStyle rectangle
+skinparam component {
+  BackgroundColor #232427
+  BorderColor #3a3c40
+  FontColor #e9eaec
+}
+skinparam arrow {
+  Color #b9bdc2
+}
+
+package "Input Stage" {
+  [Raw Text] --> [Tokeniser (BPE)]
+  [Tokeniser (BPE)] --> [Token IDs]
+  [Token IDs] --> [Embedding Matrix\nshape: V x C]
+  [Position Index] --> [Positional Encoding\n(sinusoidal)]
+  [Embedding Matrix\nshape: V x C] --> [Add vectors]
+  [Positional Encoding\n(sinusoidal)] --> [Add vectors]
+}
+
+package "Transformer Stack (x N)" {
+  [Add vectors] --> [Layer Norm]
+  [Layer Norm] --> [Self-Attention\nsoftmax(QKT/sqrt(dk)).V]
+  [Self-Attention\nsoftmax(QKT/sqrt(dk)).V] --> [Residual Add 1]
+  [Add vectors] --> [Residual Add 1]
+  [Residual Add 1] --> [Layer Norm 2]
+  [Layer Norm 2] --> [MLP / FFN\n(Linear-ReLU-Linear)]
+  [MLP / FFN\n(Linear-ReLU-Linear)] --> [Residual Add 2]
+  [Residual Add 1] --> [Residual Add 2]
+}
+
+package "Output Stage" {
+  [Residual Add 2] --> [Final Layer Norm]
+  [Final Layer Norm] --> [Linear Projection\nC to V]
+  [Linear Projection\nC to V] --> [Softmax]
+  [Softmax] --> [Next Token Probabilities]
+}
+@enduml</code></pre>
+<p class="muted">Paste into <a href="https://plantuml.com/plantuml/uml/">plantuml.com</a> to render. The diagram shows how token IDs flow through every stage to produce next-token probabilities.</p>
+</details>
+</section>
+
+<section id="what-is-transformer">
+<h2>What Is a Transformer?</h2>
+<article class="concept">
+  <h3>The core idea in one sentence</h3>
+  <p>A transformer is a neural network that processes a sequence of tokens <em>all at once in parallel</em> — not one by one like an RNN — and lets every token attend to every other token to build context-rich representations, then predicts the next token.</p>
+</article>
+
+<h3>Why we needed transformers — the RNN problem</h3>
+<p>Before transformers (pre-2017), the dominant sequence models were Recurrent Neural Networks (RNNs) and their variants (LSTMs, GRUs). An RNN processed tokens <em>sequentially</em>: token 1, then token 2, then token 3… The hidden state carried a "memory" of what came before. This worked, but had two fatal flaws:</p>
+<ul>
+  <li><strong>Speed:</strong> Sequential processing cannot be parallelised. On a GPU with 10,000 cores, you still had to wait for token <em>t</em> before computing token <em>t+1</em>. Training on billions of tokens was impractically slow.</li>
+  <li><strong>Long-range dependencies:</strong> Information from early tokens faded through many hidden-state updates (the vanishing gradient problem). A sentence like "The trophy did not fit in the suitcase because <em>it</em> was too big" requires knowing what "it" refers to — something 7 words back. RNNs struggled.</li>
+</ul>
+
+<p>The 2017 paper "Attention Is All You Need" (Vaswani et al.) proposed replacing the sequential RNN with a purely attention-based architecture: every token in the sequence is processed simultaneously, and a self-attention mechanism lets each token directly query every other token regardless of distance. This gave transformers two superpowers:</p>
+<ol>
+  <li><strong>Parallelism</strong> — the entire sequence is processed in a single forward pass (limited only by matrix multiply speed on a GPU).</li>
+  <li><strong>Direct long-range context</strong> — token 1 and token 512 are just one attention step apart.</li>
+</ol>
+
+<div class="callout analogy">
+  <strong>Analogy — Group Discussion vs Serial Telephone:</strong> An RNN is like a game of telephone — each person whispers to the next, and information gets garbled over distance. A transformer is like a roundtable discussion where everyone speaks simultaneously and can directly address anyone else. The chairman (self-attention) decides how much each speaker should influence each other speaker's understanding.
+</div>
+
+<div class="callout">
+  <strong>Decoder-only vs Encoder-Decoder:</strong> The original "Attention Is All You Need" paper described an encoder-decoder architecture (used in translation: encode source, decode target). GPT-style models (GPT, Claude, Llama, Mistral) use only the <em>decoder</em> stack with a <em>causal mask</em> — each token can only attend to previous tokens. Encoder-only models (BERT) attend to all tokens bidirectionally. This KB covers decoder-only. Cross-architecture comparison is in <a href="What-Changed-Since-2017-Knowledge-Base.html">What Changed Since 2017</a>.
+</div>
+
+<h3>The architecture as a stack</h3>
+<p>The critical insight is that a transformer is <em>modular</em>. You define one transformer block (self-attention + MLP + residual + norm), then you stack N copies of it. GPT-2 small has 12 blocks. GPT-3 has 96. Each block takes a tensor of shape [B, T, C] and outputs a tensor of the <em>same shape</em>. This means blocks are composable: you can add or remove layers freely. The early blocks learn shallow features (word co-occurrences, syntax); later blocks learn abstract semantics (reasoning, facts).</p>
+
+<table>
+  <thead>
+    <tr><th>Model</th><th>Blocks (N)</th><th>d_model (C)</th><th>Attention heads</th><th>Parameters</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>GPT-2 small</td><td>12</td><td>768</td><td>12</td><td>117M</td></tr>
+    <tr><td>GPT-2 XL</td><td>48</td><td>1600</td><td>25</td><td>1.5B</td></tr>
+    <tr><td>GPT-3</td><td>96</td><td>12288</td><td>96</td><td>175B</td></tr>
+    <tr><td>LLaMA-2 7B</td><td>32</td><td>4096</td><td>32</td><td>7B</td></tr>
+  </tbody>
+</table>
+
+<div class="callout story">
+  <strong>Engineering insight — Why GPUs?</strong> The transformer's core operation is dense matrix multiplication: Attention(Q,K,V) = softmax(QK&#x1D40;/&radic;d&#x2096;)V. GPUs have thousands of cores specifically optimised for batched matrix multiplications (cuBLAS/cuDNN). A transformer with 175B parameters on a single A100 GPU can process thousands of tokens per second because every layer is essentially "run this giant matrix multiply". This is why transformers scaled so dramatically compared to RNNs.
+</div>
+</section>
+
+<section id="tokenization">
+<h2>Tokenization</h2>
+<p class="lead">Tokenisation is the first stage of the pipeline: converting raw text (a string of Unicode characters) into a sequence of integer IDs that the model can process. It sounds simple but the design choices here ripple through everything — API costs, model behaviour with numbers/code, and why the model famously struggled to count the letter "r" in "strawberry".</p>
+
+<div class="callout analogy">
+  <strong>Analogy — LEGO bricks:</strong> Think of tokenisation as a LEGO kit. Rather than carving every object from scratch (characters) or having a unique pre-built piece for every possible word (words), a tokeniser gives you a fixed set of reusable bricks (subwords) that snap together to build any word. Common bricks like "ing", "un-", "tion" appear again and again, so you need far fewer total bricks.
+</div>
+
+<h3>Three approaches: why the first two fail</h3>
+
+<article class="concept">
+  <h3>Approach 1: Character-level tokenisation</h3>
+  <p>Assign a unique ID to every character: a=1, b=2, c=3, … The word "understanding" becomes the sequence [21, 14, 4, 5, 18, 19, 20, 1, 14, 4, 9, 14, 7] — 13 tokens for one word.</p>
+  <p><strong>Problems:</strong></p>
+  <ul>
+    <li><strong>Inefficiency:</strong> One word = many steps. A transformer processing "understanding" must run 13 attention computations just to parse a single concept. The model has a fixed context window; character-level tokenisation burns it rapidly.</li>
+    <li><strong>No semantic meaning in tokens:</strong> The character "a" carries no meaning. The model cannot learn what any single character signifies — meaning only emerges from combinations, which the model must discover itself from billions of examples.</li>
+    <li><strong>26 possible tokens in English:</strong> The model cannot distinguish characters that always appear in different contexts because the same character recurs constantly.</li>
+  </ul>
+  <p><em>Verdict: too many tokens, no meaning per token.</em></p>
+</article>
+
+<article class="concept">
+  <h3>Approach 2: Word-level tokenisation</h3>
+  <p>Treat each whitespace-separated word as a single token. "The cat sat" &rarr; [1, 2, 3]. Each token now has meaning — the model can learn that "cat" refers to an animal.</p>
+  <p><strong>Problems:</strong></p>
+  <ul>
+    <li><strong>Vocabulary explosion:</strong> English has &gt;170,000 words. Add other languages, technical jargon, proper nouns, slang — the vocabulary grows without bound. A vocabulary size of 100,000 still misses enormous amounts of text.</li>
+    <li><strong>Morphological blindness:</strong> "cat", "cats", "cat's" are treated as three completely different tokens, though they share 90% of their meaning. The model must learn each separately, wasting parameters and training data.</li>
+    <li><strong>Typos become unknowns:</strong> Type "teh" instead of "the" and word-level tokenisation produces an unknown token (OOV). The model cannot recover because it has no entry for "teh" in its vocabulary. Every human typo becomes a black hole.</li>
+    <li><strong>Languages without spaces:</strong> Chinese, Japanese, Korean do not delimit words with spaces. Word-level tokenisation breaks down entirely.</li>
+  </ul>
+  <p><em>Verdict: too few tokens per sentence is fine, but vocabulary explosion and OOV problems are fatal at scale.</em></p>
+</article>
+
+<article class="concept">
+  <h3>Approach 3: Subword tokenisation (the winner)</h3>
+  <p>Break words into frequent subword units. "understanding" &rarr; ["under", "stand", "ing"]. This is the approach used by every major LLM today (GPT-4, Claude, Gemini).</p>
+  <p><strong>Why it works:</strong></p>
+  <ul>
+    <li>"ing" appears in "walking", "swimming", "dying", "crying", "understanding" — one token covers hundreds of words.</li>
+    <li>"under" appears in "understand", "underline", "underdog" — reusable across compounds.</li>
+    <li>Typo "teh" &rarr; ["te", "h"] — the model can recognise it as a malformed version of "the" via context even if the exact token is split.</li>
+    <li>New words like "swimwear" &rarr; ["swim", "wear"] — the model understands both parts even if the compound is unseen.</li>
+    <li>Vocabulary size stays controlled (~50K–130K tokens) covering essentially all text.</li>
+  </ul>
+  <div class="callout analogy">
+    <strong>Analogy — Syllables for a new word:</strong> When a child encounters the word "tokenisation" for the first time, a parent tells them to break it up: "tok-en-i-za-tion". Each syllable is pronounceable on its own. Subword tokenisation does the same — break unfamiliar composites into known building blocks.
+  </div>
+</article>
+
+<h3>Byte Pair Encoding (BPE) — the algorithm behind subwords</h3>
+<p>BPE is one of the most widely used subword algorithms (used by GPT-2 through GPT-4, LLaMA, etc.). The algorithm is elegant:</p>
+<ol class="flow">
+  <li><strong>Start with characters:</strong> Initialise the vocabulary with all individual characters (a, b, c, …, spaces, punctuation).</li>
+  <li><strong>Count pair frequencies:</strong> Scan the training corpus and count every adjacent pair of tokens (e.g., "l" + "y" appears 50,000 times).</li>
+  <li><strong>Merge the most frequent pair:</strong> Create a new token "ly" and replace every occurrence of the pair in the corpus with the merged token.</li>
+  <li><strong>Repeat:</strong> Continue merging until you reach the target vocabulary size (e.g., 50,000 or 100,000 tokens).</li>
+  <li><strong>Result:</strong> Common words become single tokens; rare words are split into known subwords.</li>
+</ol>
+<p>The key insight is that BPE is data-driven: the vocabulary it learns reflects the actual distribution of the training corpus. "ing" appears frequently in English text, so it gets merged early. An unusual proper noun might remain as individual characters.</p>
+
+<div class="callout story">
+  <strong>Engineering insight — The Strawberry problem:</strong> GPT-4o tokenises "strawberry" as ["str", "aw", "berry"] — three tokens. When asked "how many r's are in strawberry?", the model processes those three tokens and must count across token boundaries. The "r" in "str" and the two "r"s in "berry" are in different tokens, so naive token-level reasoning under-counts. Newer reasoning models solve this by explicitly spelling out characters one by one before counting — an example of chain-of-thought compensating for tokenisation artefacts.
+</div>
+
+<h3>Worked example: tiktoken (OpenAI's tokeniser)</h3>
+<p>The <code>tiktoken</code> library implements BPE for OpenAI models. The vocabulary <code>cl100k_base</code> used by GPT-4 has 100,277 tokens.</p>
+
+<details>
+<summary>Python: tokenise a sentence with tiktoken</summary>
+<pre><code>import tiktoken
+
+# Load the cl100k_base encoding (used by GPT-3.5-turbo and GPT-4)
+enc = tiktoken.get_encoding("cl100k_base")
+print("Vocab size:", enc.n_vocab)  # 100277
+
+text = "Hello world"
+tokens = enc.encode(text)
+print("Token IDs:", tokens)         # [9906, 1917]
+print("Decoded back:", enc.decode(tokens))  # "Hello world"
+
+# Inspect each token string
+for tid in tokens:
+    print(tid, "->", enc.decode([tid]))
+# 9906 -> Hello
+# 1917 ->  world   (note leading space — space attaches to following word)
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>tiktoken.get_encoding("cl100k_base")</code> — loads the pre-trained BPE vocabulary and merge rules for GPT-4.</li>
+  <li><code>enc.encode(text)</code> — applies the BPE merge rules to convert "Hello world" into a list of integer IDs.</li>
+  <li>"Hello" becomes token 9906; " world" (with leading space) becomes 1917. Note that spaces attach to the following word — this is a convention in many BPE vocabularies.</li>
+  <li><code>enc.decode([9906])</code> — reverses a single token ID back to its string representation.</li>
+</ol>
+</details>
+</details>
+
+<h3>Token efficiency varies by content type</h3>
+<table>
+  <thead>
+    <tr><th>Content type</th><th>Example</th><th>Token count (approx.)</th><th>Why</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Simple English</td><td>"I love AI"</td><td>4</td><td>Common English words are single tokens</td></tr>
+    <tr><td>Python code</td><td><code>for i in range(10):</code></td><td>~11</td><td>Keywords are tokens; indentation/punctuation adds tokens</td></tr>
+    <tr><td>JSON</td><td><code>{"key": "value"}</code></td><td>~19</td><td>Curly braces, colons, quotes each cost tokens; less common patterns in training data</td></tr>
+    <tr><td>Numbers</td><td>"12345"</td><td>2–5</td><td>Multi-digit numbers often split: "123" + "45"</td></tr>
+    <tr><td>Emoji</td><td>&#128640;</td><td>3</td><td>Emoji are multi-byte Unicode; the bytes tokenise separately</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <strong>API cost implication:</strong> Sending JSON payloads to an LLM API is significantly more expensive per unit of information than plain English. If you're building a RAG system, prefer compact text formats over JSON for context chunks.
+</div>
+
+<h3>Token IDs: the bridge to embeddings</h3>
+<p>After tokenisation, the sequence of strings is represented as a sequence of integers — token IDs. For the sentence "The cat sat", the IDs might be [464, 3797, 3332] (exact values depend on the vocabulary). These IDs are what the model actually receives as input. The next stage — <a href="#embeddings">embeddings</a> — converts each ID into a meaningful dense vector.</p>
+<pre class="art">
+"The cat sat"
+    ↓ tokenise
+["The", " cat", " sat"]
+    ↓ lookup IDs
+[464, 3797, 3332]          shape: [T]   (T = 3 here)
+    ↓ embedding matrix
+[[0.21, -0.03, ..., 0.87],  # vector for "The"
+ [0.55,  0.12, ..., -0.31], # vector for " cat"
+ [-0.07, 0.44, ..., 0.62]]  # vector for " sat"
+                              shape: [T, C]   (C = d_model, e.g. 768)
+</pre>
+</section>
+
+<section id="embeddings">
+<h2>Embeddings</h2>
+<p class="lead">Token IDs are just arbitrary integers — the number 9906 tells the model nothing about the word "hello". Embeddings solve this by mapping each integer to a dense, learned vector in a high-dimensional space where <em>similar words end up near each other</em>.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — GPS coordinates in meaning-space:</strong> Imagine a 768-dimensional "meaning universe". Every word is placed at a specific set of coordinates. The word "king" and "queen" are close together. "cat" and "dog" are close together. "cat" and "democracy" are far apart. The embedding matrix is a map: given a word's ID, look up its coordinates in meaning-space.
+</div>
+
+<h3>The embedding matrix</h3>
+<p>An embedding layer is simply a matrix <strong>E</strong> of shape (<em>V</em> &times; <em>C</em>) where V is the vocabulary size and C is d_model (the embedding dimension, e.g. 768 for GPT-2 small, 12288 for GPT-3).</p>
+<pre class="art">
+Embedding matrix E:  shape [V, C]   e.g. [50257, 768]
+
+    token 0:    [ 0.21, -0.03,  0.87, ...,  0.11 ]   ← 768-dim vector
+    token 1:    [ 0.55,  0.12, -0.31, ..., -0.09 ]
+    token 2:    [-0.07,  0.44,  0.62, ...,  0.33 ]
+    ...
+    token 9906: [ 0.32,  0.18,  0.04, ..., -0.22 ]   ← vector for "Hello"
+    ...
+    token V-1:  [ ... ]
+
+  Total parameters in embedding layer: V × C = 50257 × 768 ≈ 38.6M params
+</pre>
+
+<p>Given a token ID, the embedding operation is just a row lookup: <code>E[token_id]</code>. In PyTorch this is implemented as <code>nn.Embedding(V, C)</code>, which wraps the weight matrix and provides an efficient integer-indexed lookup.</p>
+
+<details>
+<summary>Python: building and using an embedding layer</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+V = 50257   # vocabulary size (GPT-2)
+C = 768     # d_model / embedding dimension
+
+# Create the embedding matrix (randomly initialised at first)
+embed = nn.Embedding(V, C)
+print("Embedding matrix shape:", embed.weight.shape)  # [50257, 768]
+print("Total params:", V * C)                         # 38,597,376
+
+# Simulate a batch of 2 sequences of length 5
+token_ids = torch.tensor([[464, 3797, 3332, 257, 1], [1234, 5678, 91, 23, 4]])
+# shape: [B=2, T=5]
+
+x = embed(token_ids)           # lookup: each int → 768-dim vector
+print("Embedded shape:", x.shape)  # [2, 5, 768]  = [B, T, C]
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>nn.Embedding(V, C)</code> — allocates a learnable weight matrix of shape [V, C]. Initially random; trained via backprop.</li>
+  <li><code>token_ids</code> — a [B, T] integer tensor. B=2 sequences, each T=5 tokens long.</li>
+  <li><code>embed(token_ids)</code> — for each integer in the [B,T] tensor, look up the corresponding row in the weight matrix. Output shape is [B, T, C] = [2, 5, 768].</li>
+  <li>The embedding layer's <code>.weight</code> gradient will be updated during backprop — similar words will gradually cluster in vector space as the model trains.</li>
+</ol>
+</details>
+</details>
+
+<h3>Semantic geometry: why vectors encode meaning</h3>
+<p>The remarkable property of well-trained embeddings is that <em>directions in vector space correspond to semantic relationships</em>. This was famously demonstrated by Word2Vec (2013) and holds in all modern transformers:</p>
+<pre class="art">
+King − Man + Woman ≈ Queen
+
+  king   → [0.65, 0.31, ..., 0.72]
+  man    → [0.60, 0.28, ..., 0.68]
+  woman  → [0.20, 0.75, ..., 0.30]
+  ─────────────────────────────────
+  king − man + woman
+         → [0.25, 0.78, ..., 0.34]   ≈ queen's embedding
+
+The vector from man→king is the same as the vector from woman→queen.
+That direction encodes "royalty / monarchy".
+</pre>
+
+<p>In 2D (for illustration), if x-axis = gender and y-axis = age:</p>
+<ul>
+  <li>boy: (male=1, young=2)</li>
+  <li>girl: (female=0, young=2)</li>
+  <li>man: (male=1, adult=6)</li>
+  <li>woman: (female=0, adult=6)</li>
+  <li>grandfather: (male=1, old=9)</li>
+  <li>adult: (neutral=0.5, adult=6) — gender-neutral, so placed midway</li>
+</ul>
+<p>In real 768-dimensional space, there are 768 such "axes" — each dimension encodes some facet of meaning (not necessarily as interpretable as gender/age, but the geometry holds). Similar words cluster; dissimilar words spread out.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — The star map:</strong> Imagine plotting every word in a 3D star map. Words meaning "transport" form a galaxy: car, truck, bicycle, train, plane orbit each other closely. Far away is another galaxy: love, hate, emotion, feeling. Within the transport galaxy, "car" and "truck" are closer than "car" and "bicycle" because their usage contexts overlap more. Training the model is like building an increasingly accurate star map from millions of sentences.
+</div>
+
+<h3>Why random initialisation is fine</h3>
+<p>At the start of training, the embedding matrix is initialised with small random numbers. The embeddings carry no meaning yet — "cat" and "democracy" might start as neighbours. This is intentional. As the model trains on billions of tokens and backpropagation adjusts the weights to reduce the language-modelling loss, the embeddings gradually move until semantically similar words cluster. The random start just provides a blank slate for the training process to sculpt.</p>
+
+<div class="callout warn">
+  <strong>Common mistake:</strong> Thinking "embedding" refers to a specific algorithm like Word2Vec. In the transformer context, "embedding" just means the lookup-table layer that converts token IDs to vectors. The resulting vectors are called embeddings. Word2Vec was an older standalone model for producing embeddings; in a transformer, the embedding layer is trained end-to-end as part of the full model.
+</div>
+
+<h3>Embedding dimension (d_model) and parameter count</h3>
+<table>
+  <thead>
+    <tr><th>Model</th><th>Vocab V</th><th>d_model C</th><th>Embedding params (V×C)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>GPT-2 small</td><td>50,257</td><td>768</td><td>38.6M</td></tr>
+    <tr><td>GPT-2 XL</td><td>50,257</td><td>1600</td><td>80.4M</td></tr>
+    <tr><td>GPT-3</td><td>50,257</td><td>12,288</td><td>617M</td></tr>
+    <tr><td>LLaMA-2 7B</td><td>32,000</td><td>4,096</td><td>131M</td></tr>
+  </tbody>
+</table>
+<p>In many architectures the embedding matrix is <em>tied</em> — the same matrix is used for input embeddings and the final linear projection from hidden states back to vocabulary logits. This halves the parameter count at no quality loss.</p>
+</section>
+
+<section id="positional-embeddings">
+<h2>Positional Embeddings</h2>
+<p class="lead">Consider the two sentences: <em>"The dog bit the man"</em> and <em>"The man bit the dog."</em> They contain exactly the same tokens — just in different orders. To us, the meaning is completely different. To a transformer without positional information, they look <em>identical</em>: same set of token IDs, same embeddings, processed in parallel. This is the positional embedding problem.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Numbering LEGO bricks:</strong> You've broken a sentence into LEGO bricks (tokens) and given each brick GPS coordinates in meaning-space (embeddings). But you poured all the bricks into a pile — no one knows which brick came first. Positional embeddings are like stamping each brick with its sequence number: brick 1, brick 2, brick 3. Now the model can reconstruct the original order even after parallel processing.
+</div>
+
+<h3>Why RNNs didn't need positional embeddings</h3>
+<p>RNNs processed tokens <em>sequentially</em>: token 1 &rarr; hidden state 1 &rarr; token 2 &rarr; hidden state 2 &rarr; … The order was baked into the computation. The model inherently knew "I processed 'dog' before I processed 'bit'". There was nothing to add — sequence was the default.</p>
+<p>Transformers broke this assumption by processing the entire sequence in parallel — all tokens enter the model at once and every attention operation runs simultaneously. This is what makes them fast. But the price is losing implicit order. We have to add it back explicitly.</p>
+
+<h3>The solution: add a positional vector to each token embedding</h3>
+<p>The approach is conceptually simple: for each position <em>pos</em> in the sequence, generate a unique vector of size C (same as d_model). Then <em>add</em> this positional vector to the token embedding at that position. The resulting combined vector carries both "what this word means" and "where in the sentence this word sits".</p>
+<pre class="art">
+  final_embedding[pos] = token_embedding[pos] + positional_encoding[pos]
+
+  Shape check:
+    token_embedding:    [T, C]
+    positional_encoding:[T, C]
+    sum:                [T, C]   ← same shape, just richer representation
+</pre>
+
+<h3>Sinusoidal positional encoding — the original approach</h3>
+<p>The 2017 "Attention Is All You Need" paper proposed a specific formula using sine and cosine waves of different frequencies. The key requirement is: each position must get a <em>unique</em> vector that the model can decode reliably.</p>
+
+<p>Intuitively: imagine you have four sinusoidal waves with different frequencies (amplitudes). For each position <em>pos</em>, you sample one value from each wave. Because the waves have different frequencies, no two positions ever produce the same combination of four values. The values change smoothly as <em>pos</em> increases, which helps the model generalise to positions not seen during training.</p>
+
+<pre class="art">
+Sinusoidal PE — the four-wave intuition:
+
+  Wave 1 (sine, freq 1): ─╮   ╭─╮   ╭─   high frequency
+  Wave 2 (cos,  freq 1): ─╯   ╰─╯   ╰─
+  Wave 3 (sine, freq 2):   ─────╮─────   medium frequency
+  Wave 4 (cos,  freq 2):   ─────╯─────
+
+  Position 0: [0,   1,   0,   1  ]   ← sine=0, cos=1 at start
+  Position 1: [0.8, 0.6, 0.1, 1.0]   ← moved along each wave
+  Position 2: [0.9, 0.4, 0.2, 0.99]  ← moved further
+  Position 3: [0.1, -0.9, 0.3, 0.98] ← each column unique
+
+  Every column (every position) is a fingerprint that never repeats.
+</pre>
+
+<p>The formal formula for the sinusoidal encoding:</p>
+<pre class="art">
+For even dimensions (2i):   PE[pos, 2i]   = sin(pos / 10000^(2i/C))
+For odd  dimensions (2i+1): PE[pos, 2i+1] = cos(pos / 10000^(2i/C))
+
+Where:
+  pos = position in the sequence (0, 1, 2, ...)
+  i   = dimension index (0, 1, 2, ..., C/2 - 1)
+  C   = d_model (total embedding dimension, e.g. 768)
+</pre>
+
+<p>The <code>10000^(2i/C)</code> factor creates waves at geometrically spaced frequencies — from very high frequency (changes every token) to very low frequency (changes only over thousands of tokens). This range lets the model encode both local adjacency and global position.</p>
+
+<div class="callout">
+  <strong>Why no learned parameters?</strong> Sine and cosine functions are deterministic — you can compute the positional encoding for position 10,000 without ever training on a sequence of that length. This means the model can generalise to longer sequences than it saw during training. (Note: in practice, most modern models use <em>learned</em> or <em>rotary</em> positional embeddings — see <a href="What-Changed-Since-2017-Knowledge-Base.html">What Changed Since 2017</a>. The sinusoidal version is the original and is conceptually cleanest.)
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — Musical chords as position IDs:</strong> Each position is like a unique musical chord played on four instruments simultaneously. The chord for position 0 is C-E-G-B. Position 1 is C#-E-G#-B. No two positions play the same chord because the instruments (the waves) are tuned to incommensurable frequencies (like pi and e — irrational numbers never repeat). The model learns to "hear" each chord and map it to a position.
+</div>
+
+<h3>Why sines/cosines and not a straight line?</h3>
+<p>Why not just use positions 0, 1, 2, 3 as a scalar? Two problems: (1) a single number like "position 500" looks very different from "position 1" numerically, which might confuse the model. (2) If the model was trained on sequences up to 1024 tokens, position 1025 is a large unknown number — the model hasn't learned what that scalar means. Sinusoidal encodings are bounded between -1 and 1 and their behaviour is analytically determined, so positions 1024 and 1025 are just slightly further along a predictable wave — no mystery.</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Token ID<br/>[464, 3797, 3332]"] --> B["nn.Embedding<br/>V x C matrix lookup"]
+  B --> C["Token embedding<br/>[T, C]"]
+  D["Position index<br/>[0, 1, 2]"] --> E["Sinusoidal formula<br/>sin(pos/10000^(2i/C))"]
+  E --> F["Position encoding<br/>[T, C]"]
+  C --> G["Element-wise add<br/>+"]
+  F --> G
+  G --> H["Final input embedding<br/>[T, C]<br/>meaning + position"]
+</div>
+<figcaption>How token embeddings and positional encodings are combined before entering the transformer blocks.</figcaption>
+</figure>
+
+<details>
+<summary>Python: computing sinusoidal positional encoding</summary>
+<pre><code>import torch
+import math
+
+def get_positional_encoding(T: int, C: int) -&gt; torch.Tensor:
+    """
+    Compute sinusoidal positional encoding.
+    T: sequence length (max positions)
+    C: d_model / embedding dimension
+    Returns tensor of shape [T, C]
+    """
+    PE = torch.zeros(T, C)  # output buffer
+    pos = torch.arange(0, T, dtype=torch.float).unsqueeze(1)  # [T, 1]
+    # Denominator: 10000^(2i/C) for each dimension pair i
+    denom = torch.exp(
+        torch.arange(0, C, 2, dtype=torch.float) * (-math.log(10000.0) / C)
+    )  # shape: [C/2]
+
+    # Even dimensions: sine; odd dimensions: cosine
+    PE[:, 0::2] = torch.sin(pos * denom)   # [T, C/2]
+    PE[:, 1::2] = torch.cos(pos * denom)   # [T, C/2]
+    return PE  # [T, C]
+
+# Example
+T, C = 10, 64   # 10-token sequence, 64-dim embedding
+pe = get_positional_encoding(T, C)
+print("PE shape:", pe.shape)  # [10, 64]
+print("Position 0, first 4 dims:", pe[0, :4])   # ~ [0., 1., 0., 1.]
+print("Position 1, first 4 dims:", pe[1, :4])   # changed by sine/cosine
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>PE = torch.zeros(T, C)</code> — allocate a [T, C] output tensor.</li>
+  <li><code>pos</code> — column vector [0, 1, 2, ..., T-1] with shape [T, 1].</li>
+  <li><code>denom</code> — the frequency divisors for each dimension pair: 10000^(2i/C). Using <code>exp(log(...))</code> for numerical stability.</li>
+  <li><code>PE[:, 0::2] = torch.sin(pos * denom)</code> — fill even-indexed dimensions with sines.</li>
+  <li><code>PE[:, 1::2] = torch.cos(pos * denom)</code> — fill odd-indexed dimensions with cosines.</li>
+  <li>The result: row i of PE is a unique [C]-dimensional fingerprint for position i.</li>
+</ol>
+</details>
+</details>
+
+<details>
+<summary>Python: adding positional encoding to token embeddings</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+class InputEmbedding(nn.Module):
+    def __init__(self, vocab_size: int, d_model: int, max_seq_len: int = 2048):
+        super().__init__()
+        self.token_embed = nn.Embedding(vocab_size, d_model)
+        # Precompute sinusoidal PE (not a learned parameter)
+        pe = get_positional_encoding(max_seq_len, d_model)  # [max_seq, d_model]
+        self.register_buffer("pe", pe)  # saved in state_dict but not updated by optimizer
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        # x: [B, T] token IDs
+        T = x.size(1)
+        token_emb = self.token_embed(x)       # [B, T, d_model]
+        pos_emb   = self.pe[:T, :].unsqueeze(0)  # [1, T, d_model]
+        return token_emb + pos_emb            # [B, T, d_model]
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>self.token_embed</code> — the learned embedding lookup table, shape [vocab_size, d_model].</li>
+  <li><code>self.register_buffer("pe", pe)</code> — stores the pre-computed PE as a non-trainable buffer. It moves to GPU with the model but gradients don't flow through it.</li>
+  <li><code>token_emb = self.token_embed(x)</code> — look up each token ID; output [B, T, d_model].</li>
+  <li><code>self.pe[:T, :].unsqueeze(0)</code> — slice PE to match the actual sequence length T; add a batch dimension → [1, T, d_model].</li>
+  <li><code>token_emb + pos_emb</code> — element-wise add. Broadcasting expands [1, T, d] to [B, T, d].</li>
+</ol>
+</details>
+</details>
+
+<h3>Same word, different positions — a concrete example</h3>
+<p>The word "the" at position 0 vs position 5 will have different final embeddings even though their token IDs are identical:</p>
+<pre class="art">
+"the" at position 0:  token_emb[the] + PE[0]  = [0.21, ..., 0.87] + [0.0,  1.0, ..., 0.0]
+"the" at position 5:  token_emb[the] + PE[5]  = [0.21, ..., 0.87] + [0.96, 0.27,..., 0.49]
+                                                  ──────────────────────────────────────────
+Euclidean distance between them: ~14  (not 0 — same word, different position)
+</pre>
+<p>This distance — a consequence of the different positional encoding added — is exactly the information the transformer uses to understand that "the dog bit <em>the</em> man" has one "the" at position 0 (before dog) and another at position 3 (before man).</p>
+</section>
+
+<section id="transformer-block">
+<h2>The Transformer Block</h2>
+<p class="lead">A transformer block is the repeated unit that forms the body of the model. Every block takes a tensor of shape [B, T, C] and returns a tensor of the same shape — so blocks are like identical floor plans stacked in a building: each floor looks the same from the blueprint, but the walls get refined with each pass.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Editing passes:</strong> Imagine you've drafted an essay. Pass 1 (Block 1): each sentence reads all other sentences and adjusts its own wording based on context. Pass 2 (Block 2): same — but now you're working from the already-refined text of Pass 1. After 12 passes (12 blocks), every sentence has deeply absorbed the full context of the essay. The transformer does this for tokens.
+</div>
+
+<h3>Block anatomy</h3>
+<p>Each transformer block contains four components applied in this order:</p>
+<ol class="flow">
+  <li><strong>Layer Norm 1:</strong> Normalise the input (zero mean, unit variance across the C dimension). Stabilises training.</li>
+  <li><strong>Self-Attention:</strong> Each token gathers information from every other token, weighted by relevance. This is where context is built.</li>
+  <li><strong>Residual connection 1:</strong> Add the original (pre-attention) input back to the attention output.</li>
+  <li><strong>Layer Norm 2:</strong> Normalise again.</li>
+  <li><strong>MLP (Multi-Layer Perceptron / FFN):</strong> A small two-layer neural network applied independently to each token position.</li>
+  <li><strong>Residual connection 2:</strong> Add the pre-MLP input back to the MLP output.</li>
+</ol>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  IN["Input x<br/>[B, T, C]"]
+  LN1["Layer Norm 1"]
+  ATT["Self-Attention<br/>softmax(QKᵀ/√dₖ)·V"]
+  ADD1["Residual Add 1<br/>x = x + attn_out"]
+  LN2["Layer Norm 2"]
+  MLP["MLP / FFN<br/>Linear → GELU → Linear"]
+  ADD2["Residual Add 2<br/>x = x + mlp_out"]
+  OUT["Output x<br/>[B, T, C]  ← same shape"]
+
+  IN --> LN1
+  LN1 --> ATT
+  ATT --> ADD1
+  IN -. "skip connection" .-> ADD1
+  ADD1 --> LN2
+  LN2 --> MLP
+  MLP --> ADD2
+  ADD1 -. "skip connection" .-> ADD2
+  ADD2 --> OUT
+</div>
+<figcaption>One transformer block. Dotted lines are the residual (skip) connections. Input and output shapes are identical — [B, T, C].</figcaption>
+</figure>
+
+<h3>Self-Attention — the core mechanism (intro)</h3>
+<p>Self-attention is what makes transformers powerful. The intuition: each token in the sequence asks "which other tokens are relevant to understanding me in context?" and gathers a weighted average of their representations.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — The cocktail party:</strong> At a party (a sentence), each guest (token) turns to face others and decides how much attention to pay to each conversation partner. The interesting guest gets lots of attention; the generic filler gets little. Then each guest updates their own understanding based on a weighted mix of what they heard.
+</div>
+
+<p>Formally, for each token we compute three vectors — a Query (what I'm looking for), a Key (what I offer), and a Value (what I actually pass along). The attention score between two tokens is how well their Query and Key align:</p>
+
+<pre class="art">
+Attention formula:
+                     QKᵀ
+  Attention(Q,K,V) = ─────── × V
+                     softmax(√dₖ)
+
+Full expression:
+  Attention(Q, K, V) = softmax( Q · Kᵀ / √dₖ ) · V
+
+Where:
+  Q   = query matrix    [B, T, dₖ]   — "what I'm looking for"
+  K   = key matrix      [B, T, dₖ]   — "what I offer"
+  V   = value matrix    [B, T, dᵥ]   — "what I pass on"
+  dₖ  = dimension of queries/keys (e.g. 64 per head)
+  √dₖ = scaling factor  (prevents softmax from saturating)
+  Kᵀ  = transpose of K  [B, dₖ, T]
+
+Step-by-step:
+  1. Q · Kᵀ            → raw scores [B, T, T]  (how much each pair of tokens aligns)
+  2. ÷ √dₖ             → scaled scores (numerical stability)
+  3. softmax(…)         → attention weights [B, T, T]  (each row sums to 1)
+  4. × V               → weighted sum of values [B, T, dᵥ]
+</pre>
+
+<p>Term-by-term plain English:</p>
+<ul>
+  <li><strong>Q (Query):</strong> "I am position 3 ('cat'). I want to find tokens that can tell me about the subject of this sentence."</li>
+  <li><strong>K (Key):</strong> "I am position 1 ('The'). Here is my label — what I broadcast about myself."</li>
+  <li><strong>Q · Kᵀ (dot product):</strong> Measures compatibility — if Query and Key point in similar directions, the score is high.</li>
+  <li><strong>÷ √dₖ:</strong> Without this, for large dₖ (e.g. 64) dot products grow large in magnitude, pushing softmax into near-zero gradients. Dividing by √dₖ keeps the distribution spread out.</li>
+  <li><strong>softmax:</strong> Converts raw scores to probabilities that sum to 1. Token pairs with high compatibility get high weight.</li>
+  <li><strong>× V (Values):</strong> Finally, take a weighted average of all Value vectors. Tokens that "won" the attention competition contribute more to the output.</li>
+</ul>
+
+<div class="callout story">
+  <strong>Why does scaling by √dₖ matter?</strong> Suppose dₖ = 64. The dot product of two random unit vectors in 64D has variance ≈ 64. Its standard deviation is ≈ 8. So scores live in a range of roughly ±24. Put those into softmax and you get near-one-hot distributions — almost all the weight on one token, zero everywhere else. Gradients become vanishingly small. Dividing by √64 = 8 brings scores back to ±3, keeping softmax in its "soft" regime where learning can happen.
+</div>
+
+<p><em>The full derivation of multi-head attention, Q/K/V projection matrices, causal masking, and the relationship to attention in encoder-decoder models is covered in <a href="Transformers-Part-2-Knowledge-Base.html">Transformers Part 2: Self-Attention Deep Dive</a>.</em></p>
+
+<h3>MLP / Feed-Forward Network (FFN)</h3>
+<p>After attention, each token's representation goes through a small two-layer neural network — applied <em>independently</em> to each position. The MLP does not mix information between positions (that's what attention was for). Its role is to process each token's representation non-linearly, learning complex transformations.</p>
+
+<pre class="art">
+FFN(x) = Linear₂(GELU(Linear₁(x)))
+
+  x:        [B, T, C]       — input from attention
+  Linear₁:  [C → 4C]        — expand to 4× width  (e.g. 768 → 3072)
+  GELU:     element-wise activation
+  Linear₂:  [4C → C]        — project back to d_model
+
+  Output:   [B, T, C]       — same shape as input
+</pre>
+
+<p>The factor-of-4 expansion is a design choice from the original paper that has become standard. It gives the MLP capacity to learn complex per-token transformations. Some researchers describe the MLP layers as a "key-value memory store" — the model retrieves factual associations (Paris is the capital of France) through the MLP weights.</p>
+
+<details>
+<summary>Python: MLP block</summary>
+<pre><code>import torch.nn as nn
+import torch.nn.functional as F
+
+class MLP(nn.Module):
+    def __init__(self, d_model: int, expansion: int = 4):
+        super().__init__()
+        d_ff = d_model * expansion          # e.g. 768 * 4 = 3072
+        self.fc1 = nn.Linear(d_model, d_ff)
+        self.fc2 = nn.Linear(d_ff, d_model)
+
+    def forward(self, x):
+        # x: [B, T, d_model]
+        x = self.fc1(x)           # [B, T, d_ff]    expand
+        x = F.gelu(x)             # element-wise non-linearity
+        x = self.fc2(x)           # [B, T, d_model] project back
+        return x
+</code></pre>
+</details>
+
+<h3>Residual connections — why they exist</h3>
+<p>Every sub-layer (attention and MLP) uses a residual (skip) connection: the input is added back to the output of the sub-layer before the result passes to the next step.</p>
+<pre class="art">
+  x = x + attention(LayerNorm(x))   ← residual around attention
+  x = x + mlp(LayerNorm(x))         ← residual around MLP
+</pre>
+<p>Without residuals, gradients during backpropagation would diminish as they travel through many blocks (the classic vanishing gradient problem). The residual path provides a "gradient highway" — the loss signal travels directly backwards through the addition operation without being filtered by attention/MLP weights. Practically, this is what lets models with 96+ blocks train stably.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — A safety net for information:</strong> Each block's output says "here is my small refinement; add it to what you already had". If the block learns something useless (or early in training, when weights are random), the residual just passes through unchanged. The model can start as an identity function and gradually learn to add useful transformations — a much easier optimisation landscape.
+</div>
+
+<h3>Layer Normalisation</h3>
+<p>Layer Norm normalises each token's C-dimensional vector to have zero mean and unit variance, then applies learned scale and shift parameters (γ, β). Unlike Batch Norm (which normalises across the batch dimension), Layer Norm operates independently on each token — making it sequence-length-agnostic and compatible with variable-length inputs.</p>
+<pre class="art">
+LayerNorm(x) = γ × (x − mean(x)) / sqrt(var(x) + ε)  +  β
+
+Applied to each [C]-vector independently.
+γ (scale) and β (bias) are learnable, shape [C].
+ε ≈ 1e-5 for numerical stability.
+</pre>
+
+<details>
+<summary>Python: full transformer block skeleton</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+class TransformerBlock(nn.Module):
+    def __init__(self, d_model: int, n_heads: int, dropout: float = 0.1):
+        super().__init__()
+        self.ln1  = nn.LayerNorm(d_model)
+        self.attn = nn.MultiheadAttention(d_model, n_heads,
+                                          batch_first=True,
+                                          dropout=dropout)
+        self.ln2  = nn.LayerNorm(d_model)
+        self.mlp  = MLP(d_model)  # defined above
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor,
+                attn_mask: torch.Tensor = None) -&gt; torch.Tensor:
+        # x: [B, T, d_model]
+
+        # --- Attention sub-layer ---
+        residual = x
+        x_norm = self.ln1(x)
+        attn_out, _ = self.attn(x_norm, x_norm, x_norm,
+                                attn_mask=attn_mask,
+                                is_causal=True)
+        x = residual + self.drop(attn_out)   # residual connection 1
+
+        # --- MLP sub-layer ---
+        residual = x
+        x = residual + self.drop(self.mlp(self.ln2(x)))  # residual 2
+
+        return x  # [B, T, d_model] — same shape as input
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>self.ln1(x)</code> — layer-norm the input before attention (Pre-LN style, common in modern models).</li>
+  <li><code>self.attn(x_norm, x_norm, x_norm, is_causal=True)</code> — all three (Q, K, V) come from the same source (that's why it's <em>self</em>-attention). <code>is_causal=True</code> applies the upper-triangular causal mask so token <em>t</em> cannot attend to tokens after it.</li>
+  <li><code>x = residual + attn_out</code> — first residual connection.</li>
+  <li><code>self.ln2(x)</code> — layer-norm before MLP.</li>
+  <li><code>x = residual + mlp_out</code> — second residual connection.</li>
+  <li>Output shape is the same as input: [B, T, d_model].</li>
+</ol>
+</details>
+</details>
+</section>
+
+<section id="stacking-to-model">
+<h2>Stacking to a Full Model</h2>
+<p class="lead">A single transformer block does something useful — it refines each token's representation with context from all other tokens. But one pass is rarely enough to understand complex language. Stacking N blocks gives the model N opportunities to refine, correct, and deepen its understanding. This is how we go from a transformer block to GPT.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Editing passes on a manuscript:</strong> One round of editing improves the writing. Twelve rounds make it polished. Each editing pass (block) can now build on the improvements of all previous passes. Early passes fix surface issues (word choice, grammar — analogous to syntax in lower layers); later passes address deep structure (argument logic, meaning — analogous to semantics in upper layers).
+</div>
+
+<h3>The complete GPT-style forward pass</h3>
+<pre class="art">
+INPUT:   token IDs             [B, T]         integers
+   ↓
+EMBED:   InputEmbedding        [B, T, C]      token + positional
+   ↓
+BLOCK 1: TransformerBlock      [B, T, C]      shape preserved
+   ↓
+BLOCK 2: TransformerBlock      [B, T, C]
+   ↓
+  ...
+   ↓
+BLOCK N: TransformerBlock      [B, T, C]
+   ↓
+NORM:    Final LayerNorm       [B, T, C]
+   ↓
+HEAD:    Linear(C → V)         [B, T, V]      logits over vocabulary
+   ↓
+SOFTMAX: probabilities         [B, T, V]      sums to 1 along V
+   ↓
+PREDICT: next token            [B]            for each sequence in batch
+</pre>
+
+<details>
+<summary>Python: full GPT-style decoder-only model skeleton</summary>
+<pre><code>import torch
+import torch.nn as nn
+
+class GPT(nn.Module):
+    def __init__(
+        self,
+        vocab_size: int,
+        d_model: int,
+        n_layers: int,
+        n_heads: int,
+        max_seq_len: int = 1024,
+        dropout: float = 0.1
+    ):
+        super().__init__()
+        self.embed = InputEmbedding(vocab_size, d_model, max_seq_len)  # defined earlier
+        self.blocks = nn.ModuleList([
+            TransformerBlock(d_model, n_heads, dropout)
+            for _ in range(n_layers)
+        ])
+        self.ln_f  = nn.LayerNorm(d_model)              # final layer norm
+        self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+
+        # Weight tying: embedding matrix = language model head weights
+        # (common in GPT-2 and many LLMs — halves the parameter count)
+        self.lm_head.weight = self.embed.token_embed.weight
+
+    def forward(
+        self,
+        token_ids: torch.Tensor,   # [B, T]
+        targets: torch.Tensor = None  # [B, T] for training
+    ):
+        x = self.embed(token_ids)  # [B, T, d_model]
+
+        # Build causal mask: lower triangular so token t only sees ≤ t
+        T = x.size(1)
+        causal_mask = torch.triu(
+            torch.ones(T, T, device=x.device), diagonal=1
+        ).bool()  # True = masked out (ignored in attention)
+
+        for block in self.blocks:
+            x = block(x, attn_mask=causal_mask)  # [B, T, d_model]
+
+        x = self.ln_f(x)            # [B, T, d_model]
+        logits = self.lm_head(x)    # [B, T, vocab_size]
+
+        if targets is not None:
+            # Compute cross-entropy loss for language modelling
+            B, T, V = logits.shape
+            loss = nn.functional.cross_entropy(
+                logits.view(B * T, V),   # [B*T, V]
+                targets.view(B * T)      # [B*T]
+            )
+            return logits, loss
+        return logits   # [B, T, vocab_size]
+
+# GPT-2 small configuration
+model = GPT(
+    vocab_size=50257,
+    d_model=768,
+    n_layers=12,
+    n_heads=12,
+    max_seq_len=1024,
+    dropout=0.1
+)
+
+total_params = sum(p.numel() for p in model.parameters())
+print(f"Total parameters: {total_params:,}")  # ~117M
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>self.embed</code> — the combined token + positional embedding layer from earlier.</li>
+  <li><code>nn.ModuleList([TransformerBlock(...) for _ in range(n_layers)])</code> — stack N identical blocks (they have separate learned weights despite the same structure).</li>
+  <li><code>self.lm_head.weight = self.embed.token_embed.weight</code> — weight tying. The same matrix that maps IDs to vectors (input) is also used to map final hidden states back to vocabulary logits (output). This saves ~38M parameters in GPT-2 small.</li>
+  <li><code>causal_mask</code> — an upper-triangular matrix of True values. When passed to <code>MultiheadAttention</code>, positions where the mask is True are set to -infinity before softmax, so they contribute zero to the attention weight. This enforces "tokens can only look backwards in time" — essential for autoregressive generation.</li>
+  <li><code>logits = self.lm_head(x)</code> — projects the final hidden state [B, T, C] to [B, T, V]. Each of the T positions now has a distribution over the vocabulary.</li>
+  <li><code>cross_entropy(logits, targets)</code> — for training. We shift targets by one: if input is [t₀, t₁, t₂], the target is [t₁, t₂, t₃] — we predict the next token at every position simultaneously.</li>
+</ol>
+</details>
+</details>
+
+<h3>Autoregressive generation</h3>
+<p>At inference time, a GPT model generates text by repeatedly running its forward pass and appending the predicted token:</p>
+<ol>
+  <li>Start with a prompt: "The cat sat"</li>
+  <li>Tokenise: [464, 3797, 3332]</li>
+  <li>Forward pass → logits [B=1, T=3, V=50257]</li>
+  <li>Take the logits at position T-1 (the last position): shape [V]</li>
+  <li>Apply temperature scaling and sample (or take argmax): say we get token 319 (" on")</li>
+  <li>Append: [464, 3797, 3332, 319]</li>
+  <li>Repeat with the 4-token sequence, predict the next token</li>
+  <li>Continue until a stop token (&lt;|endoftext|&gt;) or max length</li>
+</ol>
+
+<pre class="art">
+Step 1: [The, cat, sat]              → forward → sample " on"
+Step 2: [The, cat, sat, on]          → forward → sample " the"
+Step 3: [The, cat, sat, on, the]     → forward → sample " mat"
+Step 4: [The, cat, sat, on, the, mat]→ forward → sample "."
+Done: "The cat sat on the mat."
+</pre>
+
+<h3>Parameter count breakdown for GPT-2 small</h3>
+<table>
+  <thead>
+    <tr><th>Component</th><th>Shape</th><th>Params</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Token embedding</td><td>50257 × 768</td><td>38.6M</td></tr>
+    <tr><td>Positional embedding (learned)</td><td>1024 × 768</td><td>786K</td></tr>
+    <tr><td>Attention weights (per block, 12 heads)</td><td>3 × 768 × 768 + 768 × 768</td><td>2.36M/block</td></tr>
+    <tr><td>MLP weights (per block)</td><td>768×3072 + 3072×768</td><td>4.72M/block</td></tr>
+    <tr><td>Layer norms (per block)</td><td>~3K</td><td>negligible</td></tr>
+    <tr><td>12 blocks total</td><td>—</td><td>~84M</td></tr>
+    <tr><td>LM head (tied to embedding)</td><td>—</td><td>0 (shared)</td></tr>
+    <tr><td><strong>Total</strong></td><td>—</td><td><strong>~117M</strong></td></tr>
+  </tbody>
+</table>
+
+<div class="callout story">
+  <strong>Engineering insight — Context length:</strong> The causal mask is a [T × T] matrix. For T=1024 (GPT-2), that is ~1M entries. For T=128,000 (Claude 3), it is ~16 billion entries — and the attention computation scales as O(T²). This is why extending context length is computationally expensive and why attention-efficient architectures (Flash Attention, Sliding Window Attention) were developed. More on this in <a href="What-Changed-Since-2017-Knowledge-Base.html">What Changed Since 2017</a>.
+</div>
+</section>
+
+<section id="mental-models">
+<h2>Mental Models</h2>
+<p>Three named mental models that make the entire architecture intuitive:</p>
+
+<article class="concept">
+  <h3>Mental Model 1: The Refinement Tower</h3>
+  <p>Each transformer block is a floor in a tower. The ground floor (Block 1) receives raw representations — token vectors that know their own meaning but not their role in the full sentence. Each floor refines the representations by letting tokens consult each other. By the top floor (Block N), every token's representation is dense with context from the whole sequence.</p>
+  <p><strong>Why it works:</strong> Lower floors tend to learn syntactic features (which word is a noun, where clauses start). Higher floors tend to learn semantic and pragmatic features (what the sentence is about, what the speaker intended). This is not hand-designed — it emerges from training. Probing experiments have repeatedly found this hierarchy.</p>
+  <div class="callout analogy">
+    Analogy: Reading a complex legal document. First pass: identify terms and their basic meanings. Second pass: identify which clause each term belongs to. Third pass: understand the logical dependencies between clauses. Twelfth pass: grasp the full intent of the contract.
+  </div>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 2: The Parliament of Words</h3>
+  <p>Self-attention is a parliament where every token is both a speaker and a voter. Each token simultaneously broadcasts its "position" (Key) and "question" (Query). Dot products between Q and K score how relevant each speaker is to each question. The softmax normalisation is the voting mechanism — relevance scores become vote shares. The final output for each token is a weighted sum of all other tokens' "speeches" (Values), where the votes determine how much each speech contributes.</p>
+  <p><strong>Practical insight:</strong> In a sentence like "The trophy didn't fit in the suitcase because <em>it</em> was too big", the word "it" needs to resolve its referent. During attention, the Query for "it" will score highly against the Key for "trophy" (and "suitcase"), and the model will learn (from training data) to assign higher attention weight to the most plausible referent. The Value for "trophy" then contributes more to "it"'s output representation — effectively encoding the coreference.</p>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 3: The Coordinate Transform</h3>
+  <p>Think of the transformer as progressively transforming coordinate systems. The input embeddings are "word-meaning coordinates" — points in a space organised by semantic similarity. After Block 1, the coordinates shift: now they also encode syntactic role. After Block N, the coordinates are "contextual meaning coordinates" — the same word "bank" has a completely different position depending on whether it's preceded by "river" or "money". The transformer learns a cascade of transformations that map meaning-space into role-and-context-space.</p>
+  <p><strong>Why residual connections fit here:</strong> Each block adds a small correction to the current coordinates. If a block's correction is unhelpful, it contributes near zero; the coordinates pass through unchanged. This is why training with 96 blocks doesn't cause catastrophic gradient issues — each block only needs to learn a small incremental correction, not the entire representation from scratch.</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+<p>Four numbered mistakes — each with the wrong intuition, why it fails, and the correct understanding:</p>
+
+<ol>
+  <li>
+    <h3>Mistake 1: Treating a transformer as a bag-of-words (forgetting positional information)</h3>
+    <p><strong>Wrong:</strong> "Transformers just process all the tokens so order doesn't matter."</p>
+    <p><strong>Why it fails:</strong> Without positional embeddings, the representations of "dog bites man" and "man bites dog" would be identical — same tokens, same embeddings, processed in parallel. The model would predict the same next token for both sentences. You'd have a bag-of-words model, not a language model.</p>
+    <p><strong>Fix:</strong> Positional encodings (sinusoidal or learned) are added to every token embedding before it enters the first block. These unique position fingerprints are what allow the model to distinguish "The [1] dog [2] bit [3]..." from "The [1] man [2] bit [3]...". Never think of transformers as order-agnostic.</p>
+  </li>
+  <li>
+    <h3>Mistake 2: Confusing token count with embedding dimension</h3>
+    <p><strong>Wrong:</strong> "GPT-2 small has 768 tokens."</p>
+    <p><strong>Why it fails:</strong> 768 is d_model — the dimension of each embedding vector, not a count of tokens. GPT-2 has a 50,257-token vocabulary and a maximum context window of 1,024 tokens. The 768 is how many numbers describe each token. They are three separate quantities: V (vocab size), T (sequence length), C (d_model).</p>
+    <p><strong>Fix:</strong> Always label tensors with their full shape: [B=batch, T=seq_len, C=d_model]. Check: "which axis am I indexing over?" If it's vocabulary — that's V. If it's position — that's T. If it's the representation of a single token — that's C.</p>
+  </li>
+  <li>
+    <h3>Mistake 3: Thinking attention is the whole transformer block</h3>
+    <p><strong>Wrong:</strong> "A transformer block is self-attention."</p>
+    <p><strong>Why it fails:</strong> The block has four components: LayerNorm + Self-Attention + Residual, then LayerNorm + MLP + Residual. Dropping the MLP significantly degrades performance — the MLP is where the model stores and retrieves factual associations. Dropping residual connections causes training instability and gradient vanishing. Both are essential.</p>
+    <p><strong>Fix:</strong> Memorise the block order: LN → Attention → Add; LN → MLP → Add. The residuals are not optional. In ablation studies, removing MLP layers reduces perplexity by 20%+ even with more attention layers to compensate.</p>
+  </li>
+  <li>
+    <h3>Mistake 4: Not accounting for causal masking in autoregressive models</h3>
+    <p><strong>Wrong:</strong> "Attention lets every token see every other token."</p>
+    <p><strong>Why it fails:</strong> In a decoder-only (GPT-style) model, token at position <em>t</em> must NOT see tokens at positions <em>t+1, t+2, ...</em> during training. If it could, the model could "cheat" by copying the answer directly from the future. The loss would drop to near zero without the model learning anything. At inference, future tokens don't exist yet anyway.</p>
+    <p><strong>Fix:</strong> A causal (upper-triangular) mask sets all attention scores for future positions to -∞ before the softmax, producing zero attention weight on those positions. In PyTorch's <code>nn.MultiheadAttention</code>, pass <code>is_causal=True</code>. Always verify your mask when implementing from scratch.</p>
+  </li>
+</ol>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+<p>Four things that consistently confuse learners new to transformers:</p>
+
+<article class="concept">
+  <h3>Confusion 1: "What's the difference between a token and an embedding?"</h3>
+  <p>A token is a piece of text (a string like "hello") and is represented by an integer ID (e.g. 9906). A token ID is the model's way of referring to that piece of text.</p>
+  <p>An embedding is the vector representation of that token ID — the actual numeric payload that flows through the model. The embedding is what the model computes with.</p>
+  <p>Pipeline: text string → token string → token ID → embedding vector. The token ID is just the address; the embedding is the content at that address.</p>
+</article>
+
+<article class="concept">
+  <h3>Confusion 2: Encoder vs Decoder vs Decoder-only — which is GPT?</h3>
+  <p>The original transformer had two halves: an <strong>encoder</strong> (reads the full input sequence bidirectionally; used in BERT) and a <strong>decoder</strong> (generates output token by token; attends to its own past tokens + the encoder's output; used in T5/BART). GPT-style models (GPT, Claude, LLaMA, Mistral) use <strong>only the decoder</strong> — there is no encoder. The decoder stack with a causal mask is sufficient for language modelling and generation. This is sometimes called a "decoder-only" architecture.</p>
+  <ul>
+    <li>BERT = encoder-only, bidirectional attention, used for classification/understanding</li>
+    <li>GPT = decoder-only, causal attention, used for generation</li>
+    <li>T5/BART = encoder-decoder, used for translation/summarisation</li>
+  </ul>
+</article>
+
+<article class="concept">
+  <h3>Confusion 3: "What is d_model / why 768?"</h3>
+  <p>d_model (also called C or the embedding dimension) is the size of every token representation vector at every point in the network. Every embedding vector, every output of every block, every hidden state — all have exactly d_model dimensions. It determines "how rich" the representation is.</p>
+  <p>768 is not magic — it was chosen for GPT-2 small as a balance between expressiveness and computational cost. GPT-3 uses 12,288. You could use 64 for a tiny toy model. The constraint is that all blocks must accept and produce the same size vector (since they're stacked), and the embedding matrix must match.</p>
+</article>
+
+<article class="concept">
+  <h3>Confusion 4: "Why do we need positional embeddings if the model already knows the words?"</h3>
+  <p>The model "knows" the semantic meaning of each word via its token embedding. But semantic meaning alone doesn't encode position. "cat" at position 0 and "cat" at position 10 have the same token embedding — the model cannot distinguish them without additional positional information.</p>
+  <p>The reason this matters: "The cat chased the mouse" vs "The mouse chased the cat" contain the same tokens. Without positional embeddings, the model processes exactly the same inputs in both cases and would produce exactly the same next-token predictions. Positional embeddings add a position-specific "tag" to each token's vector, so the model can tell that the "cat" at position 1 is the subject (the chaser) while the "cat" at position 5 is the object (being chased).</p>
+</article>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+<p>Tiered by difficulty — a favourite topic in ML engineering interviews at FAANG, AI startups, and research labs.</p>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa">
+  <p class="q">1. What is tokenisation and why does it exist?</p>
+  <p class="a">Tokenisation converts raw text into integer IDs that a neural network can process. Machines understand numbers, not strings. The subword approach (BPE) balances vocabulary size against coverage: common words become single tokens, rare words split into known subwords. This controls vocabulary explosion, handles OOV (out-of-vocabulary) words gracefully, and is efficient for parallel GPU processing.</p>
+</div>
+<div class="qa">
+  <p class="q">2. What is an embedding layer and what shape does it have?</p>
+  <p class="a">An embedding layer is a learnable lookup table of shape [V, C] where V = vocabulary size and C = d_model. Given a token ID (integer), it returns the corresponding row — a C-dimensional vector. In PyTorch: <code>nn.Embedding(V, C)</code>. The full [B, T] batch of IDs produces a [B, T, C] tensor of vectors.</p>
+</div>
+<div class="qa">
+  <p class="q">3. Walk me through the forward pass of a GPT model from input text to next-token probability.</p>
+  <p class="a">1) Tokenise text → IDs [B,T]. 2) Embed IDs → token vectors [B,T,C]. 3) Add positional encoding → final embeddings [B,T,C]. 4) Pass through N transformer blocks (each: LN → Self-Attn + residual → LN → MLP + residual), shape preserved [B,T,C]. 5) Final layer norm. 6) Project [B,T,C] → [B,T,V] via linear layer. 7) Softmax along V axis → probability distribution over vocabulary. 8) Sample or take argmax at position T-1 → next token.</p>
+</div>
+<div class="qa">
+  <p class="q">4. Why do transformers need positional embeddings but RNNs do not?</p>
+  <p class="a">RNNs process tokens sequentially — the order of processing is the order of the sequence, so position is implicit. Transformers process all tokens in parallel; every token enters the model simultaneously. Without explicit positional information, the model cannot distinguish "dog bites man" from "man bites dog". Positional embeddings add a position-specific vector to each token's representation before the first block.</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa">
+  <p class="q">5. What are the four components of a transformer block and why does each exist?</p>
+  <p class="a">(1) Layer Norm: normalises activations for training stability; (2) Self-Attention: lets each token gather context-weighted information from all other tokens (builds long-range dependencies); (3) Residual connection: gradient highway — prevents vanishing gradients through deep stacks; (4) MLP/FFN: per-token non-linear transformation that expands (4×) and projects back — stores factual associations, provides non-linearity that attention lacks. Both the attention and MLP sub-layers have their own residual + norm pair.</p>
+</div>
+<div class="qa">
+  <p class="q">6. What is the attention formula and why do we scale by √d_k?</p>
+  <p class="a">Attention(Q,K,V) = softmax(QK&#x1D40; / √d&#x2096;) · V. Q, K, V are [T, d&#x2096;] matrices. The dot product QK&#x1D40; scores how well each query aligns with each key. Without the √d&#x2096; scaling, for large d&#x2096; (e.g. 64) the dot products have high variance (~d&#x2096;), driving softmax toward near-one-hot distributions with near-zero gradients. Dividing by √d&#x2096; normalises the variance to ~1, keeping the softmax in its "soft" regime.</p>
+</div>
+<div class="qa">
+  <p class="q">7. What is weight tying and why is it used?</p>
+  <p class="a">Weight tying shares the input embedding matrix with the output (LM head) projection matrix. Both are shape [V, C]. The input embedding maps IDs to vectors; the output head maps hidden states to logits over the vocabulary. Sharing these weights reduces parameters by V×C (≈38M for GPT-2 small), and empirically matches or beats untied performance because the two operations are semantically dual — encoding and decoding the same vocabulary.</p>
+</div>
+<div class="qa">
+  <p class="q">8. What is causal masking and when would you forget it?</p>
+  <p class="a">A causal (upper-triangular) mask sets attention scores to -∞ for positions j &gt; i, so token i cannot attend to future tokens. This is critical for autoregressive training: if token 3 can see token 4 (the target), the model trivially achieves low loss without learning any language structure. You'd accidentally remove it if implementing a custom attention module and forgetting to pass the mask, or if you copy an encoder attention module (bidirectional) and use it in a decoder stack.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa">
+  <p class="q">9. What are the computational bottlenecks of the standard transformer and how are they addressed?</p>
+  <p class="a">Two main bottlenecks: (1) Attention is O(T²) in time and memory — the attention matrix [T,T] must be materialised for each head. For T=128K tokens this is prohibitive. Solutions: Flash Attention (tiles the computation to stay in SRAM, O(T) memory), Sliding Window Attention (each token attends only within a local window), sparse attention patterns. (2) MLP parameters grow with C²: the 4C expansion in FFN dominates parameter count at large d_model. Solutions: mixture-of-experts (MoE) — route each token to one of K expert MLPs, activating only 1/K of the MLP parameters per forward pass. See <a href="What-Changed-Since-2017-Knowledge-Base.html">What Changed Since 2017</a>.</p>
+</div>
+<div class="qa">
+  <p class="q">10. Explain the residual stream view of a transformer and its implications.</p>
+  <p class="a">Each transformer block reads from and writes to a shared "residual stream" — a C-dimensional vector per token that persists from input to output. Each attention and MLP layer reads the stream, computes a small update, and adds it back via the residual connection. This view (from Anthropic's mechanistic interpretability research) suggests that information is communicated through the residual stream: attention heads can read information written by earlier heads, and MLP layers can retrieve and write factual associations. Implications: (1) You can probe the residual stream at any layer to see what information is encoded; (2) Interventions (activation patching) can identify which components are responsible for which behaviours.</p>
+</div>
+
+<h3><span class="tag tech">System Design</span></h3>
+<div class="qa">
+  <p class="q">11. Design the inference serving system for a 7B-parameter LLM with a 32K context window. What are the bottlenecks?</p>
+  <p class="a">Key components: (1) KV-cache — store the K and V matrices for all previous tokens so they don't need to be recomputed on each decoding step. Memory: 2 (K+V) × n_layers × n_heads × d_head × T × bytes_per_element. For LLaMA-2 7B with 32K context, fp16 KV cache ≈ 16GB per sequence. (2) Batching — group requests with similar lengths to maximise GPU utilisation; use PagedAttention (vLLM) to manage KV cache memory across variable-length requests. (3) Quantisation — INT8/INT4 weights reduce memory bandwidth by 2-4x, the main bottleneck at inference (memory-bound, not compute-bound). (4) Speculative decoding — a small draft model generates candidate tokens; the large model verifies multiple tokens per forward pass. (5) Prefill vs decode phases: prefill (processing the prompt) is compute-bound; decode (generating tokens) is memory-bandwidth-bound.</p>
+</div>
+<div class="qa">
+  <p class="q">12. How would you fine-tune a pre-trained transformer for a classification task?</p>
+  <p class="a">Take the pre-trained model, freeze the embedding and lower layers if compute-constrained (optional). Add a classification head: a linear layer from [d_model] to [num_classes] applied to the [CLS] token (encoder models) or the last token (decoder models). Fine-tune on labelled data with cross-entropy loss. For parameter-efficient fine-tuning, use LoRA: add low-rank adapter matrices to attention projection weights (W_Q, W_K, W_V, W_O) and only train those. LoRA reduces trainable parameters by 100x with minimal quality degradation. Key hyperparameters: learning rate (typically 1e-4 to 5e-5, much smaller than pre-training), batch size, warmup steps, and whether to use weight decay.</p>
+</div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p>Authentic questions from the live lecture, cleaned and grouped by theme.</p>
+
+<h3>On Tokenisation</h3>
+<div class="qa">
+  <p class="q">Q: Why does the same word get different token IDs with and without a leading space?</p>
+  <p class="a">In BPE vocabularies (like tiktoken's cl100k_base), the space is treated as part of the following token. " world" (with leading space) and "world" (without) are two different strings and get assigned different IDs. This is because spaces are important cues: "is" in "what is it" vs "crisis" should behave differently. GPT-4 and most modern tokenisers attach the space to the next word by convention.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Why does JSON cost more tokens than plain English for the same information?</p>
+  <p class="a">BPE vocabularies are trained primarily on natural language text. Common English patterns like "the", "is", "and" become single tokens. But JSON structural characters (curly braces, quotes, colons) and their surrounding whitespace are less frequent in typical training corpora, so they tokenise inefficiently. A JSON field <code>{"name": "Alice"}</code> might cost 10+ tokens for what could be expressed as "name: Alice" in 4 tokens. For cost-sensitive LLM API calls, prefer natural language or compact formats over verbose JSON.</p>
+</div>
+
+<h3>On Embeddings</h3>
+<div class="qa">
+  <p class="q">Q: Why do we randomly initialise embedding weights and not use something meaningful like word frequency?</p>
+  <p class="a">Random initialisation provides a neutral starting point with no prior assumptions. More importantly, the embedding values need to be jointly learned with all other model parameters (attention projections, MLP weights) because everything is optimised together via backpropagation. Starting from word frequency or some hand-crafted initialisation might actually introduce inductive biases that conflict with what the joint optimisation wants to learn. Random initialisation has been empirically validated to work well as long as the model trains long enough.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Why are matrices used to represent data in neural networks?</p>
+  <p class="a">Two reasons. First, GPUs are specifically designed for dense matrix multiplication (cuBLAS, Tensor Cores) — batching many vectors into a matrix lets the GPU process them all simultaneously using the same hardware-optimised code path. Second, representing a token as a vector (rather than a scalar) lets each dimension encode a different aspect of meaning. A single number can only express one thing; a 768-dimensional vector can simultaneously encode syntax, semantics, world knowledge, and contextual role — all as different "axes" of the representation space.</p>
+</div>
+
+<h3>On Positional Embeddings</h3>
+<div class="qa">
+  <p class="q">Q: Could we just use position 0, 1, 2, 3 as a number and add it to the embedding directly?</p>
+  <p class="a">You could, but it would have problems. (1) The scalar 1000 looks very different from 1 numerically, even if they represent adjacent positions in a different absolute sense. (2) The model would never see position 2000 during training if max_seq_len=1024 — that large number is out of distribution. Sinusoidal encodings are bounded between -1 and 1 regardless of position, and positions beyond the training range are just further along a predictable wave — well-defined and bounded. That's why the original paper chose sinusoidal functions over learned scalars.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Are positional embeddings the same for every sentence, or do they change per sentence?</p>
+  <p class="a">They are the same for every sentence — position 0 always gets the same positional encoding vector regardless of what word is at position 0. This is by design: the positional encoding encodes the slot, not the occupant. The occupant (word meaning) comes from the token embedding. The positional encoding is added to the token embedding so the model sees a combination of "where" and "what".</p>
+</div>
+
+<h3>On the Architecture</h3>
+<div class="qa">
+  <p class="q">Q: Why does the MLP use a 4x expansion factor?</p>
+  <p class="a">This was an empirical choice in the original "Attention Is All You Need" paper (d_model=512, d_ff=2048 = 4×512). The intuition is that the intermediate "expanded" dimension gives the MLP more capacity to learn complex transformations before projecting back. Research has shown that 4× is reasonably optimal for most model sizes, though some modern architectures use 8/3 × d_model (SwiGLU variant) or vary it. It's a hyperparameter that trades compute/memory for model capacity.</p>
+</div>
+</section>
+
+<section id="code-reference">
+<h2>Code Reference</h2>
+<p>Illustrative PyTorch reference implementations — not runtime-verified; intended as a learning guide.</p>
+
+<h3>1. Complete embedding + positional encoding module</h3>
+<pre><code>import torch
+import torch.nn as nn
+import math
+
+class PositionalEncoding(nn.Module):
+    """Sinusoidal positional encoding (no learned params)."""
+    def __init__(self, d_model: int, max_len: int = 4096):
+        super().__init__()
+        pe = torch.zeros(max_len, d_model)
+        pos = torch.arange(0, max_len).unsqueeze(1).float()
+        div = torch.exp(
+            torch.arange(0, d_model, 2).float() *
+            (-math.log(10000.0) / d_model)
+        )
+        pe[:, 0::2] = torch.sin(pos * div)   # even dims
+        pe[:, 1::2] = torch.cos(pos * div)   # odd dims
+        # [max_len, d_model] → [1, max_len, d_model] for broadcasting
+        self.register_buffer("pe", pe.unsqueeze(0))
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        # x: [B, T, d_model]
+        return x + self.pe[:, :x.size(1), :]
+
+
+class TokenEmbedding(nn.Module):
+    """Token embedding with optional scale factor."""
+    def __init__(self, vocab_size: int, d_model: int):
+        super().__init__()
+        self.emb = nn.Embedding(vocab_size, d_model)
+        self.scale = d_model ** 0.5  # Vaswani et al. scale
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        # x: [B, T]  (integer token IDs)
+        return self.emb(x) * self.scale  # [B, T, d_model]
+</code></pre>
+
+<h3>2. Self-Attention (single head, illustrative)</h3>
+<pre><code>import torch.nn.functional as F
+
+class SingleHeadAttention(nn.Module):
+    """
+    Illustrative single-head causal self-attention.
+    For production use nn.MultiheadAttention.
+    """
+    def __init__(self, d_model: int, d_k: int):
+        super().__init__()
+        self.d_k = d_k
+        self.W_q = nn.Linear(d_model, d_k, bias=False)
+        self.W_k = nn.Linear(d_model, d_k, bias=False)
+        self.W_v = nn.Linear(d_model, d_k, bias=False)
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        # x: [B, T, d_model]
+        B, T, _ = x.shape
+        Q = self.W_q(x)   # [B, T, d_k]
+        K = self.W_k(x)   # [B, T, d_k]
+        V = self.W_v(x)   # [B, T, d_k]
+
+        # Scaled dot-product attention
+        scores = Q @ K.transpose(-2, -1) / (self.d_k ** 0.5)  # [B, T, T]
+
+        # Causal mask: upper triangle = -inf (future tokens invisible)
+        mask = torch.triu(torch.ones(T, T, device=x.device), diagonal=1).bool()
+        scores = scores.masked_fill(mask, float('-inf'))
+
+        attn_weights = F.softmax(scores, dim=-1)  # [B, T, T]  rows sum to 1
+        out = attn_weights @ V                    # [B, T, d_k]
+        return out
+</code></pre>
+<details>
+<summary>Walkthrough</summary>
+<ol>
+  <li><code>W_q, W_k, W_v</code> — linear projections from d_model to d_k. These are the learned "what to ask", "what to advertise", "what to share" matrices.</li>
+  <li><code>Q @ K.transpose(-2, -1)</code> — [B, T, d_k] × [B, d_k, T] = [B, T, T]. Element (i, j) is the dot product between token i's query and token j's key.</li>
+  <li><code>/ (d_k ** 0.5)</code> — scale to prevent softmax saturation (see interview Q6).</li>
+  <li><code>masked_fill(mask, -inf)</code> — zero out future attention weights before softmax.</li>
+  <li><code>F.softmax(scores, dim=-1)</code> — normalise along the key dimension so each row (each query) sums to 1.</li>
+  <li><code>attn_weights @ V</code> — [B, T, T] × [B, T, d_k] = [B, T, d_k]. Weighted average of values.</li>
+</ol>
+</details>
+
+<h3>3. Layer Normalisation</h3>
+<pre><code># PyTorch built-in:
+ln = nn.LayerNorm(d_model)   # normalises the last dimension
+
+# What it does (illustrative):
+def layer_norm_manual(x, gamma, beta, eps=1e-5):
+    # x: [..., d_model]
+    mean = x.mean(dim=-1, keepdim=True)       # mean per token
+    var  = x.var(dim=-1, keepdim=True, unbiased=False)
+    x_hat = (x - mean) / (var + eps).sqrt()  # normalise
+    return gamma * x_hat + beta               # scale + shift
+</code></pre>
+</section>
+
+<section id="action-items">
+<h2>Action Items</h2>
+<p>Concrete things to do after reading this KB to cement understanding:</p>
+<ol class="flow">
+  <li>
+    <strong>Run tiktoken on your own text.</strong> Install <code>pip install tiktoken</code>. Tokenise your name, a code snippet, and a JSON object. Count tokens. Note how spaces attach to following words.
+  </li>
+  <li>
+    <strong>Explore word2vec similarity.</strong> Install <code>pip install gensim</code>. Load <code>glove-wiki-gigaword-100</code>. Find the 10 most similar words to "king", "computer", "Paris". Compute "king - man + woman" and verify the top result is "queen".
+  </li>
+  <li>
+    <strong>Implement sinusoidal PE from scratch.</strong> Without copying code: write <code>get_positional_encoding(T=20, C=8)</code>. Plot the heatmap. Verify that every row (every position) is unique. Compute the L2 distance between PE[0] and PE[5] — it should be substantial.
+  </li>
+  <li>
+    <strong>Build a one-block transformer.</strong> Combine the code snippets in this KB: InputEmbedding → TransformerBlock → Linear → Softmax. Feed a random [B=2, T=10] token ID tensor. Verify the output logit tensor has shape [2, 10, vocab_size].
+  </li>
+  <li>
+    <strong>Count parameters in your model.</strong> Use <code>sum(p.numel() for p in model.parameters())</code>. Compare against the GPT-2 small table in this KB. Understand which components contribute the most parameters.
+  </li>
+  <li>
+    <strong>Trace gradient flow.</strong> Run a forward pass, compute a toy loss (<code>logits.mean()</code>), call <code>loss.backward()</code>, and print <code>model.embed.token_embed.weight.grad.norm()</code>. Verify gradients flow all the way back to the embedding layer.
+  </li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>Revision Notes</h2>
+<p>Quick flashcard-style recall prompts — answer before reading the hint:</p>
+<table>
+  <thead>
+    <tr><th>Question</th><th>Answer / Hint</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>What is the shape of an embedding matrix?</td><td>[V, C] = [vocab_size, d_model]</td></tr>
+    <tr><td>What does a token ID look up?</td><td>A row of the embedding matrix — a C-dimensional vector</td></tr>
+    <tr><td>Why do transformers need positional encodings?</td><td>Parallel processing loses sequence order; PE re-injects it</td></tr>
+    <tr><td>Formula for sinusoidal PE even dims?</td><td>sin(pos / 10000^(2i/C))</td></tr>
+    <tr><td>What are the four components of a transformer block?</td><td>LayerNorm, Self-Attention, LayerNorm, MLP — each pair with a residual add</td></tr>
+    <tr><td>Attention formula?</td><td>softmax(QK&#x1D40; / √d&#x2096;) · V</td></tr>
+    <tr><td>Why divide by √d&#x2096;?</td><td>Dot products grow with d&#x2096;; scaling keeps softmax gradients healthy</td></tr>
+    <tr><td>What is weight tying?</td><td>Sharing the embedding matrix with the LM head linear layer</td></tr>
+    <tr><td>How does autoregressive generation work?</td><td>Run forward, sample last-position logits, append token, repeat</td></tr>
+    <tr><td>MLP expansion factor?</td><td>4× (d_model → 4·d_model → d_model)</td></tr>
+    <tr><td>Causal mask: what does it do?</td><td>Sets future-position attention scores to -∞ so only past tokens are visible</td></tr>
+    <tr><td>Why residual connections?</td><td>Gradient highway through deep stacks; prevents vanishing gradients</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Key Concepts</h4>
+    <ul>
+      <li><strong>Tokenisation:</strong> text → subword IDs (BPE)</li>
+      <li><strong>Embedding:</strong> ID → C-dim vector (lookup in V×C matrix)</li>
+      <li><strong>Positional encoding:</strong> add position fingerprint (sinusoidal)</li>
+      <li><strong>Transformer block:</strong> LN + Attn + Res + LN + MLP + Res</li>
+      <li><strong>Self-attention:</strong> each token attends to all (causal masked in GPT)</li>
+      <li><strong>MLP:</strong> per-token two-layer net (C→4C→C)</li>
+      <li><strong>Residual:</strong> output = input + sublayer(input)</li>
+      <li><strong>Stacking N blocks:</strong> yields full GPT backbone</li>
+      <li><strong>LM head:</strong> linear C→V + softmax → next-token probs</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Key Formulas</h4>
+    <ul>
+      <li><strong>Attention:</strong> softmax(QK&#x1D40; / √d&#x2096;) · V</li>
+      <li><strong>PE even:</strong> sin(pos / 10000^(2i/C))</li>
+      <li><strong>PE odd:</strong> cos(pos / 10000^(2i/C))</li>
+      <li><strong>Final embed:</strong> E = token_embed + pos_encode</li>
+      <li><strong>LayerNorm:</strong> γ·(x−μ)/σ + β</li>
+      <li><strong>FFN:</strong> Linear₂(GELU(Linear₁(x)))</li>
+      <li><strong>Embed params:</strong> V × C</li>
+      <li><strong>Attention params/block:</strong> 4 × C²</li>
+      <li><strong>MLP params/block:</strong> 8 × C²</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Key Code / APIs</h4>
+    <ul>
+      <li><code>tiktoken.get_encoding("cl100k_base")</code></li>
+      <li><code>enc.encode(text)</code> → list of ints</li>
+      <li><code>nn.Embedding(V, C)</code></li>
+      <li><code>nn.LayerNorm(C)</code></li>
+      <li><code>nn.MultiheadAttention(C, heads, batch_first=True)</code></li>
+      <li><code>nn.Linear(C, 4*C)</code> (MLP expand)</li>
+      <li><code>F.gelu(x)</code> or <code>F.relu(x)</code></li>
+      <li><code>F.softmax(logits, dim=-1)</code></li>
+      <li><code>torch.triu(..., diagonal=1)</code> (causal mask)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Key Definitions</h4>
+    <ul>
+      <li><strong>BPE:</strong> Byte Pair Encoding — subword algorithm; merge most-frequent pairs</li>
+      <li><strong>d_model / C:</strong> embedding dimension (e.g. 768, 4096)</li>
+      <li><strong>d_k:</strong> key/query dimension per head (d_model / n_heads)</li>
+      <li><strong>V:</strong> vocabulary size (e.g. 50,257 for GPT-2)</li>
+      <li><strong>T:</strong> sequence length (number of tokens)</li>
+      <li><strong>B:</strong> batch size</li>
+      <li><strong>Causal mask:</strong> upper-triangular bool mask, blocks future tokens</li>
+      <li><strong>Weight tying:</strong> embedding matrix = LM head matrix (shared)</li>
+      <li><strong>Autoregressive:</strong> generate one token at a time, append, repeat</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="8020">
+<h2>80/20 Ranked</h2>
+<p>20% of the concepts that unlock 80% of the understanding. Work through these in order:</p>
+
+<ol>
+  <li>
+    <p><span class="rank">#1</span><strong>The forward pass as a pipeline.</strong> If you understand: text → tokenise → embed → +PE → ×N blocks → LM head → softmax → next token, you can reason about every other concept in context. This is the skeleton everything hangs on.</p>
+  </li>
+  <li>
+    <p><span class="rank">#2</span><strong>Self-attention formula: softmax(QK&#x1D40;/√d&#x2096;)·V.</strong> Every ML interview involving transformers eventually asks about this. Know what Q, K, V are, what the scaling does, and what the output represents. The formula is five symbols but each has deep meaning.</p>
+  </li>
+  <li>
+    <p><span class="rank">#3</span><strong>Why positional embeddings (and why RNNs didn't need them).</strong> This is the most frequently misunderstood concept. The answer reveals the core trade-off of transformers: parallelism at the cost of implicit order. Once you understand this, encoder vs decoder vs decoder-only also becomes clear.</p>
+  </li>
+  <li>
+    <p><span class="rank">#4</span><strong>Residual connections.</strong> These are the single biggest reason that deep transformers can be trained stably. Without them, no model would have more than a handful of layers. Understanding this also clarifies the "residual stream" mental model used in interpretability research.</p>
+  </li>
+  <li>
+    <p><span class="rank">#5</span><strong>Subword tokenisation (BPE).</strong> Understand that neither character-level nor word-level works at scale, and why subwords balance vocabulary size, OOV handling, and efficiency. Know that tiktoken/BPE is the mechanism behind GPT/Claude/Gemini.</p>
+  </li>
+  <li>
+    <p><span class="rank">#6</span><strong>Embedding as a lookup table + what semantic geometry means.</strong> Embeddings are not magic; they are a matrix. The King-Man+Woman=Queen analogy becomes rigorous when you see it as vector arithmetic in a high-dimensional space shaped by co-occurrence statistics.</p>
+  </li>
+  <li>
+    <p><span class="rank">#7</span><strong>The transformer block = Attn + MLP + residuals + norms.</strong> Both attention AND MLP are needed. Understanding what each does (attention: gather context; MLP: transform and store facts; residual: gradient highway; norm: training stability) lets you reason about ablation experiments and architecture variants.</p>
+  </li>
+  <li>
+    <p><span class="rank">#8</span><strong>Causal masking + autoregressive generation.</strong> Without understanding the causal mask, you cannot understand how GPT is trained or how inference works. This is the bridge between "model architecture" and "how GPT actually generates text."</p>
+  </li>
+</ol>
+
+<div class="callout story">
+  <strong>What to tackle next:</strong> You now understand the full architecture of a transformer language model. To go deeper: (1) <a href="Transformers-Part-2-Knowledge-Base.html">Part 2 — Self-Attention Deep Dive</a>: multi-head attention, Q/K/V projection matrices, the attention pattern visualisation, and masked vs unmasked attention. (2) <a href="What-Changed-Since-2017-Knowledge-Base.html">What Changed Since 2017</a>: RoPE positional embeddings, RMSNorm, SwiGLU, Flash Attention, mixture-of-experts — what modern models actually use. (3) <a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch</a>: if any of the tensor shape manipulations felt uncertain, that KB covers broadcasting, einsum, and GPU memory.
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Transformers &mdash; Part 1 Knowledge Base &middot; AI &amp; ML Week 3 &middot; 31 Jan 2026 &middot; Concept-centric &middot; PyTorch snippets are illustrative (not runtime-verified)</p>
+  <p>Cross-links: <a href="Transformers-Part-2-Knowledge-Base.html">Part 2: Self-Attention Deep Dive</a> &middot; <a href="What-Changed-Since-2017-Knowledge-Base.html">What Changed Since 2017</a> &middot; <a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch</a></p>
+</footer>
+
+</body>
+</html>

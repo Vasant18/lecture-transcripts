@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Database Schema Design — Knowledge Base</title>
+<meta name="description" content="Database Schema Design: multi-tenancy strategies, entity modeling, normalization vs denormalization, indexing patterns — real-world AppX/100xSchool case study." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Database Knowledge Base &middot; Schema Design &middot; Real-World Case Study</div>
+  <h1>Database Schema Design</h1>
+  <p class="sub">Deciding tables, columns, and relationships before you build — illustrated through the AppX/100xSchool multi-tenant platform. Multi-tenancy strategies, entity modeling, normalization trade-offs, and indexing patterns explained from first principles.</p>
+  <div class="badges">
+    <span class="badge">Instructor: 100x School</span>
+    <span class="badge">Level: Intermediate–Advanced</span>
+    <span class="badge">Topic: Schema Design &amp; Multi-Tenancy</span>
+    <span class="badge">Case Study: AppX / 100xSchool</span>
+    <span class="badge">Date: June 2026</span>
+    <span class="badge">Reading time: ~90 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-schema-design">What Is Schema Design?</a>
+  <a href="#multi-tenancy">Multi-Tenancy Strategies</a>
+  <a href="#entities-relationships">Entities &amp; Relationships</a>
+  <a href="#single-vs-multiple-tables">Single vs Multiple Tables</a>
+  <a href="#normalization-in-practice">Normalization in Practice</a>
+  <a href="#indexing-keys">Indexing &amp; Keys</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Checklist</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Summary</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base teaches <strong>database schema design</strong> from first principles, using AppX/100xSchool — a real-world multi-tenant educator platform — as the running case study. Schema design is the art of deciding which tables (or collections) exist, what columns each holds, and how they relate to each other, <em>before</em> you write a single line of application code.</p>
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> SQL DDL, Prisma schema, and pseudo-TypeScript in this KB are illustrative. They were not executed in the build environment — treat them as carefully hand-verified educational examples, not machine-compiled output.
+</div>
+<p>The lecture is an <em>[Extra] Not for Beginners</em> class targeted at developers who already know SQL and basic backend development. The instructor walks live through the AppX schema, debates architecture decisions out loud with the class, and shows why choices like <em>separate DB per educator</em> vs <em>shared DB with tenant id</em> matter at scale. Key themes:</p>
+<ul>
+  <li><strong>Multi-tenancy</strong> — the defining architectural choice for any B2B SaaS. AppX chose separate databases per educator (with automated provisioning on Neon.tech), trading admin query complexity for blast-radius isolation and independent scaling.</li>
+  <li><strong>Entity modeling</strong> — Users, Courses, Purchases (many-to-many join table), Videos. The lecture explicitly argues through every field: validity vs expiry-stored, image URL on course, etc.</li>
+  <li><strong>Schema evolution</strong> — changing <code>validity</code> approach mid-product: store the raw number of years (one row) vs pre-computed expiry date (must update 20,000 rows when the educator changes validity). The instructor shows why storing raw validity is the better schema choice.</li>
+  <li><strong>Normalization judgment</strong> — when to split vs duplicate (videos shared across courses: theoretically many-to-many, but AppX duplicates for operational simplicity).</li>
+  <li><strong>Performance</strong> — sequential DB calls add latency (3 calls = 3× round-trip). Solutions: denormalize by adding expiry to the purchases row, or use parallel queries.</li>
+</ul>
+<p>Cross-links: <a href="Database-Normalization-Knowledge-Base.html">Normalization KB</a> &middot; <a href="Database-Indexing-Sharding-Knowledge-Base.html">Indexing &amp; Sharding KB</a> &middot; <a href="SQL-Knowledge-Base.html">SQL KB</a> &middot; <a href="Databases-MongoDB-Knowledge-Base.html">MongoDB KB</a></p>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>After working through this knowledge base you should be able to:</p>
+<ol>
+  <li>Explain what schema design is and why it matters more than implementation (bad schema = expensive migration later).</li>
+  <li>Define multi-tenancy and articulate the three main strategies — shared table with <code>tenant_id</code>, shared DB with separate schemas, and separate DB per tenant — with their tradeoffs.</li>
+  <li>Identify entities in a domain description, assign attributes, and express 1-to-many and many-to-many relationships using join tables.</li>
+  <li>Debate whether to use a single users table (with a role column) or separate tables per role, and know when each makes sense.</li>
+  <li>Apply normalization principles but also know when to intentionally denormalize for read-performance — and explain the maintenance cost.</li>
+  <li>Know which columns to index (primary keys, foreign keys in join tables, columns used in WHERE filters) and why.</li>
+  <li>Design the full schema for an LMS-style multi-tenant app (AppX/Shopify/100xSchool) with DDL.</li>
+  <li>Answer system-design interview questions of the form "Design the database schema for Instagram / an LMS / a multi-tenant SaaS."</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<p>This is an <em>intermediate-advanced</em> topic. You need:</p>
+<ul>
+  <li><strong>SQL basics</strong> — <code>SELECT</code>, <code>JOIN</code>, <code>WHERE</code>, <code>CREATE TABLE</code>. See <a href="SQL-Knowledge-Base.html">SQL KB</a>.</li>
+  <li><strong>Relational DB concepts</strong> — tables, rows, primary keys, foreign keys. See <a href="Databases-MongoDB-Knowledge-Base.html">Databases &amp; MongoDB KB</a>.</li>
+  <li><strong>Basic backend development</strong> — understanding of a web server, HTTP requests, and what an ORM (e.g. Prisma) does at a high level.</li>
+  <li><strong>Normalization (recommended)</strong> — 1NF/2NF/3NF concepts help; see <a href="Database-Normalization-Knowledge-Base.html">Normalization KB</a>.</li>
+</ul>
+<p>You do NOT need to know DevOps, Kubernetes, or cloud providers — though the lecture touches on Neon.tech and cloud migration as motivation for multi-tenancy choices.</p>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>Every web application is ultimately a set of reads and writes to a database. The schema — the blueprint of that database — determines everything else: which queries are possible, how fast they run, how easily the system evolves, and how safely data is isolated between users. Getting the schema right <em>before</em> you build is like an architect drawing floor plans before pouring concrete: cheap to revise on paper, enormously expensive after the fact.</p>
+<div class="callout analogy">
+  <strong>Analogy — The Architect's Blueprint:</strong> An architect does not start pouring concrete the moment a client says "I want a house." They produce detailed drawings first — where the walls go, where pipes run, which rooms connect — because moving a load-bearing wall after the house is built costs 100× more than moving it on paper. Schema design is exactly that: drawing the data floor plan before any application code depends on it.
+</div>
+<p>The AppX/100xSchool platform is a perfect case study because it is a <strong>multi-tenant SaaS</strong> — one engineering team maintains a single codebase that serves thousands of independent educators (Harkirat Singh's 100xDevs, Ashu's courses, Rohit's courses, science educators…). This creates the hard architectural question: <em>should these educators share the same database rows, or should each have their own database?</em></p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["AppX Admin<br/>(admin.appx.co.in)"] --> B["Educator A<br/>hakira.classx.co.in"]
+  A --> C["Educator B<br/>ashu.classx.co.in"]
+  A --> D["Educator C<br/>rohit.classx.co.in"]
+  B --> DB1["DB A<br/>(Neon.tech)"]
+  C --> DB2["DB B<br/>(Neon.tech)"]
+  D --> DB3["DB C<br/>(Neon.tech)"]
+  A --> ADBSYNC["Aggregated<br/>Analytics DB<br/>(nightly sync)"]
+  DB1 -. "nightly ETL" .-> ADBSYNC
+  DB2 -. "nightly ETL" .-> ADBSYNC
+  DB3 -. "nightly ETL" .-> ADBSYNC
+</div>
+<figcaption>AppX architecture: shared frontend/backend code, separate database per educator, nightly aggregation for cross-tenant analytics.</figcaption>
+</figure>
+
+<p>Key insight from the lecture: AppX ultimately chose <strong>separate DB per educator</strong>, despite the operational complexity (provisioning, cloud migration of 5,000 DBs). The reasons: blast-radius isolation (one educator's spike does not degrade others), independent scaling (a big educator can get a DB cluster), and clean data separation. The downside — cross-educator admin analytics — is solved with a nightly ETL job that aggregates data into a single analytics DB.</p>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The concepts in this KB build on each other in a specific order. Understand them in sequence:</p>
+<div class="mermaid">
+flowchart TD
+  A["Relational DB basics<br/>(tables, rows, PKs)"] --> B["Entity Identification<br/>(what tables exist?)"]
+  B --> C["Relationship Modeling<br/>(1-to-many, many-to-many)"]
+  C --> D["Multi-Tenancy Strategy<br/>(shared vs separate DB)"]
+  C --> E["Normalization Trade-offs<br/>(split vs duplicate)"]
+  D --> F["Schema DDL<br/>(CREATE TABLE + FKs)"]
+  E --> F
+  F --> G["Indexing &amp; Keys<br/>(which columns to index)"]
+  G --> H["Schema Evolution<br/>(migrations, changing validity)"]
+</div>
+<p>External prerequisites (covered in sibling KBs):</p>
+<ul>
+  <li><a href="SQL-Knowledge-Base.html">SQL KB</a> — JOIN syntax, query patterns that inform which indexes you need.</li>
+  <li><a href="Database-Normalization-Knowledge-Base.html">Normalization KB</a> — 1NF/2NF/3NF theory that informs the normalization-vs-denormalization trade-off section.</li>
+  <li><a href="Database-Indexing-Sharding-Knowledge-Base.html">Indexing &amp; Sharding KB</a> — B-tree index internals, compound indexes, sharding strategies.</li>
+  <li><a href="Databases-MongoDB-Knowledge-Base.html">MongoDB KB</a> — contrast relational schema design with document/embed patterns.</li>
+</ul>
+</section>
+
+<section id="what-is-schema-design">
+<h2>What Is Schema Design?</h2>
+
+<article class="concept">
+<h3>Definition</h3>
+<p><strong>Schema design</strong> is the process of deciding — before writing application code — which tables or collections exist in your database, what columns (fields) each holds, what data types those columns use, and how tables relate to each other through keys. It is the data model of your product.</p>
+<p>It goes beyond textbook normalization exercises. Real schema design asks: <em>What operations will my application perform most often? What will change as features are added? What data must be isolated from what? How will we migrate safely?</em></p>
+
+<div class="callout analogy">
+  <strong>Analogy — City Zoning vs Pouring Concrete:</strong> Urban planners zone land (residential, commercial, industrial) and lay out roads before any building starts. Changing the zoning after the city is built — moving a highway, rerouting pipes — is catastrophically expensive. Schema design is city planning for your data. Every application feature is a building that depends on the roads (foreign keys) and zoning (table structure) being correct.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — Passport vs Driver's License:</strong> Both documents describe a person. But a passport has an expiry date, a country, and a visa section; a driver's license has a vehicle class. They model the <em>same entity (person)</em> differently because they serve different queries. Schema design is about modeling entities to serve the application's actual questions, not abstract human categories.
+</div>
+</article>
+
+<article class="concept">
+<h3>Why Is It Hard?</h3>
+<p>Schema design is hard for several interconnected reasons:</p>
+<ol>
+  <li><strong>Requirements are incomplete at design time.</strong> Nobody knows all the features the product will need two years from now. Every column you add later requires a migration — and migrations on large tables (millions of rows) can lock the table for minutes, causing downtime.</li>
+  <li><strong>Relationships are non-obvious.</strong> Is the relationship between a user and a course one-to-many (a student takes many courses) or many-to-many (which it actually is — many students take many courses)? Getting this wrong means you store data incorrectly.</li>
+  <li><strong>Trade-offs compete.</strong> Normalization reduces redundancy but requires expensive JOINs. Denormalization speeds reads but creates update anomalies. There is no universally "correct" answer — only informed trade-offs.</li>
+  <li><strong>It is expensive to change.</strong> In code, you refactor a variable name in a few minutes. In a DB schema, renaming a column requires a migration that touches every row, every index, every foreign key reference, and every ORM model in the codebase.</li>
+</ol>
+
+<div class="callout warn">
+  <strong>The Migration Tax:</strong> AppX has been running for 5+ years. If they had started with a poorly designed schema — say, storing expiry as a pre-computed date in the <code>purchases</code> table — and an educator later wanted to change their course's validity from 1 year to 3 years, they would have to run <code>UPDATE purchases SET expiry = ... WHERE course_id = X</code> touching potentially 20,000 rows. A better schema stores only the raw <code>validity</code> integer on the course row; the expiry is computed at query time. One row to update. This is the kind of insight that only comes from thinking through the schema before building.
+</div>
+</article>
+
+<article class="concept">
+<h3>Schema Design vs Normalization</h3>
+<p>Normalization (1NF, 2NF, 3NF — see <a href="Database-Normalization-Knowledge-Base.html">Normalization KB</a>) gives formal rules for eliminating redundancy and anomalies. Schema design encompasses normalization but is broader: it includes choosing the right multi-tenancy model, deciding which entities deserve their own table vs being embedded, picking data types, anticipating query patterns, and planning for migrations.</p>
+<p>In practice, <em>real-world schema design starts from the product requirements, not the formal rules.</em> You ask: what does the app do? What data does it read most? What data changes together? Then you apply normalization insights as tools, not as laws.</p>
+
+<h4>The AppX Starting Point</h4>
+<p>The instructor's first move when schema designing for AppX was to ask: <em>"What does this product actually do?"</em> Answer: an educator builds a website with courses; students sign up and buy courses; the system enforces course access based on purchase history. From that, the core entities emerge naturally: <strong>User</strong>, <strong>Course</strong>, <strong>Purchase</strong> (the join). Everything else (Videos, Coupons, Analytics) is secondary.</p>
+</article>
+</section>
+
+<section id="multi-tenancy">
+<h2>Multi-Tenancy Strategies</h2>
+
+<article class="concept">
+<h3>What Is Multi-Tenancy?</h3>
+<p>A <strong>multi-tenant application</strong> is one where a single software deployment serves multiple independent customers (tenants). Each tenant's data must be logically (and ideally physically) isolated: Harkirat's students should not see Ashu's students; Ashu's analytics should not be mixed with Rohit's.</p>
+<p>Real-world multi-tenant examples the instructor cited: <strong>Shopify</strong> (one backend serves hundreds of thousands of merchants), <strong>Vercel</strong> (one platform, many organizations), college CMS systems (one product, many IITs/institutes), <strong>AppX/100xSchool</strong> (one product, many educators). The lecture made the key observation: <em>"AppX is basically Shopify for educators."</em></p>
+
+<div class="callout analogy">
+  <strong>Analogy — Apartment Building vs Separate Houses:</strong> A single apartment building (shared DB) houses many tenants. They share the elevator, plumbing backbone, and security desk, but each has their own locked unit. A row of separate houses (per-tenant DB) gives each tenant total independence — but the landlord (platform engineer) has to maintain 5,000 separate houses: 5,000 roofs to repair, 5,000 utility bills to manage, 5,000 moves when changing neighborhoods (cloud providers).
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — Office Building with Floors:</strong> A third option is one building, but each tenant gets their own floor (separate schema in shared DB). They share the building infrastructure but have independent layouts. This is the middle ground: cheaper than separate buildings, more isolated than open-plan shared space.
+</div>
+</article>
+
+<article class="concept">
+<h3>The Three Strategies</h3>
+
+<table>
+  <thead>
+    <tr><th>Strategy</th><th>Description</th><th>Isolation</th><th>Cost / Ops</th><th>Joins</th><th>Blast Radius</th><th>Best For</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Shared Table<br/>(row-level tenant_id)</strong></td>
+      <td>All tenants' data in the same tables. Every row has a <code>tenant_id</code> (or <code>educator_id</code>) column. Application always filters by this ID.</td>
+      <td>Logical only — a bug in filtering leaks data</td>
+      <td>Cheapest — one DB, one schema</td>
+      <td>Easy — foreign keys work normally</td>
+      <td>High — one corrupted query affects all tenants</td>
+      <td>Small SaaS, many small tenants with predictable scale</td>
+    </tr>
+    <tr>
+      <td><strong>Separate Schema<br/>(shared DB)</strong></td>
+      <td>One database, but each tenant has their own schema namespace (PostgreSQL schemas). <code>ashu.users</code>, <code>harkirat.users</code>, etc.</td>
+      <td>Schema-level — namespaces prevent accidental cross-tenant queries</td>
+      <td>Medium — one DB server, N schemas</td>
+      <td>Cross-tenant joins are hard (explicit schema prefix)</td>
+      <td>Medium</td>
+      <td>Moderate tenant counts; compliance requirements without full DB isolation</td>
+    </tr>
+    <tr>
+      <td><strong>Separate DB<br/>(per-tenant)</strong></td>
+      <td>Each tenant gets their own database instance. AppX provisions a new Neon.tech database for each new educator.</td>
+      <td>Physical — different connection string, different storage</td>
+      <td>Highest — N databases to manage, provision, migrate</td>
+      <td>Cross-tenant joins impossible without aggregation layer</td>
+      <td>Lowest — one educator's outage is fully contained</td>
+      <td>B2B SaaS where tenants have high data volumes, compliance needs, or independent scale requirements</td>
+    </tr>
+  </tbody>
+</table>
+
+<h4>AppX's Choice: Separate DB Per Educator</h4>
+<p>The instructor explained that AppX chose separate DB per educator for several reasons:</p>
+<ol>
+  <li><strong>Blast radius isolation.</strong> If Harkirat's DB goes down (or gets corrupted), Ashu's students are completely unaffected. With a shared DB, one bad query or runaway transaction could take down all 5,000 educators simultaneously.</li>
+  <li><strong>Independent scaling.</strong> Rojas Arantir (a large educator) can have their database moved to a dedicated DB cluster, independently of smaller educators. With a shared DB, one big educator creates a <em>noisy neighbor</em> problem.</li>
+  <li><strong>Security / compliance.</strong> A data breach at one educator's DB does not automatically expose all tenants' data.</li>
+</ol>
+
+<p>The downsides the class debated:</p>
+<ul>
+  <li><strong>Admin analytics.</strong> The AppX admin dashboard (how many total users added today? total sales across all educators?) must query all 5,000 databases. The solution: a <em>nightly ETL job</em> that aggregates data into a single analytics DB. The admin dashboard talks only to this aggregated DB.</li>
+  <li><strong>Cloud migration.</strong> Moving from AWS to GCP means migrating 5,000 databases, each with potentially millions of rows. Moving VMs is easy (change DNS); moving databases requires a multi-step dump-load with downtime coordination. The instructor: <em>"Changing the VM was easy. Changing the database is hard."</em></li>
+  <li><strong>Provisioning friction.</strong> When a new educator onboards, a new database must be provisioned on Neon.tech, schema migrations run, and the connection string configured. For many years this was manual at AppX — which is why AppX (unlike Shopify) is <em>not self-serve</em>.</li>
+</ul>
+
+<div class="callout warn">
+  <strong>Cross-database JOINs don't exist in standard SQL.</strong> Foreign keys are only enforced within a single database. If students are in <code>edu_ashu.users</code> and purchases are in <code>edu_ashu.purchases</code>, everything works. But you cannot write a JOIN across <code>edu_ashu.users</code> and <code>edu_harkirat.purchases</code> without application-level code. This is why YouTube, for example, keeps all users/videos/subscriptions in a single (sharded) database cluster rather than per-creator databases.
+</div>
+</article>
+
+<article class="concept">
+<h3>When to Use Which Strategy</h3>
+<p>The instructor gave a practical heuristic: <em>"If you are sure this is a B2B product where end customers only ever need their own data, separate DBs make sense. If you need cross-tenant analytics as a first-class feature (not just admin), a shared table approach is simpler."</em></p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  subgraph S1["Strategy 1: Shared Table"]
+    direction TB
+    ST1["users<br/>id | email | tenant_id"]
+    ST2["courses<br/>id | name | tenant_id"]
+    ST3["purchases<br/>id | user_id | course_id | tenant_id"]
+  end
+  subgraph S2["Strategy 2: Separate Schema"]
+    direction TB
+    SC1["ashu.users<br/>id | email"]
+    SC2["harkirat.users<br/>id | email"]
+  end
+  subgraph S3["Strategy 3: Separate DB"]
+    direction TB
+    DB1["ashu_db<br/>users / courses / purchases"]
+    DB2["harkirat_db<br/>users / courses / purchases"]
+    DB3["rohit_db<br/>users / courses / purchases"]
+  end
+</div>
+<figcaption>The three multi-tenancy strategies side-by-side. AppX uses Strategy 3 — one database per educator.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML — Multi-Tenancy Strategies (formal diagram)</summary>
+<pre>
+@startuml
+package "Strategy 1: Shared Table" {
+  entity "users" as U1 {
+    id : INT PK
+    email : VARCHAR
+    tenant_id : INT FK
+  }
+  entity "courses" as C1 {
+    id : INT PK
+    name : VARCHAR
+    tenant_id : INT FK
+  }
+}
+
+package "Strategy 3: Separate DB (AppX)" {
+  database "ashu_db" {
+    entity "users" as UA
+    entity "courses" as CA
+    entity "purchases" as PA
+  }
+  database "harkirat_db" {
+    entity "users" as UH
+    entity "courses" as CH
+    entity "purchases" as PH
+  }
+}
+@enduml
+</pre>
+<p>Strategy 1 uses a shared table with a <code>tenant_id</code> discriminator column. Strategy 3 (AppX's choice) gives each educator a completely independent database. The PlantUML above won't auto-render in-browser; the Mermaid diagram above conveys the same idea visually.</p>
+</details>
+</article>
+</section>
+
+<section id="entities-relationships">
+<h2>Entities &amp; Relationships</h2>
+
+<article class="concept">
+<h3>Identifying Entities</h3>
+<p>An <strong>entity</strong> is a distinct "thing" in the real world that deserves its own table: something with identity (can be uniquely identified) and attributes (properties you want to store). The process of finding entities starts with the product requirements:</p>
+<ul>
+  <li><em>AppX is a platform where educators build course websites; students sign up, browse, buy courses, and access video content.</em></li>
+</ul>
+<p>Reading that one sentence, the entities jump out:</p>
+<ul>
+  <li><strong>User</strong> (every person on the platform — can be a student, educator, or admin)</li>
+  <li><strong>Course</strong> (a product sold by an educator)</li>
+  <li><strong>Purchase</strong> (the fact that a user bought a course — a join entity)</li>
+  <li><strong>Video</strong> (content within a course)</li>
+</ul>
+<p>Secondary entities that emerge as features expand: Coupon, Category, Review, Payment, Notification.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Guest List at a Wedding:</strong> A wedding has <em>Guests</em> and <em>Events</em> (ceremony, reception, dinner). The relationship "Guest attends Event" is many-to-many (each guest attends multiple events; each event has many guests). You need a join table — the <em>guest-list</em> — pairing each guest to each event they attend, possibly with extra attributes (RSVP status, dietary restriction). In AppX, <em>Purchase</em> is exactly this join table pairing <em>User</em> to <em>Course</em>.
+</div>
+</article>
+
+<article class="concept">
+<h3>Relationship Types</h3>
+<p>There are three fundamental relationship types:</p>
+
+<table>
+  <thead>
+    <tr><th>Type</th><th>Example (AppX)</th><th>Implementation</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>One-to-One (1:1)</strong></td>
+      <td>One educator profile per user account</td>
+      <td>FK in either table (or merge the tables)</td>
+    </tr>
+    <tr>
+      <td><strong>One-to-Many (1:N)</strong></td>
+      <td>One course has many videos</td>
+      <td>FK on the "many" side: <code>videos.course_id</code></td>
+    </tr>
+    <tr>
+      <td><strong>Many-to-Many (M:N)</strong></td>
+      <td>Many students buy many courses</td>
+      <td>Join/bridge table: <code>purchases(user_id, course_id)</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>The Golden Rule of Many-to-Many:</strong> You CANNOT represent a many-to-many relationship with just two tables and a single foreign key. You need a third <em>join table</em> (also called a bridge table, linking table, or association table). This table holds a foreign key to each side of the relationship, forming the pair. Trying to stuff a many-to-many into a single column (e.g., <code>course_ids = "1,2,3"</code> as a comma-separated string) is a notorious beginner mistake — it violates 1NF and makes queries impossible without string parsing.
+</div>
+</article>
+
+<article class="concept">
+<h3>The AppX ER Diagram</h3>
+<p>Here is the complete entity-relationship diagram for AppX's per-educator database (each educator's DB has this same schema):</p>
+
+<figure>
+<div class="mermaid">
+erDiagram
+  USER {
+    int id PK
+    string email
+    string password_hash
+    string name
+    timestamp created_at
+  }
+  COURSE {
+    int id PK
+    string title
+    string description
+    decimal price
+    int validity_years
+    string image_url
+    timestamp created_at
+  }
+  PURCHASE {
+    int id PK
+    int user_id FK
+    int course_id FK
+    timestamp purchased_at
+  }
+  VIDEO {
+    int id PK
+    int course_id FK
+    string title
+    string video_url
+    int position
+    timestamp created_at
+  }
+  USER ||--o{ PURCHASE : "buys"
+  COURSE ||--o{ PURCHASE : "purchased via"
+  COURSE ||--o{ VIDEO : "contains"
+</div>
+<figcaption>AppX per-educator database schema. Each educator gets one copy of this schema in their own Neon.tech database instance. USER and COURSE join through PURCHASE (many-to-many). COURSE has many VIDEOs (one-to-many).</figcaption>
+</figure>
+
+<h4>Entity Attributes Explained</h4>
+
+<h5>USER</h5>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>INT, PK, AUTO_INCREMENT</td><td>Surrogate primary key</td></tr>
+    <tr><td><code>email</code></td><td>VARCHAR(255), UNIQUE</td><td>Login identifier; unique per educator's DB</td></tr>
+    <tr><td><code>password_hash</code></td><td>VARCHAR(255)</td><td>bcrypt hash — never store plain text</td></tr>
+    <tr><td><code>name</code></td><td>VARCHAR(100)</td><td>Display name</td></tr>
+    <tr><td><code>created_at</code></td><td>TIMESTAMP DEFAULT NOW()</td><td>Useful for analytics</td></tr>
+  </tbody>
+</table>
+
+<h5>COURSE</h5>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>INT, PK, AUTO_INCREMENT</td><td>Surrogate primary key</td></tr>
+    <tr><td><code>title</code></td><td>VARCHAR(255)</td><td>E.g. "Web Dev + DevOps Cohort"</td></tr>
+    <tr><td><code>price</code></td><td>DECIMAL(10,2)</td><td>E.g. 3999.00</td></tr>
+    <tr><td><code>validity_years</code></td><td>INT</td><td>Raw validity — compute expiry at query time (see Normalization section)</td></tr>
+    <tr><td><code>image_url</code></td><td>TEXT</td><td>Course thumbnail CDN URL</td></tr>
+    <tr><td><code>created_at</code></td><td>TIMESTAMP</td><td></td></tr>
+  </tbody>
+</table>
+
+<h5>PURCHASE (join table)</h5>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>INT, PK</td><td>Surrogate PK or composite (user_id, course_id)</td></tr>
+    <tr><td><code>user_id</code></td><td>INT, FK → users.id</td><td>Who bought</td></tr>
+    <tr><td><code>course_id</code></td><td>INT, FK → courses.id</td><td>What was bought</td></tr>
+    <tr><td><code>purchased_at</code></td><td>TIMESTAMP</td><td>When — critical for expiry computation: <code>purchased_at + validity_years</code></td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>Expiry computation — key insight from the lecture:</strong> The purchase row does NOT store an <code>expiry</code> date. It stores <code>purchased_at</code>. The course row stores <code>validity_years</code>. Expiry is computed at query time as <code>purchased_at + validity_years * seconds_per_year</code>. Why? If the educator later changes validity from 1 year to 3 years (one UPDATE on one course row), all future expiry computations automatically reflect the new validity — without touching any purchase rows. If you had stored pre-computed expiry in 20,000 purchase rows, you'd need a mass UPDATE.
+</div>
+</article>
+
+<article class="concept">
+<h3>Complete SQL DDL for AppX Schema</h3>
+<pre><code>-- Users table: one row per student who registers on this educator's site
+CREATE TABLE users (
+  id            SERIAL          PRIMARY KEY,
+  email         VARCHAR(255)    NOT NULL UNIQUE,
+  password_hash VARCHAR(255)    NOT NULL,             -- bcrypt hash
+  name          VARCHAR(100),
+  created_at    TIMESTAMPTZ     NOT NULL DEFAULT NOW()
+);
+
+-- Courses table: one row per course the educator creates
+CREATE TABLE courses (
+  id             SERIAL          PRIMARY KEY,
+  title          VARCHAR(255)    NOT NULL,
+  description    TEXT,
+  price          DECIMAL(10, 2)  NOT NULL DEFAULT 0,
+  validity_years INT             NOT NULL DEFAULT 1,  -- raw validity; expiry computed at read
+  image_url      TEXT,
+  created_at     TIMESTAMPTZ     NOT NULL DEFAULT NOW()
+);
+
+-- Purchases (join table): records that user X bought course Y
+-- This is the many-to-many bridge between users and courses
+CREATE TABLE purchases (
+  id           SERIAL       PRIMARY KEY,
+  user_id      INT          NOT NULL REFERENCES users(id)   ON DELETE CASCADE,
+  course_id    INT          NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  purchased_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, course_id)  -- a user can't buy the same course twice
+);
+
+-- Videos: one-to-many from courses (each video belongs to exactly one course)
+CREATE TABLE videos (
+  id         SERIAL       PRIMARY KEY,
+  course_id  INT          NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  title      VARCHAR(255) NOT NULL,
+  video_url  TEXT         NOT NULL,
+  position   INT          NOT NULL DEFAULT 0,  -- ordering within the course
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+-- Indexes for the most common query patterns:
+CREATE INDEX idx_purchases_user_id   ON purchases(user_id);    -- "what courses did this user buy?"
+CREATE INDEX idx_purchases_course_id ON purchases(course_id);  -- "who bought this course?"
+CREATE INDEX idx_videos_course_id    ON videos(course_id);     -- "what videos are in this course?"</code></pre>
+<details>
+<summary>Walkthrough — DDL line by line</summary>
+<ol>
+  <li><code>SERIAL PRIMARY KEY</code> — PostgreSQL shorthand for <code>INT GENERATED ALWAYS AS IDENTITY</code>. Auto-incrementing surrogate key. Never use email as PK (it can change).</li>
+  <li><code>UNIQUE</code> on email — enforced at DB level, not just application level. Prevents duplicate registrations even if two concurrent requests race.</li>
+  <li><code>REFERENCES users(id) ON DELETE CASCADE</code> — this is the foreign key constraint. If you delete a user, their purchases are automatically deleted. This prevents orphaned rows (purchases for non-existent users).</li>
+  <li><code>UNIQUE(user_id, course_id)</code> in purchases — composite unique constraint. A user cannot be inserted into the purchases table for the same course twice. Prevents double-charging.</li>
+  <li><code>validity_years INT</code> on courses — raw number. The backend computes expiry as: <code>purchased_at + INTERVAL '1 year' * validity_years</code>. This means changing the course's validity only requires one UPDATE on the courses table.</li>
+  <li><code>position INT</code> on videos — allows the educator to reorder videos within a course without deleting/reinserting rows.</li>
+  <li>The three <code>CREATE INDEX</code> statements — without these, "give me all courses this user bought" would require a full-table scan of purchases on large datasets. See <a href="Database-Indexing-Sharding-Knowledge-Base.html">Indexing KB</a>.</li>
+</ol>
+</details>
+
+<h4>Example Data</h4>
+<table>
+  <caption>Sample rows — users</caption>
+  <thead><tr><th>id</th><th>email</th><th>name</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>alice@gmail.com</td><td>Alice</td></tr>
+    <tr><td>2</td><td>bob@gmail.com</td><td>Bob</td></tr>
+  </tbody>
+</table>
+<table>
+  <caption>Sample rows — courses</caption>
+  <thead><tr><th>id</th><th>title</th><th>price</th><th>validity_years</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Web Dev + DevOps Cohort</td><td>3999.00</td><td>2</td></tr>
+    <tr><td>2</td><td>0-100 DSA</td><td>1999.00</td><td>1</td></tr>
+  </tbody>
+</table>
+<table>
+  <caption>Sample rows — purchases</caption>
+  <thead><tr><th>id</th><th>user_id</th><th>course_id</th><th>purchased_at</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>1</td><td>1</td><td>2025-01-15 10:00:00</td></tr>
+    <tr><td>2</td><td>1</td><td>2</td><td>2025-03-20 14:30:00</td></tr>
+    <tr><td>3</td><td>2</td><td>1</td><td>2025-02-01 09:00:00</td></tr>
+  </tbody>
+</table>
+<p>To check if Alice still has valid access to course 1: <code>purchased_at (2025-01-15) + 2 years = 2027-01-15</code>. If today &lt; 2027-01-15, access granted.</p>
+
+<h4>Query: fetch a user's active courses with validity check</h4>
+<pre><code>-- Fetch courses where user ID 1 has active (non-expired) access
+SELECT
+  c.id,
+  c.title,
+  c.image_url,
+  p.purchased_at,
+  (p.purchased_at + (c.validity_years || ' years')::INTERVAL) AS expires_at
+FROM purchases p
+JOIN courses c ON c.id = p.course_id
+WHERE
+  p.user_id = 1
+  AND (p.purchased_at + (c.validity_years || ' years')::INTERVAL) &gt; NOW();
+</code></pre>
+<details>
+<summary>Walkthrough — validity query</summary>
+<ol>
+  <li>We JOIN <code>purchases</code> with <code>courses</code> on <code>course_id</code>. One JOIN, one query. The lecture originally showed 3 sequential queries (fetch purchase → fetch course details → fetch videos); this collapses the first two into one.</li>
+  <li><code>(c.validity_years || ' years')::INTERVAL</code> — PostgreSQL string concatenation to build a dynamic interval: if <code>validity_years=2</code>, this becomes <code>'2 years'::INTERVAL</code>.</li>
+  <li>The WHERE clause on expiry ensures only non-expired purchases are returned. Without the index on <code>purchases(user_id)</code>, this is a full-table scan.</li>
+</ol>
+</details>
+</article>
+</section>
+
+<section id="single-vs-multiple-tables">
+<h2>Single vs Multiple Tables for Users</h2>
+
+<article class="concept">
+<h3>The Question</h3>
+<p>AppX has multiple types of people interacting with the system: <em>students</em> (buy and watch courses), <em>educators</em> (create and manage courses), and <em>admins</em> (manage the platform). Should there be one <code>users</code> table with a <code>role</code> column, or separate <code>students</code>, <code>educators</code>, and <code>admins</code> tables?</p>
+
+<p>The instructor posed this as a real-world debate: <em>"Is there a single users table where there is an ID, email, password, and then an educator_id? Or does each role have its own table?"</em></p>
+</article>
+
+<article class="concept">
+<h3>Option A — Single Users Table with Role Column</h3>
+<pre><code>CREATE TABLE users (
+  id           SERIAL       PRIMARY KEY,
+  email        VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  name         VARCHAR(100),
+  role         VARCHAR(20)  NOT NULL DEFAULT 'student', -- 'student' | 'educator' | 'admin'
+  created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+</code></pre>
+<p><strong>Advantages:</strong></p>
+<ul>
+  <li>One table to query for authentication (<code>SELECT * FROM users WHERE email = ? AND role = 'student'</code>).</li>
+  <li>Simple foreign keys in other tables — <code>purchases.user_id</code> always points to <code>users.id</code> regardless of role.</li>
+  <li>Easy to list all people on the platform.</li>
+  <li>A person can have multiple roles (an educator who also enrolls in other courses) without duplicating their record.</li>
+</ul>
+<p><strong>Disadvantages:</strong></p>
+<ul>
+  <li>Role-specific columns become nullable and meaningless for other roles. If educators need a <code>bio</code>, <code>website_url</code>, <code>payout_info</code>, these columns are NULL for all student rows — wasted space and confusing schema.</li>
+  <li>Constraints that apply to one role (e.g., educators must have a valid payout account) cannot be enforced at the DB level if all are in one table.</li>
+</ul>
+
+<div class="callout analogy">
+  <strong>Analogy — Swiss Army Knife vs Specialist Tools:</strong> A single <code>users</code> table is like a Swiss Army knife — one tool, does everything, but each role only uses some of the blades. Separate tables are like having a kitchen knife, a saw, and a scalpel — each optimized for its job, but you need to manage them separately.
+</div>
+</article>
+
+<article class="concept">
+<h3>Option B — Separate Tables per Role</h3>
+<pre><code>CREATE TABLE users (          -- Core identity (shared across roles)
+  id            SERIAL       PRIMARY KEY,
+  email         VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  name          VARCHAR(100),
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE educators (      -- Educator-specific fields
+  id            SERIAL       PRIMARY KEY,
+  user_id       INT          NOT NULL UNIQUE REFERENCES users(id),
+  bio           TEXT,
+  website_url   VARCHAR(255),
+  payout_email  VARCHAR(255),
+  approved_at   TIMESTAMPTZ
+);
+
+CREATE TABLE admin_users (    -- Admin-specific fields
+  id            SERIAL       PRIMARY KEY,
+  user_id       INT          NOT NULL UNIQUE REFERENCES users(id),
+  permissions   JSONB,
+  last_login_ip INET
+);
+</code></pre>
+<p><strong>Advantages:</strong></p>
+<ul>
+  <li>No nullable columns for irrelevant roles. Educator-specific data lives only in the <code>educators</code> table.</li>
+  <li>Role-specific constraints are enforced — <code>educators.payout_email NOT NULL</code> applies only to educators.</li>
+  <li>Easier to extend one role without touching the other (add a column to <code>educators</code> without migrating the 20M-row <code>users</code> table).</li>
+</ul>
+<p><strong>Disadvantages:</strong></p>
+<ul>
+  <li>Authentication queries need a JOIN: <code>SELECT u.*, e.bio FROM users u JOIN educators e ON e.user_id = u.id WHERE u.email = ?</code>.</li>
+  <li>A user who is both a student and an educator (e.g., Harkirat takes courses on his own platform) has entries in both places — you need application logic to handle this cleanly.</li>
+</ul>
+</article>
+
+<article class="concept">
+<h3>The Practical Recommendation</h3>
+<p>The lecture implicitly used a <strong>hybrid approach</strong>: a core <code>users</code> table for authentication (email + password, shared by all), plus extension tables for role-specific data. This is the most common pattern in production systems:</p>
+<ul>
+  <li>Authentication always goes through <code>users</code> — single lookup, no JOIN required for the login flow.</li>
+  <li>Role-specific data (educator bio, admin permissions) lives in satellite tables that JOIN back to <code>users.id</code>.</li>
+  <li>A <code>role</code> column (or a roles junction table for multi-role) tells the app which satellite table to look up.</li>
+</ul>
+
+<div class="callout">
+  <strong>AppX's specific case:</strong> In the per-educator database model, there are only <em>students</em> in each educator's DB — the educator themselves is not a "user" of their own DB in the student sense. The educator identity is managed at the AppX admin level (admin.appx.co.in), which likely has a separate <code>educators</code> table. This is another advantage of the per-tenant DB model: the per-educator DB is simpler — it only has students.
+</div>
+</article>
+</section>
+
+<section id="normalization-in-practice">
+<h2>Normalization in Practice</h2>
+
+<article class="concept">
+<h3>Normalization Review</h3>
+<p>Normalization (see <a href="Database-Normalization-Knowledge-Base.html">Normalization KB</a> for full treatment) is the process of structuring a schema to minimize redundancy and prevent update anomalies. The key insight: data should be stored in <em>one place</em>, and other tables reference it by key. When you need to update a fact, you update it in exactly one row.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Phonebook vs Business Card:</strong> If every person's contact details are on individual business cards (denormalized), and they change their phone number, you have to find and update every business card they ever gave out. If contact details are in a central phonebook (normalized) and everyone has just a reference to the name, you update one entry and everyone automatically sees the new number. Normalization is "central phonebook."
+</div>
+</article>
+
+<article class="concept">
+<h3>The Validity Design Decision — Normalization in Action</h3>
+<p>The lecture's clearest normalization example is the <strong>course validity/expiry</strong> design. An educator wants every course purchase to expire after N years. There are two ways to store this:</p>
+
+<h4>Approach 1 — Store pre-computed expiry in purchases (denormalized)</h4>
+<pre><code>CREATE TABLE purchases (
+  id           SERIAL       PRIMARY KEY,
+  user_id      INT          NOT NULL REFERENCES users(id),
+  course_id    INT          NOT NULL REFERENCES courses(id),
+  purchased_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  expiry       TIMESTAMPTZ  NOT NULL  -- pre-computed: purchased_at + validity
+);
+</code></pre>
+<p>The <code>expiry</code> column stores the absolute date on which access ends. Checking access is simple: <code>WHERE expiry &gt; NOW()</code>.</p>
+<p><strong>Problem:</strong> When the educator changes the course validity from 1 year to 3 years, the <code>expiry</code> column in the <code>purchases</code> table is <em>stale</em> for all existing purchases. You must run:</p>
+<pre><code>-- Must touch every existing purchase row for this course
+UPDATE purchases
+SET expiry = purchased_at + INTERVAL '3 years'
+WHERE course_id = 1;
+-- If 20,000 students have bought course 1, this updates 20,000 rows.
+</code></pre>
+<p>This is a mass UPDATE — expensive on a large table, and requires a migration. It is also fragile: if the migration is interrupted, some rows have the new expiry and some have the old.</p>
+
+<h4>Approach 2 — Store raw validity on courses (normalized)</h4>
+<pre><code>CREATE TABLE courses (
+  id             SERIAL       PRIMARY KEY,
+  title          VARCHAR(255) NOT NULL,
+  validity_years INT          NOT NULL DEFAULT 1  -- raw, not pre-computed
+);
+
+CREATE TABLE purchases (
+  id           SERIAL       PRIMARY KEY,
+  user_id      INT          NOT NULL REFERENCES users(id),
+  course_id    INT          NOT NULL REFERENCES courses(id),
+  purchased_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+  -- NO expiry column
+);
+</code></pre>
+<p>The educator changes validity:</p>
+<pre><code>-- Update ONE row on the courses table
+UPDATE courses SET validity_years = 3 WHERE id = 1;
+</code></pre>
+<p>Access check JOIN:</p>
+<pre><code>SELECT p.*
+FROM purchases p
+JOIN courses c ON c.id = p.course_id
+WHERE
+  p.user_id = $1
+  AND p.course_id = $2
+  AND (p.purchased_at + (c.validity_years || ' years')::INTERVAL) &gt; NOW();
+</code></pre>
+<p>The instructor: <em>"If the educator wants to increase validity, when they click submit, it will be a very slow request if you have to update all the purchases. Versus, if you have just validity on the course, only one row has to be updated."</em></p>
+
+<div class="callout analogy">
+  <strong>Analogy — Printed Price Tags vs Central Database:</strong> If a supermarket prints the price on every item's individual sticker (denormalized), a price change means restickering thousands of items on the shelves. A central POS system (normalized) stores the price once; every scanner at checkout looks it up in real time. Approach 2 is the central database; Approach 1 is the printed sticker.
+</div>
+</article>
+
+<article class="concept">
+<h3>When to Deliberately Denormalize</h3>
+<p>The lecture also discussed the performance cost of sequential DB calls. In the access-check flow, a naive backend makes 3 separate DB queries:</p>
+<ol class="flow">
+  <li>Fetch purchase details: <code>SELECT * FROM purchases WHERE user_id=? AND course_id=?</code></li>
+  <li>Fetch course details: <code>SELECT * FROM courses WHERE id=?</code></li>
+  <li>Fetch video list: <code>SELECT * FROM videos WHERE course_id=?</code></li>
+</ol>
+<p>At 100ms per DB round-trip, that is 300ms of latency just in DB calls. Solutions:</p>
+<ul>
+  <li><strong>JOIN in SQL</strong> — collapse steps 1 and 2 into a single JOIN query (shown above). Reduces to 200ms (2 calls).</li>
+  <li><strong>Parallel queries</strong> — fire all three queries concurrently (e.g., <code>Promise.all</code> in Node.js). Total latency = max(100, 100, 100) = 100ms.</li>
+  <li><strong>Denormalize for hot paths</strong> — add a <code>course_title</code> column to purchases so the user's course list can be fetched in one query without joining courses. Trade-off: if the course title changes, you must update the purchases rows.</li>
+</ul>
+
+<p>The rule of thumb: <strong>normalize first, then denormalize strategically for proven performance bottlenecks.</strong> Premature denormalization creates maintenance debt without measured benefit.</p>
+
+<div class="callout warn">
+  <strong>Videos and many-to-many — AppX's pragmatic choice:</strong> Theoretically, one video can belong to multiple courses (e.g., the "Intro to JavaScript" video appears in Web Dev cohort and also in the 0-100 course). This is a many-to-many relationship between videos and courses, requiring a join table <code>course_videos(course_id, video_id)</code>. But the instructor noted: <em>"The way AppX does it is duplicate entries — if a video appears in two courses, it has two separate rows in the videos table."</em> This is deliberate denormalization: simpler queries (<code>WHERE course_id = ?</code> gives all videos, no join), at the cost of storage duplication and the risk of diverging video content.
+</div>
+</article>
+</section>
+
+<section id="indexing-keys">
+<h2>Indexing &amp; Keys</h2>
+
+<article class="concept">
+<h3>Primary Keys</h3>
+<p>Every table needs a <strong>primary key</strong> — a column (or combination) that uniquely identifies each row. Best practices:</p>
+<ul>
+  <li>Use a surrogate auto-incrementing integer (<code>SERIAL</code> / <code>BIGSERIAL</code> in PostgreSQL) for most tables. It is compact, fast, and meaningless outside the DB (which is a feature — business rules don't leak into the PK).</li>
+  <li>Never use email, phone number, or any natural business key as a PK. Natural keys change (people change their email); surrogate keys don't.</li>
+  <li>For join tables like <code>purchases</code>, you can use a composite PK <code>(user_id, course_id)</code> instead of a surrogate <code>id</code>. The lecture used a surrogate <code>id</code> column — both are valid, but the composite approach enforces uniqueness at the PK level without a separate UNIQUE constraint.</li>
+</ul>
+</article>
+
+<article class="concept">
+<h3>Foreign Keys</h3>
+<p>A <strong>foreign key</strong> is a column whose value must match a primary key value in another table (or be NULL). FKs enforce referential integrity at the database level — preventing "orphan rows" (purchases for users that no longer exist).</p>
+<pre><code>-- Example: foreign key with cascade delete
+REFERENCES users(id) ON DELETE CASCADE
+-- If the parent row (user) is deleted, all child rows (purchases) are automatically deleted.
+
+REFERENCES users(id) ON DELETE RESTRICT
+-- If the parent row would be deleted, the DB raises an error if any purchases exist.
+-- Prevents accidental deletion of a user who has purchase history.
+
+REFERENCES users(id) ON DELETE SET NULL
+-- Sets the FK column to NULL when the parent is deleted.
+-- Useful when the relationship is optional.
+</code></pre>
+<p>For AppX, <code>ON DELETE CASCADE</code> on <code>purchases.user_id</code> makes sense: if a student account is deleted (GDPR request), their purchase records should go too. <code>ON DELETE RESTRICT</code> on <code>videos.course_id</code> might be safer — prevent accidental deletion of a course that has videos.</p>
+
+<div class="callout warn">
+  <strong>FK columns must be indexed.</strong> The DB does not automatically create an index on a foreign key column. Without an index on <code>purchases.user_id</code>, the query <code>SELECT * FROM purchases WHERE user_id = 1</code> requires a full-table scan. Always add an index on every FK column that will be used in a WHERE clause or JOIN condition. See <a href="Database-Indexing-Sharding-Knowledge-Base.html">Indexing KB</a>.
+</div>
+</article>
+
+<article class="concept">
+<h3>Which Columns to Index for AppX</h3>
+<p>Index decisions should be driven by the application's actual query patterns:</p>
+<table>
+  <thead><tr><th>Query Pattern</th><th>Index Needed</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Login: <code>WHERE users.email = ?</code></td>
+      <td><code>users(email)</code> — UNIQUE already creates this</td>
+      <td>High-frequency; must be O(log n)</td>
+    </tr>
+    <tr>
+      <td>User's courses: <code>WHERE purchases.user_id = ?</code></td>
+      <td><code>purchases(user_id)</code></td>
+      <td>Called on every authenticated page load</td>
+    </tr>
+    <tr>
+      <td>Who bought this course: <code>WHERE purchases.course_id = ?</code></td>
+      <td><code>purchases(course_id)</code></td>
+      <td>Admin analytics, educator dashboard</td>
+    </tr>
+    <tr>
+      <td>Videos in a course: <code>WHERE videos.course_id = ?</code></td>
+      <td><code>videos(course_id)</code></td>
+      <td>Called every time a student opens a course</td>
+    </tr>
+    <tr>
+      <td>Ordered videos: <code>ORDER BY videos.position</code></td>
+      <td>Covered by <code>videos(course_id, position)</code> compound index</td>
+      <td>Avoids sort step; covers both filter and order</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Columns you typically do NOT need to index: <code>created_at</code> (unless you frequently query time ranges), <code>name</code> (unless doing text search), <code>price</code>.</p>
+</article>
+</section>
+
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1 — Schema Is a Contract</h3>
+<p>A database schema is a <strong>contract</strong> between your data and every piece of code that touches it. Every application query, every ORM model, every API endpoint implicitly depends on the schema being what it was when the code was written. Changing the schema (renaming a column, dropping a table, changing a type) breaks every piece of code that relied on it. This is why schema changes are called <em>migrations</em> — they require careful, versioned, often backwards-compatible transitions.</p>
+<p>Implication: spend more time getting the schema right upfront than you think is necessary. Time invested in schema design before the first line of application code is the highest-ROI activity in the early stages of a product.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2 — Separate What Changes Independently</h3>
+<p>A useful heuristic for deciding table structure: <strong>things that change independently should be in separate tables; things that always change together can be in the same row.</strong></p>
+<p>Examples from AppX:</p>
+<ul>
+  <li>A course's price and a user's purchase of it change independently (the price can go up; the user already has the purchase at the old price) — separate tables.</li>
+  <li>A video's title and its URL change together (they describe the same video) — same row in videos table.</li>
+  <li>Validity lives on the course (the educator sets it once for all future purchases) not on each purchase row (which would mean independent changes per purchase).</li>
+</ul>
+<p>This is essentially a restatement of 3NF (no transitive dependencies) in practical language: facts about "the course" live in the courses table, facts about "this user's purchase of this course" live in the purchases table.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3 — The Blast Radius Model</h3>
+<p>When designing for multi-tenancy, always ask: <em>if something goes wrong (corrupted data, a slow query, a hack, a cloud outage), what is the blast radius — how many tenants are affected?</em></p>
+<ul>
+  <li><strong>Shared table, all tenants</strong>: one bad migration or missing <code>tenant_id</code> filter affects ALL tenants simultaneously. Blast radius = 100%.</li>
+  <li><strong>Separate schema per tenant</strong>: a bad migration on one schema affects one tenant. Blast radius = 1 tenant / N.</li>
+  <li><strong>Separate DB per tenant (AppX's choice)</strong>: one educator's database crash, hack, or cloud outage does not affect others. Blast radius = 1 educator's students.</li>
+</ul>
+<p>The instructor specifically called this out: <em>"Blast radius is much lesser. If you have one database, a vulnerability will leak all data at the same time."</em></p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<article class="concept">
+<h3>Mistake 1 — Missing tenant_id in shared-table multi-tenancy</h3>
+<span class="tag tech">Wrong Pattern</span>
+<p><strong>Wrong:</strong> Building a multi-tenant app with a shared table and forgetting to filter by <code>tenant_id</code> (educator_id) in every query.</p>
+<pre><code>-- DANGEROUS — returns ALL tenants' users, not just the requesting tenant's
+SELECT * FROM users WHERE email = 'alice@gmail.com';
+
+-- CORRECT — always filter by tenant
+SELECT * FROM users WHERE email = 'alice@gmail.com' AND educator_id = $current_tenant;
+</code></pre>
+<p><strong>Why it's bad:</strong> Without the <code>tenant_id</code> filter, Alice from educator A's site can see (or log in as) Alice from educator B's site if both have the same email. This is a complete data isolation failure. The instructor: <em>"If you have one database, a vulnerability will leak everything."</em></p>
+<p><strong>Fix:</strong> Either use separate databases per tenant (AppX's approach — the app literally cannot talk to another tenant's data because it uses a different connection string), or use Row-Level Security (RLS) in PostgreSQL to enforce tenant isolation at the DB level, not just the application level. Never rely on application code alone for security isolation.</p>
+</article>
+
+<article class="concept">
+<h3>Mistake 2 — Pre-computing derived values that will need bulk updates</h3>
+<span class="tag tech">Schema Anti-Pattern</span>
+<p><strong>Wrong:</strong> Storing a pre-computed <code>expiry</code> date in the <code>purchases</code> table.</p>
+<p><strong>Why it's bad:</strong> When the educator changes their course validity from 1 year to 3 years, you must update every purchase row. With 20,000 students, that is a slow UPDATE on 20,000 rows — potentially blocking the table, causing downtime, and risking partial updates if interrupted.</p>
+<p><strong>Fix:</strong> Store the raw input (<code>validity_years</code> on the course) and compute the derived value (<code>expiry = purchased_at + validity_years</code>) at query time. One UPDATE on the courses row propagates to all future access checks automatically. The trade-off: a slightly more complex SQL query (needs a JOIN). For this pattern, the JOIN cost is negligible and the update cost is enormous — normalize.</p>
+</article>
+
+<article class="concept">
+<h3>Mistake 3 — Comma-separated IDs instead of a join table</h3>
+<span class="tag danger">1NF Violation</span>
+<p><strong>Wrong:</strong> Trying to represent a many-to-many relationship with a comma-separated string in one column.</p>
+<pre><code>-- WRONG — violates 1NF, makes queries impossible
+CREATE TABLE users (
+  id         INT PRIMARY KEY,
+  email      VARCHAR(255),
+  course_ids TEXT  -- "1,3,7,12" — a user's enrolled courses
+);
+
+-- Try to find all users enrolled in course 3:
+SELECT * FROM users WHERE course_ids LIKE '%,3,%';  -- fragile, not indexable, O(n)
+</code></pre>
+<p><strong>Why it's bad:</strong> You cannot use a foreign key constraint on a text string. You cannot JOIN on it. You cannot index it for fast lookups. Adding or removing a course requires string manipulation in the application. This violates First Normal Form and creates a maintenance nightmare.</p>
+<p><strong>Fix:</strong> Create a proper join table.</p>
+<pre><code>-- CORRECT — dedicated join table
+CREATE TABLE purchases (
+  user_id   INT NOT NULL REFERENCES users(id),
+  course_id INT NOT NULL REFERENCES courses(id),
+  PRIMARY KEY (user_id, course_id)
+);
+</code></pre>
+</article>
+
+<article class="concept">
+<h3>Mistake 4 — Not indexing foreign key columns</h3>
+<span class="tag tech">Performance Bug</span>
+<p><strong>Wrong:</strong> Creating foreign key columns without corresponding indexes.</p>
+<pre><code>CREATE TABLE purchases (
+  id        SERIAL PRIMARY KEY,
+  user_id   INT NOT NULL REFERENCES users(id),   -- FK exists
+  course_id INT NOT NULL REFERENCES courses(id)  -- FK exists
+  -- but no indexes on user_id or course_id!
+);
+</code></pre>
+<p><strong>Why it's bad:</strong> Every time the app asks "what courses did user 1 buy?", the database must perform a full-table scan of the purchases table (reading every row) to find the ones with <code>user_id = 1</code>. With 20 million purchases, this is catastrophically slow.</p>
+<p><strong>Fix:</strong></p>
+<pre><code>CREATE INDEX idx_purchases_user_id   ON purchases(user_id);
+CREATE INDEX idx_purchases_course_id ON purchases(course_id);
+</code></pre>
+<p>Note: PostgreSQL automatically creates an index for UNIQUE constraints and PRIMARY KEY, but NOT for regular foreign key columns. You must add these explicitly. See <a href="Database-Indexing-Sharding-Knowledge-Base.html">Indexing KB</a>.</p>
+</article>
+
+<article class="concept">
+<h3>Mistake 5 — Over-engineering separate DB per tenant too early</h3>
+<span class="tag warn">Premature Optimization</span>
+<p><strong>Wrong:</strong> Immediately choosing separate databases per tenant for a brand new product with 10 educators and 50 students total.</p>
+<p><strong>Why it's bad:</strong> Separate DBs require automated provisioning infrastructure (API to create DB instances, run migrations, manage connection strings), a database-per-tenant config map in your backend, and an aggregation strategy for cross-tenant analytics. Building all of this in week 1 when you have 10 users is massive over-engineering. The instructor noted this explicitly: AppX's manual provisioning was a deliberate early-stage trade-off — full automation came much later.</p>
+<p><strong>Fix:</strong> Start with a shared table + <code>tenant_id</code> column (Row-Level Security for isolation). Migrate to per-tenant databases when you have proven scale that justifies the operational complexity. Migration is painful but feasible; many successful products have done it (e.g., Shopify migrated to per-shard architecture years after launch).</p>
+</article>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<article class="concept">
+<h3>Confusion 1 — "Multi-tenancy" means one record per tenant</h3>
+<p><strong>Misconception:</strong> Multi-tenancy means each tenant gets one row in a "tenants" table and that's it.</p>
+<p><strong>Reality:</strong> Multi-tenancy describes how ALL of the application's data is organized relative to tenant ownership. It's about the architecture of data isolation: does every entity (user, course, purchase) carry a tenant identifier, or are entities in entirely separate databases? The "tenants table" is just the top-level entity; multi-tenancy is the strategy for every other table beneath it.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 2 — One-to-many and many-to-many look the same</h3>
+<p><strong>Misconception:</strong> "A course has many videos, and a user has many courses — they're both 'many' so they use the same pattern."</p>
+<p><strong>Reality:</strong> The direction of "many" is what matters.</p>
+<ul>
+  <li><strong>One-to-many (courses → videos):</strong> Each video belongs to exactly ONE course. The foreign key (<code>course_id</code>) lives on the "many" side (videos table). No join table needed.</li>
+  <li><strong>Many-to-many (users ↔ courses):</strong> Each user can have MANY courses AND each course can have MANY users. Neither side can hold the other's FK without violating 1NF. A third join table (<code>purchases</code>) is required.</li>
+</ul>
+<p>Quick test: ask "can one X have many Y AND can one Y have many X?" If both answers are yes, it is many-to-many and needs a join table.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 3 — Foreign key enforces the index</h3>
+<p><strong>Misconception:</strong> "I declared a FOREIGN KEY constraint, so the column is indexed."</p>
+<p><strong>Reality:</strong> A FOREIGN KEY constraint enforces referential integrity (the referenced value must exist in the parent table). It does NOT create an index on the FK column. You must add the index explicitly. PostgreSQL (and MySQL for InnoDB) will scan the entire FK column to check referential integrity if no index exists — which can make INSERT/UPDATE/DELETE operations on the child table very slow on large datasets.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 4 — Normalization always wins</h3>
+<p><strong>Misconception:</strong> "The more normalized the schema, the better. 3NF is always the target."</p>
+<p><strong>Reality:</strong> Normalization reduces redundancy and update anomalies — excellent for write correctness. But it requires JOINs for reads, and JOINs on large tables can be slow. At scale, read-heavy workloads often benefit from deliberate denormalization: storing redundant data to avoid expensive JOINs. The decision is always a trade-off between write correctness/maintenance cost and read performance. Example: AppX stores duplicate video rows per course (denormalized many-to-many) because the query simplicity outweighs the storage cost. The correct answer is: "normalize first, denormalize based on measured query performance."</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 5 — Embed vs reference in NoSQL (relational analogy)</h3>
+<p>If you're using MongoDB (see <a href="Databases-MongoDB-Knowledge-Base.html">MongoDB KB</a>), the equivalent question to "should I use a join table?" is "should I embed this document or reference it?"</p>
+<ul>
+  <li><strong>Embed</strong> (denormalized): store the course details inside each purchase document. Fast reads (no join), but updating a course title requires updating every embedded copy.</li>
+  <li><strong>Reference</strong> (normalized): store only the <code>courseId</code> in the purchase document; look up course details separately. Consistent updates, but requires two queries (or MongoDB's <code>$lookup</code> aggregation).</li>
+</ul>
+<p>The same trade-off as relational normalization vs denormalization — MongoDB just gives you the embed option more conveniently.</p>
+</article>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3>Beginner</h3>
+<div class="qa">
+  <div class="q">Q: What is a schema in the context of databases?</div>
+  <div class="a">A: A schema is the structural definition of a database — which tables exist, what columns each has, what data types those columns use, what constraints are enforced (NOT NULL, UNIQUE, FK), and how tables relate. It is the blueprint of the data, separate from the data itself.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: What is a foreign key and why is it useful?</div>
+  <div class="a">A: A foreign key is a column whose value must match an existing value in a primary key column of another table (or be NULL). It enforces referential integrity — prevents storing a purchase for a user that doesn't exist. It also expresses the relationship between tables, which ORMs use to generate JOIN queries automatically.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: When do you need a join table?</div>
+  <div class="a">A: Whenever two entities have a many-to-many relationship: each instance of A can relate to multiple instances of B, AND each instance of B can relate to multiple instances of A. Example: students and courses (many students take many courses). The join table (purchases) holds the FK to both sides, plus any attributes of the relationship itself (purchase date, expiry).</div>
+</div>
+
+<h3>Intermediate</h3>
+<div class="qa">
+  <div class="q">Q: What is multi-tenancy and what are the main strategies?</div>
+  <div class="a">A: Multi-tenancy means one software deployment serves multiple independent customers (tenants) whose data must be isolated. Three strategies: (1) Shared table with a tenant_id column — cheapest, but application must filter correctly or data leaks; (2) Separate schema per tenant within the same database — namespace isolation; (3) Separate database per tenant — physical isolation, highest ops cost, best blast-radius and security. Choice depends on scale, compliance requirements, and whether tenants ever need cross-tenant data.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: You designed a schema where the purchases table stores a pre-computed expiry date. An educator changes their course validity. What's the problem and how do you fix it?</div>
+  <div class="a">A: The pre-computed expiry is stale for all existing purchases. You must run a mass UPDATE on every purchase row for that course — potentially thousands of rows, with risk of locking and partial updates. The fix is to store only the raw validity (e.g., validity_years) on the course row, and compute expiry at query time as purchased_at + validity_years. Changing validity then requires updating one course row, and all subsequent access checks automatically reflect the new value.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: A user complains that loading their course list is slow. Investigation shows three sequential DB calls. How do you optimize?</div>
+  <div class="a">A: Three options: (1) Collapse into a JOIN — fetch purchases + courses in one SQL query, eliminating one round-trip. (2) Parallelize — fire all queries concurrently (Promise.all in Node.js), so latency = max of individual times rather than sum. (3) Denormalize — cache course title and image in the purchase row to eliminate the courses join entirely. Option 1 and 2 are low-risk; option 3 adds update-anomaly risk and should be reserved for proven hot paths.</div>
+</div>
+
+<h3>Advanced</h3>
+<div class="qa">
+  <div class="q">Q: AppX uses a separate database per educator. The company wants to move from AWS to GCP. What are the challenges?</div>
+  <div class="a">A: Moving the VMs is easy — start new VMs on GCP, change DNS entries, traffic shifts. Moving the databases is hard: (1) Each of the 5,000+ databases must have its data dumped from AWS and loaded into GCP — at scale, this takes time. (2) During the copy, the source database keeps receiving writes (new purchases, new users). You must handle the delta — either take the sites down (downtime), or use logical replication to stream changes during the copy. (3) Coordinating 5,000 cutover operations is high-risk. This is a primary operational downside of the per-tenant DB model the instructor highlighted: "Changing the VM was easy. Changing the database is hard."</div>
+</div>
+<div class="qa">
+  <div class="q">Q: How would you handle cross-tenant analytics in a per-tenant DB architecture?</div>
+  <div class="a">A: Do not query all N tenant databases in real time — at AppX's scale of 5,000 databases, one admin page load would fire 5,000 DB queries. The solution is a nightly ETL (Extract-Transform-Load) job that reads each tenant DB and aggregates the summary metrics (new users, total revenue, active purchases) into a single analytics/warehouse database. The admin dashboard queries only this aggregated DB. The trade-off: analytics data is delayed (up to 24 hours). For real-time analytics, an event-streaming approach (Kafka or similar) can push events from each tenant DB to a central stream, which a consumer writes to the analytics DB with lower latency.</div>
+</div>
+
+<h3>System Design</h3>
+<div class="qa">
+  <div class="q">Q: Design the database schema for an LMS like Udemy or 100xDevs. Walk through your entity choices, relationship types, and the key schema decisions you'd make.</div>
+  <div class="a">A: Start with core entities: User (id, email, password_hash, role), Course (id, title, description, price, educator_id, validity_years), Enrollment (join table: user_id + course_id + enrolled_at), Video (id, course_id, title, video_url, position). Relationships: User-to-Course is many-to-many via Enrollment; Course-to-Video is one-to-many. Key decisions: (1) Single users table with role column or separate learner/educator tables — I'd use a shared users table for auth + satellite educator_profile table for educator-specific data. (2) Store validity on Course, not expiry on Enrollment — as discussed, one-row update vs mass update. (3) Index enrollment(user_id), enrollment(course_id), video(course_id). (4) For multi-tenancy (if building a platform for many educators): start with shared tables + educator_id FK on courses; migrate to per-educator DB if scale demands it. (5) Add a Coupon table with coupon_code + discount_type + discount_value + expiry + usage_limit when needed — don't over-design it upfront.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: Design the schema for a multi-tenant SaaS like Shopify. How do you isolate merchant data?</div>
+  <div class="a">A: For Shopify's scale (millions of merchants), a shared-table approach with strong Row-Level Security is the production pattern (not per-tenant DBs — the ops cost would be astronomical). Schema: Merchant (id, name, plan), Product (id, merchant_id FK, title, price), Order (id, merchant_id FK, customer_id FK, total), Customer (id, merchant_id FK, email). Every table carries a merchant_id. RLS policies in PostgreSQL ensure queries are automatically filtered: SET app.current_tenant = $merchantId; and policies like CREATE POLICY tenant_isolation ON products USING (merchant_id = current_setting('app.current_tenant')::INT). Indexes on merchant_id on every tenant-filtered table. Horizontal sharding by merchant_id for very large merchants. Separate dedicated DB only for the highest-tier enterprise merchants (Shopify Plus).</div>
+</div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p>These questions were asked by students during the live lecture. Cleaned from the ASR transcript.</p>
+
+<h3>Theme: Multi-Tenancy Architecture</h3>
+<div class="qa">
+  <div class="q">Q: Why not have separate databases for users but a shared DB for courses? Then cross-educator analytics is easier for the courses part.</div>
+  <div class="a">A: (Instructor) A hybrid approach — some tables shared, some per-tenant — is possible in theory, but it makes your joins and connection management very complicated. You'd need cross-database queries for anything that involves both users and courses. The bigger issue: if "users" is shared and "courses" is per-educator, what does "purchases" belong to? It references both. Splitting at entity boundaries that have cross-references creates more complexity than the analytics benefit is worth. The cleaner split is: all per-educator data goes into one DB per educator (users, courses, purchases, videos), and you use a nightly ETL for analytics.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: What's the difference between Apex (AppX) and Shopify? Both seem like multi-tenant platforms.</div>
+  <div class="a">A: Structurally they are the same product category — one platform, many merchant/educator tenants. The key differences: (1) Shopify is fully self-serve (sign up, add products, done); AppX requires manual onboarding because each educator also needs a mobile app provisioned and approved, which requires human coordination. (2) Shopify probably uses a shared-table multi-tenancy (very high tenant count, mostly small merchants); AppX uses per-educator databases (lower tenant count, potentially large per-educator user bases). (3) AppX specializes in digital courses with video content and access expiry — Shopify is general e-commerce.</div>
+</div>
+
+<h3>Theme: Schema Decision Tradeoffs</h3>
+<div class="qa">
+  <div class="q">Q: Why not just store the expiry timestamp in the purchases table? The check is just one comparison instead of a JOIN.</div>
+  <div class="a">A: (Instructor) It's simpler for the access check — agreed. The problem is evolution. When the educator wants to change validity from 1 year to 3 years (a common feature request), you have to UPDATE every purchase row for that course. If 20,000 students have bought the course, that's a 20,000-row UPDATE. With just validity_years on the course, you update ONE row. The migration tax on a running production system (with live users hitting the DB) is the real cost. Compute at read time is cheap; mass migration is expensive and risky.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Should videos be many-to-many with courses, so the same video can appear in multiple courses without duplication?</div>
+  <div class="a">A: (Instructor) Theoretically yes — a "Web Dev basics" video might belong to both a Web Dev course and a Full-Stack cohort. The correct model is a many-to-many with a course_videos join table. But in AppX's actual implementation, they chose to duplicate video entries per course. The reasons are practical: it simplifies the query (just WHERE course_id = ?), avoids a join, and removes edge cases where updating a shared video affects multiple courses unexpectedly. It's intentional denormalization. Not wrong in context — just a different trade-off.</div>
+</div>
+
+<h3>Theme: Scaling and Operations</h3>
+<div class="qa">
+  <div class="q">Q: If there are 5,000 educator databases and you add a new column (say, a "phone" column to users), do you have to run 5,000 migrations?</div>
+  <div class="a">A: Yes — that is the downside of the per-tenant DB model. A schema change requires running the migration on every tenant database. This is why per-tenant DB architectures need robust migration tooling: a script that iterates all known tenant databases, applies the migration to each, and handles failures gracefully (retry, alert). AppX and similar platforms build this as a first-class concern. In the early days at AppX, migrations were applied manually — one of the operational pain points that motivated eventually building automation. With tools like Prisma Migrate or Flyway, you can script this, but you still need orchestration.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: One of our educators is very large (100,000+ students). Will their database slow down other educators?</div>
+  <div class="a">A: With per-tenant databases, no — each educator's database is independent. If the large educator's DB gets slow, only their students are affected. This is exactly the "noisy neighbor" isolation benefit the instructor highlighted. In a shared-table model, one educator with 100k students making heavy read queries would compete for the same DB connection pool and disk I/O as all other educators. Per-tenant DB lets you move the large educator to a dedicated DB cluster without touching anyone else. This was cited as a real benefit: a major educator at AppX had their DB independently scaled (dedicated cluster) while all smaller educators remained on shared Neon.tech instances.</div>
+</div>
+</section>
+
+<section id="commands-tools">
+<h2>Commands &amp; Tools</h2>
+
+<article class="concept">
+<h3>Tool: psql — PostgreSQL CLI</h3>
+<table>
+  <thead><tr><th>Purpose</th><th>Syntax</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>Connect to DB</td><td><code>psql -h HOST -U USER -d DBNAME</code></td><td><code>psql -h localhost -U postgres -d appx_harkirat</code></td></tr>
+    <tr><td>List tables</td><td><code>\dt</code></td><td>Lists all tables in current schema</td></tr>
+    <tr><td>Describe table</td><td><code>\d tablename</code></td><td><code>\d purchases</code> — shows columns, types, indexes, FKs</td></tr>
+    <tr><td>Run SQL file</td><td><code>\i /path/to/schema.sql</code></td><td>Apply DDL from a file</td></tr>
+    <tr><td>Quit</td><td><code>\q</code></td><td></td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>Tool: Prisma Schema (ORM DDL for Node.js)</h3>
+<p>In the AppX backend (Node.js / TypeScript), Prisma is the ORM. The Prisma schema file (<code>schema.prisma</code>) is the source of truth for the DB schema — Prisma generates SQL migrations from it.</p>
+<pre><code>// schema.prisma — AppX per-educator database
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")  // Each educator has their own DATABASE_URL
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  name         String?
+  createdAt    DateTime   @default(now()) @map("created_at")
+  purchases    Purchase[]
+
+  @@map("users")
+}
+
+model Course {
+  id            Int        @id @default(autoincrement())
+  title         String
+  description   String?
+  price         Decimal    @db.Decimal(10, 2)
+  validityYears Int        @default(1) @map("validity_years")
+  imageUrl      String?    @map("image_url")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  purchases     Purchase[]
+  videos        Video[]
+
+  @@map("courses")
+}
+
+model Purchase {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  courseId    Int      @map("course_id")
+  purchasedAt DateTime @default(now()) @map("purchased_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@map("purchases")
+}
+
+model Video {
+  id        Int      @id @default(autoincrement())
+  courseId  Int      @map("course_id")
+  title     String
+  videoUrl  String   @map("video_url")
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@map("videos")
+}
+</code></pre>
+<details>
+<summary>Walkthrough — Prisma schema</summary>
+<ol>
+  <li><code>datasource db { url = env("DATABASE_URL") }</code> — each educator's backend is configured with their own <code>DATABASE_URL</code> environment variable. This is how one codebase talks to 5,000 different databases.</li>
+  <li><code>@unique</code> on email — generates a UNIQUE constraint in the DB, preventing duplicate registrations.</li>
+  <li><code>@relation(onDelete: Cascade)</code> — generates <code>ON DELETE CASCADE</code> in the SQL FK definition.</li>
+  <li><code>@@unique([userId, courseId])</code> in Purchase — composite UNIQUE constraint. A student can't buy the same course twice.</li>
+  <li><code>@@index([userId])</code> — Prisma will emit <code>CREATE INDEX</code> for this column in the migration SQL.</li>
+  <li><code>validityYears Int</code> — raw integer, not a pre-computed expiry. The backend computes expiry from this.</li>
+</ol>
+</details>
+
+<h4>Prisma CLI commands</h4>
+<pre><code># Generate the Prisma Client (run after changing schema.prisma)
+npx prisma generate
+
+# Create and apply a migration (development)
+npx prisma migrate dev --name add_validity_years
+
+# Apply migrations to production DB
+npx prisma migrate deploy
+
+# Inspect current DB schema (reverse-engineer)
+npx prisma db pull
+
+# Launch Prisma Studio (GUI for your DB)
+npx prisma studio
+</code></pre>
+</article>
+
+<article class="concept">
+<h3>Tool: dbdiagram.io — Visual ER Modeling</h3>
+<p><strong>Purpose:</strong> A free web-based ER diagram tool that accepts a simple DSL and renders a visual ER diagram with relationships. Used for designing and communicating schemas before writing DDL.</p>
+<p><strong>Example DSL (DBML) for AppX:</strong></p>
+<pre><code>Table users {
+  id int [pk, increment]
+  email varchar [unique, not null]
+  password_hash varchar [not null]
+  name varchar
+  created_at timestamp [default: `now()`]
+}
+
+Table courses {
+  id int [pk, increment]
+  title varchar [not null]
+  price decimal
+  validity_years int [default: 1]
+  image_url text
+  created_at timestamp [default: `now()`]
+}
+
+Table purchases {
+  id int [pk, increment]
+  user_id int [ref: &gt; users.id]
+  course_id int [ref: &gt; courses.id]
+  purchased_at timestamp [default: `now()`]
+
+  indexes {
+    (user_id, course_id) [unique]
+  }
+}
+
+Table videos {
+  id int [pk, increment]
+  course_id int [ref: &gt; courses.id]
+  title varchar [not null]
+  video_url text [not null]
+  position int [default: 0]
+}
+</code></pre>
+<p>Paste this at <a href="https://dbdiagram.io" target="_blank">dbdiagram.io</a> to get an interactive ER diagram with relationship arrows. Export as PNG/PDF for documentation.</p>
+<p><strong>Common errors:</strong> Typos in <code>ref:</code> expressions cause silent failures — check the table/column names match exactly.</p>
+</article>
+</section>
+
+<section id="action-items">
+<h2>Action Items</h2>
+
+<h3>Lab 1 — Design and build the AppX schema</h3>
+<ol class="flow">
+  <li>Open a PostgreSQL database (local, Neon.tech, or Railway). Run the DDL from the "Entities &amp; Relationships" section above — the four CREATE TABLE statements + indexes.</li>
+  <li>Insert sample data: 2 users, 3 courses, 4-5 purchases (mixing current and expired based on purchased_at + validity).</li>
+  <li>Write the access-check query: given a user_id and course_id, return whether the user has valid (non-expired) access. Use the JOIN-based approach (not 3 sequential queries).</li>
+  <li>Test the validity change: UPDATE a course's validity_years. Verify the access-check query automatically reflects the new validity without touching any purchase rows.</li>
+  <li>Open Prisma Studio (or psql) and visually inspect the data. Verify the UNIQUE constraint on purchases(user_id, course_id) by trying to insert a duplicate purchase — it should fail.</li>
+</ol>
+
+<h3>Lab 2 — Design a new schema from scratch</h3>
+<p>Choose one of these products and design a full schema (ER diagram + DDL):</p>
+<ul>
+  <li><strong>Instagram</strong>: Users, Posts, Comments, Likes, Followers. Identify which relationships are 1-many and which need join tables.</li>
+  <li><strong>Blinkit/Swiggy</strong>: Users, Restaurants, Menu Items, Orders, Order Items (the last one is the key join table — an order has many items, each item has a quantity and a price at time of order).</li>
+  <li><strong>Spotify</strong>: Users, Artists, Albums, Tracks, Playlists, PlaylistTracks (join). Many-to-many between Playlists and Tracks.</li>
+</ul>
+<p>For each: (1) List entities. (2) Identify relationship types. (3) Write the DDL. (4) Add appropriate indexes. (5) Write one representative query (e.g., "give me all tracks in playlist 1, ordered by position").</p>
+
+<h3>Lab 3 — Multi-tenancy exercise</h3>
+<p>Take the AppX schema and redesign it for the <em>shared-table</em> multi-tenancy approach: add an <code>educator_id</code> (tenant_id) column to every relevant table, add foreign keys to an <code>educators</code> table, and add a composite index on <code>(educator_id, id)</code> on large tables. Then write a query for "give me all courses for educator 5" and compare the SQL to the per-tenant DB approach.</p>
+</section>
+
+<section id="revision">
+<h2>Revision Checklist</h2>
+
+<h3>Schema Design Checklist — Before You Finalize a Schema</h3>
+<ol>
+  <li>Have you identified ALL entities from the domain description (not just the obvious ones — look for nouns)? Have you checked for secondary entities (Coupon, Category, Review, Notification)?</li>
+  <li>For every pair of related entities, have you classified the relationship (1:1, 1:N, or M:N)? For M:N, have you created the join table?</li>
+  <li>Are there any nullable columns that signal a design smell? (A lot of NULLs often means a column belongs in a separate table.)</li>
+  <li>Are you storing raw facts or derived values? (Store raw <code>validity_years</code>, not computed <code>expiry</code>.) Will any stored value become stale if a parent record changes?</li>
+  <li>Does every table have a primary key? Is it a surrogate (auto-increment) or a composite natural key? Have you considered which is better for this table?</li>
+  <li>Does every foreign key column have a corresponding index?</li>
+  <li>Have you added a UNIQUE constraint where uniqueness is a business rule (email per tenant, one purchase per user per course)?</li>
+  <li>Have you thought about what happens when records are deleted? (<code>ON DELETE CASCADE</code> vs <code>RESTRICT</code> vs <code>SET NULL</code>)</li>
+  <li>For multi-tenant: is tenant isolation enforced at the DB level (separate DB, schema, or RLS), not just at the application level?</li>
+  <li>Can you support the top 5 most common queries efficiently, with the indexes you've defined?</li>
+</ol>
+
+<h3>Engineering Insights — Schema Evolution and Real-World Practice</h3>
+<div class="callout story">
+  <strong>Insight: Migrations are the most dangerous operation in production databases.</strong> Adding a column to a 50M-row table in PostgreSQL (post-v11) is instantaneous — the column is added with a default, no rewrite. But adding a NOT NULL column with no default requires rewriting every row — potentially hours of table lock on old versions. Always test migrations on a copy of production data before running in production. Use tools like pg_repack or online schema change tools (gh-ost for MySQL) for large table changes.
+</div>
+<div class="callout story">
+  <strong>Insight: Name tables and columns for clarity, not brevity.</strong> <code>purchases</code> is better than <code>purch</code>. <code>validity_years</code> is better than <code>valid</code>. You will spend far more time reading the schema than writing it, and so will everyone who joins your team.
+</div>
+<div class="callout story">
+  <strong>Insight: The schema you design in week 1 will be mostly wrong by year 1.</strong> Requirements change, features are added, and business rules evolve. The goal of schema design is not to get it perfect — it is to make your schema easy to evolve: avoid tightly coupling tables that will change independently, normalize to the appropriate level, and invest in migration tooling early.
+</div>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<div class="grid2">
+<div class="card">
+<h3>Part 1 — Key Concepts</h3>
+<ul>
+  <li><strong>Schema design</strong> = deciding tables, columns, types, constraints, and relationships before building. Cheap to change on paper; expensive after the fact.</li>
+  <li><strong>Entity</strong> = a distinct real-world thing with identity → deserves its own table.</li>
+  <li><strong>1:N relationship</strong> → FK on the "many" side (e.g., <code>videos.course_id</code>).</li>
+  <li><strong>M:N relationship</strong> → join table required (e.g., <code>purchases</code>).</li>
+  <li><strong>Multi-tenancy strategies:</strong> shared-table (tenant_id) | separate-schema | separate-DB-per-tenant.</li>
+  <li><strong>AppX's choice</strong>: separate DB per educator (blast-radius isolation + independent scaling), with nightly ETL for admin analytics.</li>
+  <li><strong>Normalization</strong>: store raw facts, compute derived values at query time. One update → all derived computations reflect it.</li>
+  <li><strong>Denormalization</strong>: strategic redundancy for read performance. Adds update anomaly risk.</li>
+</ul>
+</div>
+<div class="card">
+<h3>Part 2 — Relationship Patterns</h3>
+<table>
+  <thead><tr><th>Pattern</th><th>FK Placement</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>1:1</td><td>FK in either table (or merge)</td><td>user ↔ educator_profile</td></tr>
+    <tr><td>1:N</td><td>FK on the N side</td><td>course → video (video.course_id)</td></tr>
+    <tr><td>M:N</td><td>Join table with 2 FKs</td><td>user ↔ course via purchases</td></tr>
+  </tbody>
+</table>
+<p><strong>Never</strong> store comma-separated IDs to represent M:N. Always use a join table.</p>
+</div>
+</div>
+
+<div class="grid2">
+<div class="card">
+<h3>Part 3 — SQL Quick Reference</h3>
+<pre><code>-- Create table with PK + FK
+CREATE TABLE purchases (
+  id        SERIAL PRIMARY KEY,
+  user_id   INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  course_id INT NOT NULL REFERENCES courses(id),
+  UNIQUE(user_id, course_id)
+);
+
+-- Index a FK column
+CREATE INDEX idx_purchases_user_id ON purchases(user_id);
+
+-- Access check with expiry
+SELECT c.title
+FROM purchases p
+JOIN courses c ON c.id = p.course_id
+WHERE p.user_id = $1
+  AND (p.purchased_at + (c.validity_years || ' years')::INTERVAL) &gt; NOW();
+
+-- Update one row instead of 20,000
+UPDATE courses SET validity_years = 3 WHERE id = $1;</code></pre>
+</div>
+<div class="card">
+<h3>Part 4 — Design Process &amp; Definitions</h3>
+<ol>
+  <li>Read product requirements → extract nouns as entities.</li>
+  <li>For each pair of entities: classify relationship type.</li>
+  <li>Draw ER diagram (dbdiagram.io).</li>
+  <li>Write DDL with PKs, FKs, UNIQUE constraints.</li>
+  <li>Add indexes for every FK column + WHERE clause columns.</li>
+  <li>Review: any derived values that should be computed, not stored?</li>
+  <li>Review: any nullable columns that signal a missing table?</li>
+</ol>
+<p><strong>Glossary:</strong> PK = Primary Key · FK = Foreign Key · DDL = Data Definition Language (CREATE TABLE, ALTER TABLE) · DML = Data Manipulation Language (INSERT, UPDATE, DELETE) · ORM = Object-Relational Mapper (Prisma, Sequelize, Hibernate) · Migration = versioned schema change script · Tenant = customer in a multi-tenant system · Noisy Neighbor = one tenant's load degrading others in a shared DB.</p>
+</div>
+</div>
+</section>
+
+<section id="8020">
+<h2>80/20 Summary</h2>
+<p>20% of the concepts give you 80% of the practical value in schema design. In priority order:</p>
+
+<ol>
+  <li>
+    <span class="rank">#1</span>
+    <strong>Identify entities and relationship types correctly.</strong> Get the M:N relationships right (use join tables, never comma-separated IDs). This single skill prevents the most common schema bugs. Practice: for any product description, list entities and classify every relationship.
+  </li>
+  <li>
+    <span class="rank">#2</span>
+    <strong>Store raw facts, not derived values.</strong> Never store a pre-computed value that will go stale when a parent row changes. <code>validity_years</code> on the course + <code>purchased_at</code> on purchase → compute expiry at query time. One-row update instead of mass migration.
+  </li>
+  <li>
+    <span class="rank">#3</span>
+    <strong>Index every foreign key column used in WHERE / JOIN.</strong> The DB does not do this for you. Missing indexes on FK columns in join tables (purchases.user_id, purchases.course_id) cause O(n) full-table scans that take your entire app down at scale.
+  </li>
+  <li>
+    <span class="rank">#4</span>
+    <strong>Understand multi-tenancy strategies and their trade-offs.</strong> Shared-table: cheapest, most operationally simple, requires rigorous tenant_id filtering. Separate-DB: maximum isolation, high ops cost, ideal for B2B SaaS where tenants have independent scale. Know which to choose for a given scenario.
+  </li>
+  <li>
+    <span class="rank">#5</span>
+    <strong>Normalize by default; denormalize for proven performance.</strong> Start normalized (3NF). Only add redundancy after measuring that a query is slow and a JOIN is the bottleneck. Document why you denormalized and what the update anomaly cost is.
+  </li>
+  <li>
+    <span class="rank">#6</span>
+    <strong>Design with foreign key constraints and ON DELETE semantics from day one.</strong> Referential integrity enforced at the DB level prevents orphan rows that cause subtle bugs (purchases referencing deleted courses). Think through CASCADE vs RESTRICT vs SET NULL for each FK.
+  </li>
+  <li>
+    <span class="rank">#7</span>
+    <strong>The users table debate — use a shared users table + satellite tables for roles.</strong> Shared users for authentication; role-specific columns in extension tables. Avoids the god-table problem (one table with 50 nullable columns serving all roles) without the JOIN complexity of fully separate user tables.
+  </li>
+</ol>
+
+<div class="callout analogy">
+  <strong>The one-sentence summary of this lecture:</strong> Schema design is an architect's blueprint — cheap to change on paper, very expensive after the concrete is poured. Use join tables for many-to-many, store raw values not derived ones, index your FK columns, and match your multi-tenancy strategy to your isolation and scaling requirements.
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Database Schema Design Knowledge Base &mdash; AppX/100xSchool Case Study &mdash; June 2026</p>
+  <p>Cross-links: <a href="Database-Normalization-Knowledge-Base.html">Normalization KB</a> &middot; <a href="Database-Indexing-Sharding-Knowledge-Base.html">Indexing &amp; Sharding KB</a> &middot; <a href="SQL-Knowledge-Base.html">SQL KB</a> &middot; <a href="Databases-MongoDB-Knowledge-Base.html">MongoDB KB</a></p>
+</footer>
+
+</body>
+</html>

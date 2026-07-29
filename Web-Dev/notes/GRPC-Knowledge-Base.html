@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>gRPC &amp; Protobufs — Knowledge Base</title>
+<meta name="description" content="Comprehensive knowledge base on gRPC, Protocol Buffers, and RPC concepts for Node.js/TypeScript engineers. Covers RPC vs REST, protobuf IDL, the 4 call types, Node.js implementation, and when to use gRPC vs REST vs GraphQL." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">DEV/INFRA Knowledge Base &middot; Week 24 &middot; RPC &amp; gRPC</div>
+  <h1>gRPC &amp; Protobufs — Knowledge Base</h1>
+  <p class="sub">Remote Procedure Calls, Protocol Buffers, HTTP/2 streaming, and Node.js implementation. From hand-written HTTP calls to auto-generated typed stubs — the full picture of why gRPC exists and how to use it.</p>
+  <div class="badges">
+    <span class="badge">Language: Node.js / TypeScript (primary)</span>
+    <span class="badge">Protocol: gRPC over HTTP/2</span>
+    <span class="badge">IDL: Protocol Buffers (.proto)</span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~70 min</span>
+    <span class="badge">Code: Illustrative — not compiler-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#what-is-rpc">What Is RPC?</a>
+  <a href="#json-http-problem">JSON/HTTP at Scale</a>
+  <a href="#what-is-grpc">What Is gRPC?</a>
+  <a href="#protobufs">Protocol Buffers</a>
+  <a href="#call-types">The 4 Call Types</a>
+  <a href="#nodejs-impl">Node.js Implementation</a>
+  <h2>Evaluation</h2>
+  <a href="#advantages-tradeoffs">Advantages &amp; Tradeoffs</a>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <h2>Mastery</h2>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Lecture Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base teaches <strong>gRPC</strong> — Google's open-source Remote Procedure Call framework built on HTTP/2 and Protocol Buffers — from first principles. The lecture is a Node.js/TypeScript-stack session that builds up from the pain of hand-written <code>axios</code> calls through JSON-RPC, then lands at gRPC as the production-grade solution used at companies like Uber, Swiggy, and across Cosmos blockchain ecosystems.</p>
+  <div class="callout">
+    <strong>Code note:</strong> All Node.js/TypeScript and <code>.proto</code> snippets in this document are <em>illustrative and faithful to the lecture</em>. They are syntactically correct but have not been executed in the build environment. Use them as learning references; always test in your own environment.
+  </div>
+
+  <h3>What This Topic Is</h3>
+  <p>gRPC is a <strong>language-agnostic RPC framework</strong> that lets one service call a function on another service — even one written in a completely different language — as if it were a local function call. Under the hood, the transport is HTTP/2 with binary data encoded as Protocol Buffers (protobufs), giving you strong typing, extreme compression, and native streaming.</p>
+
+  <h3>Why It Matters</h3>
+  <p>Most startups build fine with plain HTTP + JSON until about <strong>20,000 requests per second</strong> or a bandwidth bill exceeding <strong>$50,000 per month</strong> — then the costs of JSON serialization, parse overhead, and lack of compile-time types across services starts to bite. gRPC fixes all of that in one move. The instructor's friend at Uber described exactly this transition: services migrating to protobufs specifically to cut cloud bills and reduce latency at scale.</p>
+
+  <h3>Who Uses It and When</h3>
+  <ul>
+    <li><strong>Large polyglot companies</strong> — teams in Go, Rust, Java, Node all exposing gRPC services; Goldman Sachs, Uber, Google internal comms.</li>
+    <li><strong>Blockchain ecosystems</strong> — Cosmos SDK uses protobuf + gRPC natively; every <code>genesis.proto</code> and <code>query.proto</code> in a Cosmos chain is a live example.</li>
+    <li><strong>Game backends</strong> — protobuf compression for real-time player state (many game studios use protobufs even if not full gRPC).</li>
+    <li><strong>Microservice platforms</strong> — any time two back-end services need to talk with minimal latency, strict typing, and optional streaming.</li>
+  </ul>
+
+  <h3>What Problems It Solves</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Before gRPC</h4>
+      <ul>
+        <li>Hand-write <code>axios.get(url, …)</code> — URL, method, headers all manual</li>
+        <li>Response type is <code>any</code> — no compile-time safety</li>
+        <li>JSON is slow to serialize/deserialize and bloated on the wire</li>
+        <li>Language-specific: Rust team writes HTTP calls in Rust, Go team in Go, etc.</li>
+        <li>Consumer of an API must read source code or OpenAPI spec to know what it returns</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>After gRPC</h4>
+      <ul>
+        <li>Auto-generated typed client: <code>await client.getTodos()</code> — done</li>
+        <li>Full type inference from the <code>.proto</code> schema — compiler catches mistakes</li>
+        <li>Binary protobuf on the wire — significantly smaller payload, less CPU for encode/decode</li>
+        <li>Single <code>.proto</code> file generates clients for Go, Rust, Node, Java, etc.</li>
+        <li>HTTP/2 enables native bidirectional streaming</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After reading this document you will be able to:</p>
+  <ol>
+    <li>Explain what Remote Procedure Calls (RPC) are and why they exist as a concept, independent of any specific framework.</li>
+    <li>Describe what JSON-RPC is and how blockchains like Solana expose their APIs through it.</li>
+    <li>Explain what gRPC is, how it differs from plain HTTP + JSON, and when to choose it over REST or GraphQL.</li>
+    <li>Read and write a <code>.proto</code> file — define messages, services, and the 4 call types.</li>
+    <li>Implement a minimal gRPC server and client in Node.js/TypeScript using <code>@grpc/grpc-js</code> and <code>@grpc/proto-loader</code>.</li>
+    <li>Generate TypeScript types from a <code>.proto</code> file using <code>proto-loader-gen-types</code>.</li>
+    <li>Compare gRPC, REST, tRPC, and GraphQL — knowing which tool to reach for in a given scenario.</li>
+    <li>List the practical tradeoffs of gRPC (browser limitation, debug ergonomics, learning curve) and engineer around them.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <p>Before diving in, you should be comfortable with:</p>
+  <table>
+    <thead><tr><th>Concept</th><th>Why It Matters Here</th><th>Quick Refresher</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Node.js / Express</strong></td><td>The gRPC server mirrors Express patterns (create server, add service handlers, bind+listen)</td><td><code>const app = express(); app.get('/path', handler); app.listen(3000)</code></td></tr>
+      <tr><td><strong>TypeScript basics</strong></td><td>Types are one of the main benefits of gRPC; the lab uses TypeScript</td><td>Interfaces, generics, <code>Promise&lt;T&gt;</code></td></tr>
+      <tr><td><strong>HTTP / REST</strong></td><td>gRPC replaces HTTP in many scenarios; you need to know what you are replacing</td><td>Methods, routes, status codes, request/response body</td></tr>
+      <tr><td><strong>JSON</strong></td><td>gRPC's primary motivation is replacing JSON on the wire</td><td>Serialization, parse overhead, schema-less nature</td></tr>
+      <tr><td><strong>Async/await &amp; Promises</strong></td><td>gRPC calls are async; callback-style (error-first) is used in the Node library</td><td><code>async function f() { const r = await someCall(); }</code></td></tr>
+      <tr><td><strong>npm / package.json</strong></td><td>Installing <code>@grpc/grpc-js</code> and <code>@grpc/proto-loader</code></td><td><code>npm init -y &amp;&amp; npm install &lt;pkg&gt;</code></td></tr>
+    </tbody>
+  </table>
+  <div class="callout analogy">
+    <strong>Good to know (not required):</strong> If you have seen the OpenAPI Spec lecture, you will immediately recognize the pattern — both OpenAPI and gRPC center on a schema file (YAML vs <code>.proto</code>) that drives auto-generated clients. gRPC just goes further: it defines the transport, the serialization, and the streaming model.
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <h3>How We Got Here</h3>
+  <p>The history of inter-service communication goes through three eras:</p>
+  <ol class="flow">
+    <li><strong>XML era (pre-2010)</strong> — Services communicated with verbose XML (SOAP). Parsing was slow, schemas were painful, tooling was heavyweight.</li>
+    <li><strong>JSON / REST era (2010–present)</strong> — JSON replaced XML. Simple, human-readable, universally supported. Axios, fetch, HTTP verbs. Works beautifully for most applications. The problem: at scale, JSON is expensive and there are no cross-service types.</li>
+    <li><strong>Efficient RPC era (2015–present)</strong> — Google open-sourced gRPC in 2015, built on their internal "Stubby" RPC system. Binary encoding, HTTP/2, auto-generated stubs. Simultaneously, Facebook released GraphQL (different tradeoffs), and framework-specific solutions like tRPC emerged.</li>
+  </ol>
+  <p>Today, <strong>JSON + REST still covers 90% of use cases</strong> and you should default to it. gRPC is the tool you reach for when bandwidth, latency, or polyglot service-to-service communication becomes a real constraint — roughly at $50k+/month bandwidth or 20k+ req/s, as the instructor puts it from real Uber/Swiggy context.</p>
+
+  <h3>The gRPC Ecosystem at a Glance</h3>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    A["Developer writes .proto file"] --> B["protoc / proto-loader-gen-types<br/>generates typed stubs"]
+    B --> C["gRPC Server<br/>(Node.js / Go / Rust / Java)"]
+    B --> D["gRPC Client<br/>(any language)"]
+    D -. "HTTP/2 + Protobuf binary" .-> C
+    C -. "HTTP/2 + Protobuf binary" .-> D
+    E["Postman / grpcurl<br/>(manual testing)"] -. "import .proto" .-> C
+    </div>
+    <figcaption>The .proto file is the single source of truth. Everything — server stubs, client stubs, type definitions, test tooling — flows from it.</figcaption>
+  </figure>
+
+  <h3>Where gRPC Fits vs. the Alternatives</h3>
+  <table>
+    <thead><tr><th>Technology</th><th>Transport</th><th>Data Format</th><th>Best For</th><th>Limitation</th></tr></thead>
+    <tbody>
+      <tr><td><strong>REST + JSON</strong></td><td>HTTP/1.1</td><td>JSON (text)</td><td>Public APIs, browsers, most startups</td><td>Slow at scale, no cross-service types</td></tr>
+      <tr><td><strong>JSON-RPC</strong></td><td>HTTP</td><td>JSON (text)</td><td>Blockchain APIs (Solana, Ethereum), simple RPC</td><td>Still uses JSON — no compression benefit</td></tr>
+      <tr><td><strong>tRPC</strong></td><td>HTTP</td><td>JSON</td><td>Full-stack TypeScript monorepos (React + Node)</td><td>Only TypeScript; not polyglot</td></tr>
+      <tr><td><strong>GraphQL</strong></td><td>HTTP</td><td>JSON</td><td>Frontend-driven data fetching, flexible queries</td><td>More complex server; still JSON</td></tr>
+      <tr><td><strong>gRPC</strong></td><td>HTTP/2</td><td>Protobuf (binary)</td><td>Microservices, polyglot backends, high-throughput</td><td>Browsers need grpc-web proxy; harder to debug</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>Concepts build on each other in this order. Master each layer before the next.</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+    A["HTTP &amp; REST APIs<br/>(routes, methods, JSON)"] --> B["Axios / fetch<br/>(HTTP client libraries)"]
+    B --> C["The RPC Concept<br/>(function call = remote request)"]
+    C --> D["JSON-RPC<br/>(Solana, Ethereum APIs)"]
+    C --> E["OpenAPI Spec<br/>(schema → auto-generated client)"]
+    D --> F["gRPC<br/>(Google's RPC framework)"]
+    E --> F
+    F --> G["Protocol Buffers<br/>(.proto IDL + binary encoding)"]
+    G --> H["The 4 Call Types<br/>(unary, server-stream, client-stream, bidi)"]
+    H --> I["Node.js gRPC Implementation<br/>(@grpc/grpc-js + proto-loader)"]
+    I --> J["TypeScript Types from .proto<br/>(proto-loader-gen-types)"]
+    J --> K["Production Concerns<br/>(tradeoffs, grpcurl, deployment)"]
+    </div>
+    <figcaption>Concept dependency graph — follow top-to-bottom for the optimal learning path.</figcaption>
+  </figure>
+  <div class="callout">
+    <strong>Quick check:</strong> If HTTP/REST and async/await are not solid for you yet, revisit those first. Everything in this document builds on them.
+  </div>
+</section>
+
+<section id="what-is-rpc">
+  <h2>What Is RPC?</h2>
+  <span class="tag beg">Foundation</span>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>RPC stands for <strong>Remote Procedure Call</strong>. The name says exactly what it is: you <em>call a procedure (function)</em> that lives on a <em>remote</em> machine (another service, another server, another country). From your code's perspective, it looks like a local function call. Under the hood, a network request fires off, reaches the remote service, the function executes there, and the result comes back to you.</p>
+    <div class="callout analogy">
+      <strong>Analogy — The Restaurant Waiter:</strong><br/>
+      You are a hungry customer (the calling service). You don't walk into the kitchen yourself. You tell the <em>waiter</em> (the RPC stub/client) "I want the pasta." The waiter goes to the <em>kitchen</em> (the remote service), places the order, waits, and brings your food back. You never thought about how the kitchen operates — you just made a request and received a result.
+      <br/><br/>
+      <strong>Mapping:</strong> You = caller service &bull; Waiter = auto-generated RPC stub &bull; Kitchen = remote service &bull; Menu = .proto / API contract &bull; Food = response
+    </div>
+  </article>
+
+  <h3>Why It Exists — The Problem Before RPC</h3>
+  <p>Imagine you have two back-end services that need to communicate: a <strong>Rust service</strong> that processes payments and a <strong>Node.js service</strong> that manages user profiles. Without RPC, the Node.js service has to do all this manually:</p>
+  <pre><code>// Without RPC — Node.js calling a Rust service manually
+import axios from 'axios';
+
+async function getUserProfile(userId: string) {
+  // 1. Know the URL
+  // 2. Know the HTTP method (GET, POST, etc.)
+  // 3. Know what to put in the body or query params
+  // 4. Handle the response (type is 'any'!)
+  const response = await axios.get(`http://rust-service:3001/users/${userId}`);
+  const data = response.data; // TypeScript type: any — no safety
+  return data;
+}</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>The developer must <em>know the URL</em> — they have to consult docs or read the other team's code.</li>
+      <li>They must know the HTTP method (GET vs POST matters here).</li>
+      <li>The response type is <code>any</code> — TypeScript cannot tell them if they misspell a field name like <code>data.userNaem</code>.</li>
+      <li>If the Rust team changes the response shape, Node.js silently breaks at runtime, not at compile time.</li>
+    </ol>
+  </details>
+
+  <p>With RPC and an auto-generated client, the same code becomes:</p>
+  <pre><code>// With RPC — auto-generated typed client
+const profile = await client.getUserProfile({ userId: '123' });
+// TypeScript knows the exact shape of 'profile' — compile-time safety!</code></pre>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Auto-Dialler:</strong><br/>
+    Before speed dial, you had to remember every phone number, area code, and whether to press 9 for an outside line. Speed dial (the RPC stub) lets you press one button. You don't think about circuits — you just make the call.
+  </div>
+
+  <h3>What Makes an RPC "Auto-Generated"?</h3>
+  <p>The magic of RPC is that the client code <em>doesn't have to be written by hand</em>. If the server provides a machine-readable description of its interface (a <code>.proto</code> file, an OpenAPI spec, a tRPC router) then tooling can read that file and spit out a client library in any language. The developer never writes an <code>axios.get</code> call again — they just call the generated function.</p>
+
+  <h3>JSON-RPC: A Concrete RPC Implementation (and Blockchain Connections)</h3>
+  <p>JSON-RPC is a simple, widely-used RPC standard that keeps JSON as the data format. Instead of routes like <code>/api/v1/getBalance</code>, all requests go to a single URL and the <em>function name</em> goes in the request body.</p>
+
+  <div class="callout story">
+    <strong>Real Example — Solana blockchain:</strong><br/>
+    When you open Phantom wallet and send SOL to a friend, the HTTP request that leaves your browser looks like this:
+  </div>
+
+  <pre><code>// JSON-RPC request body (Solana RPC)
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "getBalance",       // the function to call on the remote node
+  "params": [
+    "4Nd1mBQtrMJVYVfKf2PX98zdROgM6bDkB2yFBLpswzx"  // argument: wallet address
+  ]
+}
+
+// Response
+{
+  "jsonrpc": "2.0",
+  "result": { "value": 1000000, "context": { "slot": 123456 } }
+}</code></pre>
+  <p>Notice: no route changes. The URL stays the same for every call. You are literally specifying <em>which function</em> to call and <em>what arguments</em> to pass — that is the essence of RPC. Ethereum uses the same pattern. When you hear "run your own RPC node for Solana," you are hosting a server that exposes this JSON-RPC interface so others can query the blockchain through you (like Alchemy does commercially).</p>
+
+  <h3>A Minimal JSON-RPC Server in Node.js (From the Lecture)</h3>
+  <pre><code>// index.js — minimal JSON-RPC server
+const express = require('express');
+const bodyParser = require('body-parser');
+
+const app = express();
+app.use(bodyParser.json());
+
+// The actual business logic functions
+function add(a, b) { return a + b; }
+function subtract(a, b) { return a - b; }
+
+// Single endpoint handles ALL RPC calls
+app.post('/rpc', (req, res) =&gt; {
+  const { jsonrpc, method, params, id } = req.body;
+
+  if (jsonrpc !== '2.0') {
+    return res.status(400).json({ error: 'Unsupported JSON-RPC version' });
+  }
+
+  let result;
+  switch (method) {
+    case 'add':      result = add(params[0], params[1]);      break;
+    case 'subtract': result = subtract(params[0], params[1]); break;
+    default:
+      return res.status(404).json({ error: `Method '${method}' not found` });
+  }
+
+  res.json({ jsonrpc: '2.0', id, result });
+});
+
+app.listen(3000, () =&gt; console.log('JSON-RPC server on :3000'));
+</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>A single <code>POST /rpc</code> endpoint handles all calls — the "function to run" is embedded in the request body as <code>method</code>.</li>
+      <li>The <code>params</code> array carries arguments just like a function call: <code>add(1, 2)</code> becomes <code>params: [1, 2]</code>.</li>
+      <li>A switch statement dispatches to the right function. In production libraries, this wiring is automatic.</li>
+      <li>The response always contains the same <code>jsonrpc</code> envelope and the computed <code>result</code>.</li>
+      <li>Limitation: response type is still untyped — this is where gRPC + protobufs improves on JSON-RPC.</li>
+    </ol>
+  </details>
+
+  <h3>RPC Family Tree</h3>
+  <table>
+    <thead><tr><th>Implementation</th><th>Data Format</th><th>Type Safety</th><th>Language Support</th><th>Notable Users</th></tr></thead>
+    <tbody>
+      <tr><td>JSON-RPC</td><td>JSON</td><td>None (schema optional)</td><td>Any (HTTP)</td><td>Solana, Ethereum, Bitcoin</td></tr>
+      <tr><td>tRPC</td><td>JSON</td><td>Full (TypeScript end-to-end)</td><td>TypeScript only</td><td>Cal.com, small full-stack apps</td></tr>
+      <tr><td>gRPC</td><td>Protobuf (binary)</td><td>Full (generated stubs)</td><td>Go, Rust, Java, Node, Python…</td><td>Google, Uber, Cosmos SDK</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="json-http-problem">
+  <h2>JSON/HTTP at Scale</h2>
+  <span class="tag adv">Scale &amp; Performance</span>
+
+  <p class="lead">Plain HTTP with JSON is excellent for most applications. The problems only surface at serious scale — understanding exactly <em>what</em> breaks and <em>why</em> is essential to knowing when gRPC is worth its complexity cost.</p>
+
+  <h3>The Four Concrete Problems</h3>
+  <div class="grid2">
+    <article class="concept">
+      <h3>Problem 1: No Compile-Time Types Across Services</h3>
+      <p>When service A calls service B over HTTP and gets back JSON, the TypeScript type of the response is <code>any</code>. You cannot catch a typo like <code>response.data.userNaem</code> at compile time. You have to either: (a) read service B's source code, (b) consult their OpenAPI spec if one exists, or (c) find out at runtime when production breaks.</p>
+      <div class="callout warn">
+        <strong>Real cost:</strong> At scale, a type mismatch between two services can go undetected until a deploy ships — costing hours of on-call debugging. Strong contracts (protobuf or OpenAPI) catch these at development time.
+      </div>
+    </article>
+    <article class="concept">
+      <h3>Problem 2: JSON is Expensive at High Throughput</h3>
+      <p>JSON is a text format. To send a number like <code>123456789</code> you send 9 bytes of ASCII. A protobuf would encode it in 4 bytes (as a 32-bit varint). Multiply that across millions of fields per second:</p>
+      <pre class="art">
+  JSON wire format:
+  {"id":1234,"name":"Alice","age":30}
+   = 35 bytes
+
+  Protobuf binary wire format:
+  ⬡ ⬡ ⬡ ⬡ ⬡ ⬡ ⬡ ⬡ ⬡ ⬡ ⬡ ⬡
+   = ~12-14 bytes  (3-4x smaller)
+      </pre>
+      <p>At 20,000 requests/second with a 1KB payload: JSON = 20MB/s, protobuf ≈ 6MB/s. Over a month on AWS data transfer that is a real dollar difference.</p>
+    </article>
+    <article class="concept">
+      <h3>Problem 3: Developer Must Know the HTTP Plumbing</h3>
+      <p>Every developer calling a remote service needs to know: the URL, the HTTP method (GET vs POST vs PUT), how to configure axios/fetch, how to parse the response, how to handle errors. This is mechanical boilerplate that obscures business logic. RPC hides all of it behind a function call.</p>
+    </article>
+    <article class="concept">
+      <h3>Problem 4: Not Language-Agnostic</h3>
+      <p>A Node.js team and a Golang team both need to call the same payment service. Each team writes their own HTTP client in their own language, duplicating effort and risk. If the payment service changes an endpoint, both teams need to independently discover and fix their code. A shared <code>.proto</code> file with auto-generated clients eliminates this entirely.</p>
+    </article>
+  </div>
+
+  <h3>The Scale Threshold (From the Lecture)</h3>
+  <div class="callout story">
+    <strong>Instructor's real-world data point:</strong> A friend at Uber described making the transition to protobufs (not even full gRPC — just the serialization format) specifically to reduce bandwidth costs. The trigger: cloud bills over $50,000/month on bandwidth alone. At Swiggy-scale (hundreds of thousands of food orders per day), shaving 60-70% off payload sizes translates directly to infrastructure savings. The instructor puts the threshold simply: "You don't need this until your startup reaches ~20,000 requests per second."
+  </div>
+
+  <h3>JSON vs Protobuf Wire Format — ASCII Visualization</h3>
+  <pre class="art">
+┌─────────────────────────────────────────────────────────────┐
+│  JSON (text, human-readable, ~35 bytes)                    │
+│  {"id":1234,"name":"Alice","age":30,"active":true}         │
+│  ^─key strings repeated in every message─^                 │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│  Protobuf (binary, ~12 bytes)                              │
+│  [field_tag:1][varint:1234][field_tag:2][len:5][Alice]     │
+│  [field_tag:3][varint:30][field_tag:4][bool:1]             │
+│  Keys are integers (field numbers) not repeated strings    │
+└─────────────────────────────────────────────────────────────┘
+
+Difference:
+  - JSON keys are always full strings: "active" = 6 bytes repeated per record
+  - Protobuf keys are field numbers (1, 2, 3): encoded as 1-2 bytes
+  - No quotes, no braces, no commas — pure dense binary
+  </pre>
+
+  <div class="callout analogy">
+    <strong>Analogy — Shipping Furniture:</strong><br/>
+    JSON is like shipping a fully assembled sofa — it takes up enormous space in the truck (extra characters, repeated keys, text overhead). Protobuf is like flat-pack IKEA furniture — everything is compressed, field numbers replace repeated strings, and you assemble it exactly when you need it. Fewer trucks needed = lower shipping cost = lower bandwidth bill.
+  </div>
+
+  <h3>HTTP/1.1 vs HTTP/2: Why gRPC Needs HTTP/2</h3>
+  <p>HTTP/1.1 is fundamentally request-response: one request at a time per connection (or slow pipeline). HTTP/2 introduces <strong>multiplexing</strong> — multiple requests and responses can fly through a single TCP connection simultaneously, out of order, without head-of-line blocking. This is what enables gRPC's streaming call types (server-streaming, bidirectional streaming) without a separate WebSocket connection.</p>
+  <pre class="art">
+HTTP/1.1 (one lane highway):
+  Request1 →→→→ Response1
+                            Request2 →→→→ Response2
+
+HTTP/2 (multi-lane highway — all on one TCP connection):
+  Request1 →→→→→→→→→→ Response1
+  Request2 →→ Response2
+  Request3 →→→→→→→ Response3
+  [all concurrent, interleaved over one connection]
+  </pre>
+</section>
+
+<section id="what-is-grpc">
+  <h2>What Is gRPC?</h2>
+  <span class="tag tech">Core Framework</span>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>gRPC is Google's open-source framework for building remote procedure call (RPC) APIs. The "g" most likely stands for Google. It combines three things: (1) the <strong>RPC paradigm</strong> — function calls that cross network boundaries, (2) <strong>Protocol Buffers</strong> — a compact binary schema and encoding format, and (3) <strong>HTTP/2</strong> — a modern transport that enables multiplexing and native streaming.</p>
+    <p>Think of gRPC as "all the benefits of RPC + binary compression + streaming + language-agnostic stubs, in one unified framework."</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Universal Remote Control:</strong><br/>
+    Before universal remotes, you needed a separate remote for every device (TV, stereo, DVD player) — each with its own protocol. A universal remote lets you control everything from one device using a common language. gRPC is the universal remote for microservices: no matter whether the back-end is Go, Rust, or Java, you use the same <code>.proto</code> file to define the interface and the same protocol to talk to it.
+  </div>
+
+  <h3>The gRPC Stack</h3>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+    A["Your Code<br/>(any language)"] --> B["Generated Stub<br/>(auto-created from .proto)"]
+    B --> C["gRPC Runtime<br/>(@grpc/grpc-js)"]
+    C --> D["HTTP/2 Transport<br/>(TCP multiplexed)"]
+    D --> E["gRPC Server Runtime<br/>(remote language)"]
+    E --> F["Your Handler Function<br/>(remote service)"]
+    </div>
+    <figcaption>Every gRPC call passes through this stack. The application developer touches only the top (their code) and bottom (their handler). Everything in between is generated or library-managed.</figcaption>
+  </figure>
+
+  <h3>gRPC vs OpenAPI — The Similarity (and the Key Difference)</h3>
+  <p>The instructor draws a direct parallel: both gRPC and OpenAPI solve the same core problem — <em>"write a schema file, get an auto-generated client"</em>. The differences are significant:</p>
+  <table>
+    <thead><tr><th>Dimension</th><th>OpenAPI (Swagger)</th><th>gRPC</th></tr></thead>
+    <tbody>
+      <tr><td>Schema format</td><td>YAML / JSON (human-readable)</td><td><code>.proto</code> (IDL, compiled)</td></tr>
+      <tr><td>Transport</td><td>HTTP/1.1 (any verb)</td><td>HTTP/2 (binary frames)</td></tr>
+      <tr><td>Data encoding</td><td>JSON (default)</td><td>Protocol Buffers (binary)</td></tr>
+      <tr><td>Streaming</td><td>Not native (need SSE/WS)</td><td>Native (4 call types)</td></tr>
+      <tr><td>Client generation</td><td>Yes (openapi-generator)</td><td>Yes (protoc / proto-loader)</td></tr>
+      <tr><td>Browser support</td><td>Native fetch/axios</td><td>Needs grpc-web proxy</td></tr>
+      <tr><td>Server structure freedom</td><td>Any route structure</td><td>Must follow .proto exactly</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Why Language-Agnosticism Matters (Goldman Sachs Pattern)</h3>
+  <p>In a large company like Goldman Sachs, you have dozens of teams each writing services in their preferred language — Java trading systems, Python data pipelines, Go microservices, Node.js APIs. Every team that wants to call another team's service needs a client. With HTTP + JSON, each team writes their own HTTP client in their own language: duplicated effort, mismatched types, brittle coupling.</p>
+  <p>With gRPC + a shared <code>.proto</code> file: Team A publishes their <code>.proto</code>. Every other team runs a single command to generate a fully typed client in their language. One contract, zero duplication.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — USB-C:</strong><br/>
+    Before USB-C, every device had a different port (micro-USB, Lightning, proprietary). The <code>.proto</code> file is like the USB-C standard — once defined, every manufacturer (language) can build a compatible plug (client). You buy one cable (one client library), it works everywhere.
+  </div>
+
+  <h3>gRPC + Compression = Lower Cloud Bills</h3>
+  <p>When you use gRPC, protobuf compression happens automatically in the library. You don't call any encode/decode function yourself — you just write your handler (<code>call.request.name</code>, <code>callback(null, result)</code>) and the library handles all the binary encoding before sending, and all decoding on receipt. The compressed data travels on the wire; your code never sees raw bytes.</p>
+  <div class="callout warn">
+    <strong>Key insight from lecture:</strong> "You did not have to write any PBF compression logic, any PBF decompression logic. It was automatically done by the gRPC library. This is why gRPC is popular — you get the benefits of protobufs under the hood."
+  </div>
+
+  <h3>Where gRPC Is Used in the Wild</h3>
+  <ul>
+    <li><strong>Cosmos SDK</strong> — Every Cosmos-based blockchain (Osmosis, Celestia, etc.) uses <code>.proto</code> files to define all on-chain messages. If you ever build a custom blockchain on Cosmos, you will write protobufs and gRPC.</li>
+    <li><strong>Game backends</strong> — Studios use protobuf (sometimes without full gRPC) to compress real-time player-state messages.</li>
+    <li><strong>Internal Google</strong> — gRPC was derived from Google's internal "Stubby" system used across nearly all internal services.</li>
+    <li><strong>Kubernetes</strong> — The Kubernetes control plane itself uses gRPC and protobuf internally.</li>
+    <li><strong>gRPC vs REST in FAANG</strong> — Most public-facing APIs remain REST/JSON (browser compatible). Internal service-to-service traffic increasingly uses gRPC.</li>
+  </ul>
+</section>
+
+<section id="protobufs">
+  <h2>Protocol Buffers</h2>
+  <span class="tag tech">IDL + Binary Encoding</span>
+
+  <article class="concept">
+    <h3>Beginner Definition</h3>
+    <p>Protocol Buffers (protobufs) serve two related roles: (1) an <strong>IDL (Interface Definition Language)</strong> — you write a <code>.proto</code> file describing the <em>shape</em> of your data and services, and (2) a <strong>binary serialization format</strong> — the proto compiler uses that description to pack data into the smallest possible byte sequence for transmission.</p>
+    <p>You never write raw bytes. You write your <code>.proto</code> schema once, run a compiler (or load it with a library), and from then on your code works with normal objects and function calls. The binary packing/unpacking is invisible.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — The Instruction Manual vs the Finished Product:</strong><br/>
+    A <code>.proto</code> file is like an IKEA instruction manual — it describes the parts and structure precisely. Protobuf encoding is like the flat-pack kit itself — dense, compact, not human-readable, but perfectly unpackable at the destination. JSON is like shipping the fully assembled table: bulky, takes three times more space, but you can immediately see what it is.
+  </div>
+
+  <h3>The Complete .proto File (From the Lecture)</h3>
+  <p>This is the canonical example from the lecture — an <code>AddressBook</code> service with two RPCs. This file is the single source of truth for both the server and all clients.</p>
+  <pre><code>// file: a.proto
+syntax = "proto3";    // always specify the proto version
+
+// A 'message' is like a TypeScript interface — it defines data shape
+message Person {
+  string name = 1;   // field name, type, and a unique field number
+  int32  age  = 2;   // field numbers are used in binary encoding (not strings)
+}
+
+// Request message for the add operation
+message AddPersonRequest {
+  Person person = 1;
+}
+
+// Response message — what the server sends back
+message AddPersonResponse {
+  Person person = 1;  // the created person echoed back
+}
+
+// Request: look up by name
+message GetPersonByNameRequest {
+  string name = 1;
+}
+
+// Response: the found person
+message GetPersonByNameResponse {
+  Person person = 1;
+}
+
+// A 'service' is like an Express router — it groups related RPCs
+service AddressBookService {
+  // Unary RPC: one request → one response (like a regular HTTP endpoint)
+  rpc AddPerson      (AddPersonRequest)       returns (AddPersonResponse);
+  rpc GetPersonByName(GetPersonByNameRequest) returns (GetPersonByNameResponse);
+}
+</code></pre>
+  <details>
+    <summary>Walkthrough — every line explained</summary>
+    <ol>
+      <li><code>syntax = "proto3"</code> — always the first line; specifies proto3 (the current version). Proto3 simplifies default values and removes required fields.</li>
+      <li><code>message Person</code> — declares a data type. Equivalent to a TypeScript <code>interface Person { name: string; age: number; }</code>.</li>
+      <li><code>string name = 1</code> — the <code>= 1</code> is the <strong>field number</strong>, NOT a default value. These numbers identify fields in the binary encoding. Start from 1; never reuse or reorder them.</li>
+      <li>Scalar types: <code>string</code>, <code>int32</code>, <code>int64</code>, <code>bool</code>, <code>float</code>, <code>double</code>, <code>bytes</code> — map to obvious language equivalents.</li>
+      <li><code>service AddressBookService</code> — groups related RPCs. Multiple services can coexist in one file.</li>
+      <li><code>rpc AddPerson(…) returns (…)</code> — defines one remote procedure. The input and output must be message types. For streaming variants, add the <code>stream</code> keyword.</li>
+    </ol>
+  </details>
+
+  <h3>Proto Scalar Types Cheat Sheet</h3>
+  <table>
+    <thead><tr><th>Proto Type</th><th>TypeScript Equivalent</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>string</code></td><td><code>string</code></td><td>UTF-8 encoded text</td></tr>
+      <tr><td><code>int32</code></td><td><code>number</code></td><td>32-bit signed integer</td></tr>
+      <tr><td><code>int64</code></td><td><code>string</code> or <code>Long</code></td><td>64-bit integers become strings in JS due to precision</td></tr>
+      <tr><td><code>bool</code></td><td><code>boolean</code></td><td>True/false</td></tr>
+      <tr><td><code>float</code> / <code>double</code></td><td><code>number</code></td><td>Floating point</td></tr>
+      <tr><td><code>bytes</code></td><td><code>Buffer</code> / <code>Uint8Array</code></td><td>Raw binary blobs</td></tr>
+      <tr><td><code>repeated T</code></td><td><code>T[]</code></td><td>Arrays — e.g. <code>repeated string tags = 3;</code></td></tr>
+      <tr><td><code>enum</code></td><td><code>enum</code></td><td>Named constants — map to integers in binary</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Enums in Protobufs</h3>
+  <pre><code>// Enums work exactly like TypeScript enums
+enum PhoneType {
+  MOBILE = 0;  // first value MUST be 0 in proto3
+  HOME   = 1;
+  WORK   = 2;
+}
+
+message PhoneNumber {
+  string    number = 1;
+  PhoneType type   = 2;
+}
+</code></pre>
+  <p>When encoded to binary, <code>PhoneType.WORK</code> travels as a single byte (<code>2</code>), not as the 4-character string <code>"WORK"</code>. At millions of calls per day, this difference adds up.</p>
+
+  <h3>Binary Encoding — Under the Hood</h3>
+  <p>Each field in the binary wire format is encoded as <strong>tag + value</strong>. The tag encodes the field number and wire type. This means:</p>
+  <ul>
+    <li>Field names are <em>never</em> sent on the wire — only numbers. "name" becomes just <code>1</code>.</li>
+    <li>If a field has its default value (0, false, empty string), it is <em>not sent at all</em> — zero overhead for missing fields.</li>
+    <li>The receiver uses the <code>.proto</code> schema to decode which field each number refers to.</li>
+  </ul>
+
+  <pre class="art">
+JSON on the wire (35 bytes):
+  { "name": "Alice", "age": 30 }
+  ^───repeated key strings───^
+
+Protobuf on the wire (~9 bytes):
+  [0x0A][0x05][A][l][i][c][e][0x10][0x1E]
+  │field1│len5│  name bytes  │field2│age=30│
+
+Field 1 (name): wire_type=2 (length-delimited), value="Alice" (5 bytes)
+Field 2 (age):  wire_type=0 (varint), value=30 (1 byte, varint-encoded)
+  </pre>
+
+  <div class="callout">
+    <strong>Key insight:</strong> Because the schema is shared (via the <code>.proto</code> file), the server and client can decode messages using only integers as keys. There is no "self-describing" overhead like JSON has with repeated key strings.
+  </div>
+
+  <h3>Upgrading Proto Schemas Without Breaking Clients</h3>
+  <p>One of protobuf's major design goals is <strong>forward and backward compatibility</strong>. Rules:</p>
+  <ul>
+    <li><strong>Adding a new field</strong> is always safe — old clients ignore unknown fields.</li>
+    <li><strong>Removing a field</strong> — reserve the field number with <code>reserved 3;</code> so it is never reused.</li>
+    <li><strong>Never change a field's type or number</strong> — this is a breaking change.</li>
+    <li><strong>Renaming a field</strong> is safe on the wire (only numbers matter), but affects generated code.</li>
+  </ul>
+  <pre><code>// Safe addition — old clients still work
+message Person {
+  string name  = 1;
+  int32  age   = 2;
+  string email = 3;  // NEW — old clients decode 1 &amp;&amp; 2, silently ignore 3
+  reserved 4;        // field 4 was 'phone' — retired, never reuse this number
+}
+</code></pre>
+
+  <h3>The proto-loader-gen-types Workflow (TypeScript Type Generation)</h3>
+  <p>When using Node.js, you can generate full TypeScript types from your <code>.proto</code> file so you get IDE autocomplete and compile-time checks in your handler functions.</p>
+  <pre><code># Run this command to generate TypeScript types from your .proto
+node ./node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types \
+  --longs=String \
+  --enums=String \
+  --defaults \
+  --oneofs \
+  --grpcLib=@grpc/grpc-js \
+  --outDir=./src/generated \
+  ./src/a.proto
+
+# This creates files like:
+# ./src/generated/a_grpc_pb.d.ts   (service + client types)
+# ./src/generated/a_pb.d.ts        (message types)
+</code></pre>
+  <details>
+    <summary>Walkthrough — what each flag means</summary>
+    <ol>
+      <li><code>--longs=String</code> — encode 64-bit integers as JavaScript strings (avoids precision loss).</li>
+      <li><code>--enums=String</code> — represent enum values as strings in generated code (more readable).</li>
+      <li><code>--defaults</code> — include default values for optional fields.</li>
+      <li><code>--grpcLib=@grpc/grpc-js</code> — generates types compatible with the official JS gRPC library.</li>
+      <li><code>--outDir=./src/generated</code> — where to write the <code>.d.ts</code> type files.</li>
+      <li>Last argument — path to your <code>.proto</code> file(s).</li>
+    </ol>
+  </details>
+</section>
+
+<section id="call-types">
+  <h2>The 4 gRPC Call Types</h2>
+  <span class="tag tech">HTTP/2 Streaming</span>
+
+  <p class="lead">One of gRPC's major advantages over HTTP/1.1 REST is native <strong>streaming</strong> — multiple messages flowing in one or both directions over a single long-lived connection. HTTP/2 multiplexing makes this possible without WebSockets. gRPC defines four interaction patterns:</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>1. Unary RPC</h4>
+      <p>One request → one response. This is the standard "REST-like" pattern. Client sends a single message, server processes it and sends a single message back.</p>
+      <p><strong>Use case:</strong> Fetching a user profile, submitting a form, any CRUD operation.</p>
+      <pre><code>// .proto
+rpc GetUser(GetUserRequest) returns (GetUserResponse);</code></pre>
+    </div>
+    <div class="card">
+      <h4>2. Server-Streaming RPC</h4>
+      <p>One request → stream of responses. Client sends one message, server sends back a sequence of messages over time.</p>
+      <p><strong>Use case:</strong> Downloading a large dataset in chunks, live stock price feed, progressive log tailing.</p>
+      <pre><code>// .proto — note 'stream' keyword on response
+rpc ListOrders(ListOrdersRequest) returns (stream Order);</code></pre>
+    </div>
+    <div class="card">
+      <h4>3. Client-Streaming RPC</h4>
+      <p>Stream of requests → one response. Client sends a sequence of messages, server processes them all and sends a single summary response.</p>
+      <p><strong>Use case:</strong> Uploading a large file in chunks, batch-inserting records, aggregating sensor readings.</p>
+      <pre><code>// .proto — 'stream' on the request
+rpc UploadLogs(stream LogEntry) returns (UploadSummary);</code></pre>
+    </div>
+    <div class="card">
+      <h4>4. Bidirectional Streaming RPC</h4>
+      <p>Stream of requests &lt;→ stream of responses. Both sides send independently. Neither side needs to wait for the other to finish.</p>
+      <p><strong>Use case:</strong> Real-time chat, multiplayer game state sync, live collaborative editing.</p>
+      <pre><code>// .proto — 'stream' on both
+rpc Chat(stream ChatMessage) returns (stream ChatMessage);</code></pre>
+    </div>
+  </div>
+
+  <h3>Sequence Diagrams — All 4 Call Types</h3>
+
+  <h4>1. Unary — The Classic Request/Response</h4>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+    participant C as ["Client"]
+    participant S as ["gRPC Server"]
+    C->>S: AddPerson(name="Alice", age=30)
+    Note over S: Handler runs,<br/>stores person
+    S-->>C: AddPersonResponse(person={name:"Alice",age:30})
+    </div>
+    <figcaption>Unary: single request, single response. The foundation of all gRPC calls.</figcaption>
+  </figure>
+
+  <h4>2. Server-Streaming — Server Sends Multiple Messages</h4>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+    participant C as ["Client"]
+    participant S as ["gRPC Server"]
+    C->>S: ListAllOrders(userId="u1")
+    S-->>C: Order #1
+    S-->>C: Order #2
+    S-->>C: Order #3
+    S-->>C: [stream ends]
+    Note over C: Client processes<br/>each message as it arrives
+    </div>
+    <figcaption>Server-streaming: client sends one request; server replies with a sequence. Great for large result sets or real-time feeds.</figcaption>
+  </figure>
+
+  <h4>3. Client-Streaming — Client Sends Multiple Messages</h4>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+    participant C as ["Client"]
+    participant S as ["gRPC Server"]
+    C->>S: LogEntry #1
+    C->>S: LogEntry #2
+    C->>S: LogEntry #3
+    C->>S: [stream ends]
+    Note over S: Aggregates all<br/>received entries
+    S-->>C: UploadSummary(count=3, bytes=...)
+    </div>
+    <figcaption>Client-streaming: client sends a sequence; server sends one summary response. Great for batch uploads.</figcaption>
+  </figure>
+
+  <h4>4. Bidirectional Streaming — Full Duplex</h4>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+    participant C as ["Client"]
+    participant S as ["gRPC Server"]
+    C->>S: ChatMessage("Hello!")
+    S-->>C: ChatMessage("Hi there!")
+    C->>S: ChatMessage("How are you?")
+    S-->>C: ChatMessage("Doing great!")
+    C->>S: [stream ends]
+    S-->>C: [stream ends]
+    </div>
+    <figcaption>Bidirectional streaming: both sides send independently. Enables real-time, full-duplex communication on one HTTP/2 connection.</figcaption>
+  </figure>
+
+  <h3>How to Define Each Type in .proto</h3>
+  <pre><code>syntax = "proto3";
+
+message ChatMessage {
+  string sender  = 1;
+  string content = 2;
+}
+message OrderRequest  { string user_id = 1; }
+message Order         { string order_id = 1; float total = 2; }
+message LogEntry      { string message = 1; int64 timestamp = 2; }
+message UploadSummary { int32 count = 1; }
+message Empty         {}  // used when no input/output is needed
+
+service StreamingExamples {
+  // 1. Unary
+  rpc GetOrder(OrderRequest) returns (Order);
+
+  // 2. Server-streaming
+  rpc ListAllOrders(OrderRequest) returns (stream Order);
+
+  // 3. Client-streaming
+  rpc UploadLogs(stream LogEntry) returns (UploadSummary);
+
+  // 4. Bidirectional streaming
+  rpc Chat(stream ChatMessage) returns (stream ChatMessage);
+}
+</code></pre>
+
+  <details>
+    <summary>PlantUML — Formal Unary Call Sequence Diagram</summary>
+    <pre class="art">
+@startuml
+title gRPC Unary Call — Formal Sequence
+
+participant "Node.js Client" as Client
+participant "Generated Stub\n(@grpc/grpc-js)" as Stub
+participant "HTTP/2 Transport" as Transport
+participant "gRPC Server\n(remote process)" as Server
+participant "Handler Function" as Handler
+
+Client -&gt; Stub : client.addPerson({ name, age })
+activate Stub
+Stub -&gt; Stub : Serialize to Protobuf binary
+Stub -&gt; Transport : HTTP/2 DATA frame (binary)
+activate Transport
+Transport -&gt; Server : TCP deliver frame
+activate Server
+Server -&gt; Server : Deserialize Protobuf
+Server -&gt; Handler : addPerson(call, callback)
+activate Handler
+Handler -&gt; Handler : push to persons[]
+Handler -&gt; Server : callback(null, { person })
+deactivate Handler
+Server -&gt; Server : Serialize response to Protobuf
+Server -&gt; Transport : HTTP/2 DATA frame (response)
+deactivate Server
+Transport -&gt; Stub : Deliver response frame
+deactivate Transport
+Stub -&gt; Stub : Deserialize response
+Stub -&gt; Client : return typed Person object
+deactivate Stub
+@enduml
+
+NOTE: Render with a PlantUML tool at plantuml.com/plantuml/uml/
+This diagram shows the full serialization/deserialization lifecycle
+of a single gRPC unary call.
+    </pre>
+  </details>
+
+  <h3>When to Use Each Call Type</h3>
+  <table>
+    <thead><tr><th>Call Type</th><th>Proto Syntax</th><th>Best For</th><th>Real Example</th></tr></thead>
+    <tbody>
+      <tr><td>Unary</td><td><code>rpc F(Req) returns (Resp)</code></td><td>Any CRUD, lookup, computation</td><td>Get user, create order, auth token check</td></tr>
+      <tr><td>Server-streaming</td><td><code>rpc F(Req) returns (stream Resp)</code></td><td>Large datasets, live feeds, progressive results</td><td>Paginate orders, live price ticker, log tail</td></tr>
+      <tr><td>Client-streaming</td><td><code>rpc F(stream Req) returns (Resp)</code></td><td>File/data uploads, batch inserts</td><td>Upload video chunks, bulk CSV insert</td></tr>
+      <tr><td>Bidirectional</td><td><code>rpc F(stream Req) returns (stream Resp)</code></td><td>Real-time communication</td><td>Chat, game state, collaborative editing</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="nodejs-impl">
+  <h2>Node.js Implementation</h2>
+  <span class="tag tech">Hands-On Code</span>
+
+  <p class="lead">This section walks through building a complete gRPC server and calling it — step by step, mirroring what the instructor built in the lecture. The pattern is identical to Express: create server, register handlers, listen on a port.</p>
+
+  <h3>Step 1 — Project Setup</h3>
+  <pre><code># Create project directory
+mkdir grpc-week24 &amp;&amp; cd grpc-week24
+
+# Initialize Node.js and TypeScript
+npm init -y
+npx tsc --init
+
+# Update tsconfig.json: set rootDir and outDir
+# "rootDir": "./src",
+# "outDir": "./dist"
+
+# Install gRPC libraries
+npm install @grpc/grpc-js @grpc/proto-loader
+
+# Create source files
+mkdir src
+touch src/index.ts src/a.proto
+</code></pre>
+
+  <h3>Step 2 — The Complete .proto File</h3>
+  <pre><code>// src/a.proto
+syntax = "proto3";
+
+// Message: represents a person in our address book
+message Person {
+  string name = 1;
+  int32  age  = 2;
+}
+
+// Request/Response messages for AddPerson
+message AddPersonRequest {
+  Person person = 1;
+}
+message AddPersonResponse {
+  Person person = 1;
+}
+
+// Request/Response messages for GetPersonByName
+message GetPersonByNameRequest {
+  string name = 1;
+}
+message GetPersonByNameResponse {
+  Person person = 1;
+}
+
+// The service: a named group of related RPCs
+service AddressBookService {
+  rpc AddPerson      (AddPersonRequest)        returns (AddPersonResponse);
+  rpc GetPersonByName(GetPersonByNameRequest)  returns (GetPersonByNameResponse);
+}
+</code></pre>
+  <details>
+    <summary>Walkthrough</summary>
+    <ol>
+      <li>This file has zero implementation — it is purely structural, like a TypeScript interface file.</li>
+      <li>Field numbers (<code>= 1</code>, <code>= 2</code>) are used in binary encoding and must never be changed or reused.</li>
+      <li><code>AddressBookService</code> groups two RPCs — think of it as a router with two routes.</li>
+    </ol>
+  </details>
+
+  <h3>Step 3 — The Complete gRPC Server</h3>
+  <pre><code>// src/index.ts — gRPC server
+import * as grpc from '@grpc/grpc-js';
+import * as protoLoader from '@grpc/proto-loader';
+import path from 'path';
+
+// ── 1. Load and parse the .proto file ──────────────────────────────────────
+const PROTO_PATH = path.join(__dirname, '../src/a.proto');
+
+const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
+  keepCase: true,       // preserve field name casing from the .proto file
+  longs: String,        // represent int64 as strings (JS number precision)
+  enums: String,        // represent enums as string names
+  defaults: true,       // include default values for missing fields
+  oneofs: true,         // support oneof fields
+});
+
+// ── 2. Get the typed proto object ──────────────────────────────────────────
+const personProto = grpc.loadPackageDefinition(packageDefinition) as any;
+// Note: cast to 'any' here; use proto-loader-gen-types for strict types
+
+// ── 3. In-memory data store (replace with DB in production) ───────────────
+const persons: Array&lt;{ name: string; age: number }&gt; = [];
+
+// ── 4. Handler implementations ────────────────────────────────────────────
+
+// addPerson: receives a Person, stores it, returns it
+function addPerson(
+  call: grpc.ServerUnaryCall&lt;any, any&gt;,
+  callback: grpc.sendUnaryData&lt;any&gt;
+) {
+  const { name, age } = call.request.person;  // call.request mirrors the proto message
+  const person = { name, age };
+  persons.push(person);
+  console.log(`Added person: ${name}, ${age}`);
+  callback(null, { person });  // error-first callback: null = no error
+}
+
+// getPersonByName: finds a person by name, returns them or an error
+function getPersonByName(
+  call: grpc.ServerUnaryCall&lt;any, any&gt;,
+  callback: grpc.sendUnaryData&lt;any&gt;
+) {
+  const name = call.request.name;
+  const person = persons.find(p =&gt; p.name === name);
+
+  if (!person) {
+    // Error-first: first argument = error object with gRPC status code
+    callback({
+      code: grpc.status.NOT_FOUND,
+      details: `Person '${name}' not found`,
+    }, null);
+    return;
+  }
+
+  callback(null, { person });  // success: null error, person as response
+}
+
+// ── 5. Create and start the server ────────────────────────────────────────
+const server = new grpc.Server();
+
+// Register the service — equivalent to app.use('/path', router) in Express
+server.addService(
+  personProto.AddressBookService.service,
+  {
+    addPerson,        // maps to 'rpc AddPerson' in the .proto
+    getPersonByName,  // maps to 'rpc GetPersonByName' in the .proto
+  }
+);
+
+// Start listening — equivalent to app.listen(3000) in Express
+// Note: gRPC default port is 50051 (like HTTP is 80/443)
+server.bindAsync(
+  '0.0.0.0:50051',
+  grpc.ServerCredentials.createInsecure(),  // no TLS for local dev
+  (err, port) =&gt; {
+    if (err) {
+      console.error('Server failed to start:', err);
+      return;
+    }
+    console.log(`gRPC server running on port ${port}`);
+    server.start();
+  }
+);
+</code></pre>
+  <details>
+    <summary>Detailed Walkthrough — line by line</summary>
+    <ol>
+      <li><strong>protoLoader.loadSync</strong> — reads and parses your <code>.proto</code> file synchronously. The options configure how types map to JavaScript.</li>
+      <li><strong>grpc.loadPackageDefinition</strong> — converts the parsed proto into a usable JS object. <code>personProto.AddressBookService</code> gives you the service descriptor.</li>
+      <li><strong><code>persons</code> array</strong> — in-memory store. In production, replace with a database call inside each handler.</li>
+      <li><strong><code>addPerson</code> function</strong> — receives <code>call</code> (like Express <code>req</code>) and <code>callback</code> (like Express <code>res</code>). <code>call.request</code> is the deserialized proto message.</li>
+      <li><strong>Error-first callback pattern</strong> — first argument is error (null if none), second is the response. Same pattern as Node.js <code>fs.readFile(path, (err, data) =&gt; { … })</code>.</li>
+      <li><strong><code>grpc.status.NOT_FOUND</code></strong> — gRPC has its own status codes (like HTTP 404). Others: <code>INVALID_ARGUMENT</code>, <code>INTERNAL</code>, <code>UNAUTHENTICATED</code>, etc.</li>
+      <li><strong><code>server.addService</code></strong> — registers the service descriptor + handler map. Equivalent to <code>app.use('/api/address-book', router)</code> in Express.</li>
+      <li><strong><code>server.bindAsync</code></strong> — starts listening. Port <code>50051</code> is the gRPC convention (not enforced, just conventional).</li>
+      <li><strong><code>ServerCredentials.createInsecure()</code></strong> — for local development. In production use TLS credentials.</li>
+    </ol>
+  </details>
+
+  <h3>Express vs gRPC Side by Side</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Express (HTTP)</h4>
+      <pre><code>import express from 'express';
+const app = express();
+app.use(express.json());
+
+app.post('/person', (req, res) =&gt; {
+  const { name, age } = req.body;
+  persons.push({ name, age });
+  res.json({ name, age });
+});
+
+app.listen(3000, () =&gt;
+  console.log('HTTP server on :3000')
+);</code></pre>
+    </div>
+    <div class="card">
+      <h4>gRPC (Node.js)</h4>
+      <pre><code>import * as grpc from '@grpc/grpc-js';
+const server = new grpc.Server();
+
+function addPerson(call, callback) {
+  const { name, age } = call.request.person;
+  persons.push({ name, age });
+  callback(null, { person: { name, age } });
+}
+
+server.addService(proto.AddressBookService.service,
+  { addPerson });
+server.bindAsync('0.0.0.0:50051',
+  grpc.ServerCredentials.createInsecure(),
+  () =&gt; server.start());</code></pre>
+    </div>
+  </div>
+
+  <h3>Step 4 — Running and Testing with Postman</h3>
+  <pre><code># Compile TypeScript
+npx tsc
+
+# Run the server
+node dist/index.js
+# Output: gRPC server running on port 50051
+</code></pre>
+  <p>To test without writing a client, use <strong>Postman</strong>:</p>
+  <ol>
+    <li>Open Postman → New → gRPC Request</li>
+    <li>URL: <code>grpc://localhost:50051</code></li>
+    <li>Import proto file: select <code>src/a.proto</code> from your filesystem</li>
+    <li>Postman auto-discovers available methods: <code>AddPerson</code>, <code>GetPersonByName</code></li>
+    <li>Select <code>AddPerson</code>, write the message body:<br/><code>{ "person": { "name": "Alice", "age": 30 } }</code></li>
+    <li>Click <strong>Invoke</strong> (not "Send" — it's a function invocation, not a request)</li>
+    <li>Response: <code>{ "person": { "name": "Alice", "age": 30 } }</code></li>
+  </ol>
+  <div class="callout">
+    <strong>Note:</strong> Postman shows the response as JSON, but the data actually traveled as binary protobuf over HTTP/2. Postman decoded it for display — just like a browser decodes HTML bytes into rendered pages.
+  </div>
+
+  <h3>Step 5 — Generating Proper TypeScript Types</h3>
+  <p>The code above uses <code>any</code> types. To get full TypeScript safety, generate types from the proto:</p>
+  <pre><code># Generate TypeScript types
+node ./node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types \
+  --longs=String \
+  --enums=String \
+  --defaults \
+  --oneofs \
+  --grpcLib=@grpc/grpc-js \
+  --outDir=./src/generated \
+  ./src/a.proto
+
+# Move generated folder to src/ if needed:
+# ls src/generated/
+# → AddressBookService.ts  Person.ts  (and more)
+</code></pre>
+
+  <pre><code>// src/index.ts — with generated types (clean, no 'any')
+import { ProtoGrpcType } from './generated/a';
+import { AddressBookServiceHandlers } from './generated/AddressBookService';
+import * as grpc from '@grpc/grpc-js';
+import * as protoLoader from '@grpc/proto-loader';
+import path from 'path';
+
+const packageDefinition = protoLoader.loadSync(path.join(__dirname, '../src/a.proto'), {
+  keepCase: true, longs: String, enums: String, defaults: true, oneofs: true,
+});
+
+// Typed cast — now personProto has full IDE support
+const personProto = (grpc.loadPackageDefinition(packageDefinition) as unknown) as ProtoGrpcType;
+
+const persons: Array&lt;{ name: string; age: number }&gt; = [];
+
+// Typed handlers — call.request.person.name is now typed string, not 'any'
+const handlers: AddressBookServiceHandlers = {
+  AddPerson(call, callback) {
+    const { name, age } = call.request.person!;
+    const person = { name: name ?? '', age: age ?? 0 };
+    persons.push(person);
+    callback(null, { person });
+  },
+  GetPersonByName(call, callback) {
+    const name = call.request.name;
+    const person = persons.find(p =&gt; p.name === name);
+    if (!person) {
+      callback({ code: grpc.status.NOT_FOUND, details: `'${name}' not found` }, null);
+      return;
+    }
+    callback(null, { person });
+  },
+};
+
+const server = new grpc.Server();
+server.addService(personProto.AddressBookService.service, handlers);
+server.bindAsync('0.0.0.0:50051', grpc.ServerCredentials.createInsecure(), (err, port) =&gt; {
+  if (err) throw err;
+  console.log(`gRPC server on :${port}`);
+  server.start();
+});
+</code></pre>
+  <details>
+    <summary>Why <code>as unknown as ProtoGrpcType</code>?</summary>
+    <ol>
+      <li><code>grpc.loadPackageDefinition()</code> returns a <code>grpc.GrpcObject</code> — a generic type.</li>
+      <li>TypeScript doesn't know the specific shape without generated types.</li>
+      <li>You cannot directly cast <code>GrpcObject</code> → <code>ProtoGrpcType</code> because they are not structurally compatible.</li>
+      <li>The double-cast via <code>unknown</code> is an escape hatch: first widen to <code>unknown</code> (loses type info entirely), then narrow to the target type. This pattern is common when bridging dynamically-typed library outputs to static TypeScript types.</li>
+    </ol>
+  </details>
+
+  <h3>Building a gRPC Client (Node.js)</h3>
+  <pre><code>// src/client.ts — calling the gRPC server from Node.js
+import * as grpc from '@grpc/grpc-js';
+import * as protoLoader from '@grpc/proto-loader';
+import path from 'path';
+
+const packageDefinition = protoLoader.loadSync(
+  path.join(__dirname, '../src/a.proto'),
+  { keepCase: true, longs: String, enums: String, defaults: true, oneofs: true }
+);
+
+const personProto = grpc.loadPackageDefinition(packageDefinition) as any;
+
+// Create a client — equivalent to 'axios' but for gRPC
+const client = new personProto.AddressBookService(
+  'localhost:50051',
+  grpc.credentials.createInsecure()  // no TLS for local dev
+);
+
+// Call addPerson — just like a function call!
+client.addPerson(
+  { person: { name: 'Bob', age: 25 } },
+  (err: grpc.ServiceError | null, response: any) =&gt; {
+    if (err) {
+      console.error('Error:', err.message);
+      return;
+    }
+    console.log('Created:', response.person);
+    // Output: Created: { name: 'Bob', age: 25 }
+  }
+);
+
+// Call getPersonByName
+client.getPersonByName(
+  { name: 'Bob' },
+  (err: grpc.ServiceError | null, response: any) =&gt; {
+    if (err) {
+      console.error('Error:', err.message);
+      return;
+    }
+    console.log('Found:', response.person);
+  }
+);
+</code></pre>
+  <details>
+    <summary>Walkthrough — the client side</summary>
+    <ol>
+      <li>The client loads the same <code>.proto</code> file — the schema is the shared contract.</li>
+      <li><code>new personProto.AddressBookService(address, credentials)</code> — creates a client stub. Think of this as "connect to the server at this address."</li>
+      <li><code>client.addPerson({ … }, callback)</code> — this looks like a local function call but it fires an HTTP/2 gRPC request to the server, serializes the argument as protobuf, and deserializes the response.</li>
+      <li>The callback pattern is error-first — same as the server. In a real app, wrap this in a Promise or use a promisify utility.</li>
+    </ol>
+  </details>
+</section>
+
+<section id="advantages-tradeoffs">
+  <h2>Advantages &amp; Tradeoffs</h2>
+  <span class="tag adv">Engineering Decision</span>
+
+  <h3>Advantages of gRPC</h3>
+  <table>
+    <thead><tr><th>Advantage</th><th>Detail</th><th>Quantified Impact</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Compact binary encoding</strong></td><td>Protobuf 3-10x smaller than equivalent JSON</td><td>60-70% bandwidth savings at scale; direct $ savings on cloud bills</td></tr>
+      <tr><td><strong>Speed</strong></td><td>Less data + HTTP/2 multiplexing = lower latency</td><td>Measurably lower p99 latency under load vs HTTP/1.1 + JSON</td></tr>
+      <tr><td><strong>Strong typing</strong></td><td>Generated stubs provide compile-time type safety across service boundaries</td><td>Catches mismatches at dev time, not production runtime</td></tr>
+      <tr><td><strong>Language agnostic</strong></td><td>One <code>.proto</code> → auto-generated clients in Go, Rust, Java, Python, Node, C#…</td><td>Eliminates per-team HTTP client boilerplate in polyglot orgs</td></tr>
+      <tr><td><strong>Native streaming</strong></td><td>HTTP/2 multiplexing enables 4 call types without WebSockets</td><td>Real-time features without connection complexity</td></tr>
+      <tr><td><strong>Schema evolution</strong></td><td>Proto3 backward/forward compat rules prevent accidental breaking changes</td><td>Safe deployments of updated services</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Limitations and When NOT to Use gRPC</h3>
+  <table>
+    <thead><tr><th>Limitation</th><th>Detail</th><th>Workaround</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Not browser-native</strong></td><td>Browsers don't implement HTTP/2 framing for gRPC. You cannot <code>fetch()</code> to a gRPC server.</td><td><code>grpc-web</code> (Envoy proxy translates); or use REST for browser-facing APIs</td></tr>
+      <tr><td><strong>Harder to debug</strong></td><td>Binary protobuf is not human-readable. Cannot curl or read packets easily.</td><td><code>grpcurl</code> (the "curl for gRPC"); Postman gRPC support; logging middleware</td></tr>
+      <tr><td><strong>Steeper learning curve</strong></td><td>Proto IDL, generated code, HTTP/2 concepts — more to learn than REST</td><td>The investment pays off at scale; not justified for simple CRUD apps</td></tr>
+      <tr><td><strong>Smaller ecosystem</strong></td><td>Fewer ready-made middlewares, fewer tutorials vs REST</td><td>Ecosystem is growing; official libraries exist for all major languages</td></tr>
+      <tr><td><strong>Must define schema first</strong></td><td>You cannot write Node.js code without first writing the <code>.proto</code></td><td>Think of it as forced contract-first design — often a feature, not a bug</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The Decision Matrix: gRPC vs REST vs GraphQL vs tRPC</h3>
+  <table>
+    <thead><tr><th>Scenario</th><th>Best Choice</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Browser → Backend API</td><td>REST + JSON</td><td>Browsers natively support HTTP/1.1 + fetch</td></tr>
+      <tr><td>Full-stack TypeScript monorepo</td><td>tRPC</td><td>Types shared automatically, no schema boilerplate</td></tr>
+      <tr><td>Frontend needs flexible queries (pick fields)</td><td>GraphQL</td><td>Client specifies exact data shape, reduces over-fetching</td></tr>
+      <tr><td>Microservices (polyglot, high-throughput)</td><td>gRPC</td><td>Binary compression, typed stubs for all languages, streaming</td></tr>
+      <tr><td>Blockchain API (Solana, Ethereum)</td><td>JSON-RPC</td><td>Established standard in that ecosystem</td></tr>
+      <tr><td>Small startup, MVP stage</td><td>REST + JSON</td><td>Simplest; optimize later when scale demands it</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <strong>The instructor's rule of thumb:</strong> "You don't need any of this for a long time. HTTP works and JSON works. But at scale — ~20,000 requests per second, $50k/month bandwidth — this is one optimization you will do." Don't prematurely optimize. Migrate to gRPC when there is a real cost/latency signal.
+  </div>
+
+  <h3>Engineering Insights</h3>
+
+  <h4>Performance</h4>
+  <ul>
+    <li>Protobuf serialization is 5-10x faster than JSON serialization in most benchmarks. This matters on high-throughput back-ends where serialization CPU is measurable.</li>
+    <li>HTTP/2 header compression (HPACK) reduces header overhead, relevant for many small messages.</li>
+    <li>Connection reuse: HTTP/2 multiplexes over one TCP connection → fewer connection setup costs.</li>
+  </ul>
+
+  <h4>Security</h4>
+  <ul>
+    <li>In production always use TLS: <code>grpc.ServerCredentials.createSsl(rootCerts, keyCertPairs)</code>. Never run <code>createInsecure()</code> in production.</li>
+    <li>gRPC supports per-call metadata (headers) for passing authentication tokens — treat them the same as HTTP Authorization headers.</li>
+    <li>Binary format provides slight obscurity (not security) — any captured traffic can still be decoded given the <code>.proto</code> schema.</li>
+  </ul>
+
+  <h4>Reliability</h4>
+  <ul>
+    <li>gRPC supports deadlines/timeouts on the client: set a deadline so slow servers don't block forever.</li>
+    <li>Status codes enable fine-grained error handling: <code>NOT_FOUND</code>, <code>UNAVAILABLE</code>, <code>DEADLINE_EXCEEDED</code>, <code>RESOURCE_EXHAUSTED</code> (rate limiting), etc.</li>
+    <li>Built-in retries: the gRPC spec supports configurable retry policies.</li>
+  </ul>
+
+  <h4>Operational</h4>
+  <ul>
+    <li>gRPC is mostly a back-end to back-end protocol. If you expose gRPC to the internet, put a load balancer or API gateway in front (Envoy, nginx, AWS ALB with gRPC support).</li>
+    <li>Use <code>grpcurl</code> for production debugging — it is the <code>curl</code> of the gRPC world.</li>
+    <li>Service reflection (if enabled) allows tools to discover available services without the <code>.proto</code> file.</li>
+  </ul>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1: "gRPC = Express, but for Binary Function Calls"</h3>
+    <p>Express creates an HTTP server. gRPC creates a binary-RPC server. The structural parallels are exact:</p>
+    <table>
+      <thead><tr><th>Concept</th><th>Express</th><th>gRPC</th></tr></thead>
+      <tbody>
+        <tr><td>Framework import</td><td><code>import express from 'express'</code></td><td><code>import * as grpc from '@grpc/grpc-js'</code></td></tr>
+        <tr><td>Server creation</td><td><code>const app = express()</code></td><td><code>const server = new grpc.Server()</code></td></tr>
+        <tr><td>Register handler</td><td><code>app.get('/path', handler)</code></td><td><code>server.addService(proto.Service.service, { handler })</code></td></tr>
+        <tr><td>Start listening</td><td><code>app.listen(3000)</code></td><td><code>server.bindAsync('0.0.0.0:50051', creds, () =&gt; server.start())</code></td></tr>
+        <tr><td>Request object</td><td><code>req.body.name</code></td><td><code>call.request.name</code></td></tr>
+        <tr><td>Send response</td><td><code>res.json({ data })</code></td><td><code>callback(null, { data })</code></td></tr>
+        <tr><td>Send error</td><td><code>res.status(404).json({ error })</code></td><td><code>callback({ code: grpc.status.NOT_FOUND, details: '...' }, null)</code></td></tr>
+      </tbody>
+    </table>
+    <p>Once you truly internalize this mapping, reading gRPC code feels immediately familiar. The surface syntax is different; the architectural concept is identical.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2: "The .proto File is the API Contract — Everything Flows From It"</h3>
+    <p>In the gRPC world, the <code>.proto</code> file is not documentation. It is the <em>executable specification</em>. Think of it as the center of a wheel:</p>
+    <div class="callout analogy">
+      <strong>Analogy — The Building Blueprint:</strong><br/>
+      An architect's blueprint is not the building — but nothing about the building can be decided without it. The blueprint drives the contractor (server implementation), the subcontractors (other language servers), the building inspector (type checker), and the real-estate listing (auto-generated client). Change the blueprint → everything re-derives. The building is never ahead of the blueprint.
+      <br/><br/>
+      The <code>.proto</code> file is your blueprint. Server code, client code, type definitions, Postman test cases — all flow from it. Change the proto → regenerate; nothing else changes by hand.
+    </div>
+    <p><strong>Implication:</strong> In a gRPC project, you write the <code>.proto</code> first. You cannot write handler code until the proto is defined. This is contract-first design — often considered a feature, not a constraint.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3: "gRPC = JSON-RPC − JSON + Protobuf"</h3>
+    <p>If you already understand JSON-RPC (a method name + params in a JSON body, single URL), gRPC is conceptually a direct upgrade:</p>
+    <ul>
+      <li>Same idea: "tell the server which function to call and pass arguments."</li>
+      <li>Replace JSON encoding → protobuf encoding (binary, compressed, typed).</li>
+      <li>Replace HTTP/1.1 → HTTP/2 (multiplexed, streaming, header-compressed).</li>
+      <li>Add: schema-derived auto-generated stubs for all languages.</li>
+      <li>Add: native streaming call types.</li>
+    </ul>
+    <p>Instructor's summary: <em>"gRPC = JSON-RPC minus the JSON plus the protobufs."</em></p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 4: "Postman is Just Another Auto-Generated Client"</h3>
+    <p>When you import a <code>.proto</code> file into Postman and it shows you a dropdown of methods to call — Postman is just another consumer of the proto contract. Exactly like a Rust client, a Go client, or your Node.js client: it reads the schema, presents the available functions, and handles serialization under the hood. The response it shows you in JSON is Postman <em>decoding</em> the binary protobuf wire format for display — not proof that the protocol is JSON.</p>
+    <div class="callout analogy">
+      <strong>Analogy:</strong> Postman showing you gRPC results in JSON is like your PDF viewer rendering raw PostScript as a beautiful page. The data traveled as PostScript (protobuf); the renderer (Postman) decoded it into something human-readable.
+    </div>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <ol>
+    <li>
+      <h3>Mistake 1: Changing or Reusing Field Numbers in .proto</h3>
+      <p><strong>What they do:</strong> Rename a field and reuse its number for a new field of a different type:</p>
+      <pre><code>// WRONG — reusing field number 2 for a different field
+message Person {
+  string name  = 1;
+  // removed: int32 age = 2;
+  string email = 2;  // DANGER: same number, different type &amp;&amp; name!
+}</code></pre>
+      <p><strong>Why it's wrong:</strong> Old clients that still have binary messages encoded with <code>age = 2</code> will try to decode field <code>2</code> as a string (email). Depending on the value, this causes silent data corruption or a decode error.</p>
+      <p><strong>Fix:</strong> Always mark removed fields as <code>reserved</code> and never reuse numbers:</p>
+      <pre><code>// CORRECT
+message Person {
+  string name  = 1;
+  reserved 2;          // field 2 ('age') was removed — never reuse
+  string email = 3;    // new field gets a NEW number
+}</code></pre>
+    </li>
+    <li>
+      <h3>Mistake 2: Using <code>createInsecure()</code> Credentials in Production</h3>
+      <p><strong>What they do:</strong> Copy the tutorial's <code>grpc.ServerCredentials.createInsecure()</code> straight into a production deployment.</p>
+      <p><strong>Why it's wrong:</strong> All gRPC traffic is transmitted in plaintext. Anyone on the network path can read your binary protobuf messages (and decode them given the <code>.proto</code> file).</p>
+      <p><strong>Fix:</strong> Use TLS credentials in production:</p>
+      <pre><code>const creds = grpc.ServerCredentials.createSsl(
+  fs.readFileSync('ca.crt'),
+  [{ private_key: fs.readFileSync('server.key'), cert_chain: fs.readFileSync('server.crt') }],
+  false  // requireClientCert — set true for mutual TLS
+);</code></pre>
+    </li>
+    <li>
+      <h3>Mistake 3: Calling a gRPC Server Directly from the Browser</h3>
+      <p><strong>What they do:</strong> Try to use <code>fetch()</code> or even a gRPC client stub to call a gRPC server from a React frontend.</p>
+      <p><strong>Why it's wrong:</strong> Browsers do not implement the gRPC protocol over HTTP/2 the way gRPC requires. The browser's fetch API does not expose the low-level HTTP/2 framing that gRPC depends on.</p>
+      <p><strong>Fix:</strong> For browser-to-gRPC, use <code>grpc-web</code> (requires Envoy or similar proxy), OR expose a REST/JSON API for browser consumers and use gRPC only for service-to-service communication.</p>
+    </li>
+    <li>
+      <h3>Mistake 4: Forgetting the Proto File When Deploying a New Service</h3>
+      <p><strong>What they do:</strong> Deploy a new gRPC service but don't distribute the updated <code>.proto</code> file to consuming teams. Those teams regenerate clients against the old proto.</p>
+      <p><strong>Why it's wrong:</strong> The compiled gRPC client uses the proto schema from generation time. If the server's fields or RPCs have changed, the client will either get wrong data or fail to call new methods.</p>
+      <p><strong>Fix:</strong> Treat the <code>.proto</code> file as a shared artifact. Check it into a shared repository (a "proto registry"), version it, and set up CI to regenerate client libraries whenever the proto changes.</p>
+    </li>
+    <li>
+      <h3>Mistake 5: Using <code>ts-ignore</code> as a Permanent Solution for gRPC Types</h3>
+      <p><strong>What they do:</strong> When TypeScript complains about the generic types returned by <code>grpc.loadPackageDefinition</code>, they add <code>// @ts-ignore</code> and move on.</p>
+      <p><strong>Why it's wrong:</strong> Defeats the entire type-safety benefit of gRPC. You lose compile-time checking on handler arguments, request fields, and response shapes.</p>
+      <p><strong>Fix:</strong> Run <code>proto-loader-gen-types</code> to generate <code>.d.ts</code> files and use the typed cast pattern (<code>as unknown as ProtoGrpcType</code>). The handlers then get full IDE support and type checking.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <details>
+    <summary>Confusion 1: "The Postman response came back as JSON — does that mean gRPC uses JSON?"</summary>
+    <p>No. Postman decodes the binary protobuf response and displays it as JSON for human readability, just like how a terminal shows you <code>ls</code> output as text even though the OS works with inodes. The actual data traveled as compact binary over HTTP/2. If you captured the raw network traffic with Wireshark, you would see non-printable bytes, not JSON.</p>
+  </details>
+
+  <details>
+    <summary>Confusion 2: "What is the difference between gRPC and tRPC? When should I use tRPC?"</summary>
+    <p>They solve different problems with different trade-offs:</p>
+    <ul>
+      <li><strong>tRPC</strong>: Full-stack TypeScript only. Your React frontend directly calls your Node.js backend with shared TypeScript types. No schema file, no code generation. Works only in a TypeScript monorepo. The instructor's context: "tRPC is a full-stack framework for Node.js — it is not for Rust. It is not for Go."</li>
+      <li><strong>gRPC</strong>: Polyglot, schema-driven, binary transport. Works between any combination of languages. Best when you have Go, Rust, Java, and Node all talking to each other.</li>
+    </ul>
+    <p>Rule of thumb: if you are building a TypeScript monorepo with one front-end and one back-end → consider tRPC. If you have multiple languages or need binary compression → use gRPC.</p>
+  </details>
+
+  <details>
+    <summary>Confusion 3: "What is the difference between gRPC and GraphQL?"</summary>
+    <p>They are designed for fundamentally different use cases:</p>
+    <ul>
+      <li><strong>GraphQL</strong>: The <em>client</em> specifies exactly what fields it needs. One endpoint, flexible query language. Reduces over-fetching. Best for front-end to back-end where the UI needs flexibility.</li>
+      <li><strong>gRPC</strong>: The server defines the exact schema (proto). Less flexibility for callers, but strongly typed and binary-compressed. Best for back-end to back-end where performance and type safety matter more than query flexibility.</li>
+    </ul>
+    <p>They are not competitors — some systems use both: gRPC for inter-service communication (back-end mesh) and GraphQL for the public API (browser/mobile consumers).</p>
+  </details>
+
+  <details>
+    <summary>Confusion 4: "The field numbers in .proto look like default values — are they?"</summary>
+    <p>No. Field numbers like <code>string name = 1</code> have nothing to do with default values. They are <strong>unique integer identifiers</strong> for each field in the binary wire format. The number <code>1</code> means "this field is identified as field 1 in the binary message." Default values in proto3 are implicit: empty string for strings, 0 for integers, false for bools. You never set defaults by changing the field number.</p>
+  </details>
+
+  <details>
+    <summary>Confusion 5: "Can I use gRPC to replace my browser-facing REST API?"</summary>
+    <p>Not directly. Browsers do not natively support gRPC's HTTP/2 framing (they support HTTP/2 for normal requests but not the specific binary framing gRPC uses). If you want browser clients to talk gRPC, you need the <code>grpc-web</code> library on the frontend plus an Envoy proxy on the server side to translate. In practice, most architectures keep a REST or GraphQL layer for browser consumers, while gRPC lives in the back-end service mesh.</p>
+  </details>
+
+  <details>
+    <summary>Confusion 6: "Do I need to auto-generate clients, or can I call gRPC manually?"</summary>
+    <p>You do not technically have to use auto-generated clients — you can use <code>grpcurl</code> from the command line, or Postman's gRPC support, or even write the raw gRPC call yourself. However, auto-generated clients are the primary reason to use gRPC at all: they give you type-safe function calls instead of manual HTTP plumbing. If you are hand-rolling everything, you lose most of the benefit.</p>
+  </details>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span> Level</h3>
+  <details>
+    <summary>What does RPC stand for, and what problem does it solve?</summary>
+    <p>RPC = Remote Procedure Call. It solves the problem of inter-service communication: instead of writing manual HTTP requests (knowing the URL, method, parsing JSON, handling errors), RPC provides a generated client so the developer can call a function that transparently reaches out to the remote service and returns a typed result.</p>
+  </details>
+  <details>
+    <summary>What is a .proto file and what is it used for?</summary>
+    <p>A <code>.proto</code> file is a schema file written in Protocol Buffer Interface Definition Language. It defines messages (data shapes) and services (groups of RPCs). It is the single source of truth from which auto-generated server stubs, client stubs, and TypeScript types are derived. The server cannot be written without it — the proto file comes first.</p>
+  </details>
+  <details>
+    <summary>What are the four gRPC call types?</summary>
+    <p>(1) <strong>Unary</strong>: one request, one response — the standard pattern. (2) <strong>Server-streaming</strong>: one request, stream of responses. (3) <strong>Client-streaming</strong>: stream of requests, one response. (4) <strong>Bidirectional streaming</strong>: stream of requests, stream of responses concurrently.</p>
+  </details>
+
+  <h3><span class="tag tech">Intermediate</span> Level</h3>
+  <details>
+    <summary>Why does gRPC use HTTP/2 instead of HTTP/1.1?</summary>
+    <p>HTTP/2 offers: (1) <strong>multiplexing</strong> — multiple request/response streams over a single TCP connection, (2) <strong>binary framing</strong> — efficient and less verbose than HTTP/1.1 text headers, (3) <strong>header compression</strong> (HPACK) — reduces header overhead per message, and (4) <strong>server push</strong> capability. Most critically for gRPC, HTTP/2's bidirectional streams enable native client and server streaming without separate WebSocket connections.</p>
+  </details>
+  <details>
+    <summary>How do you generate TypeScript types from a .proto file in Node.js?</summary>
+    <p>Use the <code>proto-loader-gen-types</code> CLI tool that ships with <code>@grpc/proto-loader</code>: <code>node ./node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir=./src/generated ./src/a.proto</code>. This generates <code>.d.ts</code> files. Then cast the loaded package definition to the generated <code>ProtoGrpcType</code> and type your handler object as <code>AddressBookServiceHandlers</code>.</p>
+  </details>
+  <details>
+    <summary>Explain the error-first callback pattern in gRPC Node.js handlers.</summary>
+    <p>gRPC Node.js handlers receive two arguments: <code>call</code> (request details, like Express <code>req</code>) and <code>callback</code> (response sender, like Express <code>res</code>). The <code>callback</code> follows Node.js error-first convention: <code>callback(null, responseObject)</code> on success, or <code>callback({ code: grpc.status.NOT_FOUND, details: '...' }, null)</code> on error. The first argument is always the error (null if none), the second is the response (null if error).</p>
+  </details>
+
+  <h3><span class="tag adv">Advanced</span> Level</h3>
+  <details>
+    <summary>How does protobuf achieve backward and forward compatibility?</summary>
+    <p>Fields are identified by integer numbers on the wire, not by names. Adding new fields (with new numbers) is safe — old clients simply ignore unknown field numbers. Removing fields is safe if you mark the number as <code>reserved</code> so it is never reused for an incompatible type. The combination means: a server with a new proto can receive messages from clients with old protos (old fields still decode correctly), and clients with new protos can receive messages from old servers (new fields just get default values).</p>
+  </details>
+  <details>
+    <summary>Why can't browsers call gRPC services directly, and how is this solved?</summary>
+    <p>The browser's HTTP/2 implementation is constrained: the Fetch API and XHR don't expose the low-level HTTP/2 trailer frames that gRPC uses to signal stream completion and status codes. The <code>grpc-web</code> specification defines a browser-compatible wire format. The typical architecture: browser uses <code>grpc-web</code> JS library → Envoy proxy (or nginx) translates <code>grpc-web</code> protocol → backend gRPC server. The Envoy proxy handles the protocol translation transparently.</p>
+  </details>
+
+  <h3><span class="tag adv">System Design</span> Level</h3>
+  <details>
+    <summary>Design the inter-service communication strategy for a polyglot microservices platform (Java payments, Go order management, Node.js user service, React frontend).</summary>
+    <p>Recommended architecture: (1) Define a proto registry (git repo) with all service <code>.proto</code> files. (2) CI/CD auto-generates typed clients for each language on proto change. (3) Service-to-service communication uses gRPC (binary compression, streaming where needed, strong types). (4) Browser/mobile → backend uses REST/JSON (native browser support) or GraphQL (flexible queries). (5) An API gateway or service mesh (Istio/Envoy) handles TLS termination, load balancing, and service discovery. (6) Use gRPC status codes for error propagation; map to HTTP status codes at the REST/GraphQL boundary.</p>
+  </details>
+  <details>
+    <summary>When would you recommend migrating an existing REST+JSON microservices platform to gRPC? What is the migration strategy?</summary>
+    <p>Trigger signals: bandwidth bill exceeding $50k+/month; latency issues attributable to JSON serialization under profiling; or polyglot teams duplicating HTTP client code. Migration strategy: (1) Start with the highest-volume or most latency-sensitive service pair. (2) Write the proto schema to match the existing REST contract. (3) Run gRPC alongside REST (dual-stack) — existing clients continue using REST, new clients use gRPC. (4) Gradually migrate clients. (5) Decommission REST endpoints once all clients are moved. The dual-stack period is key to avoiding big-bang migrations.</p>
+  </details>
+</section>
+
+<section id="qna">
+  <h2>Live Lecture Q&amp;A</h2>
+  <p class="muted">Real questions from students in the live session, cleaned and grouped by theme.</p>
+
+  <h3>Theme: tRPC vs JSON-RPC vs gRPC — Choosing the Right Tool</h3>
+  <details>
+    <summary>Q: tRPC vs JSON-RPC — which is better?</summary>
+    <p><strong>Instructor:</strong> They solve different purposes. tRPC is for full-stack TypeScript: you get matching types on both the front-end and back-end within a single Node.js ecosystem. JSON-RPC is a protocol where you talk via JSON and still get the RPC calling convention — but no compression benefit. There is no "better" — they are different tools for different scenarios.</p>
+  </details>
+  <details>
+    <summary>Q: What is the difference between GraphQL and RPC if they both use methods under the hood?</summary>
+    <p><strong>Instructor:</strong> The core difference is who controls what data comes back. With GraphQL, the <em>client</em> specifies on the front-end "I only need <code>id</code>" and the back-end returns only that. You can also request multiple resources in a single GraphQL query. With RPC, the server defines the response shape — you call a function and get back exactly what the server decides to return. RPC's purpose is to hide the complexity of HTTP from developers. GraphQL's purpose is to let the developer specify on the front-end what they need.</p>
+  </details>
+  <details>
+    <summary>Q: What is the difference between OpenAPI spec and RPC — don't they solve the same problem?</summary>
+    <p><strong>Instructor:</strong> They are similar — both let you describe an API and generate clients. The difference: with OpenAPI, you can write your Express routes however you want, then describe them in a YAML file. With gRPC, the <code>.proto</code> file comes first and imposes a strict format on the server. OpenAPI has more flexibility (any route structure); gRPC has more rigidity (must follow the proto contract). OpenAPI also stays on HTTP/JSON; gRPC uses HTTP/2 and binary encoding.</p>
+  </details>
+
+  <h3>Theme: Implementation Details</h3>
+  <details>
+    <summary>Q: Why is there null in the callbacks? What does it mean?</summary>
+    <p><strong>Instructor:</strong> This is the error-first callback pattern, very common in Node.js (and Go). The callback signature is <code>(error, result)</code>. Null as the first argument means "there is no error." If there were an error, you'd pass an error object as the first argument and null as the second. Think of it as analogous to <code>res.status(411).json({ message: 'error' })</code> vs <code>res.json({ data })</code> in Express — just a different shape for the same concept.</p>
+  </details>
+  <details>
+    <summary>Q: The data returned in Postman is JSON, not binary protobuf — so is gRPC actually using JSON?</summary>
+    <p><strong>Instructor:</strong> No. Postman (and any gRPC client) decodes the binary protobuf response and displays it as JSON for human readability. The actual data traveled as compact binary over HTTP/2. Postman "understands" the response because you gave it the <code>.proto</code> file, which it uses to decode the binary.</p>
+  </details>
+  <details>
+    <summary>Q: Can you auto-generate the .proto file like you can auto-generate an OpenAPI spec from code?</summary>
+    <p><strong>Instructor:</strong> Unfortunately no — it's the opposite direction. With OpenAPI, you write code first and generate the spec from it. With gRPC, you write the <code>.proto</code> file first and write the code from it. You cannot write any Node.js handler code until the proto is defined. So the proto cannot be auto-generated — it must be hand-written. It is the contract that drives everything else.</p>
+  </details>
+
+  <h3>Theme: Browser &amp; Frontend</h3>
+  <details>
+    <summary>Q: Can't you call a gRPC server with fetch or WebSocket from the browser?</summary>
+    <p><strong>Instructor:</strong> No. Browsers do not support the gRPC protocol. gRPC is only for back-end to back-end communication. If you need browser → gRPC server, you need <code>grpc-web</code> and a proxy like Envoy in between. In practice, full-stack applications expose a REST or GraphQL layer for the browser, while gRPC lives in the internal service mesh.</p>
+  </details>
+
+  <h3>Theme: Real-World Usage &amp; Career</h3>
+  <details>
+    <summary>Q: Where exactly is gRPC used in industry, and how much does it add to a resume?</summary>
+    <p><strong>Instructor:</strong> The biggest explicit use case is the Cosmos SDK ecosystem — if you apply to any company building on Cosmos (their own L1 blockchain), you will need gRPC and Go. Protobuf specifically is used in game companies for compressing player-state messages. Large tech companies (Google, Uber) use it heavily for internal service-to-service comms. For resume value: not mainstream enough that every company cares, but very valuable in specific niches (Cosmos, game backend, infrastructure tooling).</p>
+  </details>
+  <details>
+    <summary>Q: Can we implement REST + protobuf (not full gRPC)?</summary>
+    <p><strong>Instructor:</strong> Yes — you can use protobuf purely as a serialization format without the gRPC protocol. Express with a protobuf encoding/decoding library would work. The benefit is the binary compression on the wire; you lose the auto-generated stubs, streaming, and the unified framework. This is actually what the Uber friend did — migrated to protobufs at the serialization layer without necessarily adopting full gRPC.</p>
+  </details>
+
+  <h3>Instructor's Meta-Notes from the Session</h3>
+  <div class="callout">
+    <ul>
+      <li>About 85% of students followed the implementation (~"85% poll" result).</li>
+      <li>The instructor noted gRPC in Node.js is less common in practice than gRPC in Go — "whenever you're using protobuf and gRPC, they're mostly used either in Golang or maybe in Java."</li>
+      <li>Repeated advice: "You don't need any of this for a long time. HTTP works and JSON works. But at scale — this is one optimization you will do."</li>
+      <li>The <code>proto-loader-gen-types</code> workflow was discovered live by Googling the library — illustrating how senior engineers navigate unfamiliar tooling.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="commands-tools">
+  <h2>Commands &amp; Tools</h2>
+
+  <article class="concept">
+    <h3>@grpc/grpc-js</h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Official Node.js gRPC runtime library. Creates and manages gRPC servers and clients, handles HTTP/2 transport, serialization, TLS.</td></tr>
+        <tr><th>Install</th><td><code>npm install @grpc/grpc-js</code></td></tr>
+        <tr><th>Server example</th><td><pre><code>const server = new grpc.Server();
+server.addService(proto.MyService.service, handlers);
+server.bindAsync('0.0.0.0:50051',
+  grpc.ServerCredentials.createInsecure(),
+  (err, port) =&gt; { server.start(); });</code></pre></td></tr>
+        <tr><th>Client example</th><td><pre><code>const client = new proto.MyService(
+  'localhost:50051',
+  grpc.credentials.createInsecure()
+);</code></pre></td></tr>
+        <tr><th>Common errors</th><td><code>Error: 14 UNAVAILABLE: No connection established</code> — server not running or wrong port. <code>Error: 2 UNKNOWN</code> — unhandled exception in handler. <code>Error: 5 NOT_FOUND</code> — handler returned <code>grpc.status.NOT_FOUND</code>.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>@grpc/proto-loader</h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Parses <code>.proto</code> files at runtime (no compile step). Lets Node.js load and use proto schemas dynamically.</td></tr>
+        <tr><th>Install</th><td><code>npm install @grpc/proto-loader</code></td></tr>
+        <tr><th>Usage</th><td><pre><code>const pkgDef = protoLoader.loadSync('./src/a.proto', {
+  keepCase: true, longs: String,
+  enums: String, defaults: true, oneofs: true,
+});
+const proto = grpc.loadPackageDefinition(pkgDef);</code></pre></td></tr>
+        <tr><th>Common errors</th><td><code>Error: ENOENT: no such file or directory, open 'a.proto'</code> — wrong path. Remember to use <code>path.join(__dirname, …)</code> so paths resolve correctly from the compiled <code>dist/</code> folder.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>proto-loader-gen-types (CLI)</h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>Generates TypeScript <code>.d.ts</code> type definitions from <code>.proto</code> files. Run once per proto change.</td></tr>
+        <tr><th>Location</th><td>Ships with <code>@grpc/proto-loader</code>: <code>./node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types</code></td></tr>
+        <tr><th>Syntax</th><td><pre><code>node ./node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types \
+  --longs=String \
+  --enums=String \
+  --defaults \
+  --oneofs \
+  --grpcLib=@grpc/grpc-js \
+  --outDir=&lt;output-directory&gt; \
+  &lt;path-to-proto-file&gt;</code></pre></td></tr>
+        <tr><th>Example</th><td><pre><code>node ./node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types \
+  --grpcLib=@grpc/grpc-js \
+  --outDir=./src/generated \
+  ./src/a.proto</code></pre></td></tr>
+        <tr><th>Common errors</th><td><code>Cannot find module './src/a.proto'</code> — check proto path. Move <code>generated/</code> inside <code>src/</code> if TypeScript cannot resolve the imports.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>grpcurl (command-line gRPC client)</h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>"curl for gRPC" — make ad-hoc gRPC calls from the command line. Essential for testing and production debugging.</td></tr>
+        <tr><th>Install</th><td><code>brew install grpcurl</code> (macOS) or download binary from <a href="https://github.com/fullstorydev/grpcurl">github.com/fullstorydev/grpcurl</a></td></tr>
+        <tr><th>List services</th><td><pre><code>grpcurl -plaintext localhost:50051 list</code></pre></td></tr>
+        <tr><th>Describe a service</th><td><pre><code>grpcurl -plaintext localhost:50051 describe AddressBookService</code></pre></td></tr>
+        <tr><th>Call a method</th><td><pre><code>grpcurl -plaintext \
+  -d '{"person": {"name": "Alice", "age": 30}}' \
+  localhost:50051 \
+  AddressBookService/AddPerson</code></pre></td></tr>
+        <tr><th>Common errors</th><td><code>Failed to dial target host: connection refused</code> — server not running. <code>server does not support the reflection API</code> — enable server reflection or pass <code>--proto</code> flag to specify the proto file directly.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>Postman (GUI gRPC client)</h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>GUI tool for testing gRPC services. Import your <code>.proto</code> file to get auto-discovered methods and a structured UI for sending requests.</td></tr>
+        <tr><th>Usage</th><td>New → gRPC Request → URL: <code>grpc://localhost:50051</code> → Import <code>.proto</code> → Select method → Write message body → Click <strong>Invoke</strong></td></tr>
+        <tr><th>Note</th><td>Postman renders protobuf responses as JSON for readability. The actual wire format is binary.</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="concept">
+    <h3>protoc (proto compiler — advanced)</h3>
+    <table>
+      <tbody>
+        <tr><th>Purpose</th><td>The official proto compiler. Generates server/client code for Go, Java, C++, Python, etc. For Node.js/TypeScript, <code>proto-loader</code> is used instead (loads at runtime).</td></tr>
+        <tr><th>Install</th><td><code>brew install protobuf</code> (macOS) or download from <a href="https://github.com/protocolbuffers/protobuf">protobuf releases</a></td></tr>
+        <tr><th>Compile to Go</th><td><pre><code>protoc --go_out=. --go-grpc_out=. ./a.proto</code></pre></td></tr>
+        <tr><th>Compile to Python</th><td><pre><code>python -m grpc_tools.protoc \
+  -I. --python_out=. --grpc_python_out=. ./a.proto</code></pre></td></tr>
+        <tr><th>Node.js note</th><td>For Node.js, you typically use <code>proto-loader</code> (loads at runtime) instead of <code>protoc</code>. Protoc is needed for statically-compiled languages.</td></tr>
+      </tbody>
+    </table>
+  </article>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+
+  <h3>Lab 1 — Minimal Address Book (Lecture Replay)</h3>
+  <p>Recreate exactly what the instructor built:</p>
+  <ol class="flow">
+    <li>Create a new Node.js + TypeScript project. Install <code>@grpc/grpc-js</code> and <code>@grpc/proto-loader</code>.</li>
+    <li>Write <code>src/a.proto</code> with a <code>Person</code> message and <code>AddressBookService</code> with two RPCs: <code>AddPerson</code> and <code>GetPersonByName</code>.</li>
+    <li>Implement the gRPC server in <code>src/index.ts</code> using in-memory storage. Run it on port 50051.</li>
+    <li>Test with Postman: import the proto, invoke <code>AddPerson</code>, then <code>GetPersonByName</code>. Verify the person you added is returned.</li>
+    <li>Run <code>proto-loader-gen-types</code> to generate TypeScript types. Update the server to use the generated handler types (replace all <code>any</code> and <code>ts-ignore</code>).</li>
+  </ol>
+
+  <h3>Lab 2 — Add a Third RPC: DeletePerson</h3>
+  <ol class="flow">
+    <li>Add a <code>DeletePersonRequest</code> message (with a <code>name</code> field) and a <code>DeletePersonResponse</code> (with a <code>success</code> bool field) to <code>a.proto</code>.</li>
+    <li>Add <code>rpc DeletePerson(DeletePersonRequest) returns (DeletePersonResponse);</code> to the service.</li>
+    <li>Implement the handler: find the person in the array, splice them out, return <code>{ success: true }</code> or return a <code>NOT_FOUND</code> error.</li>
+    <li>Regenerate TypeScript types. Verify the handler is fully typed.</li>
+    <li>Test the full CRUD cycle in Postman: Add → Get → Delete → Get (should return NOT_FOUND).</li>
+  </ol>
+
+  <h3>Lab 3 — Server-Streaming: List All Persons</h3>
+  <ol class="flow">
+    <li>Add <code>rpc ListAllPersons(Empty) returns (stream Person);</code> to your proto. Add an <code>Empty</code> message.</li>
+    <li>Implement the streaming handler: iterate over the <code>persons</code> array, call <code>call.write(person)</code> for each, then <code>call.end()</code>.</li>
+    <li>Test in Postman — you should see multiple Person messages streamed back.</li>
+    <li>Think about: when would server-streaming be better than returning a single array? (Hint: very large datasets, or results that aren't all available at once.)</li>
+  </ol>
+
+  <h3>Lab 4 — Replace In-Memory Storage with a Database</h3>
+  <ol class="flow">
+    <li>Add PostgreSQL (via Prisma or pg library) or MongoDB (via Mongoose) to the project.</li>
+    <li>Replace the <code>persons[]</code> array with actual database calls inside each handler.</li>
+    <li>Run <code>AddPerson</code> twice with the same name and observe what happens. Add uniqueness validation.</li>
+    <li>Think about: how does error handling change when database calls can fail?</li>
+  </ol>
+
+  <h3>Mini-Project — Todo gRPC Service</h3>
+  <ol class="flow">
+    <li>Design a <code>TodoService</code> proto with messages: <code>Todo</code> (id, title, done), and RPCs: <code>CreateTodo</code>, <code>GetTodo</code>, <code>ListTodos</code> (server-streaming), <code>CompleteTodo</code>, <code>DeleteTodo</code>.</li>
+    <li>Implement the server in Node.js/TypeScript with a database backend.</li>
+    <li>Write a Node.js client script that creates 5 todos, completes 2, and lists all remaining.</li>
+    <li>Expose the same data through a REST API (Express) that proxies to your gRPC service internally — this is a common architecture pattern.</li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+
+  <h3>Key Concepts (5-minute recall)</h3>
+  <ul>
+    <li><strong>RPC</strong> — Remote Procedure Call; function call that crosses a network boundary; hides HTTP plumbing from the developer.</li>
+    <li><strong>JSON-RPC</strong> — RPC protocol using JSON; all calls to one URL with method+params in body; used by Solana, Ethereum.</li>
+    <li><strong>gRPC</strong> — Google's RPC framework; HTTP/2 + protobuf; language-agnostic; auto-generated stubs; native streaming.</li>
+    <li><strong>Protobuf</strong> — Binary schema + encoding; 3-10x smaller than JSON; field numbers not names on wire; backward compatible via reserved fields.</li>
+    <li><strong>4 Call Types</strong> — Unary / Server-streaming / Client-streaming / Bidirectional streaming.</li>
+    <li><strong>When to use gRPC</strong> — Service-to-service, polyglot, high-throughput ($50k+/month bandwidth, 20k+ req/s).</li>
+    <li><strong>When NOT to use gRPC</strong> — Browser-facing APIs (use REST); small startup MVPs (premature optimization).</li>
+  </ul>
+
+  <h3>Key Commands</h3>
+  <pre><code># Install
+npm install @grpc/grpc-js @grpc/proto-loader
+
+# Generate TypeScript types
+node ./node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types \
+  --grpcLib=@grpc/grpc-js --outDir=./src/generated ./src/a.proto
+
+# Test with grpcurl
+grpcurl -plaintext -d '{"person":{"name":"Alice","age":30}}' \
+  localhost:50051 AddressBookService/AddPerson
+</code></pre>
+
+  <h3>Key Diagrams (mental recall)</h3>
+  <ul>
+    <li><strong>gRPC Stack</strong>: Your Code → Generated Stub → gRPC Runtime → HTTP/2 → Remote Server → Handler</li>
+    <li><strong>Proto as Center</strong>: .proto → Server stubs + Client stubs + Type definitions + Postman/grpcurl</li>
+    <li><strong>4 Streaming Patterns</strong>: 1→1, 1→N, N→1, N→N (N = stream)</li>
+    <li><strong>Express Analog</strong>: Server() = express(); addService() = app.use(); bindAsync() = app.listen()</li>
+  </ul>
+
+  <h3>Key Definitions</h3>
+  <table>
+    <thead><tr><th>Term</th><th>One-sentence definition</th></tr></thead>
+    <tbody>
+      <tr><td>IDL</td><td>Interface Definition Language — a language-agnostic way to describe an API's structure (e.g., .proto).</td></tr>
+      <tr><td>Stub / Client</td><td>Auto-generated code that lets you call a remote service using a local function call.</td></tr>
+      <tr><td>Field number</td><td>Integer identifier for each proto field; used in binary encoding instead of string names.</td></tr>
+      <tr><td>Error-first callback</td><td>Node.js pattern where callback's first arg is error (null if none), second is result.</td></tr>
+      <tr><td>gRPC status code</td><td>Typed error codes (NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE, etc.) analogous to HTTP status codes.</td></tr>
+      <tr><td>HTTP/2 multiplexing</td><td>Multiple request/response streams over a single TCP connection — key to gRPC streaming.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1: Key Concepts</h4>
+      <ul>
+        <li><strong>RPC</strong> = function call over network, hides HTTP</li>
+        <li><strong>JSON-RPC</strong> = RPC + JSON (no compression); Solana/Ethereum</li>
+        <li><strong>tRPC</strong> = TypeScript-only full-stack RPC</li>
+        <li><strong>gRPC</strong> = HTTP/2 + protobuf + auto-generated stubs</li>
+        <li><strong>protobuf</strong> = binary schema + encoding (3-10x smaller than JSON)</li>
+        <li><strong>4 call types</strong> = unary / server-stream / client-stream / bidi-stream</li>
+        <li><strong>Use gRPC when</strong>: service-to-service, polyglot, high-volume</li>
+        <li><strong>Don't use for</strong>: browsers (use REST), small MVPs</li>
+        <li><strong>.proto first</strong> = contract-first design, cannot skip</li>
+        <li><strong>field numbers</strong> = never change or reuse; reserve removed ones</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Part 2: Key Commands</h4>
+      <pre><code># Setup
+npm install @grpc/grpc-js @grpc/proto-loader
+
+# Generate TypeScript types
+node ./node_modules/@grpc/proto-loader/\
+  build/bin/proto-loader-gen-types \
+  --grpcLib=@grpc/grpc-js \
+  --outDir=./src/generated ./src/a.proto
+
+# Compile and run
+npx tsc &amp;&amp; node dist/index.js
+
+# grpcurl — list services
+grpcurl -plaintext localhost:50051 list
+
+# grpcurl — call method
+grpcurl -plaintext \
+  -d '{"person":{"name":"Alice","age":30}}' \
+  localhost:50051 AddressBookService/AddPerson</code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 3: Key Diagrams</h4>
+      <pre class="art">
+.proto (schema) ──► Server stubs
+          │
+          ├──────► Client stubs (all langs)
+          │
+          └──────► Type definitions (.d.ts)
+
+gRPC call flow:
+ client.addPerson({…})
+      ↓ serialize (protobuf)
+   HTTP/2 frame
+      ↓ deserialize
+ handler(call, callback)
+      ↓ callback(null, resp)
+   HTTP/2 frame
+      ↓ deserialize
+ { person: { name, age } }
+
+Express → gRPC:
+ express()       → new grpc.Server()
+ app.use(router) → server.addService(…)
+ app.listen(3000)→ bindAsync('0.0.0.0:50051',…)
+ req.body.name   → call.request.name
+ res.json(data)  → callback(null, data)
+ res.status(404) → callback({code:NOT_FOUND},null)
+      </pre>
+    </div>
+    <div class="card">
+      <h4>Part 4: Key Definitions</h4>
+      <ul>
+        <li><strong>IDL</strong> — Interface Definition Language (.proto is one)</li>
+        <li><strong>stub/client</strong> — auto-generated local wrapper for remote calls</li>
+        <li><strong>field number</strong> — integer ID for proto field, used in binary (not name)</li>
+        <li><strong>error-first callback</strong> — <code>(err, result)</code> where err is null on success</li>
+        <li><strong>varint</strong> — variable-length integer encoding in protobuf (small ints = fewer bytes)</li>
+        <li><strong>HTTP/2 multiplexing</strong> — many streams over one TCP connection</li>
+        <li><strong>proto3 default</strong> — missing fields = 0 / "" / false (not sent on wire)</li>
+        <li><strong>reserved</strong> — keyword to retire a proto field number safely</li>
+        <li><strong>grpcurl</strong> — CLI tool for manual gRPC calls (like curl for HTTP)</li>
+        <li><strong>50051</strong> — conventional gRPC port (not enforced)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="8020">
+  <h2>80/20 Ranked</h2>
+  <p>If you only have time to master a subset, prioritize in this order:</p>
+
+  <ol>
+    <li>
+      <h3><span class="rank">#1</span> Understanding <em>why</em> gRPC exists — the JSON/HTTP pain points</h3>
+      <p>Every interview question about gRPC starts here. You must be able to articulate: JSON is slow to serialize, no compile-time types across services, not language-agnostic at scale. gRPC solves all three with binary encoding + schema + auto-generated polyglot stubs.</p>
+    </li>
+    <li>
+      <h3><span class="rank">#2</span> Reading and writing a .proto file</h3>
+      <p>The <code>.proto</code> file is the core artifact. You should be able to define messages, enums, and services. Know the scalar types, understand field numbers (not default values), know the four call type signatures. This is tested in every gRPC interview.</p>
+    </li>
+    <li>
+      <h3><span class="rank">#3</span> The Express → gRPC mental model</h3>
+      <p>The fastest way to internalize gRPC code is the Express analogy. <code>new grpc.Server()</code> = <code>express()</code>. <code>server.addService()</code> = <code>app.use()</code>. <code>bindAsync()</code> = <code>app.listen()</code>. <code>call.request</code> = <code>req.body</code>. <code>callback(null, data)</code> = <code>res.json(data)</code>. Once this is wired up in your brain, you can read any gRPC Node.js code.</p>
+    </li>
+    <li>
+      <h3><span class="rank">#4</span> The 4 call types — especially unary and server-streaming</h3>
+      <p>Unary is used in 90% of real code. Server-streaming comes up for large datasets and live feeds. Know the <code>stream</code> keyword placement in proto syntax. Bidirectional streaming is conceptually important even if rarely written by most engineers.</p>
+    </li>
+    <li>
+      <h3><span class="rank">#5</span> When to use gRPC vs REST vs GraphQL vs tRPC</h3>
+      <p>This is the system design question interviewers love. The decision matrix: browser-facing = REST; TypeScript monorepo = tRPC; flexible frontend queries = GraphQL; polyglot microservices + high-throughput = gRPC. Know the "browsers can't call gRPC directly" limitation.</p>
+    </li>
+    <li>
+      <h3><span class="rank">#6</span> Protobuf binary encoding principles</h3>
+      <p>You don't need to memorize the byte layout, but understand: fields travel as integers not strings, missing fields cost nothing, proto3 is backward/forward compatible if you follow the rules (never reuse field numbers). This comes up in performance discussions.</p>
+    </li>
+    <li>
+      <h3><span class="rank">#7</span> proto-loader-gen-types and TypeScript integration</h3>
+      <p>Practical for the lab and interviews. Know the command, what it generates, why you need the <code>as unknown as ProtoGrpcType</code> cast. This demonstrates you can use gRPC properly in a TypeScript project.</p>
+    </li>
+    <li>
+      <h3><span class="rank">#8</span> grpcurl for debugging</h3>
+      <p>Shows operational maturity. Being able to say "I test gRPC services with grpcurl — it's the curl of gRPC" in an interview signals hands-on experience. Know the basic list/describe/call syntax.</p>
+    </li>
+  </ol>
+
+  <div class="callout analogy">
+    <strong>The 80% that matters most:</strong> Can you explain what gRPC is, why you'd use it over REST, write a <code>.proto</code> file, and implement a basic server? That is the interview target. Everything else (streaming handlers, type generation, grpcurl) is a bonus that shows depth.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>gRPC &amp; Protobufs Knowledge Base &mdash; Week 24 &mdash; Node.js/TypeScript track &mdash; 2026</p>
+  <p class="muted">Code snippets are illustrative and not compiler-verified. Faithful to lecture content and syntactically correct.</p>
+</footer>
+</body>
+</html>

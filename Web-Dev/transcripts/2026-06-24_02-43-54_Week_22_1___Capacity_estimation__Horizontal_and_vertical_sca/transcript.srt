@@ -1,0 +1,5780 @@
+1
+00:00:00,000 --> 00:00:04,260
+ and what we'll be doing today is a bunch of this um the things that have checkboxes right next to
+
+2
+00:00:04,260 --> 00:00:07,120
+ it we'll be trying to do today what doesn't have checkboxes we'll most probably be doing tomorrow
+
+3
+00:00:07,120 --> 00:00:11,040
+ we most probably have to do asgs also tomorrow on the implementation of asgs what is an asg and
+
+4
+00:00:11,040 --> 00:00:13,880
+ auto scaling group this probably will be done tomorrow because my aws account has limitations
+
+5
+00:00:13,880 --> 00:00:17,040
+ as to how many machines i can create um and i've sort of used it to peak i've requested for an
+
+6
+00:00:17,040 --> 00:00:19,620
+ increased limit i don't think it has happened right now um so we'll have to do this tomorrow
+
+7
+00:00:19,620 --> 00:00:22,560
+ and most probably these two also we'll be doing tomorrow the rest we'll try to cover today where
+
+8
+00:00:22,560 --> 00:00:26,140
+ can you find the slides you can find the slides at the end of projects.netx.com in this section
+
+9
+00:00:26,140 --> 00:00:30,040
+ called horizontal and vertical scaling indexing in databases that is what we'll cover this week
+
+10
+00:00:30,040 --> 00:00:34,060
+ basically some advanced concepts in scaling some more advanced concepts in databases we'll also
+
+11
+00:00:34,060 --> 00:00:38,540
+ cover a little bit of rust to show how it's you know better than um node.js specifically you know
+
+12
+00:00:38,540 --> 00:00:42,240
+ when you want to scale what makes it so that's just 10 different things like it's memory safe it's
+
+13
+00:00:42,240 --> 00:00:46,720
+ faster but what makes it scalable node.js is very inferior when it comes to a comparison with
+
+14
+00:00:46,720 --> 00:00:51,940
+ languages like java rust golang because these can spin off multiple threads they are multi-threaded
+
+15
+00:00:51,940 --> 00:00:57,700
+ what is uh node.js or javascript single threaded so we'll try to do some coding and you know
+
+16
+00:00:57,700 --> 00:01:02,040
+ implementation and try to see whether the other languages are better um we'll understand about
+
+17
+00:01:02,040 --> 00:01:06,440
+ the cluster module that pretty much lets node.js get close to the capabilities of golang or you
+
+18
+00:01:06,440 --> 00:01:10,340
+ know rust let's say not not very close like there is a difference between multi-threading the way it
+
+19
+00:01:10,340 --> 00:01:14,000
+ is done in golang and rust and the way we'll be hacking it on today and one way to hack away you
+
+20
+00:01:14,000 --> 00:01:17,880
+ know using multiple threads in javascript is using the cluster module so we'll spend some time there
+
+21
+00:01:17,880 --> 00:01:21,840
+ we'll understand what is horizontal scaling then we'll understand what is vertical scaling these should
+
+22
+00:01:21,840 --> 00:01:25,180
+ actually be vertical scaling should come here horizontal scaling should come here and auto
+
+23
+00:01:25,180 --> 00:01:29,620
+ scaling groups which let you horizontally scale on aws most clouds will have some construct to let you
+
+24
+00:01:29,620 --> 00:01:33,360
+ create auto scaling groups what does auto scaling groups mean means a bunch of servers that you can
+
+25
+00:01:33,360 --> 00:01:37,760
+ describe here if the cpu usage goes above 50 please increase the number of servers auto scale up
+
+26
+00:01:37,760 --> 00:01:42,400
+ and then if the cpu usage goes very low like 10 then auto scale down we'll talk a bit about capacity
+
+27
+00:01:42,400 --> 00:01:45,100
+ estimation which is you know just a buzzword and a system design question a lot of times they will
+
+28
+00:01:45,100 --> 00:01:47,940
+ ask you okay estimate the number of videos that are uploaded to youtube every day how do you do that
+
+29
+00:01:47,940 --> 00:01:51,740
+ mental math um load balancers probably not today when we understand asdcs that we understand load
+
+30
+00:01:51,740 --> 00:01:55,200
+ balancers and a bunch of other constructs that are used to create an auto scaling loop indexing
+
+31
+00:01:55,200 --> 00:01:59,020
+ we'll cover today normalization and sharding we'll cover tomorrow uh yeah that's pretty much it um
+
+32
+00:01:59,020 --> 00:02:03,720
+ the interesting bits here i would say are you know probably this um asds and normalization
+
+33
+00:02:03,720 --> 00:02:07,160
+ um everything else should be fairly straightforward cool that's enough context for today let's get
+
+34
+00:02:07,160 --> 00:02:09,660
+ into it let's keep things off by understanding vertical scaling i actually want to start with a
+
+35
+00:02:09,660 --> 00:02:12,940
+ poll okay how many of you already understand this but either by first principles or you've heard
+
+36
+00:02:12,940 --> 00:02:17,500
+ of it do you know what horizontal and vertical scaling is generally most of us do most of us don't sorry
+
+37
+00:02:17,500 --> 00:02:22,140
+ 50 50 50 ish okay so half of us know half of us don't know it's very obvious once you think about
+
+38
+00:02:22,140 --> 00:02:26,840
+ it what does vertical scaling mean maybe even before that why do you need scaling if your application
+
+39
+00:02:26,840 --> 00:02:30,740
+ gets a lot of load then you need to scale up it's not necessary to your application look look at that
+
+40
+00:02:30,740 --> 00:02:34,280
+ this is what we'll be covering today this is your you know aws machine
+
+41
+00:02:34,280 --> 00:02:43,840
+ easy to machine where you're running a node.js process let's say node index.js this can be used by a lot of
+
+42
+00:02:43,840 --> 00:02:47,600
+ people not just one do you think an application like swiggy is used by only 10 people no it's used
+
+43
+00:02:47,600 --> 00:02:51,560
+ by millions of people so you need to somehow make this process very powerful you need to say here
+
+44
+00:02:51,560 --> 00:02:56,440
+ take as many resources as you want here take you know more cpus and more let's say you know
+
+45
+00:02:56,440 --> 00:03:00,280
+ theoretically gpus or more memory whatever you need more file system i will give you as many resources
+
+46
+00:03:00,280 --> 00:03:05,140
+ as you want so you can handle these requests when you increase the size of an ec2 machine to do this
+
+47
+00:03:05,140 --> 00:03:10,600
+ when you move from you know c5.xlarge machine to c5.4xlarge machine what does this transition
+
+48
+00:03:10,600 --> 00:03:14,180
+ mean what is c5.xlarge it's just a machine type in aws if you're ever in aws
+
+49
+00:03:14,180 --> 00:03:25,680
+ if you're ever in aws and try to create an ec2 instance it asks you what is the size of the
+
+50
+00:03:25,680 --> 00:03:29,140
+ machine you need the bigger the size the more that you have to pay so if you're scaling this way if
+
+51
+00:03:29,140 --> 00:03:33,000
+ you're like here i'm going to expect a lot of load let me increase my size to be not micro but the
+
+52
+00:03:33,000 --> 00:03:36,620
+ biggest machine that exists over here let's say c5 a metal which you know is four dollars per hour
+
+53
+00:03:36,620 --> 00:03:41,820
+ how much is that in a day 24 into 4 like 150 a day which is how much 4500 a month if the math is
+
+54
+00:03:41,820 --> 00:03:44,720
+ right somewhere in that range right three four lakh rupees a month if you feel like yeah we are going
+
+55
+00:03:44,720 --> 00:03:47,260
+ to have a lot of load swiggy doesn't care if an application like swiggy is making millions why
+
+56
+00:03:47,260 --> 00:03:51,540
+ would they care if getting a big machine helps them handle the load so this is what vertical scaling
+
+57
+00:03:51,540 --> 00:03:54,960
+ means because you're vertically increasing the size of the same machine this was your machine first it
+
+58
+00:03:54,960 --> 00:03:59,320
+ only had one cpu now it has 20 cpus it's only had 8 gb ram now it has 32 gb labs so you're vertically
+
+59
+00:03:59,320 --> 00:04:03,360
+ scaling a machine and trying to hope you're hoping your node.js process will you know be able to handle
+
+60
+00:04:03,360 --> 00:04:07,840
+ more requests if you vertically scale a machine but do you think that is possible do you think
+
+61
+00:04:07,840 --> 00:04:11,080
+ that is necessary okay if you vertically scale a machine if you keep adding resources to the same
+
+62
+00:04:11,080 --> 00:04:15,820
+ machine the node.js process is able to handle more requests what do you think the answers do you think
+
+63
+00:04:15,820 --> 00:04:21,480
+ it is possible for your node.js process to handle more load if you vertically scale your machine
+
+64
+00:04:21,480 --> 00:04:28,820
+ 50% say yes 50% say no the answer is no you can say yes yeah something might happen you know it might
+
+65
+00:04:28,820 --> 00:04:32,220
+ have more memory if the node.js process uses a lot of memory then sure increasing the size
+
+66
+00:04:32,220 --> 00:04:36,700
+ from you know 8 gb memory to so much memory might help the node.js process but specifically for
+
+67
+00:04:36,700 --> 00:04:39,980
+ processing specifically for running for loops there is an expensive operation here that's happening
+
+68
+00:04:39,980 --> 00:04:44,840
+ that's being handled over here where does all of this run this run on a cpu central processing unit
+
+69
+00:04:44,840 --> 00:04:49,820
+ and what did we keep saying again and again we said javascript is single
+
+70
+00:04:49,820 --> 00:04:57,480
+ what does being single threaded mean it means it can only utilize one of these cpus it does not matter
+
+71
+00:04:57,480 --> 00:05:02,260
+ how much you scale your machine you could have four v cpus you could have eight 16 32 64 there is no
+
+72
+00:05:02,260 --> 00:05:06,740
+ point of making your machine beefier and beefier if all you are doing on that machine is running a
+
+73
+00:05:06,740 --> 00:05:11,160
+ node process node cannot take the benefit of all of these cpus it will still run on a single cpu only
+
+74
+00:05:11,160 --> 00:05:14,580
+ irrespective of how big you make your machine so here should i just go with a very small machine
+
+75
+00:05:14,580 --> 00:05:17,300
+ then yes unless it's going to use a lot of memory the only problem that might come in a very
+
+76
+00:05:17,300 --> 00:05:20,920
+ small machine is okay you know some build process is not going not able to happen because the cpu is
+
+77
+00:05:20,920 --> 00:05:24,240
+ not you need like more than one text for it uh what do you mean by build converting you know jsx to
+
+78
+00:05:24,240 --> 00:05:28,600
+ javascript if you compile your react project a lot of times on you know a t2.micro machine which a lot
+
+79
+00:05:28,600 --> 00:05:32,600
+ of you might be using if you are using the you know free tier over here the t2.micro runs on it
+
+80
+00:05:32,600 --> 00:05:36,000
+ says free tier eligible so we've recommended again and again if you're starting a machine please start
+
+81
+00:05:36,000 --> 00:05:39,240
+ it here running the node.js process here is fine it only has one v cpu doesn't matter if it has one
+
+82
+00:05:39,240 --> 00:05:42,900
+ or your different machine has you know 32 that is fine they will still perform similar not exactly the same but
+
+83
+00:05:42,900 --> 00:05:46,600
+ very similar it won't linearly grow for sure if there is one cpu and you make it 32 times bigger you are
+
+84
+00:05:46,600 --> 00:05:49,800
+ paying 32 times more money doesn't mean you get 32 times the performance you might get 1.1 times the
+
+85
+00:05:49,800 --> 00:05:52,060
+ performance something extra you might be able to squeeze out here and there in a bigger machine
+
+86
+00:05:52,060 --> 00:05:57,340
+ but not linearly the downside is some build process might not be able to build over here your machine
+
+87
+00:05:57,340 --> 00:06:01,600
+ might turn out of your cpu maybe sorry i cannot build your react project but if it's a single
+
+88
+00:06:01,600 --> 00:06:04,140
+ node.js process then you know just throw it on a micro machine a mini machine it'll work
+
+89
+00:06:04,140 --> 00:06:08,240
+ then the question is is there any point of doing vertical scaling in a node.js process
+
+90
+00:06:08,240 --> 00:06:11,600
+ vertical scaling means increasing the size of your machine to support more load what does increasing the size
+
+91
+00:06:11,600 --> 00:06:15,900
+ mean doesn't necessarily mean increasing the hard drive means increasing the memory it means increasing the number of cpus you have
+
+92
+00:06:15,900 --> 00:06:19,200
+ for example if this is a node.js machine and this is my mac machine this is a node.js
+
+93
+00:06:19,200 --> 00:06:22,600
+ file which i run by running node.index.js it doesn't matter how many vcpus i have
+
+94
+00:06:22,600 --> 00:06:29,100
+ my current mac i have 10 vcpus but my node.js process will run on a single one does not matter how much load it's getting does not matter you know what optimizations i do here
+
+95
+00:06:29,100 --> 00:06:34,200
+ it can only be handled by a single processor or a single cpu because it's single thread it has a single
+
+96
+00:06:34,200 --> 00:06:37,740
+ thread that's you know going into any sync function an express handler wherever it's going
+
+97
+00:06:37,740 --> 00:06:44,440
+ there's no way to paralyze this you can't be split it so you do this part you do this part you do it on thread one you do it on thread two you cannot paralyze which means node.js
+
+98
+00:06:44,440 --> 00:07:01,040
+ not the most effective way to scale it is vertical scaling you can try but you will see diminishing effect after a point you will see no effects if you have a node.js process no point renting a very beefy machine rent a small machine you will get the same performance this is in stark difference to multi-threaded languages languages that do let you use all the cores of your machine what are good examples of these languages java
+
+99
+00:07:01,740 --> 00:07:11,380
+ if you have done java you might have created a thread pool over there if you have done rust you might have spawned threads over there if you have done go you might have heard of something called subroutines that let you create small routines that can be run on different threads
+
+100
+00:07:11,380 --> 00:07:30,740
+ what do all three of these let you do they let you parallelize they let you be like you run here you do this task you do this task you do this task so on and so forth and why is this useful this is useful because if you have a beefy machine why do you want to keep so many cores idle why do you want rust you only run over here i will only give you you know one tenth of the power that exists on this machine you don't want that and hence you can write code in a way you have to write code in a way it's not as easy as
+
+101
+00:07:30,740 --> 00:07:50,340
+ oh i will create a for loop and it will get parallelized to all of these cores no if i give you a problem statement that says find me the sum of all the numbers from one to let's say one million to some big number like this and you write a for loop yeah okay i will do this for let i equal to zero i less than very big number i plus plus answer equal to answer plus i and then you know console.log answer if you do this
+
+102
+00:07:50,340 --> 00:08:00,300
+ or if you write similar code in rust golang or java all of them will be able to compute this on a single thread only right writing multi-threaded code isn't as easy as kh i will write this code and then the
+
+103
+00:08:00,300 --> 00:08:08,340
+ cpu will itself parallelize no if you want to write the optimal version of this in java in golang in rust you will have to write it somewhere like this here which i need to find a sum from one to
+
+104
+00:08:08,340 --> 00:08:12,360
+ 1 million i will split this into a bunch of 10 chunks let's say okay one two
+
+105
+00:08:12,360 --> 00:08:16,080
+ whatever this is 10 square 8 and then 10 square
+
+106
+00:08:16,080 --> 00:08:17,600
+ 8 to
+
+107
+00:08:17,600 --> 00:08:22,040
+ 2 into 10 raised by 8 and then 2 into 10 raised by 8
+
+108
+00:08:22,040 --> 00:08:24,960
+ 2 3 into 10 raised by 8
+
+109
+00:08:24,960 --> 00:08:26,620
+ so on and so forth you will
+
+110
+00:08:26,620 --> 00:08:29,440
+ create a bunch of chunks yeah i mean this is the first
+
+111
+00:08:29,440 --> 00:08:34,660
+ 10 percent of the sum that i need to find this is the next 10 percent of the sum that i need to find this is the next 10 percent and you will
+
+112
+00:08:34,660 --> 00:08:36,660
+ write code that looks something like this
+
+113
+00:08:36,660 --> 00:08:42,020
+ yeah for slice in you know slices let's say
+
+114
+00:08:42,020 --> 00:08:45,160
+ we store these in like bunch of slices you will do a
+
+115
+00:08:45,160 --> 00:08:49,160
+ thread dot spawn you know some function over here
+
+116
+00:08:49,160 --> 00:08:51,280
+ which will actually find the sum for that
+
+117
+00:08:51,280 --> 00:08:55,200
+ run a for loop to find the sum and then eventually you will
+
+118
+00:08:55,200 --> 00:08:58,220
+ aggregate the results from all 10 of the cores and
+
+119
+00:08:58,220 --> 00:09:01,540
+ be like return you know answer one plus answer two plus so on and so forth
+
+120
+00:09:01,540 --> 00:09:04,960
+ so it's slightly difficult to write multi-threaded code you can't just assume
+
+121
+00:09:04,960 --> 00:09:07,700
+ i write a for loop in golang and it will be extremely fast it will turn on multiple threads
+
+122
+00:09:07,700 --> 00:09:10,880
+ no you have to write code as an app as a developer it's your responsibility to you know
+
+123
+00:09:10,880 --> 00:09:14,560
+ write this code to spawn threads to tell the compiler of golang of rust
+
+124
+00:09:14,560 --> 00:09:16,660
+ okay please break this job down into 10 parts
+
+125
+00:09:16,660 --> 00:09:20,880
+ and individually do these on 10 different threads and eventually accumulate them into a
+
+126
+00:09:20,880 --> 00:09:25,260
+ answer period how would you do a daily task let's say if you have to do three things today
+
+127
+00:09:25,260 --> 00:09:27,620
+ if you have to you know eat breakfast get some medicine and go to the beach
+
+128
+00:09:27,620 --> 00:09:31,820
+ maybe not go to the get medicine and get food you can either do all three of these together
+
+129
+00:09:31,820 --> 00:09:35,180
+ yourself so sequentially yeah i will do one then two then three or you can parallelize i will do one
+
+130
+00:09:35,180 --> 00:09:37,760
+ thing you do the other thing you do the other thing and when the results are there i will just
+
+131
+00:09:37,760 --> 00:09:41,100
+ join the results and all three of my tasks are done parallel that is what this code on the
+
+132
+00:09:41,100 --> 00:09:44,380
+ right would let you do in a language like raja java golang so the question is
+
+133
+00:09:44,380 --> 00:09:48,700
+ there is no point of vertically scaling a node.js process you are saying okay it works for these
+
+134
+00:09:48,700 --> 00:09:52,020
+ guys and for these guys also it only works if you write code like this i can't write a for loop
+
+135
+00:09:52,020 --> 00:09:55,700
+ and assume it will run on multiple cores i have to tell the compiler okay hey please spawn a new
+
+136
+00:09:55,700 --> 00:09:58,100
+ thread that does this spawn a new thread that does this and here i will of course you know
+
+137
+00:09:58,100 --> 00:10:01,980
+ find the sum from for the first iteration i'll find the sum from 0 to 10 is per 8 for the second
+
+138
+00:10:01,980 --> 00:10:06,100
+ iteration i'll find the sum from 10 is per 8 to 2 into 10 is per 8 but they're happening
+
+139
+00:10:06,100 --> 00:10:09,460
+ on separate threads they're happening on separate cores they are parallelly doing the results
+
+140
+00:10:09,460 --> 00:10:15,040
+ and then you're accumulating it eventually can we see this in action can you show me okay this whatever
+
+141
+00:10:15,040 --> 00:10:18,760
+ you're saying actually happens sure let's create an infinite value and let's try to run this locally
+
+142
+00:10:18,760 --> 00:10:21,740
+ on you know whatever machine you might have you might have to install htop if you want to see
+
+143
+00:10:21,740 --> 00:10:25,420
+ stats like these um like ic on my machine um you can also run top and you'll see some but either
+
+144
+00:10:25,420 --> 00:10:28,180
+ way you need some way to monitor or you can also open if you're on windows machine which i've seen
+
+145
+00:10:28,180 --> 00:10:32,120
+ a lot of people are you can open your system analyzer and look at the cpu usage either way let's try
+
+146
+00:10:32,120 --> 00:10:36,260
+ to create not just a for loop that runs finds a very big number let's create an infinite for loop
+
+147
+00:10:36,260 --> 00:10:40,160
+ here keep on running forever and ever let's copy this code very simple let's equal to 0 initialize
+
+148
+00:10:40,160 --> 00:10:43,620
+ a variable and then an infinite while loop that keeps on running the same thing again and again never
+
+149
+00:10:43,620 --> 00:10:48,320
+ stops this should keep the cpu very busy ideally you would want here if i'm on a 10 core machine
+
+150
+00:10:48,320 --> 00:10:52,900
+ this should paralyze this heavy task of increasing c should be paralyzed on various threads or you know
+
+151
+00:10:52,900 --> 00:10:56,440
+ various cores but does that happen let's see let's copy this code let's open
+
+152
+00:10:56,440 --> 00:11:02,400
+ a random variable a random folder and since i don't need any you know dependencies i'm just going
+
+153
+00:11:02,400 --> 00:11:06,960
+ to open it here v index.js and paste it you can open a file in visual studio code in notepad wherever
+
+154
+00:11:06,960 --> 00:11:10,360
+ and paste it i'll wait for 10 15 seconds in case you want to try it locally as well what i've done
+
+155
+00:11:10,360 --> 00:11:14,600
+ i've just created an index.js file where i've put the contents that were present here on the website
+
+156
+00:11:14,600 --> 00:11:19,960
+ which is defining a variable and then running it in an infinite for loop 10 more seconds and then i will
+
+157
+00:11:19,960 --> 00:11:26,080
+ proceed i have used vim like feel free to use a visual studio code and open the file and run it let me just
+
+158
+00:11:26,080 --> 00:11:29,840
+ open it in visual studio you get the idea it's very simple just open the file and then run the file
+
+159
+00:11:29,840 --> 00:11:34,300
+ node index.js what is this doing infinitely running a for loop that's trying to compute something of
+
+160
+00:11:34,300 --> 00:11:37,400
+ course it's computing a very useless thing but it's trying to compute something how many cores of my
+
+161
+00:11:37,400 --> 00:11:41,160
+ machine do you think are running if all of my cores of my machine were doing this the zoom call would
+
+162
+00:11:41,160 --> 00:11:44,220
+ have stopped the zoom call would have at least you know fumbled a bit okay sorry we have a very
+
+163
+00:11:44,220 --> 00:11:47,460
+ expensive operation if i open gta on a very own laptop of mine then of course the laptop will begin
+
+164
+00:11:47,460 --> 00:11:50,900
+ to struggle a bit right i cannot open zoom in that laptop so if this was actually multi-threaded you
+
+165
+00:11:50,900 --> 00:11:54,640
+ would have begun to see some interruptions in the zoom call if it is not happening it means zoom is
+
+166
+00:11:54,640 --> 00:11:57,700
+ running on a separate thread most probably you know a separate core is able to handle all the zoom load
+
+167
+00:11:57,700 --> 00:12:01,040
+ separate one the browser load and then a separate one is running this very one of them is very busy
+
+168
+00:12:01,040 --> 00:12:04,580
+ right now one of these cores is running at 100 capacity time to you know calculate the sum from
+
+169
+00:12:04,580 --> 00:12:08,600
+ zero to infinity but the rest of them are you know doing this terminal zoom call so on and so forth
+
+170
+00:12:08,600 --> 00:12:12,100
+ great question to ask at this point is akirat you are on a 10 core machine does that mean you can only
+
+171
+00:12:12,100 --> 00:12:15,540
+ have 10 applications running because each core will handle one application not exactly if you've
+
+172
+00:12:15,540 --> 00:12:18,720
+ gone through a class on operating system you can have multiple applications they interleave
+
+173
+00:12:18,720 --> 00:12:21,720
+ between each other of course if i start multiple applications that are infinitely running a for loop
+
+174
+00:12:21,720 --> 00:12:24,500
+ then you know none of them will be idle at all and you know they'll keep still keep interleaving but
+
+175
+00:12:24,500 --> 00:12:27,780
+ you know the processes will become extremely slow versus when you have a browser a terminal a zoom
+
+176
+00:12:27,780 --> 00:12:31,120
+ application the cpu doesn't need to be working all the time for example right now i'm sending you
+
+177
+00:12:31,120 --> 00:12:34,660
+ video at 30 fps which means you know i have to send one chunk every few seconds every few milliseconds
+
+178
+00:12:34,660 --> 00:12:40,000
+ so i don't need infinitely running i don't need the i don't need 100 percent of this virtual cpu
+
+179
+00:12:40,000 --> 00:12:43,680
+ this or this cpu's you know compute i might be like bro i am going to send something to the
+
+180
+00:12:43,680 --> 00:12:47,440
+ other side this video to the other side on zoom to my friends once every 30 times in one second
+
+181
+00:12:47,440 --> 00:12:50,220
+ so please send it once and then you know you're free for the next 300 milliseconds or 30 milliseconds
+
+182
+00:12:50,220 --> 00:12:53,540
+ then please send another frame then free so they can remain idle from time to time and they interleave
+
+183
+00:12:53,540 --> 00:12:56,520
+ the same cpu might be first running my browser code they might be running you know this terminal code
+
+184
+00:12:56,520 --> 00:12:59,780
+ they might be running zoom so on and so forth but one of them is very busy right now how can i confirm
+
+185
+00:12:59,780 --> 00:13:04,220
+ that i can open another terminal where i can run htop which lets me see let's me see the stats on my
+
+186
+00:13:04,220 --> 00:13:07,320
+ machine and what does it say at the very top what is the most computationally expensive process
+
+187
+00:13:07,320 --> 00:13:11,040
+ running on my machine right now it's this one at the top which is node index.js what's the second most
+
+188
+00:13:11,040 --> 00:13:14,520
+ computationally expensive it's obs that's recording the video right now what's the third most computationally expensive
+
+189
+00:13:14,520 --> 00:13:18,580
+ it's zoom app that's sending the video and everything else is like 8% 2% so on and so forth but 99.3%
+
+190
+00:13:18,580 --> 00:13:21,980
+ which means completely using the powers of one of the cores what is that process that's the
+
+191
+00:13:21,980 --> 00:13:24,740
+ infinitely running for loop that makes sense as well right if you have an infinitely running for loop
+
+192
+00:13:24,740 --> 00:13:29,120
+ and if you're on a machine you want cpu is not like an employee who has labor loss cpu can run at
+
+193
+00:13:29,120 --> 00:13:32,100
+ 100 capacity forever so if you have an infinitely running for loop then of course it'll run forever
+
+194
+00:13:32,100 --> 00:13:35,480
+ why is it less for obs and zoom because zoom might not need to as i said send everything at every
+
+195
+00:13:35,480 --> 00:13:38,700
+ point at some point it might become free from time to time which is why it's not able to use 100%
+
+196
+00:13:38,700 --> 00:13:42,300
+ it doesn't need 100% of any cpu harkirath what if i start 100 applications then what will happen
+
+197
+00:13:42,300 --> 00:13:46,280
+ what do you expect they will begin to chop out why because you know even this for loop even though
+
+198
+00:13:46,280 --> 00:13:49,400
+ this for loop should ideally keep running the os will not have the time to pick it up from time
+
+199
+00:13:49,400 --> 00:13:52,260
+ to time and run it and hence you know it'll slow down that's what happens when you open gta on a
+
+200
+00:13:52,260 --> 00:13:56,160
+ very old laptop right hopefully this is clear here one cpu is being used by this guy now the question
+
+201
+00:13:56,160 --> 00:13:59,220
+ you might have is harkirath toh toh toh toh then node.js is extremely powerless language you should
+
+202
+00:13:59,220 --> 00:14:02,900
+ never use it it only runs on a single thread or a single core and you know you are on such a big
+
+203
+00:14:02,900 --> 00:14:06,360
+ mac machine yet you're not able to use it to complete power sort of two but you know you can do a bunch of
+
+204
+00:14:06,360 --> 00:14:10,260
+ things you can do this i have to do something competition expensive let me start multiple
+
+205
+00:14:10,260 --> 00:14:14,960
+ node.js processes let me start three node.js processes so that i'm able to use three cpus
+
+206
+00:14:14,960 --> 00:14:18,500
+ of course it becomes very hard to share data between them they can't really talk to each other
+
+207
+00:14:18,500 --> 00:14:21,620
+ which is something you can do in a language like golang or us but you can be like inside at least
+
+208
+00:14:21,620 --> 00:14:25,220
+ the you know infinite for loop is running in three bases so i have you know three workers that are doing
+
+209
+00:14:25,220 --> 00:14:29,500
+ work i was able to paralyze node.js my node.js runs on multiple threads or multiple vcpus my node.js is
+
+210
+00:14:29,500 --> 00:14:34,260
+ multi-threaded can you see that you can technically sure say that you can you know if you're a big
+
+211
+00:14:34,260 --> 00:14:36,740
+ if you're a big machine you can run multiple node.js processes and you know various
+
+212
+00:14:36,740 --> 00:14:41,620
+ terminals and what would that do if you look at desktop now you will see the top three
+
+213
+00:14:41,620 --> 00:14:46,300
+ processes are node index.js all of them running 100% 100% 100% 100% so can you make a node.js
+
+214
+00:14:46,300 --> 00:14:50,260
+ process use all the power of your machine yes then why do i need golang harkirath as i said
+
+215
+00:14:50,260 --> 00:14:53,980
+ number one this is very ugly opening three terminals doing this it would be nice if i run a single
+
+216
+00:14:53,980 --> 00:14:57,200
+ command that's able to capitalize number two it's very hard to share data between them if this thread
+
+217
+00:14:57,200 --> 00:15:00,760
+ wants to send some data this thread becomes very hard that becomes much easier in languages like
+
+218
+00:15:00,760 --> 00:15:04,580
+ c++ that becomes much safer in languages like rust which is another reason that rust was introduced
+
+219
+00:15:04,580 --> 00:15:09,120
+ when it comes to cases like this if you if you're spawning two threads they should be able to
+
+220
+00:15:09,120 --> 00:15:12,540
+ allow to share data between each other like amongst each other without you know having dangling
+
+221
+00:15:12,540 --> 00:15:17,840
+ pointers or things like this so we have found a weird way to make node.js sort of work on a beefy
+
+222
+00:15:17,840 --> 00:15:21,460
+ machine and you know extract all of its power but let's see how the same thing happens in rust
+
+223
+00:15:21,460 --> 00:15:24,940
+ if you were supposed to do the same thing in rust would you run three different rust processes
+
+224
+00:15:24,940 --> 00:15:31,120
+ or can you do something better over there if you don't understand this code it's fine this is you
+
+225
+00:15:31,120 --> 00:15:34,020
+ know syntax is a little different we're using something called the thread think of it as pseudo
+
+226
+00:15:34,020 --> 00:15:38,020
+ code all along i've defined the main function i'm iterating from zero to one to two so i'm running
+
+227
+00:15:38,020 --> 00:15:41,760
+ three iterations of this and rather than doing you know a for loop over here infinitely i'm first
+
+228
+00:15:41,760 --> 00:15:45,700
+ spawning a thread inside which i'm creating a counter and then running a for loop i'm not running
+
+229
+00:15:45,700 --> 00:15:48,780
+ the for loop directly outside over here i'm first spawning a thread and then in that thread i'm
+
+230
+00:15:48,780 --> 00:15:52,300
+ running the for loop and then i have another for loop in the main function call so when i start
+
+231
+00:15:52,500 --> 00:15:56,080
+ this function main if when i call this function main when i do the rust start let's say what
+
+232
+00:15:56,080 --> 00:15:59,480
+ happens control reaches here three threads get spawned zero dot dot three means it will run
+
+233
+00:15:59,480 --> 00:16:02,500
+ three times zero for i equal to zero i equal to one i equal to two or underscore equal to zero one
+
+234
+00:16:02,500 --> 00:16:05,620
+ two i just spawn three threads which are also overworking they are running an infinite for loop
+
+235
+00:16:05,620 --> 00:16:09,660
+ and then the main function will also run an infinite for loop so we i do have four processes running
+
+236
+00:16:09,660 --> 00:16:13,140
+ or four threads running one three of them trying to you know find some sum this one just
+
+237
+00:16:13,140 --> 00:16:16,440
+ ideally running you know not doing anything at all let's and if you don't understand this
+
+238
+00:16:16,440 --> 00:16:18,860
+ code it's fine i hope you clearly understand it you know after you're spawning a thread which
+
+239
+00:16:18,860 --> 00:16:22,020
+ means you know this is the thing that harkyat said golang provides you or java provides you
+
+240
+00:16:22,020 --> 00:16:25,760
+ has to let you spawn threads uh where you can you know tell another person okay please do this
+
+241
+00:16:25,760 --> 00:16:28,520
+ job or tell another vcpu okay this can be run on a different machine a different cpu this
+
+242
+00:16:28,520 --> 00:16:31,340
+ can be around a different cpu that's exactly what we're doing here if i try to run this
+
+243
+00:16:31,340 --> 00:16:33,920
+ and it's fine if you're not able to run this we don't have the stompiler locally right now
+
+244
+00:16:33,920 --> 00:16:41,560
+ so i'm just pasting this in a file called oh may not alice will this work without cargo it won't
+
+245
+00:16:41,560 --> 00:16:46,160
+ i'll have to do it in okay let me initialize an empty rust project mkdir
+
+246
+00:16:46,160 --> 00:16:48,720
+ week 22
+
+247
+00:16:48,720 --> 00:16:57,600
+ so if you have cargo locally which means you know the package manager of uh rust very similar to npm
+
+248
+00:16:57,600 --> 00:17:01,620
+ how do you initialize a mt package.json you run npm init dash y similarly how do you
+
+249
+00:17:01,620 --> 00:17:05,880
+ bootstrapper rust application which has the equivalent of package.json which is cargo.tomal
+
+250
+00:17:05,880 --> 00:17:08,680
+ here the equivalent of index.js which is you know whatever main.r is here you run cargo init
+
+251
+00:17:08,680 --> 00:17:12,840
+ when i run cargo init it initializes a rust project for me if i look at the files it has a cargo.tomal
+
+252
+00:17:12,840 --> 00:17:16,760
+ file which is similar to package.json it also has a source folder which has the main.rs file
+
+253
+00:17:16,760 --> 00:17:21,600
+ where i can just replace the contents of this to be the code that we have cool so i've just
+
+254
+00:17:21,600 --> 00:17:24,860
+ initialized the rust project how did i do that cargo init inside the folder where i want to initialize
+
+255
+00:17:24,860 --> 00:17:29,320
+ it and what is the second thing i did i restarted sorry i've replaced the contents of main.rs
+
+256
+00:17:29,320 --> 00:17:34,380
+ now i can run this rust project locally by typing cargo run gives a bunch of warning that's fine and
+
+257
+00:17:34,380 --> 00:17:38,740
+ remains stuck over here notice what happens here what does this say it says yeah there is a process
+
+258
+00:17:38,740 --> 00:17:44,780
+ using 385 percent what does 385 percent mean it means four vcpus it's using four vcpus or four cpus
+
+259
+00:17:44,780 --> 00:17:48,320
+ and what is the process it is this cargo run process that's running rust on my machine what does this
+
+260
+00:17:48,320 --> 00:17:52,520
+ tell you i did not have to open four terminals in a single terminal in a single rust file i told
+
+261
+00:17:52,520 --> 00:17:57,580
+ you run an infinite for loop and also spawn three threads that do the same thing that run an infinite
+
+262
+00:17:57,580 --> 00:18:00,480
+ for loop of course in the real world you're not running infinite for loops you'll be like a handle
+
+263
+00:18:00,480 --> 00:18:04,340
+ request that's coming from a user an http request or you know as i mentioned the use case of you know
+
+264
+00:18:04,340 --> 00:18:07,920
+ finding the sum from one to a hundred billion then you'll be like the first thread please find the
+
+265
+00:18:07,920 --> 00:18:10,860
+ sum from one to a hundred million second thread please find the sum from a hundred million to a hundred
+
+266
+00:18:10,860 --> 00:18:14,020
+ million you'll get all of these values and then finally add them up and return them over here
+
+267
+00:18:14,020 --> 00:18:17,100
+ you'll parallelize this that'll be a real world use case but hopefully it's clear
+
+268
+00:18:17,100 --> 00:18:25,380
+ that's the same thing you can have something using more than you know one cpu of your machine
+
+269
+00:18:25,380 --> 00:18:28,320
+ which is good which is great for you know a backend application because you want to scale
+
+270
+00:18:28,320 --> 00:18:32,140
+ backends as much as you can vertically if vertically doesn't work you do scale horizontally as well
+
+271
+00:18:32,140 --> 00:18:36,520
+ but you know for the first hundred thousand users scaling vertically is great and it's much
+
+272
+00:18:36,520 --> 00:18:40,440
+ harder to vertically scale in node chess can you do it though you can this should say vertical
+
+273
+00:18:40,440 --> 00:18:45,440
+ over here implementing vertical not horizontal vertical scaling in node chess let's say i say
+
+274
+00:18:45,440 --> 00:18:49,280
+ here fear be you have to implement vertical scaling in a node.js process somehow figure it out
+
+275
+00:18:49,280 --> 00:18:51,060
+ firstly let's do a poll do we understand everything i've talked until now
+
+276
+00:18:51,060 --> 00:19:04,640
+ let's take some questions really quickly then 82 percent um i think two or three questions
+
+277
+00:19:04,640 --> 00:19:08,560
+ of recap will be fine so you know small three four minute break if we split up decalculation
+
+278
+00:19:08,560 --> 00:19:12,140
+ into small chunks wouldn't it create issues one core going down unavailable wouldn't it be better
+
+279
+00:19:12,140 --> 00:19:17,520
+ to maintain atomicity and then let one transaction task be performed on one core if a core goes down
+
+280
+00:19:17,520 --> 00:19:19,840
+ you can always respawn a core and then you know sorry thread goes down is what you're saying
+
+281
+00:19:19,840 --> 00:19:23,080
+ you just respawn into it then to never auto scale only so you are saying here to maintain
+
+282
+00:19:23,080 --> 00:19:27,700
+ atomicity we should never you know um scale horizontally or vertically or horizontally to maintain
+
+283
+00:19:27,700 --> 00:19:30,980
+ atomicity but you really need atomicity you just need to find the sum from one to 100 million
+
+284
+00:19:30,980 --> 00:19:33,580
+ if you split it correctly into the right chunks and as long as the thread are doing the thing
+
+285
+00:19:33,580 --> 00:19:36,820
+ they're supposed to do you'll find right node.js has worker thread too this is the first one
+
+286
+00:19:36,820 --> 00:19:41,780
+ ah you can also so you can execute other uh processes from node.js so you can still you
+
+287
+00:19:41,780 --> 00:19:44,700
+ know one node.js process can also spawn another node.js process that will pretty much do something
+
+288
+00:19:44,700 --> 00:19:48,060
+ very similar to a thread pool i guess so yes you if you it does not give you access to a thread pool
+
+289
+00:19:48,060 --> 00:19:52,700
+ it does not let you do lightweight multi-threading but yes you can always spawn one node.js process
+
+290
+00:19:52,700 --> 00:19:55,860
+ can always spawn another node.js process and you know um or another c++ process and then you know
+
+291
+00:19:55,860 --> 00:19:59,200
+ that second process can use a another core of the machine if we see okay i'll see that
+
+292
+00:19:59,200 --> 00:20:03,660
+ uh can you explain what increases when we scale vertically what are vcps terms of virtual cpus
+
+293
+00:20:03,660 --> 00:20:07,480
+ uh because you know when you're on aws machine you don't they just call vcps how did you start
+
+294
+00:20:07,480 --> 00:20:12,240
+ multiple node.js process paralyzing it and how help fast computation and we making three
+
+295
+00:20:12,240 --> 00:20:15,080
+ different node.js files and dividing three tasks yes that's one way to do it right yeah i will just
+
+296
+00:20:15,080 --> 00:20:18,720
+ create three different node.js files first file will find the sum from one to one million
+
+297
+00:20:18,720 --> 00:20:21,720
+ second node.js file will find the sum from one to you know some other big number so one million
+
+298
+00:20:21,720 --> 00:20:23,680
+ to two million so on and so forth yes that is one you know dumb way to do it of course
+
+299
+00:20:23,680 --> 00:20:28,120
+ you shouldn't do it that way um you know there are other ways to split this calculation um and you know share data
+
+300
+00:20:28,120 --> 00:20:31,020
+ amongst various processes um someone for example mentioned worker threads so you can always spawn
+
+301
+00:20:31,020 --> 00:20:34,040
+ 10 processes get the response from them so you can actually do it technically if you think about
+
+302
+00:20:34,040 --> 00:20:39,260
+ yes you can actually do this in node.js so if i this is a single node.js process it can actually
+
+303
+00:20:39,260 --> 00:20:43,760
+ spawn other node.js processes and you know get the final response or std out from them and you know
+
+304
+00:20:43,760 --> 00:20:47,760
+ do whatever it wants to support it's supposed to do with them so you can technically spawn more and
+
+305
+00:20:47,760 --> 00:20:51,920
+ more processes uh but spawning a process is much more heavyweight than starting a subroutine for
+
+306
+00:20:51,920 --> 00:20:55,220
+ example in gulang um so yeah that's that's the difference but yes you can always do this
+
+307
+00:20:55,220 --> 00:20:58,100
+ start multiple processes rather than running node.js.js 10 different cases
+
+308
+00:20:58,100 --> 00:21:00,120
+ the first process itself can be like no i am going to
+
+309
+00:21:00,120 --> 00:21:05,000
+ this first parent node index.js that you
+
+310
+00:21:28,100 --> 00:21:58,080
+ Thank you.
+
+311
+00:21:58,100 --> 00:22:28,080
+ Thank you.
+
+312
+00:22:28,100 --> 00:22:29,100
+ Thank you.
+
+313
+00:22:29,100 --> 00:22:30,100
+ Thank you.
+
+314
+00:22:30,100 --> 00:22:31,100
+ Thank you.
+
+315
+00:22:31,100 --> 00:22:31,100
+ Thank you.
+
+316
+00:22:31,100 --> 00:22:32,100
+ Thank you.
+
+317
+00:22:32,100 --> 00:22:33,100
+ Thank you.
+
+318
+00:22:33,100 --> 00:22:34,100
+ Thank you.
+
+319
+00:22:34,100 --> 00:22:34,100
+ Thank you.
+
+320
+00:22:34,100 --> 00:22:35,100
+ Thank you.
+
+321
+00:22:35,100 --> 00:22:36,100
+ Thank you.
+
+322
+00:22:36,100 --> 00:22:37,100
+ Thank you.
+
+323
+00:22:37,100 --> 00:22:38,100
+ Thank you.
+
+324
+00:22:38,100 --> 00:22:39,100
+ Thank you.
+
+325
+00:22:39,100 --> 00:22:39,100
+ Thank you.
+
+326
+00:22:39,100 --> 00:22:39,100
+ Thank you.
+
+327
+00:22:39,100 --> 00:22:40,100
+ Thank you.
+
+328
+00:22:40,100 --> 00:22:40,100
+ Thank you.
+
+329
+00:22:40,100 --> 00:22:41,100
+ Thank you.
+
+330
+00:22:41,100 --> 00:22:41,100
+ Okay.
+
+331
+00:22:41,100 --> 00:22:41,100
+ Thank you.
+
+332
+00:22:41,100 --> 00:22:42,100
+ Thank you.
+
+333
+00:22:42,100 --> 00:22:42,100
+ Thank you.
+
+334
+00:22:42,100 --> 00:22:43,100
+ Thank you.
+
+335
+00:22:43,100 --> 00:22:44,100
+ Thank you.
+
+336
+00:22:44,100 --> 00:22:45,100
+ Thank you.
+
+337
+00:22:45,100 --> 00:22:46,100
+ Thank you.
+
+338
+00:22:46,100 --> 00:22:47,100
+ Thank you.
+
+339
+00:22:47,100 --> 00:22:48,100
+ Thank you.
+
+340
+00:22:48,100 --> 00:22:48,100
+ Thank you.
+
+341
+00:22:48,100 --> 00:22:49,100
+ Thank you.
+
+342
+00:22:49,100 --> 00:22:50,100
+ Thank you.
+
+343
+00:22:50,100 --> 00:22:51,100
+ Thank you.
+
+344
+00:22:51,100 --> 00:22:52,100
+ Thank you.
+
+345
+00:22:52,100 --> 00:22:52,100
+ Thank you.
+
+346
+00:22:52,100 --> 00:22:53,100
+ Thank you.
+
+347
+00:22:53,100 --> 00:22:54,100
+ Thank you.
+
+348
+00:22:54,100 --> 00:22:55,100
+ You don't know exactly know what's happening.
+
+349
+00:22:55,100 --> 00:22:56,100
+ You know how many codes it's giving access.
+
+350
+00:22:56,100 --> 00:23:00,100
+ How many codes of CPUs are giving you access to.
+
+351
+00:23:00,100 --> 00:23:01,100
+ Did you start local recording?
+
+352
+00:23:01,100 --> 00:23:02,100
+ Yes.
+
+353
+00:23:02,100 --> 00:23:03,100
+ I said it.
+
+354
+00:23:03,100 --> 00:23:06,100
+ It's much harder to write.
+
+355
+00:23:06,100 --> 00:23:07,100
+ Very hard to write for.
+
+356
+00:23:07,100 --> 00:23:09,100
+ A lot of times you don't need all the optimizations it provides you.
+
+357
+00:23:09,100 --> 00:23:12,100
+ You only need them when you need very you know core access to memory and we never worry
+
+358
+00:23:12,100 --> 00:23:13,100
+ about core access to memory in a full stack application.
+
+359
+00:23:13,100 --> 00:23:14,100
+ You're creating an e-commerce website.
+
+360
+00:23:14,100 --> 00:23:15,100
+ You know.
+
+361
+00:23:15,100 --> 00:23:17,100
+ The only problem is you know it's harder to scale vertically.
+
+362
+00:23:17,100 --> 00:23:20,100
+ But as I said you can very easily scale it vertically by using cluster module and a bunch
+
+363
+00:23:20,100 --> 00:23:21,100
+ of you know.
+
+364
+00:23:21,100 --> 00:23:22,100
+ You can spawn other processes.
+
+365
+00:23:22,100 --> 00:23:23,100
+ Things like this.
+
+366
+00:23:23,100 --> 00:23:24,100
+ But how does ChatGP use Node.js?
+
+367
+00:23:24,100 --> 00:23:25,100
+ No idea what that question means.
+
+368
+00:23:25,100 --> 00:23:28,100
+ What are worker threads in Node.js?
+
+369
+00:23:28,100 --> 00:23:29,100
+ Worker threads is a good question.
+
+370
+00:23:29,100 --> 00:23:30,100
+ Well I will have to look.
+
+371
+00:23:30,100 --> 00:23:34,100
+ I would assume it's a thing that lets you that sort of runs when you spawn a process.
+
+372
+00:23:34,100 --> 00:23:36,100
+ Worker is main thread.
+
+373
+00:23:36,100 --> 00:23:38,100
+ Promise worker is a new worker.
+
+374
+00:23:38,100 --> 00:23:41,100
+ I would assume so you don't quote me on this.
+
+375
+00:23:41,100 --> 00:23:43,100
+ Kit lets you run another file.
+
+376
+00:23:43,100 --> 00:23:45,100
+ You know start another Node.js process from this process.
+
+377
+00:23:45,100 --> 00:23:46,100
+ Is that what it is?
+
+378
+00:23:46,100 --> 00:23:48,100
+ Someone already mentioned this.
+
+379
+00:23:48,100 --> 00:23:49,100
+ Let's see.
+
+380
+00:23:49,100 --> 00:23:50,100
+ Worker and worker file name.
+
+381
+00:23:50,100 --> 00:23:53,100
+ I would assume you give it a file name and start that specific Node.js process.
+
+382
+00:23:53,100 --> 00:23:54,100
+ Very simple to spawning.
+
+383
+00:23:54,100 --> 00:23:55,100
+ Is that right?
+
+384
+00:23:55,100 --> 00:23:56,100
+ Could be wrong.
+
+385
+00:23:56,100 --> 00:23:57,100
+ Let me open Chat.
+
+386
+00:23:57,100 --> 00:23:58,100
+ Someone knows what a worker thread in Node.js does.
+
+387
+00:23:58,100 --> 00:23:59,100
+ Or workers in Node.js do.
+
+388
+00:23:59,100 --> 00:24:00,100
+ Chat is open.
+
+389
+00:24:00,100 --> 00:24:02,100
+ No one knows.
+
+390
+00:24:02,100 --> 00:24:03,100
+ Correct.
+
+391
+00:24:03,100 --> 00:24:04,100
+ Alright.
+
+392
+00:24:04,100 --> 00:24:05,100
+ Cool.
+
+393
+00:24:05,100 --> 00:24:08,100
+ May you explain vertical versus horizontal scaling.
+
+394
+00:24:08,100 --> 00:24:10,100
+ We're coming to horizontal scaling very quickly.
+
+395
+00:24:10,100 --> 00:24:11,100
+ But briefly.
+
+396
+00:24:11,100 --> 00:24:13,100
+ If you have a single machine that you vertically scale.
+
+397
+00:24:13,100 --> 00:24:15,100
+ Which means you keep adding more CPUs to it.
+
+398
+00:24:15,100 --> 00:24:16,100
+ You keep adding more RAM to it.
+
+399
+00:24:16,100 --> 00:24:17,100
+ That's what vertical scaling means.
+
+400
+00:24:17,100 --> 00:24:18,100
+ Because as you can see you know theoretically think of it as.
+
+401
+00:24:18,100 --> 00:24:21,100
+ You're increasing the size of this specific machine.
+
+402
+00:24:21,100 --> 00:24:23,100
+ And hoping QR process scales very well.
+
+403
+00:24:23,100 --> 00:24:24,100
+ And you know it can handle more load.
+
+404
+00:24:24,100 --> 00:24:25,100
+ Because you now have a beefier machine.
+
+405
+00:24:25,100 --> 00:24:26,100
+ From first principles you might think of this right.
+
+406
+00:24:26,100 --> 00:24:27,100
+ If I have a bigger machine.
+
+407
+00:24:27,100 --> 00:24:28,100
+ Then of course it will work.
+
+408
+00:24:28,100 --> 00:24:29,100
+ In fact.
+
+409
+00:24:29,100 --> 00:24:30,100
+ A bunch of starters I worked at initially.
+
+410
+00:24:30,100 --> 00:24:31,100
+ Had a Node.js process.
+
+411
+00:24:31,100 --> 00:24:33,100
+ And would hope by scaling the machine would perform better.
+
+412
+00:24:33,100 --> 00:24:34,100
+ But it doesn't.
+
+413
+00:24:34,100 --> 00:24:35,100
+ Horizontal scaling means.
+
+414
+00:24:35,100 --> 00:24:37,100
+ Here you have some size of machine.
+
+415
+00:24:37,100 --> 00:24:38,100
+ Let's say you know.
+
+416
+00:24:38,100 --> 00:24:39,100
+ 5 CPUs.
+
+417
+00:24:39,100 --> 00:24:40,100
+ 10 CPUs.
+
+418
+00:24:40,100 --> 00:24:41,100
+ And you increase the number of servers.
+
+419
+00:24:41,100 --> 00:24:42,100
+ So just scale the number of servers up.
+
+420
+00:24:42,100 --> 00:24:43,100
+ And if you look at it technically.
+
+421
+00:24:43,100 --> 00:24:44,100
+ Horizontally scaling.
+
+422
+00:24:44,100 --> 00:24:45,100
+ Because you're adding a bunch of.
+
+423
+00:24:45,100 --> 00:24:46,100
+ Similar servers horizontally.
+
+424
+00:24:46,100 --> 00:24:47,100
+ Vertical scaling.
+
+425
+00:24:47,100 --> 00:24:48,100
+ Here the same server I'm going to.
+
+426
+00:24:48,100 --> 00:24:49,100
+ Increase the size.
+
+427
+00:24:49,100 --> 00:24:50,100
+ Why there is.
+
+428
+00:24:50,100 --> 00:24:51,100
+ Threadful in Python.
+
+429
+00:24:51,100 --> 00:24:52,100
+ If it is single threaded.
+
+430
+00:24:52,100 --> 00:24:53,100
+ I have no idea.
+
+431
+00:24:53,100 --> 00:24:54,100
+ Python is single threaded.
+
+432
+00:24:54,100 --> 00:24:55,100
+ Probably lets you spawn thread as well.
+
+433
+00:24:55,100 --> 00:24:56,100
+ That's probably the reason why it has a threadful.
+
+434
+00:24:56,100 --> 00:24:57,100
+ Can we use fork?
+
+435
+00:24:57,100 --> 00:24:58,100
+ Yes.
+
+436
+00:24:58,100 --> 00:24:59,100
+ Exactly what we're coming to.
+
+437
+00:24:59,100 --> 00:25:00,100
+ Yes.
+
+438
+00:25:00,100 --> 00:25:01,100
+ You can fork.
+
+439
+00:25:01,100 --> 00:25:02,100
+ And that will.
+
+440
+00:25:02,100 --> 00:25:03,100
+ Pretty much let you handle.
+
+441
+00:25:03,100 --> 00:25:04,100
+ Multiple requests on various codes.
+
+442
+00:25:04,100 --> 00:25:05,100
+ That's what the cluster module.
+
+443
+00:25:05,100 --> 00:25:06,100
+ That's exactly what the cluster module lets you do.
+
+444
+00:25:06,100 --> 00:25:07,100
+ Small recap of the coding part.
+
+445
+00:25:07,100 --> 00:25:08,100
+ Alright.
+
+446
+00:25:08,100 --> 00:25:09,100
+ The recap of the.
+
+447
+00:25:09,100 --> 00:25:10,100
+ Love the questions guys.
+
+448
+00:25:10,100 --> 00:25:11,100
+ By the way.
+
+449
+00:25:11,100 --> 00:25:12,100
+ The coding part is.
+
+450
+00:25:12,100 --> 00:25:13,100
+ If you're running a very expensive thing.
+
+451
+00:25:13,100 --> 00:25:14,100
+ Which you know.
+
+452
+00:25:14,100 --> 00:25:15,100
+ An infinite follow is a pretty expensive thing.
+
+453
+00:25:15,100 --> 00:25:16,100
+ It will keep the worker busy forever.
+
+454
+00:25:16,100 --> 00:25:17,100
+ Whatever is running that specific.
+
+455
+00:25:19,100 --> 00:25:20,100
+ That specific process.
+
+456
+00:25:20,100 --> 00:25:21,100
+ Will be very busy forever.
+
+457
+00:25:21,100 --> 00:25:22,100
+ Because.
+
+458
+00:25:22,100 --> 00:25:23,100
+ It's literally doing nothing.
+
+459
+00:25:23,100 --> 00:25:24,100
+ But increasing the number.
+
+460
+00:25:24,100 --> 00:25:25,100
+ From 0 to infinity.
+
+461
+00:25:25,100 --> 00:25:26,100
+ You can also.
+
+462
+00:25:26,100 --> 00:25:27,100
+ Make this a smaller example.
+
+463
+00:25:27,100 --> 00:25:28,100
+ And you know.
+
+464
+00:25:28,100 --> 00:25:29,100
+ Make see.
+
+465
+00:25:29,100 --> 00:25:30,100
+ Like.
+
+466
+00:25:30,100 --> 00:25:31,100
+ Find a sum from 0 to.
+
+467
+00:25:31,100 --> 00:25:32,100
+ 500 billion.
+
+468
+00:25:32,100 --> 00:25:33,100
+ Then also it's a very expensive thing.
+
+469
+00:25:33,100 --> 00:25:34,100
+ So if you have this very expensive.
+
+470
+00:25:34,100 --> 00:25:35,100
+ File.
+
+471
+00:25:35,100 --> 00:25:36,100
+ JavaScript file.
+
+472
+00:25:36,100 --> 00:25:37,100
+ What do you mean by expensive?
+
+473
+00:25:37,100 --> 00:25:38,100
+ I mean.
+
+474
+00:25:38,100 --> 00:25:39,100
+ This is.
+
+475
+00:25:39,100 --> 00:25:40,100
+ This will take it.
+
+476
+00:25:40,100 --> 00:25:41,100
+ A long time to find.
+
+477
+00:25:41,100 --> 00:25:42,100
+ What is the sum from 0 to infinity.
+
+478
+00:25:42,100 --> 00:25:43,100
+ In this case.
+
+479
+00:25:43,100 --> 00:25:44,100
+ It will keep on running infinitely.
+
+480
+00:25:44,100 --> 00:25:45,100
+ So what did I do.
+
+481
+00:25:45,100 --> 00:25:46,100
+ I started this JS process locally.
+
+482
+00:25:46,100 --> 00:25:47,100
+ I ran Node index on JS.
+
+483
+00:25:47,100 --> 00:25:48,100
+ And what did I see.
+
+484
+00:25:48,100 --> 00:25:48,100
+ If I run it in three terminals.
+
+485
+00:25:48,100 --> 00:25:49,100
+ A single process running.
+
+486
+00:25:49,100 --> 00:25:50,100
+ You know.
+
+487
+00:25:50,100 --> 00:25:51,100
+ Thousand percent of CPU.
+
+488
+00:25:51,100 --> 00:25:52,100
+ Even though I have 10 cores over here.
+
+489
+00:25:52,100 --> 00:25:53,100
+ As you can see.
+
+490
+00:25:53,100 --> 00:25:54,100
+ From 0 to 9.
+
+491
+00:25:54,100 --> 00:25:55,100
+ The single process.
+
+492
+00:25:55,100 --> 00:25:56,100
+ Is not able to take 100% of it.
+
+493
+00:25:56,100 --> 00:25:57,100
+ It cannot.
+
+494
+00:25:57,100 --> 00:25:58,100
+ Take over all of my cores.
+
+495
+00:25:58,100 --> 00:25:59,100
+ But that is not true for.
+
+496
+00:25:59,100 --> 00:26:00,100
+ Trust.
+
+497
+00:26:00,100 --> 00:26:01,100
+ If you're.
+
+498
+00:26:01,100 --> 00:26:02,100
+ Creating a thread pool.
+
+499
+00:26:02,100 --> 00:26:03,100
+ And starting.
+
+500
+00:26:03,100 --> 00:26:04,100
+ Multiple threads.
+
+501
+00:26:04,100 --> 00:26:05,100
+ That is also not true for Node.js.
+
+502
+00:26:05,100 --> 00:26:06,100
+ Also to start worker threads.
+
+503
+00:26:06,100 --> 00:26:07,100
+ As someone mentioned.
+
+504
+00:26:07,100 --> 00:26:08,100
+ Or you know.
+
+505
+00:26:08,100 --> 00:26:09,100
+ Spawn a bunch of processes.
+
+506
+00:26:09,100 --> 00:26:10,100
+ But here.
+
+507
+00:26:10,100 --> 00:26:11,100
+ It gives you.
+
+508
+00:26:11,100 --> 00:26:12,100
+ Constructs to spawn.
+
+509
+00:26:12,100 --> 00:26:13,100
+ What I call threads.
+
+510
+00:26:13,100 --> 00:26:14,100
+ Which are much more lightweight.
+
+511
+00:26:14,100 --> 00:26:15,100
+ Than starting another process.
+
+512
+00:26:15,100 --> 00:26:16,100
+ So can Rust.
+
+513
+00:26:16,100 --> 00:26:17,100
+ But threads.
+
+514
+00:26:17,100 --> 00:26:18,100
+ And that's what we do here.
+
+515
+00:26:18,100 --> 00:26:19,100
+ What do we do?
+
+516
+00:26:19,100 --> 00:26:20,100
+ We define main function.
+
+517
+00:26:20,100 --> 00:26:21,100
+ We iterate three times.
+
+518
+00:26:21,100 --> 00:26:22,100
+ And spawn three threads.
+
+519
+00:26:22,100 --> 00:26:23,100
+ To do this expensive operation.
+
+520
+00:26:23,100 --> 00:26:24,100
+ We also do an expensive operation here.
+
+521
+00:26:24,100 --> 00:26:25,100
+ Which means.
+
+522
+00:26:25,100 --> 00:26:26,100
+ Four things are parallelly.
+
+523
+00:26:26,100 --> 00:26:27,100
+ Doing expensive operations.
+
+524
+00:26:27,100 --> 00:26:28,100
+ And how can we confirm that?
+
+525
+00:26:28,100 --> 00:26:29,100
+ When we ran edge top here.
+
+526
+00:26:29,100 --> 00:26:30,100
+ Four hundred percent CPU.
+
+527
+00:26:30,100 --> 00:26:31,100
+ Which means.
+
+528
+00:26:31,100 --> 00:26:32,100
+ Four CPUs are being used to.
+
+529
+00:26:32,100 --> 00:26:33,100
+ Peak capacity.
+
+530
+00:26:33,100 --> 00:26:34,100
+ So in the same process.
+
+531
+00:26:34,100 --> 00:26:35,100
+ We were able to do this.
+
+532
+00:26:35,100 --> 00:26:36,100
+ If we do.
+
+533
+00:26:36,100 --> 00:26:37,100
+ Use worker threads.
+
+534
+00:26:37,100 --> 00:26:38,100
+ I am guessing here.
+
+535
+00:26:38,100 --> 00:26:39,100
+ But I am most probably right here.
+
+536
+00:26:39,100 --> 00:26:40,100
+ If you do use worker threads.
+
+537
+00:26:40,100 --> 00:26:41,100
+ You will see.
+
+538
+00:26:41,100 --> 00:26:42,100
+ You will still see.
+
+539
+00:26:42,100 --> 00:26:43,100
+ Four processes here.
+
+540
+00:26:43,100 --> 00:26:44,100
+ Four Node.js processes.
+
+541
+00:26:44,100 --> 00:26:45,100
+ Each running at hundred percent capacity.
+
+542
+00:26:45,100 --> 00:26:46,100
+ You will not see a single Node.js process.
+
+543
+00:26:46,100 --> 00:26:47,100
+ With a four hundred percent capacity.
+
+544
+00:26:47,100 --> 00:26:48,100
+ If you do use worker threads.
+
+545
+00:26:48,100 --> 00:26:49,100
+ If you do spawn multiple processes.
+
+546
+00:26:49,100 --> 00:26:50,100
+ In Node.js.
+
+547
+00:26:50,100 --> 00:26:51,100
+ Which you can.
+
+548
+00:26:51,100 --> 00:26:52,100
+ You will still see four processes here.
+
+549
+00:26:52,100 --> 00:26:53,100
+ Hundred percent each.
+
+550
+00:26:53,100 --> 00:26:54,100
+ To start three Node.js process.
+
+551
+00:26:54,100 --> 00:26:55,100
+ Processes.
+
+552
+00:26:55,100 --> 00:26:56,100
+ Rather than you know.
+
+553
+00:26:56,100 --> 00:26:57,100
+ The same process.
+
+554
+00:26:57,100 --> 00:26:59,100
+ Running multiple threads.
+
+555
+00:27:03,100 --> 00:27:04,100
+ So ideally.
+
+556
+00:27:04,100 --> 00:27:05,100
+ We run Node.js application on three cores.
+
+557
+00:27:05,100 --> 00:27:06,100
+ Doesn't that mean.
+
+558
+00:27:06,100 --> 00:27:07,100
+ We created three servers.
+
+559
+00:27:07,100 --> 00:27:08,100
+ Yes.
+
+560
+00:27:08,100 --> 00:27:09,100
+ You created three servers.
+
+561
+00:27:09,100 --> 00:27:10,100
+ Which you know.
+
+562
+00:27:10,100 --> 00:27:11,100
+ Will create issues.
+
+563
+00:27:11,100 --> 00:27:12,100
+ If you create three express servers.
+
+564
+00:27:12,100 --> 00:27:13,100
+ They will try to use the same port.
+
+565
+00:27:13,100 --> 00:27:14,100
+ So that will be a problem.
+
+566
+00:27:14,100 --> 00:27:15,100
+ We will come to that in the next slide.
+
+567
+00:27:15,100 --> 00:27:16,100
+ But yeah.
+
+568
+00:27:16,100 --> 00:27:17,100
+ Cluster just creates one copy of Node.js.
+
+569
+00:27:17,100 --> 00:27:18,100
+ Doesn't share memory.
+
+570
+00:27:18,100 --> 00:27:19,100
+ I don't think you can share.
+
+571
+00:27:19,100 --> 00:27:20,100
+ Pretty sure you cannot share memory.
+
+572
+00:27:20,100 --> 00:27:21,100
+ If you want to share memory.
+
+573
+00:27:21,100 --> 00:27:22,100
+ You have to do IPC.
+
+574
+00:27:22,100 --> 00:27:23,100
+ Still you know.
+
+575
+00:27:23,100 --> 00:27:24,100
+ Have variables from one Node.js.
+
+576
+00:27:24,100 --> 00:27:25,100
+ Spawn.
+
+577
+00:27:25,100 --> 00:27:26,100
+ Go to the other one.
+
+578
+00:27:26,100 --> 00:27:27,100
+ Using IPC.
+
+579
+00:27:27,100 --> 00:27:28,100
+ But you cannot you know.
+
+580
+00:27:28,100 --> 00:27:29,100
+ Natively share them.
+
+581
+00:27:29,100 --> 00:27:30,100
+ If JavaScript is single-threaded.
+
+582
+00:27:30,100 --> 00:27:31,100
+ Then how it performs asynchronous tasks.
+
+583
+00:27:31,100 --> 00:27:32,100
+ Great question.
+
+584
+00:27:32,100 --> 00:27:33,100
+ Very popular interview question.
+
+585
+00:27:33,100 --> 00:27:35,100
+ How many people have this question.
+
+586
+00:27:35,100 --> 00:27:37,100
+ If JavaScript is single-threaded.
+
+587
+00:27:37,100 --> 00:27:38,100
+ How does it perform.
+
+588
+00:27:38,100 --> 00:27:39,100
+ Asynchronous tasks.
+
+589
+00:27:43,100 --> 00:27:44,100
+ Oh.
+
+590
+00:27:44,100 --> 00:27:45,100
+ I asked it incorrectly.
+
+591
+00:27:45,100 --> 00:27:46,100
+ A lot of people have the question.
+
+592
+00:27:46,100 --> 00:27:47,100
+ The answer is.
+
+593
+00:27:47,100 --> 00:27:48,100
+ You discussed this when we.
+
+594
+00:27:48,100 --> 00:27:49,100
+ Initially shared how.
+
+595
+00:27:49,100 --> 00:27:50,100
+ What the call stack is.
+
+596
+00:27:50,100 --> 00:27:51,100
+ And you know.
+
+597
+00:27:51,100 --> 00:27:52,100
+ Event loop is.
+
+598
+00:27:52,100 --> 00:27:53,100
+ Done.
+
+599
+00:27:53,100 --> 00:27:54,100
+ If you remember.
+
+600
+00:27:54,100 --> 00:27:55,100
+ There was a.
+
+601
+00:27:55,100 --> 00:27:56,100
+ What was this called?
+
+602
+00:27:56,100 --> 00:27:57,100
+ Stack.
+
+603
+00:27:57,100 --> 00:27:58,100
+ What is the website?
+
+604
+00:27:58,100 --> 00:27:59,100
+ I forgot the name.
+
+605
+00:27:59,100 --> 00:28:00,100
+ Stack.
+
+606
+00:28:00,100 --> 00:28:01,100
+ And then you know.
+
+607
+00:28:01,100 --> 00:28:02,100
+ Callback queue.
+
+608
+00:28:04,100 --> 00:28:05,100
+ What was this called?
+
+609
+00:28:05,100 --> 00:28:06,100
+ I took you forward.
+
+610
+00:28:06,100 --> 00:28:07,100
+ One second guys.
+
+611
+00:28:07,100 --> 00:28:21,200
+ you have a stack where you know anytime there's an async stack what is this probably called
+
+612
+00:28:21,200 --> 00:28:24,060
+ something else so like you don't quote me on this i can just open and see what it means this is your
+
+613
+00:28:24,060 --> 00:28:28,520
+ mean this is the call stack and what was this what is this called what is this called what was that
+
+614
+00:28:28,520 --> 00:28:33,780
+ website bowl someone in chat will tell me what is the thing on the right call guys let me click and
+
+615
+00:28:33,780 --> 00:28:39,080
+ flip web apis or you know not just web apis anything that you know offloaded tasks or asynchronous tasks
+
+616
+00:28:39,080 --> 00:28:43,660
+ like database calls as well so what happens when you you know run if this is your node.js file let's
+
+617
+00:28:43,660 --> 00:28:57,260
+ say app.get slash rec, s and you do await db.user.find1 something like this let user equal to this thing
+
+618
+00:28:57,260 --> 00:29:03,620
+ and then you know whatever return s.json user let's say i have two of these i have a get and i have a
+
+619
+00:29:03,620 --> 00:29:07,340
+ post okay let's say they do the same thing let's say both of them get called at the same time which
+
+620
+00:29:07,340 --> 00:29:10,960
+ means you know two people are sending requests to my website almost at the same time since javascript
+
+621
+00:29:10,960 --> 00:29:14,900
+ is single threaded it cannot handle both of them together this is the truth it will not it's not
+
+622
+00:29:14,900 --> 00:29:18,320
+ like it will be able to like i will run this and this line at the same time the let line here and
+
+623
+00:29:18,320 --> 00:29:22,440
+ the let line here will not run at the same time so one of them whatever came first will go here
+
+624
+00:29:22,440 --> 00:29:25,100
+ in fact even the control comes here through this live second only but i'll ignore that for now
+
+625
+00:29:25,100 --> 00:29:29,460
+ the control reaches this line let user equal to await db.find1 now when this await db.find1
+
+626
+00:29:29,460 --> 00:29:34,040
+ happens what is happening a database call is happening we are sending a request to a database
+
+627
+00:29:34,040 --> 00:29:37,900
+ or you know in case of web apis let's say you are doing a fetch over here that actually sends out
+
+628
+00:29:37,900 --> 00:29:42,760
+ a request that thing is offloaded to the web api section slash database call section
+
+629
+00:29:42,760 --> 00:29:49,960
+ and is most probably most probably 90 percent running on a separate cpu the actual process
+
+630
+00:29:49,960 --> 00:29:53,960
+ that is most probably don't quote me on this so this could be wrong this most probably is running
+
+631
+00:29:53,960 --> 00:29:56,500
+ on a separate thread for example if you're running it in the browser the actual fetch
+
+632
+00:29:56,500 --> 00:30:00,580
+ to send out the request is being done by c plus plus like the browser in c would be wrong so don't
+
+633
+00:30:00,580 --> 00:30:04,400
+ quote me on this this request goes out to whatever database and you know eventually comes back
+
+634
+00:30:04,400 --> 00:30:09,940
+ and when this is ready when this database call is done is when it gets put here in the callback
+
+635
+00:30:09,940 --> 00:30:13,420
+ queue kr the db call succeeded this is the response that you got back from it
+
+636
+00:30:13,420 --> 00:30:19,420
+ what was this callback queue what was this
+
+637
+00:30:19,420 --> 00:30:23,560
+ there was one thing over here which was called event cube
+
+638
+00:30:23,560 --> 00:30:29,080
+ so the first request came here control this line is pretty much running currently on the stack or
+
+639
+00:30:29,080 --> 00:30:32,840
+ you're currently on the cpu it runs this line it's like okay i have to get some data it offloads
+
+640
+00:30:32,840 --> 00:30:35,380
+ this task over here and the database call is happening while the database call is happening
+
+641
+00:30:35,380 --> 00:30:39,420
+ it moves on to this other user request over here and then that call also gets offload over here
+
+642
+00:30:39,420 --> 00:30:43,600
+ and now while these two tasks are happening here while this callback queue is completely empty
+
+643
+00:30:43,600 --> 00:30:46,960
+ it can do a third thing if there is another request it can keep piling up this over here and be like
+
+644
+00:30:46,960 --> 00:30:50,280
+ okay i have sent this task to a database call to somebody else let me do whatever i was doing
+
+645
+00:30:50,280 --> 00:30:52,840
+ if there are there more requests i need to handle it can start to handle them and then eventually when
+
+646
+00:30:52,840 --> 00:30:55,640
+ this task is complete it gets pulled from here to the callback queue whenever the thread becomes
+
+647
+00:30:55,640 --> 00:30:58,360
+ free again is when it pulls it from the callback queue and you know executes the rest of the
+
+648
+00:30:58,360 --> 00:31:00,920
+ things which in this case would be the rest.json user and then the same thing happens here
+
+649
+00:31:00,920 --> 00:31:04,520
+ whenever this succeeds comes here whenever this rest.json happens the thread becomes free again
+
+650
+00:31:05,160 --> 00:31:08,200
+ this uh things move from the response of the callback queue moves over here and then you
+
+651
+00:31:08,200 --> 00:31:10,600
+ can you know do whatever this second question is supposed to do after this line which is
+
+652
+00:31:10,600 --> 00:31:13,800
+ you know let the user know hey there you go this is the response the only question here is
+
+653
+00:31:13,800 --> 00:31:17,800
+ where do all of these offloaded tasks run when i send a fetch request does it happen on the javascript
+
+654
+00:31:17,800 --> 00:31:20,520
+ thread or does it happen on a separate thread i'm sure it's googleable and some of you have already
+
+655
+00:31:20,520 --> 00:31:23,640
+ googled by now so tell me does it happen on a separate thread my answer is yes it probably happens
+
+656
+00:31:25,640 --> 00:31:29,640
+ yeah so so yeah javascript is still thinking javascript is not supposed to do the fetch javascript
+
+657
+00:31:29,640 --> 00:31:32,280
+ is supposed to offload the fetch to someone else while they're doing the fetch it'll do its own
+
+658
+00:31:32,280 --> 00:31:35,800
+ thing but we have that to make javascript multi-threaded not exactly the crux of javascript
+
+659
+00:31:35,800 --> 00:31:38,040
+ you know the lines of javascript the for loop the while whatever you're running over here
+
+660
+00:31:38,040 --> 00:31:41,320
+ those lines can only run one at a time versus you know if you're in rust even those lines you can
+
+661
+00:31:41,320 --> 00:31:44,600
+ you know parallelize then this for loop runs over here here here as well so now is that question
+
+662
+00:31:44,600 --> 00:31:47,960
+ answered okay even though javascript is single threaded how does it run asynchronous operations
+
+663
+00:31:48,600 --> 00:31:51,720
+ this question sort of a great question to ask to check someone's fundamentals you know do they
+
+664
+00:31:51,720 --> 00:31:58,200
+ fundamentally understand javascript or not wait cool uh shall we proceed uh can we move on to you know
+
+665
+00:31:58,200 --> 00:32:01,320
+ the cluster module are we good to go guys or do we need more recapping i'm assuming so are we good to go
+
+666
+00:32:03,640 --> 00:32:07,960
+ all right i'm not taking a break we can take one later on um 87 is great let's proceed
+
+667
+00:32:08,440 --> 00:32:11,800
+ implementing horizontal scaling in a node.js project let's say you do want to implement horizontal
+
+668
+00:32:11,800 --> 00:32:15,080
+ scaling if you you're like i have to have a very beefy machine i want my million users to go to the
+
+669
+00:32:15,080 --> 00:32:19,400
+ single beefy machine and i want to use node.js only what can i do you can either start multiple node
+
+670
+00:32:19,400 --> 00:32:22,520
+ projects and you'll be like take care i will just start node index.js 10 times and then you know my
+
+671
+00:32:22,520 --> 00:32:26,680
+ machine is running 10 different node.js processes and hence i have used all the powers of my machine
+
+672
+00:32:27,400 --> 00:32:30,440
+ but this has a lot of problems first this is a very ugly approach slightly better approach is just
+
+673
+00:32:30,440 --> 00:32:35,720
+ spawning multiple requests number two processes will have four contracts the biggest issue here is
+
+674
+00:32:35,720 --> 00:32:40,360
+ kr if you start multiple processes together this is an express server running on 3000 you cannot start
+
+675
+00:32:40,360 --> 00:32:44,200
+ another express server running on port 3000 you cannot be doing this um there'll be a port conflict
+
+676
+00:32:44,200 --> 00:32:47,240
+ if you want to try it out quickly you know try it out um you might have already seen this from time to
+
+677
+00:32:47,240 --> 00:32:49,880
+ time but let's see if i have a rust express project somewhere here
+
+678
+00:32:53,160 --> 00:32:58,280
+ let's just do it on the next which of these is an express project weak routine
+
+679
+00:33:00,520 --> 00:33:00,840
+ isn't
+
+680
+00:33:04,600 --> 00:33:08,120
+ let me quickly create an express project even though i'm assuming this is like pretty straightforward let's
+
+681
+00:33:08,120 --> 00:33:10,120
+ say cd express project
+
+682
+00:33:13,720 --> 00:33:15,240
+ import express from express
+
+683
+00:33:15,960 --> 00:33:22,040
+ const app equal to express and then app dot listen 3000 if you write code like this of course
+
+684
+00:33:22,040 --> 00:33:23,720
+ there'll be a bunch of handlers here but assume there are no handlers
+
+685
+00:33:24,360 --> 00:33:27,160
+ and run node index.js once it'll tell you you don't have express you also don't have
+
+686
+00:33:27,800 --> 00:33:32,440
+ package.json so npm init dash y npm install express i'm not using typescript i'm simply using javascript
+
+687
+00:33:32,440 --> 00:33:35,480
+ let me open this in visual studio code so it's easier to look at and understand what's happening here
+
+688
+00:33:39,480 --> 00:33:43,560
+ if i run node index.js over here still gives you an error you cannot import like this because it's a
+
+689
+00:33:43,560 --> 00:33:48,360
+ javascript project to require there you go you have this you know express project let's say
+
+690
+00:33:53,880 --> 00:33:57,960
+ cool if you run this once it's all good you have a single thing running on port 3000 if i go to
+
+691
+00:33:57,960 --> 00:34:02,680
+ google chrome over here and go to localescon 3000 it says message overload but if i try to run the same
+
+692
+00:34:02,680 --> 00:34:06,440
+ thing in another terminal i repeat i open another terminal and run node index.js what happens a port
+
+693
+00:34:06,440 --> 00:34:10,040
+ conflict happens it says address is already in use you cannot start another process that's
+
+694
+00:34:10,040 --> 00:34:13,640
+ happening on the same port so the naive approach that we were talking about okay we will do this
+
+695
+00:34:13,640 --> 00:34:18,120
+ we will start multiple index.js does not work so what can we do we can use the cluster module but i
+
+696
+00:34:18,120 --> 00:34:20,600
+ mean this might have changed recently by the way like someone mentioned worker threads so maybe they
+
+697
+00:34:20,600 --> 00:34:24,440
+ are a better way to do this but historically cluster module is something i've used and that also has
+
+698
+00:34:24,440 --> 00:34:26,680
+ recently changed its api so you know today when i was doing this i realized cluster dot is
+
+699
+00:34:26,680 --> 00:34:30,040
+ primary is depreciating and there's another way to you know start uh multiple or spawn multiple
+
+700
+00:34:30,040 --> 00:34:32,760
+ processes using the cluster module so you know feel free to look google a little bit
+
+701
+00:34:32,760 --> 00:34:35,480
+ also after the class to figure out is there a better way to do this today but this was conventionally
+
+702
+00:34:35,480 --> 00:34:38,440
+ the way to you know scale node.js applications for the longest time probably as well what does it
+
+703
+00:34:38,440 --> 00:34:42,120
+ say it says import express from express firstly we'll do whatever we're doing importing express like
+
+704
+00:34:42,120 --> 00:34:46,200
+ we were until now import cluster from cluster this cluster is something that node.js provides you
+
+705
+00:34:46,200 --> 00:34:53,000
+ which means it's a node.js internal library you don't have to do npm install cluster it comes pre-built
+
+706
+00:34:53,000 --> 00:34:58,040
+ with node.js very similar to you know fs or http all of these come pre-built with node.js you
+
+707
+00:34:58,040 --> 00:35:04,120
+ don't have to externally install them import os from os this library we are only using to find the total cpus that
+
+708
+00:35:04,120 --> 00:35:08,040
+ exist on this machine const total cpus equal to os.cpus.length this will give you in my machine
+
+709
+00:35:08,040 --> 00:35:12,920
+ this will print 10 because i have 10 cpus on my machine const 4 equal to 3000 nothing too complicated
+
+710
+00:35:12,920 --> 00:35:16,520
+ here now comes this mildly complicated bit if you've done you know forking in the past then this will be
+
+711
+00:35:16,520 --> 00:35:20,360
+ straightforward if you haven't done forking in you know c++ in the past then this might seem a little
+
+712
+00:35:20,360 --> 00:35:25,160
+ overwhelming but bear with me what are we doing eventually we are starting multiple processes somehow
+
+713
+00:35:25,160 --> 00:35:29,080
+ which means this file that you see here will run multiple times it might run 10 times or 20 times
+
+714
+00:35:29,800 --> 00:35:34,040
+ which means the same code is going to run for all of these workers right yes the same code will run
+
+715
+00:35:34,040 --> 00:35:38,920
+ so what this if check over here does is is this the user started process eventually i will start a
+
+716
+00:35:38,920 --> 00:35:43,720
+ process by running node index.js and this process needs to start a bunch of other processes right i
+
+717
+00:35:43,720 --> 00:35:47,400
+ will start a process by running node index.js which we want it spawns 10 different processes that handle
+
+718
+00:35:47,400 --> 00:35:51,800
+ all the incoming requests so what does the cluster module say it says here if this is the primary
+
+719
+00:35:52,360 --> 00:35:57,640
+ node.js execution which means if this is the node.js index.js process that's running by the user then run this
+
+720
+00:35:57,640 --> 00:36:02,520
+ code and what does this code do it says for let i equal to zero i less than total cpus i plus plus
+
+721
+00:36:02,520 --> 00:36:07,160
+ cluster.fork what does this cluster.fork do it starts another process that pretty much runs the same
+
+722
+00:36:07,160 --> 00:36:10,760
+ thing which basically means that process will also start from the top and try to run all of this but
+
+723
+00:36:10,760 --> 00:36:15,480
+ for that process cluster.f is primarily would be false which means the control would reach over here
+
+724
+00:36:15,480 --> 00:36:18,520
+ and you know here you can write all of your express logic to do whatever you're supposed to do
+
+725
+00:36:18,520 --> 00:36:21,880
+ and if you are using the cluster module there will be no port conflicts even though you might feel
+
+726
+00:36:21,880 --> 00:36:24,440
+ like here we're still starting 10 processes there should be a port conflict there will not be another
+
+727
+00:36:24,440 --> 00:36:29,320
+ port conflict if you are using the cluster module to you know fork the same process rather than
+
+728
+00:36:29,320 --> 00:36:32,760
+ starting node.js process again again in a terminal the biggest thing that will feel overwhelming over
+
+729
+00:36:32,760 --> 00:36:38,680
+ here is this cluster.is primary path what it basically means is okay you know you will run node.js
+
+730
+00:36:38,680 --> 00:36:44,440
+ once in your terminal and once you do the cluster.is primary variable will be two over here because
+
+731
+00:36:44,440 --> 00:36:48,120
+ this is the primary execution of this index.ts file this index.ts file is running from the top
+
+732
+00:36:48,120 --> 00:36:51,960
+ and this is true because this is the user started node index.js but this ends up
+
+733
+00:36:51,960 --> 00:36:56,280
+ forking 10 times which means this ends up starting another 10 processes it ends up starting node.js let's
+
+734
+00:36:56,280 --> 00:36:58,840
+ say 10 times
+
+735
+00:37:11,560 --> 00:37:18,760
+ but for all 10 of these cluster.is primary is false for this guy it was two for all 10 of these again
+
+736
+00:37:18,760 --> 00:37:23,400
+ the code will start executing from the top but the control will reach the else statement where you
+
+737
+00:37:23,400 --> 00:37:27,560
+ define your express logic that you know actually handles the request what is the express logic const
+
+738
+00:37:27,560 --> 00:37:32,520
+ app equal to express it also prints on the screen worker process.pid started what does this tell you
+
+739
+00:37:32,520 --> 00:37:36,440
+ every process will have a separate pid which means these aren't lightweight threads that you're starting
+
+740
+00:37:36,440 --> 00:37:41,240
+ you're starting multiple processes this is starkly different to how you do it in golang where you know when the request comes you spawn a subroutine
+
+741
+00:37:41,560 --> 00:37:45,000
+ you handle this request you handle this request here we just start 10 processes they are actually
+
+742
+00:37:45,000 --> 00:37:47,880
+ separate processes only it's just cleaner for us to write and you know there is no port conflict
+
+743
+00:37:47,880 --> 00:37:51,880
+ a single node index.js is able to start 10 processes all of them listening on the same you know
+
+744
+00:37:51,880 --> 00:37:58,200
+ 3000 port over here a simple route hello world route a slightly better route app.get slash api slash
+
+745
+00:37:58,200 --> 00:38:02,280
+ colon n which means if you want to find a sum from one to you know some number n this request
+
+746
+00:38:02,280 --> 00:38:05,400
+ handler will do it if you look at the code that's exactly what it does it gets n from the parameters
+
+747
+00:38:06,200 --> 00:38:09,640
+ starts count equal to zero let count equal to zero if n is greater than a very big number then we
+
+748
+00:38:09,640 --> 00:38:13,240
+ add it to a small number and then we iterate from zero to that number and increase the value of count
+
+749
+00:38:13,240 --> 00:38:17,400
+ and then finally return back to the user along with the process.pid we want to eventually debug
+
+750
+00:38:17,400 --> 00:38:21,560
+ okay our multiple requests being handled by a different process which is why we also send back
+
+751
+00:38:21,560 --> 00:38:24,920
+ process.pid here what is process.pid whenever you start a process on your machine it has an associated
+
+752
+00:38:24,920 --> 00:38:29,160
+ process id pid if you start a node index.js if you do a go run some golang file every process that you start
+
+753
+00:38:29,160 --> 00:38:33,160
+ even my google browser google chrome browser that i have here has a pi process id associated with it
+
+754
+00:38:33,800 --> 00:38:38,600
+ and this log over here should confirm okay we are able to start multiple processes let's try to run
+
+755
+00:38:38,600 --> 00:38:41,880
+ this code and maybe see we understand something better with the code pasting the code here again
+
+756
+00:38:41,880 --> 00:38:45,160
+ to quickly go it over it from top to bottom bunch of imports you can also hard code this you don't
+
+757
+00:38:45,160 --> 00:38:48,280
+ want to use os fields overwhelming hard code this if you have five cpus on the machine hard code this
+
+758
+00:38:48,280 --> 00:38:53,000
+ to 10 or 5. if cluster is primary we put a bunch of logs and then we fork the process 10 times we also
+
+759
+00:38:53,000 --> 00:38:57,320
+ say if one of these workers exit please fork again so that you know if it does one of the workers do
+
+760
+00:38:57,320 --> 00:39:01,400
+ end up caching for whatever reason we restart it again so that you know we still are using 10 cpus on our machine so if any
+
+761
+00:39:01,400 --> 00:39:05,320
+ of them stops you do this you can also be like me i will exit the parent process which will exit every
+
+762
+00:39:05,320 --> 00:39:08,920
+ other child process as well when this happens um a lot of times this is the approach if one of the
+
+763
+00:39:08,920 --> 00:39:12,360
+ worker dies we kill everything and then you know pm2 will restart the application again and you know
+
+764
+00:39:12,360 --> 00:39:15,560
+ that's how the restart happens or you can just be like if one of the workers stop i will just do
+
+765
+00:39:15,560 --> 00:39:19,800
+ a cluster.fork to again restart what does cluster.fork do it restarts this file again it starts a new
+
+766
+00:39:19,800 --> 00:39:23,880
+ process with the same file but this time cluster is primary is false and you know control reaches here
+
+767
+00:39:23,880 --> 00:39:27,720
+ and you start an express server that is listening on port whatever was the port over here 3000 let's run
+
+768
+00:39:27,720 --> 00:39:32,440
+ node index.js we cannot because we have these kinds of imports let's convert this into a typescript
+
+769
+00:39:32,440 --> 00:39:35,800
+ project try this later on let me just you know quickly do this you know if you need to try it in
+
+770
+00:39:35,800 --> 00:39:38,680
+ your own time you can also try it right now but again you know it'll take some time for you to
+
+771
+00:39:38,680 --> 00:39:43,000
+ i guess not like npxtsc that's all i did to initialize a tsconfig.json and then i'm going to
+
+772
+00:39:43,000 --> 00:39:48,440
+ replace index.js with index.js because this is typescript code then let me do npm install express why does cluster
+
+773
+00:39:55,000 --> 00:39:59,560
+ there we go npm install express npm install at type slash express notice i did not have to do an
+
+774
+00:39:59,560 --> 00:40:04,040
+ npm install cluster and then this is the code if i compile this how do i compile this ts3 dash b it
+
+775
+00:40:04,040 --> 00:40:08,280
+ will create an index.js file it is creating it in the root folder because i did not update tsconfig to
+
+776
+00:40:08,280 --> 00:40:12,360
+ have a root editor and an outer which is something that we usually do but today i did not do it because
+
+777
+00:40:12,360 --> 00:40:17,720
+ we have a single index.ts file this is the typescript file i ran node i ran ts3 dash b to convert it into a
+
+778
+00:40:17,720 --> 00:40:22,280
+ javascript file let me run node index.js and it keeps on erroring because i have something already
+
+779
+00:40:22,280 --> 00:40:27,080
+ running from port 3000 so let me stop and let me start and notice what it says what does it say
+
+780
+00:40:27,080 --> 00:40:30,760
+ worker this thing started worker this thing started there are multiple processes that i have running
+
+781
+00:40:30,760 --> 00:40:34,200
+ with different pids which means they are different processes they aren't lightweight threads they are
+
+782
+00:40:34,200 --> 00:40:39,240
+ different processes that are now handling requests from port 3000 if i go to localhost code in 3000
+
+783
+00:40:39,240 --> 00:40:45,560
+ slash api slash 10 or 1000 what does it say it says final count is 500 500 and a process.pid which is
+
+784
+00:40:45,560 --> 00:40:51,240
+ 912.96 there is one small problem is what would you expect when i refresh this page you would expect
+
+785
+00:40:51,240 --> 00:40:55,240
+ the pid keeps changing but notice the pid remains the same it did change initially but now if i'm
+
+786
+00:40:55,240 --> 00:40:59,400
+ refreshing it remains the same it will remain the same for a while and eventually if i refresh again
+
+787
+00:40:59,400 --> 00:41:03,320
+ you'll see it will change which means even though we have multiple processes the same one is handling
+
+788
+00:41:03,320 --> 00:41:06,280
+ all the requests here does anyone know why because the answer is i don't know why
+
+789
+00:41:09,400 --> 00:41:15,320
+ statefulness is what i thought as well maybe caching same api caching caching where just single
+
+790
+00:41:15,320 --> 00:41:16,120
+ threaded that's the wrong answer
+
+791
+00:41:20,120 --> 00:41:24,600
+ do worker threads run on far left core of the cpu i don't understand that question
+
+792
+00:41:24,600 --> 00:41:29,080
+ may check for parent process crystal for child process copying the parent one yes exactly cool i guess
+
+793
+00:41:29,080 --> 00:41:31,960
+ no one knows the answer i'm assuming it's yeah somehow you know the request when it goes down
+
+794
+00:41:31,960 --> 00:41:34,440
+ goes out from the browser it has some sort of a fingerprint as you can see now it changed but you
+
+795
+00:41:34,440 --> 00:41:37,240
+ know it has some sort of fingerprint and then the back end is like nature level you turn it from here
+
+796
+00:41:37,240 --> 00:41:40,280
+ as well you can this does not happen if i start another browser if i start the browser there this
+
+797
+00:41:40,280 --> 00:41:43,800
+ it is handled by 91288 here is handled by 9129 if i send the same request via curl
+
+798
+00:41:44,840 --> 00:41:49,000
+ you will see 9129 so it does happen on it is multi-tracked firstly i thought this isn't working
+
+799
+00:41:49,000 --> 00:41:51,080
+ when i was pressing this out before the class like i'm refreshing why is this not changing
+
+800
+00:41:51,640 --> 00:41:55,560
+ then i realized probably you know something is up with how the back end handles request on the same
+
+801
+00:41:55,560 --> 00:41:59,160
+ device um and you know just i'd say to the same core for some reason i don't know what the reason
+
+802
+00:41:59,160 --> 00:42:01,880
+ for that is but if you wait for a while then you will see the pid change for example if i wait for
+
+803
+00:42:01,880 --> 00:42:05,400
+ if you wait for like 10 seconds then it changes but if you keep refreshing with no gap of 10 seconds you will
+
+804
+00:42:05,400 --> 00:42:07,720
+ notice the request goes to the same pid i don't know why probably something on the back end
+
+805
+00:42:08,920 --> 00:42:12,840
+ cool that's pretty much it um that's how you do you know vertical scaling in notes yes um
+
+806
+00:42:13,400 --> 00:42:16,120
+ and yeah try to figure out the stickiness to me i have no idea why this happens you know why the
+
+807
+00:42:16,120 --> 00:42:20,680
+ it gets started with the same pid capacity estimation all right so let's i know it could
+
+808
+00:42:20,680 --> 00:42:24,360
+ be a break time we could take a small break how's it going uh should we take a break guys yes or no
+
+809
+00:42:24,360 --> 00:42:26,920
+ i can answer some questions during that time i don't think we'll be able to reach indexing today
+
+810
+00:42:26,920 --> 00:42:31,560
+ because we have to do some backing stuff should we take a break and that is a yes so we will take a break
+
+811
+00:42:31,560 --> 00:42:37,960
+ we will restart in nine minutes so at 7 15 i would assume that would be in india time so let's restart
+
+812
+00:42:37,960 --> 00:42:42,360
+ 7 15 india time until then let me answer questions let me open chat here so feel free to ask questions
+
+813
+00:42:42,360 --> 00:42:51,400
+ we'll go from there recap recap recap all right recap from the top what would we be discussing today
+
+814
+00:42:51,400 --> 00:42:54,360
+ generally we will only be able to understand cluster module horizontal scaling and vertical scaling today
+
+815
+00:42:55,000 --> 00:42:58,840
+ and capacity estimation as well i'll take you through an overview of asgs today tomorrow we will try to
+
+816
+00:42:58,840 --> 00:43:02,120
+ write some code in asgs and tomorrow most probably will understand load balancers and indexing these
+
+817
+00:43:02,120 --> 00:43:05,240
+ will either be an offline video anyways not super important concept to be normal this is important
+
+818
+00:43:05,240 --> 00:43:08,200
+ but here we'll see probably an offline video so we started off with vertical scaling to begin with
+
+819
+00:43:08,200 --> 00:43:11,800
+ what does vertical scaling means to begin with why even scale you scale because your application needs
+
+820
+00:43:11,800 --> 00:43:15,000
+ to handle millions of billions of users eventually initially it has only five of users that are your
+
+821
+00:43:15,000 --> 00:43:19,480
+ friends but eventually you know most applications good companies have millions of requests so they
+
+822
+00:43:19,480 --> 00:43:22,440
+ have to scale somehow now they can scale two ways either they can increase the size of the ec2
+
+823
+00:43:22,440 --> 00:43:26,280
+ machine which means vertically scale or they can add more and more machines to their fleet here i have three
+
+824
+00:43:26,280 --> 00:43:29,800
+ machines running and any incoming request will first go to you know some load balancer
+
+825
+00:43:29,800 --> 00:43:33,160
+ which will load balance this request across all three of these machines this is called horizontal
+
+826
+00:43:33,160 --> 00:43:37,880
+ scaling so you can either vertically or horizontally scale an application question is what can you do
+
+827
+00:43:37,880 --> 00:43:41,400
+ in node.js you know what should you do in node.js if you're horizontally or vertically scaling for
+
+828
+00:43:41,400 --> 00:43:45,560
+ vertical scaling it's slightly harder in node.js because node.js was never meant to run on multiple cores
+
+829
+00:43:45,560 --> 00:43:48,680
+ javascript was meant to be single threaded javascript was built for browsers and for some reason they
+
+830
+00:43:48,680 --> 00:43:53,400
+ thought okay javascript needs to be single threaded whatever javascript needs to do which you know back then
+
+831
+00:43:53,400 --> 00:43:56,840
+ was manipulate websites a single thread is good enough for that so javascript never had a concept
+
+832
+00:43:56,840 --> 00:44:01,720
+ of creating a thread pool or you know starting multiple lightweight threads and running them on
+
+833
+00:44:01,720 --> 00:44:04,840
+ various cores and a single process single thread will keep on running that's why it's called single
+
+834
+00:44:04,840 --> 00:44:08,840
+ thread but we try to find you know first principles ways of how can you get around this can i start
+
+835
+00:44:08,840 --> 00:44:13,800
+ multiple node indexes that way i have multiple processes running and you know my uh i have been able
+
+836
+00:44:13,800 --> 00:44:18,360
+ to paralyze my node.js server i have multi-threaded node.js the answer is probably not you know you
+
+837
+00:44:18,360 --> 00:44:22,280
+ will there will be port conflicts when you do this and so we said here to avoid this we use something
+
+838
+00:44:22,280 --> 00:44:26,280
+ called the cluster module which what does it do it lets you fork your process what does working mean
+
+839
+00:44:26,280 --> 00:44:31,400
+ start another child process that runs the same code only the is primary variable for that child
+
+840
+00:44:31,400 --> 00:44:35,400
+ process is false which means when the control does reach here for a child process control goes to this
+
+841
+00:44:35,400 --> 00:44:39,400
+ else and it starts the express server that will now handle incoming requests so if i have 10 cores on
+
+842
+00:44:39,400 --> 00:44:43,960
+ my machine the very first parent request will reach the if and then you know will fork the process
+
+843
+00:44:43,960 --> 00:44:48,360
+ 10 times and then the else is is what gets called in every child which actually start you know handling
+
+844
+00:44:48,360 --> 00:44:52,280
+ incoming requests then we ran this code locally i went to visual studio codes but i copied everything
+
+845
+00:44:52,280 --> 00:44:55,720
+ and ran node index which yes i saw in the logs what do the logs say it says number of cpus is 10
+
+846
+00:44:55,720 --> 00:45:00,680
+ primary is running on 91287 and then a bunch of small mini workers have been started that run on 912
+
+847
+00:45:00,680 --> 00:45:05,320
+ 96 912 8 912 so on and so forth that is what the logs say which means you know control did reach
+
+848
+00:45:05,320 --> 00:45:11,320
+ here and when i send a request from my browser it does say final count is something and the pid of the
+
+849
+00:45:11,320 --> 00:45:14,600
+ process that's handling this request so if i go here what did i write over here in the slash api
+
+850
+00:45:14,600 --> 00:45:17,880
+ slash colon and handler i do some computation and then eventually run the count as well as the
+
+851
+00:45:17,880 --> 00:45:23,080
+ process of pid and we were just able to confirm that the pid changes if you know refresh this again
+
+852
+00:45:23,080 --> 00:45:25,320
+ and again there is some problem that you know for some reason that is speaking us in the same
+
+853
+00:45:25,320 --> 00:45:28,120
+ device we send the same thing from the browser again again this pid doesn't change we have to figure
+
+854
+00:45:28,120 --> 00:45:30,680
+ out why but if i send it from various you know different devices which is what will happen in the
+
+855
+00:45:30,680 --> 00:45:33,400
+ real world you know you will have people all around the world then it is being handled by
+
+856
+00:45:33,400 --> 00:45:37,800
+ different processes we were able to somehow vertically scale our application it was very weird how we did it but we were able
+
+857
+00:45:37,800 --> 00:45:44,040
+ to do it in a very weird way express can or you know node.js can handle can start multiple processes
+
+858
+00:45:44,040 --> 00:45:48,280
+ to handle incoming requests on various schools that's all we've done until now next we were moving
+
+859
+00:45:48,280 --> 00:45:53,800
+ on to capacity estimation let me open chat again if you didn't know the answer why did you ask this
+
+860
+00:45:53,800 --> 00:45:56,200
+ question this one why i have no idea i mean i asked because if someone else know why there's
+
+861
+00:45:56,200 --> 00:46:00,520
+ stickiness there's like not a lot of stickiness if i refresh now 91289 i want to check someone
+
+862
+00:46:00,520 --> 00:46:04,440
+ knows the answer you know maybe give a bounty but i'm i don't know i mean probably probably the hard
+
+863
+00:46:04,440 --> 00:46:09,560
+ thing to figure out um or maybe i don't know we'll open chat again so you can let me know if i start
+
+864
+00:46:09,560 --> 00:46:15,960
+ 10 terminals or one is it utilizing more than 65 percent remains same with terminal one or 10 why if i start
+
+865
+00:46:15,960 --> 00:46:20,520
+ 10 terminals i'm assuming you mean i start node index.js in 10 terminals or one terminal it's utilizing not
+
+866
+00:46:20,520 --> 00:46:25,000
+ more than 65 percent remains same with other okay so you said you have 10 vcps on your machine and you're
+
+867
+00:46:25,000 --> 00:46:29,000
+ running node index.js with a very you know heavy operation in 10 terminals yet your machine is only
+
+868
+00:46:29,000 --> 00:46:32,120
+ able to reach 65 percent yeah there are a few reasons for this like you have other you might have other
+
+869
+00:46:32,120 --> 00:46:35,640
+ processes running that are being interleaved so you know just because you start 10 node.js
+
+870
+00:46:35,640 --> 00:46:39,640
+ processes infinitely running doesn't mean your machine will stop doing other processes it might interleave
+
+871
+00:46:39,640 --> 00:46:43,640
+ to you know a google chrome a terminal a zoom meeting that you're on and those might be ideal from
+
+872
+00:46:43,640 --> 00:46:46,760
+ time to time so when it interleaves to zoom it might be ideal for some small time and that is what you
+
+873
+00:46:46,760 --> 00:46:51,720
+ know decreases the net cpu usage on your machine you know uh 65 percent request to move class timings probably
+
+874
+00:46:51,720 --> 00:46:53,800
+ harder because it's something that's committed it's very hard to move back from it
+
+875
+00:46:53,800 --> 00:46:57,000
+ um but okay so yeah probably won't have unfortunately even if a poll is you know 10
+
+876
+00:46:57,000 --> 00:47:02,040
+ percent people say we want to stick this time you will have to uh can you explain the horizontal
+
+877
+00:47:02,680 --> 00:47:07,080
+ scaling architecture logic again yeah so we come to that next only we've discussed vertical scaling
+
+878
+00:47:07,080 --> 00:47:10,280
+ the next topic we also discusses horizontal scaling so we will reach that in slide number five
+
+879
+00:47:12,680 --> 00:47:15,720
+ clusters are good enough to run multiple instances whereas worker threads allowed on multiple
+
+880
+00:47:15,720 --> 00:47:18,920
+ application threads so worker threads let you do this it seems like so you can start threads now in
+
+881
+00:47:19,720 --> 00:47:25,800
+ such cluster-wise threads um so maybe you can whatever it is worker threads in jess
+
+882
+00:47:28,520 --> 00:47:32,280
+ experimental stage it is worker threads which runs off separate thread to parallelize
+
+883
+00:47:32,280 --> 00:47:34,920
+ seems like you can do that you probably should do a you know follow up class on this
+
+884
+00:47:34,920 --> 00:47:38,280
+ uh and figure out what this is uh yeah right uh
+
+885
+00:47:41,400 --> 00:47:45,000
+ maybe because of the render i don't know i don't know i don't know i'm just thinking i said that
+
+886
+00:47:45,000 --> 00:47:47,320
+ i've guessed a few times i first thought you know there's some cash response coming here so i refresh
+
+887
+00:47:47,320 --> 00:47:51,560
+ this but you know the status is 200 there's like some 302 or something like some status code that
+
+888
+00:47:51,560 --> 00:47:55,160
+ will give you a response but i don't think that this is that um yeah one way to debug this might be
+
+889
+00:47:55,160 --> 00:47:57,800
+ put a log on the back end and see does every time that i refresh does the request reach the
+
+890
+00:47:57,800 --> 00:48:01,000
+ back end maybe the request isn't reaching the back end the browser is somehow cashing the request all
+
+891
+00:48:01,000 --> 00:48:06,680
+ right we had 955 here or whatever india time 17 someone asked if i'm in thailand i'm not in thailand
+
+892
+00:48:07,800 --> 00:48:11,080
+ all right but i'm not sure where i am for no reason at all i guess i will share at some point
+
+893
+00:48:11,080 --> 00:48:13,560
+ if rush is better for creating back ends why companies are not just i answer this you know
+
+894
+00:48:13,560 --> 00:48:17,080
+ easier to write not just code easier to hire engineers a lot of times all the optimization that
+
+895
+00:48:17,080 --> 00:48:21,160
+ destroys you you don't need i read this node is ideal for building io intensive operations
+
+896
+00:48:21,160 --> 00:48:24,600
+ should this avoid should you avoid using node.js for cpu intensive operations you should avoid
+
+897
+00:48:24,600 --> 00:48:28,440
+ node.js for cpu intensive operations this is a good this is a great point node is ideal for building
+
+898
+00:48:28,440 --> 00:48:34,600
+ io sensitive applications what does that mean node this is the last question then we proceed um
+
+899
+00:48:34,600 --> 00:48:38,920
+ node runs on a single track if you have multiple cpus it cannot use all these cpus so what does your
+
+900
+00:48:38,920 --> 00:48:43,320
+ statement say it says it is good for io related applications applications which heavily rely on
+
+901
+00:48:43,320 --> 00:48:48,120
+ input output what does i mean i already means you know input slash output from the user here you
+
+902
+00:48:48,120 --> 00:48:50,920
+ will ask the user hey what what do you want to find the sum for let's you create a terminal
+
+903
+00:48:50,920 --> 00:48:53,800
+ calculator in one chest where you ask the user hey what do you want to find the sum for and the
+
+904
+00:48:53,800 --> 00:48:57,880
+ user gives you one and two this is one good example of io input output database calls
+
+905
+00:48:57,880 --> 00:49:01,880
+ sites requests you can all sort of you bucket them into io what the statement basically means is yeah
+
+906
+00:49:01,880 --> 00:49:05,880
+ it only has access to one cpu so don't run you know expensive cpu operations here which are you
+
+907
+00:49:05,880 --> 00:49:10,760
+ know this is a good expensive cpu operation that you have to run it says do not run an expensive cpu
+
+908
+00:49:10,760 --> 00:49:14,760
+ operation do not run cpu intensive tasks run io intensive tasks tasks that can be offloaded to other
+
+909
+00:49:14,760 --> 00:49:18,760
+ things that have to wait but can wait asynchronously is what you should use node.js for because you know
+
+910
+00:49:18,760 --> 00:49:20,840
+ if they are being weighted on asynchronously the node.js can do other things
+
+911
+00:49:21,800 --> 00:49:27,560
+ diagram okay cool guys let's get right into vertical scaling um so slide number
+
+912
+00:49:27,880 --> 00:49:30,840
+ four before that capacity estimation this is one of the weirdest you know things we have to sort of
+
+913
+00:49:30,840 --> 00:49:35,560
+ check off our things to do um i have a video with you know youtube and the first thing she asked me
+
+914
+00:49:35,560 --> 00:49:38,840
+ was you know how much video you think is being uploaded every day on youtube so these are the
+
+915
+00:49:38,840 --> 00:49:42,360
+ questions that you know are asked in these sort of systems a lot of times this is what capacity
+
+916
+00:49:42,360 --> 00:49:45,080
+ estimation means there are some practical learnings from this but a lot of a lot of this sounds pretty
+
+917
+00:49:45,080 --> 00:49:49,240
+ useless to me to you know as an interview question i don't know how many how much videos uploaded to
+
+918
+00:49:49,240 --> 00:49:52,360
+ youtube every day i don't follow those stats right but a lot of times you are expected to you know arrive at a number
+
+919
+00:49:52,360 --> 00:49:56,840
+ close to what is that uh the load of a system like this what is the expected load so you'll sort of
+
+920
+00:49:56,840 --> 00:49:59,800
+ face this question from time to time yeah if you're building a youtube how much do you think every
+
+921
+00:49:59,800 --> 00:50:02,440
+ users come how many users do you come every day how many uploads do you happen every day how many
+
+922
+00:50:02,440 --> 00:50:05,640
+ uploads you have do you think happen every second so on and so forth so practically they become
+
+923
+00:50:05,640 --> 00:50:08,520
+ useful if you want to understand how to scale your system we'll understand a few architectures here
+
+924
+00:50:08,520 --> 00:50:11,880
+ ppm application sess application i'll also introduce a third one if i forget remind me a video
+
+925
+00:50:11,880 --> 00:50:15,720
+ transporter application this is a common system design question where they'll ask you how would you
+
+926
+00:50:15,720 --> 00:50:20,280
+ scale your servers system design they will never ask you you know your system has 10 people how would you build it
+
+927
+00:50:20,280 --> 00:50:23,240
+ they will ask you your system as a million users how would you scale it how would you handle spikes
+
+928
+00:50:23,880 --> 00:50:27,080
+ the spikes you've had only 10 users and suddenly you have a million users then you have 10 users again
+
+929
+00:50:27,080 --> 00:50:29,240
+ how would you scale up your infrastructure how do you scale down your infrastructure
+
+930
+00:50:29,240 --> 00:50:33,400
+ how can you support a certain sla given some traffic what is sla it's a transfer service level
+
+931
+00:50:33,400 --> 00:50:37,240
+ agreement sla is basically being if you you know ever use aws let's say or if you use resume
+
+932
+00:50:37,240 --> 00:50:41,960
+ they will give you an sla service level agreement they will say okay 99.9 percent we will be up
+
+933
+00:50:41,960 --> 00:50:46,680
+ which means you know in a year we might go down for whatever that is 30 minutes but 99.9 percent uptime is our sla
+
+934
+00:50:47,320 --> 00:50:50,040
+ and if you go down below that you don't have to pay us or you have to pay us 20 percent less you get a
+
+935
+00:50:50,040 --> 00:50:54,600
+ discount in case we don't follow our sla in case we do not do what we promised you that is what an sla is
+
+936
+00:50:55,320 --> 00:50:58,440
+ and the question is the statement is how do you support a certain sla given some traffic now let's
+
+937
+00:50:58,440 --> 00:51:01,720
+ say you know you don't have to pass anything if you don't follow the 99.9 percent of time
+
+938
+00:51:01,720 --> 00:51:05,560
+ but if you make such a promise how can you make sure you always do follow that sla and never can
+
+939
+00:51:05,560 --> 00:51:08,680
+ you go down for more than 30 minutes these are the questions that are asked answers usually require
+
+940
+00:51:08,680 --> 00:51:13,080
+ a bunch of number one people net here outside the sla is 19.9 and you know the maximum spike that is
+
+941
+00:51:13,080 --> 00:51:16,520
+ expected is a million users then i should always have you know some servers running or i should always every
+
+942
+00:51:16,520 --> 00:51:19,800
+ three minutes check yeah should i scale up should i scale up but if there's a spike that happens you
+
+943
+00:51:19,800 --> 00:51:22,680
+ know during cricket matches and cricket matches happen two times a year then you know during those
+
+944
+00:51:22,680 --> 00:51:26,120
+ two times mine price will wait for three minutes before it scales up by a lot so you know these are
+
+945
+00:51:26,120 --> 00:51:29,160
+ the things that you have to think of what did i say again i said you know in the past estimation
+
+946
+00:51:29,160 --> 00:51:33,800
+ you have to put things like this yeah ipl happens twice every year my sla is 99.9
+
+947
+00:51:33,800 --> 00:51:37,240
+ percent which means like my downtime can be at max 30 minutes in a year which means
+
+948
+00:51:38,200 --> 00:51:42,920
+ whenever this spike happens i have to recover at max in 15 minutes if i don't recover in 15 minutes then you
+
+949
+00:51:42,920 --> 00:51:47,000
+ know i've failed to follow through on my sla which means whatever is the logic of mine that auto scales
+
+950
+00:51:47,000 --> 00:51:49,960
+ servers that you know brings up a lot of infrastructure needs to keep checking probably
+
+951
+00:51:49,960 --> 00:51:53,640
+ every five minutes okay do i is there a spike i need do i need to auto scale whenever whenever a spike
+
+952
+00:51:53,640 --> 00:51:57,720
+ happens a spike like ipl happens what you do is you you know go to a bunch of providers the ipl bandwidth
+
+953
+00:51:57,720 --> 00:52:00,680
+ that is expected you know to be handled in india whenever people are watching 20 people are
+
+954
+00:52:00,680 --> 00:52:03,640
+ watching the same thing is you cannot it cannot be handled by a single cloud provider only aws does not
+
+955
+00:52:03,640 --> 00:52:07,400
+ have enough wires in india to handle that kind of bandwidth so you have to have multiple
+
+956
+00:52:07,400 --> 00:52:11,320
+ you know vendors available whenever the spike happens how can i in 15 minutes quickly start those
+
+957
+00:52:11,320 --> 00:52:13,560
+ vendors so these are you know the things that you talk about when you do capacity estimation
+
+958
+00:52:14,360 --> 00:52:17,880
+ estimating requests per second there's some obsession that in these interviews with the per second
+
+959
+00:52:18,840 --> 00:52:22,200
+ requests per second bandwidth so you know if you will say the last how many requests do you think
+
+960
+00:52:22,200 --> 00:52:25,240
+ come in a day you will say oh there are like whatever a million requests or a million users that
+
+961
+00:52:25,240 --> 00:52:28,040
+ will come in a day or a million active users so they'll ask oh how many requests will each user send
+
+962
+00:52:28,040 --> 00:52:32,520
+ you'll say maybe 10 requests so they'll say so there's 10 million requests in a day what does that
+
+963
+00:52:32,520 --> 00:52:36,440
+ translate to seconds so you know you have to do whatever 10 million divided by you know whatever the
+
+964
+00:52:36,440 --> 00:52:40,680
+ number of hours are in a day so on and so forth 10 million divided by 3600 into 12 24 hours something
+
+965
+00:52:40,680 --> 00:52:44,520
+ like this these are the number of requests that i need to support per second right if there are 10
+
+966
+00:52:44,520 --> 00:52:48,040
+ million requests a day that means there are 10 million divided by 3624 24 requests a second
+
+967
+00:52:48,040 --> 00:52:50,680
+ when you arrive at this number the request is a second number let's say that number is you know
+
+968
+00:52:50,680 --> 00:52:56,600
+ whatever 100 requests a second then you have to be like how much can infrastructure in my machine my
+
+969
+00:52:57,160 --> 00:53:02,280
+ how much can my infrastructure support if i have a single node.js machine in aws how much can it
+
+970
+00:53:02,280 --> 00:53:06,520
+ it's reasonably handle in one second let's say the answer is 10 it's not 10 for node.js but let's
+
+971
+00:53:06,520 --> 00:53:09,640
+ say the answer is 10 requests a second is what your node.js process can handle which tells you what
+
+972
+00:53:09,640 --> 00:53:13,960
+ i need to have 10 machines available because i need to handle 100 requests a second so that is how
+
+973
+00:53:13,960 --> 00:53:17,800
+ you will arrive at the first number here for an application like this assuming okay my node.js
+
+974
+00:53:17,800 --> 00:53:20,520
+ you of course need a realistic number here you know node.js process can handle a thousand requests a
+
+975
+00:53:20,520 --> 00:53:23,160
+ second and let's say the number of requests that you're receiving are 10 000 requests a second
+
+976
+00:53:23,160 --> 00:53:28,040
+ so you need 10 servers available that can handle all of this load then they'll ask what happens if
+
+977
+00:53:28,040 --> 00:53:32,920
+ there is a spike how do you scale up scale down so assuming assuming you have monitoring that tells
+
+978
+00:53:32,920 --> 00:53:36,840
+ you how many requests are coming and you know you can somehow spit out here the current number of
+
+979
+00:53:36,840 --> 00:53:41,240
+ requests per second in the last 10 minutes was this number you can sort of use this to scale up or
+
+980
+00:53:41,240 --> 00:53:44,040
+ scale down your infrastructure auto scaling machines based on the load that is estimated from time to
+
+981
+00:53:44,040 --> 00:53:47,160
+ time from time to time you need to check what is the current load on these 10 machines and then this
+
+982
+00:53:47,160 --> 00:53:50,040
+ load becomes a lot then you have to scale up if this load becomes really less then you have to
+
+983
+00:53:50,040 --> 00:53:53,560
+ scale down so the final architecture looks something like this let's say you have you know four
+
+984
+00:53:53,560 --> 00:53:57,880
+ machines right now in aws all four of these are receiving requests from user and every few minutes they need to
+
+985
+00:53:58,040 --> 00:54:01,160
+ somehow aggregate here in the last 10 minutes i received a hundred thousand requests a million
+
+986
+00:54:01,160 --> 00:54:06,280
+ requests a million requests a million requests this somehow reaches the system how it reaches the
+
+987
+00:54:06,280 --> 00:54:08,440
+ system you know there are multiple ways you don't have to synchronously do this
+
+988
+00:54:10,200 --> 00:54:13,880
+ you don't have to be like a http request game let me send an http request to tell the other side
+
+989
+00:54:13,880 --> 00:54:17,240
+ okay you know a request has come no you aggregate them here whenever a thousand requests come
+
+990
+00:54:17,240 --> 00:54:20,440
+ i will let the aggregated service no thousand requests get even if this gets missed it's fine
+
+991
+00:54:20,440 --> 00:54:22,600
+ so that is how you will somehow aggregate here in the last 10 minutes these many requests
+
+992
+00:54:22,600 --> 00:54:27,560
+ came you will spit this number out you know some database or some process which will be like oh the number went up
+
+993
+00:54:28,040 --> 00:54:31,560
+ will tell the auto scaling group here you need to scale up you need to bring up 10 more servers
+
+994
+00:54:31,560 --> 00:54:35,560
+ the load in the last 10 minutes has increased by a lot similarly if this load decreases by a lot and
+
+995
+00:54:35,560 --> 00:54:38,680
+ you know this final number becomes 10 requests a second then this process whatever this process is
+
+996
+00:54:38,680 --> 00:54:42,360
+ that is scaling up and scaling down this can be you know different things based on how crudely
+
+997
+00:54:42,360 --> 00:54:45,800
+ you implement this it can be a not just process for all practical purposes here i will receive every 10
+
+998
+00:54:45,800 --> 00:54:49,640
+ minutes the current number of requests i will scale up and scale down my infrastructure based on that
+
+999
+00:54:49,640 --> 00:54:53,400
+ do we understand it now then we reach auto scaling groups tomorrow maybe we'll actually implement this as well
+
+1000
+00:54:53,400 --> 00:54:56,520
+ but do we understand at least theoretically get some multiple machines sending data to a single
+
+1001
+00:54:56,520 --> 00:54:59,480
+ service which is aggregating the total number of requests per second and then you know sending it
+
+1002
+00:54:59,480 --> 00:55:04,360
+ to a process that's scaling up or scaling out we don't understand this like 80 understand this
+
+1003
+00:55:04,360 --> 00:55:06,920
+ so there is some obvious question that i have missed can you post it in q a really quickly
+
+1004
+00:55:10,840 --> 00:55:13,960
+ how many requests can node.js handle uh it depends right uh depends on how heavy that
+
+1005
+00:55:13,960 --> 00:55:17,880
+ request is if this request is simply returning back the user hello then not a lot of them maybe 20 000
+
+1006
+00:55:17,880 --> 00:55:21,640
+ requests a second if that process is doing some forward loop over one to a million then of course it can handle
+
+1007
+00:55:21,640 --> 00:55:27,400
+ less there's no port conflicts that means one port is handling all the 10 requests yes that is exactly
+
+1008
+00:55:27,400 --> 00:55:33,880
+ the pro that cluster module provides you someone said answer for cluster pid recap recap recap recap
+
+1009
+00:55:33,880 --> 00:55:38,200
+ please one second okay let me explain one more time you are an engineer forget that this is a
+
+1010
+00:55:38,200 --> 00:55:44,520
+ situation you're actually an engineer and you created a simple website to begin eventually you'll get into
+
+1011
+00:55:44,520 --> 00:55:48,600
+ complicated use cases like a real-time game and a video transcoder but for now you created a e-commerce website
+
+1012
+00:55:48,600 --> 00:55:53,240
+ website all right now right now you have a single server over here on your e-commerce website and
+
+1013
+00:55:53,240 --> 00:55:56,520
+ it's receiving requests from end users this is the back end of your e-commerce website where is it
+
+1014
+00:55:56,520 --> 00:56:01,640
+ running it's running on a ec2 machine let's say users are sending requests here let's say suddenly
+
+1015
+00:56:01,640 --> 00:56:05,240
+ 10 million users come some sale happens everyone's visiting your website and you have no systems to
+
+1016
+00:56:05,240 --> 00:56:08,360
+ scale up or scale down then what will happen your server will begin to get choked your users will
+
+1017
+00:56:08,360 --> 00:56:12,120
+ not be able to receive requests they will get a bunch of timeouts they'll just get bad status codes or they
+
+1018
+00:56:12,120 --> 00:56:16,200
+ will have to wait for a really long time for a response to come back and hence this is bad you should
+
+1019
+00:56:16,200 --> 00:56:20,120
+ scale up your infrastructure whenever this happens the question is how do you know how many requests
+
+1020
+00:56:20,120 --> 00:56:24,040
+ are coming and you know how can you based on that scale up or scale down one crude way to do this
+
+1021
+00:56:24,040 --> 00:56:27,160
+ is not true this is actually pretty good for an application like this what makes sense is you can
+
+1022
+00:56:27,160 --> 00:56:30,120
+ create an auto scaling group which you know use as a buzzword for now tomorrow we'll understand this
+
+1023
+00:56:30,120 --> 00:56:33,000
+ better okay what is an auto scaling group mean but you know from first principles what does auto
+
+1024
+00:56:33,000 --> 00:56:37,000
+ scaling group means yeah you give it a number you start 10 machines and it starts the 10 machines for
+
+1025
+00:56:37,000 --> 00:56:39,720
+ you you give it a number no sorry you now scale down to three and it scales down to three machines it
+
+1026
+00:56:39,720 --> 00:56:44,200
+ terminates the seven machines so the most crude way of doing this is okay create an auto scaling group and tell it
+
+1027
+00:56:44,200 --> 00:56:49,960
+ hey bro your average cpu usage should be 20 50 percent let's say which means you tell the auto scaling group
+
+1028
+00:56:49,960 --> 00:56:54,200
+ care if your cpu usage is going above 50 percent if it becomes 80 percent then please scale up the
+
+1029
+00:56:54,200 --> 00:56:59,800
+ infrastructure please increase the number of machines that currently exist so that this number goes down
+
+1030
+00:56:59,800 --> 00:57:03,240
+ to you know 50 percent what is the other thing you're telling it here if it ever drops to 10 percent let's
+
+1031
+00:57:03,240 --> 00:57:06,680
+ say all the users leave it is night time in india right now then of course no one is visiting your
+
+1032
+00:57:06,680 --> 00:57:10,040
+ four servers so the average cpu utilization will go down and then what will the auto scaling
+
+1033
+00:57:10,040 --> 00:57:14,840
+ group do it will be like average should be 50 percent i will delete these slowly so that the average goes
+
+1034
+00:57:14,840 --> 00:57:19,720
+ up to whatever 30 percent and of course you always need one machine you cannot be like 30 is less than
+
+1035
+00:57:19,720 --> 00:57:22,600
+ 50 so i will need the last machine as well the auto scaling group will of course have a minimum but
+
+1036
+00:57:22,600 --> 00:57:25,320
+ you get the idea that is the most crude way to do auto scaling but you know when you are asked this
+
+1037
+00:57:25,320 --> 00:57:29,240
+ question in a system design interview they will give you weird use cases for example you know one use case
+
+1038
+00:57:29,240 --> 00:57:33,400
+ was this here the metric is on requests per second okay they will give you okay this single process can handle
+
+1039
+00:57:34,040 --> 00:57:38,040
+ 10 requests a second and they will say okay you know how will you build a system that scales up and
+
+1040
+00:57:38,040 --> 00:57:41,560
+ scales down based on the number of requests so your answer should be your implementation also should
+
+1041
+00:57:41,560 --> 00:57:46,200
+ be here i will have a certain number of machines and these machines will every five minutes tell
+
+1042
+00:57:46,200 --> 00:57:49,960
+ another let's say node.js process for now here i received 100 requests in the last one minute or last
+
+1043
+00:57:49,960 --> 00:57:53,960
+ 10 minutes i received 1000 i received 2000 i received 3000 this will create an average here on
+
+1044
+00:57:53,960 --> 00:57:58,440
+ average we have received let's say 100 requests a second and it will tell this to another process or even you
+
+1045
+00:57:58,440 --> 00:58:03,080
+ don't even need another process this process itself will tell the aws auto scaling group here scale up the number of
+
+1046
+00:58:03,080 --> 00:58:07,560
+ requests per second that they're handling is very high so please scale up and if vice versa if the number
+
+1047
+00:58:07,560 --> 00:58:10,680
+ of requests that they're handling on average goes below a certain threshold then we can scale down
+
+1048
+00:58:10,680 --> 00:58:13,800
+ as well because you know we don't we are over provisioned then we have too many machines and we
+
+1049
+00:58:13,800 --> 00:58:18,520
+ we can get rid of them to save some costs so this is one rt texture to do auto scaling when you have
+
+1050
+00:58:18,520 --> 00:58:22,360
+ constraints like kr we have a very strict sla and you know the number of requests per second that
+
+1051
+00:58:22,360 --> 00:58:26,360
+ process can handle is x and you need to you know scale up and scale down whenever this spike comes
+
+1052
+00:58:26,360 --> 00:58:29,800
+ whenever the load slowly load might increase slowly there might be a spike as well so you know irrespective of what
+
+1053
+00:58:29,800 --> 00:58:34,200
+ happens you need to scale up this is the slightly more over engineered way this is the most crude and
+
+1054
+00:58:34,200 --> 00:58:37,480
+ easy way okay you know give it an average cpu utilization give it an average incoming
+
+1055
+00:58:37,480 --> 00:58:40,520
+ bandwidth if the incoming bandwidth goes above a certain threshold then also scale up if it goes below
+
+1056
+00:58:40,520 --> 00:58:44,280
+ then scale down do we now understand this crude way of doing capacity estimation and scaling your
+
+1057
+00:58:44,280 --> 00:58:47,160
+ systems this is exactly what we'll try to implement tomorrow you know 50 kind of a thing
+
+1058
+00:58:50,920 --> 00:58:55,560
+ all right um i think that was good only yeah great cool so now comes a slightly more complicated what
+
+1059
+00:58:55,560 --> 00:58:59,160
+ if they ask you okay now you have a real-time application you have a chess-like application
+
+1060
+00:58:59,160 --> 00:59:04,120
+ how would you scale now and in a chess-like application you don't have requests per second
+
+1061
+00:59:04,120 --> 00:59:08,520
+ you have persistent connections if there are 100 000 people active on your website they aren't sending
+
+1062
+00:59:08,520 --> 00:59:11,480
+ you a lot of messages the number of messages they're sending is low but they have a persistent
+
+1063
+00:59:11,480 --> 00:59:14,840
+ connection to your servers and persistent connections are expensive you can only have you know 10 000
+
+1064
+00:59:14,840 --> 00:59:18,200
+ persistent connection there's some metric like this for a node.js process if you have more than 10 000
+
+1065
+00:59:18,200 --> 00:59:22,360
+ sockets open you'll run into issues which means for this real-time application the metric that you're
+
+1066
+00:59:22,360 --> 00:59:27,960
+ worried about is not the number of requests but the number of people currently active on the website
+
+1067
+00:59:27,960 --> 00:59:31,960
+ if i go to chess.com you will see they have this number aggregated somehow okay currently these many
+
+1068
+00:59:31,960 --> 00:59:35,320
+ people are playing if you go to a bunch of other you know live streaming websites like twitch they
+
+1069
+00:59:35,320 --> 00:59:40,280
+ a lot of times have on the top right currently 8 000 people are active on this website so you always have
+
+1070
+00:59:40,280 --> 00:59:43,320
+ this number how this gets aggregated is a different question in a distributed system like this
+
+1071
+00:59:43,320 --> 00:59:46,360
+ this is also a challenge yeah this machine has 100 connections currently open this has a thousand
+
+1072
+00:59:46,360 --> 00:59:50,520
+ connections this has 1300 this has 1400 how do you aggregate this you know the answer means the same
+
+1073
+00:59:50,520 --> 00:59:54,680
+ you create a aggregation service like this anytime a person connects this guy tells hey i have a
+
+1074
+00:59:54,680 --> 00:59:58,040
+ thousand people now every time a person disconnects this guy tells sorry i have 99 people now you can
+
+1075
+00:59:58,040 --> 01:00:01,160
+ also back this off you don't have to not every change needs to go from here to here even if this
+
+1076
+01:00:01,160 --> 01:00:04,840
+ number is off by a bit or you know it's slower to finally catch up to the real value it is fine you
+
+1077
+01:00:04,840 --> 01:00:08,200
+ don't need this number to be exactly accurate at all times so every two minutes you know they can keep
+
+1078
+01:00:08,200 --> 01:00:12,680
+ reporting their active users that number will reach here and this will send this to the database so that
+
+1079
+01:00:12,680 --> 01:00:15,800
+ users can see this on the front end as well you want this aggregate number shown on the front end as
+
+1080
+01:00:15,800 --> 01:00:19,480
+ well this will also try to find an average here 88 000 people are live we have four servers
+
+1081
+01:00:19,480 --> 01:00:23,880
+ currently which means every server has 20 000 open sockets i need to increase the number of
+
+1082
+01:00:23,880 --> 01:00:27,880
+ servers because i know okay you know our single machine can only handle 10 000 at a time so this
+
+1083
+01:00:27,880 --> 01:00:32,440
+ will tell an auto scaling group it will tell aws please scale up to eight servers and you know the
+
+1084
+01:00:32,440 --> 01:00:34,920
+ number will get increased if these connections go down then of course vice versa would happen
+
+1085
+01:00:34,920 --> 01:00:38,920
+ another like one very challenging thing that happens here compared to the last use cases
+
+1086
+01:00:38,920 --> 01:00:42,120
+ you know if you have 20 000 people here and you scaled up you need to slowly drain these users to
+
+1087
+01:00:42,120 --> 01:00:45,800
+ the other server you need to move some of these users to the other server which you know requires
+
+1088
+01:00:45,800 --> 01:00:49,400
+ a bunch of client side logic which means on your website over your react code you write this logic
+
+1089
+01:00:49,400 --> 01:00:53,720
+ to you know disconnect and reconnect to a fresh web socket server the other problem comes when you
+
+1090
+01:00:53,720 --> 01:00:56,520
+ drain down let's say a bit of increase the number of servers what if you decrease the number of
+
+1091
+01:00:56,520 --> 01:00:59,560
+ servers then you know this server will die all the people that had persistent connections here
+
+1092
+01:00:59,560 --> 01:01:02,760
+ now need to be moved to other servers so this is one thing that becomes challenging if you have
+
+1093
+01:01:02,760 --> 01:01:05,960
+ web socket connections this is not a challenge for http servers for http servers request
+
+1094
+01:01:05,960 --> 01:01:09,560
+ go request finishes so the server dies it's fine all the requests will start to get out to the other
+
+1095
+01:01:09,560 --> 01:01:13,240
+ server but for a web socket connection the server that is dying will take down all of these web
+
+1096
+01:01:13,240 --> 01:01:16,200
+ socket connections with so you have to reinitiate those connections to a different server from the
+
+1097
+01:01:16,200 --> 01:01:20,120
+ browser you probably need to show the user somewhere on the uik you are disconnected and then you
+
+1098
+01:01:20,120 --> 01:01:22,280
+ eventually when they can show them you are reconnected something like that
+
+1099
+01:01:22,840 --> 01:01:27,000
+ um but yeah that's a beef of how you do this in a web socket system real-time chat application do you
+
+1100
+01:01:27,000 --> 01:01:38,520
+ understand this let me share the last one and then let's call it and do questions um so that means
+
+1101
+01:01:38,520 --> 01:01:42,840
+ we will do horizontal scaling tomorrow which is fine um yeah the last one was a video transcoder then i'll
+
+1102
+01:01:42,840 --> 01:01:48,920
+ locate two questions the third weird use case is you know video transcoder or replit like website
+
+1103
+01:01:49,800 --> 01:01:53,560
+ or you can say even lead code but you know not really lead code submissions happen in two seconds
+
+1104
+01:01:53,560 --> 01:01:57,160
+ replit where you have to give the user access to some compute for you know sometimes two hours and
+
+1105
+01:01:57,160 --> 01:02:00,680
+ video transporting also takes sometimes two hours what are these three use cases let me quickly share
+
+1106
+01:02:00,680 --> 01:02:04,440
+ and then you know the way you scale in all three of these is actually fairly similar video transcoding
+
+1107
+01:02:04,440 --> 01:02:07,960
+ means when you go to youtube.com and upload a video ever i don't know if you've tried it but when
+
+1108
+01:02:07,960 --> 01:02:12,840
+ you upload a video you only give youtube a single mp4 file you give youtube a single mp4 file and
+
+1109
+01:02:12,840 --> 01:02:16,280
+ youtube converts it into various qualities it converts into 720p 360p so on and so forth
+
+1110
+01:02:19,240 --> 01:02:23,240
+ three qualities this process is called video transcoding it is transcoding your 1080p file into
+
+1111
+01:02:23,240 --> 01:02:26,200
+ various qualities this can take a long time this is a very expensive operation what do you mean by
+
+1112
+01:02:26,200 --> 01:02:30,440
+ expensive i mean you know converting a 1080p file to three variants will take a lot of the cpu on the
+
+1113
+01:02:30,440 --> 01:02:33,880
+ machine that they're running on um so you know if suddenly 100 people come to your website and upload
+
+1114
+01:02:33,880 --> 01:02:38,120
+ websites even upload videos even though 100 as a number is really small only 100 people are uploading
+
+1115
+01:02:38,120 --> 01:02:42,280
+ you need a lot of compute for this you need almost 100 you know recently sized machines because it takes a lot
+
+1116
+01:02:42,280 --> 01:02:46,680
+ of you know time for this to happen for you know um and mp4 file to get converted to 360p so on and so
+
+1117
+01:02:46,680 --> 01:02:52,440
+ forth so the question is how do you scale it like this where you know you know okay you will have
+
+1118
+01:02:52,440 --> 01:02:56,040
+ a use case where you have to have some compute ready for the user for a long time because video
+
+1119
+01:02:56,040 --> 01:03:02,520
+ transporting takes two hours and if you go to replate ever and you know try to create a new repl in any
+
+1120
+01:03:02,520 --> 01:03:10,600
+ language let's say node.js then also you have access to bcv replate machine i have a video on
+
+1121
+01:03:10,600 --> 01:03:13,480
+ replate so you can look at it i don't follow this architecture there i follow a very over-engineered
+
+1122
+01:03:13,480 --> 01:03:16,120
+ kubernetes architecture i do share this architecture there though okay this is taking a long time for
+
+1123
+01:03:16,120 --> 01:03:19,240
+ me so when you go to replate also then you have access to a machine because you have a terminal where
+
+1124
+01:03:19,240 --> 01:03:21,240
+ you have a bunch of commands they're running on someone else's machine same happens on lead code
+
+1125
+01:03:21,240 --> 01:03:23,720
+ when you submit it runs on someone else's machine only on lead code it's like very small so this
+
+1126
+01:03:23,720 --> 01:03:26,760
+ architect isn't really valid for lead code but for the other two what you have to do is whenever
+
+1127
+01:03:26,760 --> 01:03:30,440
+ people come to your website and say i have uploaded a video or i want to create a repl you need to give
+
+1128
+01:03:30,440 --> 01:03:33,160
+ them access to some compute immediately what do i mean when i say compute i mean you have to give
+
+1129
+01:03:33,160 --> 01:03:38,760
+ them access to some 2gb and you know whatever two cpu machine here this is exclusively for you for the
+
+1130
+01:03:38,760 --> 01:03:43,080
+ next two hours when you're doing an mp4 transporting it's a very expensive operation for a really long
+
+1131
+01:03:43,080 --> 01:03:47,720
+ time converting 1080p to 360 converting 1080p to 780 is a two hour long process that needs access to both
+
+1132
+01:03:47,720 --> 01:03:51,960
+ the cpus at 100 peak so whenever user is uploading they need access to some part of your computer this is
+
+1133
+01:03:51,960 --> 01:03:55,480
+ all of the machines that you have in a very big pool let's say and you know you have to sort of
+
+1134
+01:03:55,480 --> 01:03:59,160
+ share these machines somehow with users you have to give the first person comes you give them access to the
+
+1135
+01:03:59,160 --> 01:04:02,600
+ first machine second user comes you give them access to the second machine third user comes you give them
+
+1136
+01:04:02,600 --> 01:04:06,360
+ access to the third machine then the fourth user comes is when the question comes to what happens
+
+1137
+01:04:06,360 --> 01:04:10,120
+ should we auto scale or should we do something else and you know there can be multiple answers here one
+
+1138
+01:04:10,120 --> 01:04:14,600
+ answer is yes please auto scale so you know what you can do is you know whenever a new request comes
+
+1139
+01:04:15,160 --> 01:04:20,520
+ to create a new mp4 file um or you know upload a new mp4 file you can have a warm pool basically of
+
+1140
+01:04:20,520 --> 01:04:23,320
+ servers you can have a warm pool of servers what does warm pool mean it means they are ready these
+
+1141
+01:04:23,320 --> 01:04:27,880
+ machines are ready but there's nothing running on them they are ready to get a request from the youtube uploader service
+
+1142
+01:04:27,880 --> 01:04:31,880
+ yeah someone uploaded mp4 i will now handle it and then you know another person i will not handle it
+
+1143
+01:04:31,880 --> 01:04:34,920
+ and as these handles keep on happening you keep on increasing the warm pool as well you always have
+
+1144
+01:04:34,920 --> 01:04:39,400
+ let's say 20 machines ready that are warm by warm i mean they're ready they're not doing anything
+
+1145
+01:04:39,400 --> 01:04:45,240
+ they're ready to pick up requests if you know okay you know peak you will only get 20 uploads in one
+
+1146
+01:04:45,240 --> 01:04:49,880
+ minute if you know okay at max your slas okay if you send me 20 machine uh uploads i will handle it
+
+1147
+01:04:49,880 --> 01:04:55,160
+ if you send me 21 i might not be able to handle it but my sla clearly states you will you can send 20 to me in a minute i'll be able to handle it
+
+1148
+01:04:55,160 --> 01:04:58,760
+ so you probably need a warm pool of 20 at all times so that you know as people send requests you sort of
+
+1149
+01:04:58,760 --> 01:05:02,280
+ warm pool keeps on increasing and you know you keep assigning the machines one by one why do you have
+
+1150
+01:05:02,280 --> 01:05:06,120
+ to assign every user machine because as i said you know this is a two cpu two gp machine that all those
+
+1151
+01:05:06,120 --> 01:05:09,320
+ resources will be completely used for a video transcoding process the same is true for you if you go to
+
+1152
+01:05:09,320 --> 01:05:13,560
+ the plate you get some v cpu some gb memory some space over there until your replied session is closed
+
+1153
+01:05:13,560 --> 01:05:17,400
+ so you know they need to give you some part of their compute for a long time so this is one way what is
+
+1154
+01:05:17,400 --> 01:05:20,360
+ the problem is number one you're maintaining a warm pool you have 20 machines always running which might
+
+1155
+01:05:20,360 --> 01:05:24,840
+ remain idle so you know you're playing for 20 machines always not a problem at scale if you have a lot of machines you know if you have a thousand
+
+1156
+01:05:24,840 --> 01:05:27,880
+ users then it's fine you pay for 20 extra machines when you're creating a thousand machines every
+
+1157
+01:05:27,880 --> 01:05:31,560
+ month so the cost isn't anything compared to you paying if you have throughout the month you're
+
+1158
+01:05:31,560 --> 01:05:34,440
+ starting two thousand machines it doesn't matter if you have 20 in a warm pool for a long time it's
+
+1159
+01:05:34,440 --> 01:05:37,800
+ fine but that's the first problem what is the second problem resource sharing is also sort of a
+
+1160
+01:05:37,800 --> 01:05:42,440
+ problem here you know you are restricting the user you will only be you will have complete access
+
+1161
+01:05:42,440 --> 01:05:48,680
+ to two cpus even if you are not using it maybe this 1080p to seven uh 1080 1080 takes 100% of the cpu
+
+1162
+01:05:48,680 --> 01:05:54,520
+ 1080 takes 100% of the cpu but 1080 to 360p does not take a lot of the cpu so you know would be nice if this can be shared you know
+
+1163
+01:05:54,520 --> 01:05:59,240
+ if i can just have 20 cpus that can probably be shared by you know 30 videos because you know
+
+1164
+01:05:59,240 --> 01:06:02,200
+ a lot of times one video reaches the 360p stage so it does not need as much cpu so you can't really
+
+1165
+01:06:02,200 --> 01:06:06,760
+ share compute you are restricting here every video will have its own set of compute and gba parameters
+
+1166
+01:06:06,760 --> 01:06:09,080
+ you know that is the downside of this approach but still a pretty decent approach to following you
+
+1167
+01:06:09,080 --> 01:06:12,120
+ know this third use case of having a replete like a website or view transcode website have a warm pool
+
+1168
+01:06:12,120 --> 01:06:14,040
+ and increase the warm pool what is the other thing you can do the other thing you can do is
+
+1169
+01:06:14,040 --> 01:06:17,320
+ an architecture we've discussed a few times you anytime a video transcode happens you push it to a queue
+
+1170
+01:06:17,320 --> 01:06:22,200
+ and then you know you have workers that asynchronously pick this up from a queue and if this queue length becomes
+
+1171
+01:06:22,200 --> 01:06:26,840
+ very big is when you scale up your servers so you know if a hundred people submit a video upload and
+
+1172
+01:06:26,840 --> 01:06:30,200
+ you slowly can scale up this length has become very big let me scale up the number of servers to 10
+
+1173
+01:06:30,200 --> 01:06:32,920
+ and then as this length goes down throughout the day because they will transcode and as they transcode
+
+1174
+01:06:32,920 --> 01:06:35,960
+ this queue will sort of become smaller and smaller then you can scale it out so that is another sort
+
+1175
+01:06:35,960 --> 01:06:38,840
+ of architecture the problem with this architecture is it works for video upload because video uploading
+
+1176
+01:06:38,840 --> 01:06:42,280
+ youtube says after you upload youtube says you please wait for one hour videos processing so you know
+
+1177
+01:06:42,280 --> 01:06:46,200
+ they have that kind of an expectation slash sla video this is not true for reflet when you go to reflet
+
+1178
+01:06:46,200 --> 01:06:49,880
+ and that is why reflet takes if all of us will try to create reflet at the same time they cannot have
+
+1179
+01:06:49,880 --> 01:06:53,320
+ a warm pool of a thousand people they usually do not get a spike of a thousand people but you know
+
+1180
+01:06:53,320 --> 01:06:55,800
+ if all of us right now go here then most probably will crash reflet because they don't have such a big
+
+1181
+01:06:55,800 --> 01:06:59,560
+ warm pool and they cannot use this queue based architecture because this is low you may only have
+
+1182
+01:06:59,560 --> 01:07:03,000
+ three workers let's say and everyone will pick them you know slowly slowly one by one versus and you
+
+1183
+01:07:03,000 --> 01:07:06,200
+ know you can't expect that sorry wait for the next 30 minutes we will get a computer for you you
+
+1184
+01:07:06,200 --> 01:07:10,200
+ cannot sell that to the user which is why this queue architecture will not work for reflet what will work for
+
+1185
+01:07:10,200 --> 01:07:13,400
+ for reflet the original warm pool architecture or a kubernetes architecture that i've already discussed
+
+1186
+01:07:13,400 --> 01:07:16,440
+ in a youtube video let's call it here guys boy we discussed a little too much i think i've been
+
+1187
+01:07:16,440 --> 01:07:20,600
+ speaking for a long time so let's you know do some candid discussions questions all that jazz um
+
+1188
+01:07:20,600 --> 01:07:24,280
+ is there any other special kind of way to scale applications in some use case no these are the
+
+1189
+01:07:24,280 --> 01:07:29,240
+ three i can think of um generally the thing that will be asked is this um you know i guess the fourth
+
+1190
+01:07:29,240 --> 01:07:34,760
+ thing can be you know cricket matches uh because when you have a cricket match uh you know so this last
+
+1191
+01:07:34,760 --> 01:07:40,040
+ thing uh cricket match that's happening in mumbai let's say this is the you know india map mumbai then
+
+1192
+01:07:40,040 --> 01:07:43,000
+ the video transcoding is actually something that doesn't need to scale a single stream
+
+1193
+01:07:43,000 --> 01:07:47,000
+ goes from the mumbai server to some server you know in some data center let's say in mumbai only
+
+1194
+01:07:47,560 --> 01:07:52,440
+ and this sort of converts the incoming stream which usually is rtmp over to you know nhl stream the
+
+1195
+01:07:52,440 --> 01:07:56,680
+ problem that comes is how do you send this to so many people so usually the scaling problems we've
+
+1196
+01:07:56,680 --> 01:07:59,800
+ discussed here is not about sending data here a lot of people will ask a lot of data at the same time
+
+1197
+01:07:59,800 --> 01:08:03,560
+ it's more about a lot of people will be like yeah give me some i want to sign up i want to sign in i
+
+1198
+01:08:03,560 --> 01:08:08,120
+ want to do something or you know very simple e-commerce website backend route handles this is a completely different
+
+1199
+01:08:08,120 --> 01:08:11,400
+ problem if you have a cricket match happening the problem is here too many people are asking for
+
+1200
+01:08:11,400 --> 01:08:14,600
+ you know 720p video which is a lot of bandwidth and you know india cannot support this much bandwidth
+
+1201
+01:08:14,600 --> 01:08:20,360
+ so how do you 720 a lot of people asking for 720p video how do you send this you know for all
+
+1202
+01:08:20,360 --> 01:08:23,320
+ practical purposes mp4 video or you know hls is a better format that is used for streaming in these
+
+1203
+01:08:23,320 --> 01:08:27,960
+ websites how do you this is the easy bit getting an rtmp stream transcoding it to hls is the easy bit
+
+1204
+01:08:27,960 --> 01:08:31,720
+ and the creating three quality out of it is the easy bit the hard bit is sending it to so many people
+
+1205
+01:08:31,720 --> 01:08:35,960
+ how do you scale that and the answer surprisingly over there is also auto scaling groups in aws only there's a video on
+
+1206
+01:08:35,960 --> 01:08:39,400
+ youtube where hotstar discusses this how do they scale their infrastructure the answer surprisingly
+
+1207
+01:08:39,400 --> 01:08:42,920
+ was auto scaling groups in aws i thought they would have a very elegant slash you know cloud native
+
+1208
+01:08:42,920 --> 01:08:46,520
+ architecture but apparently not they use asgs which is something we'll be discussing tomorrow
+
+1209
+01:08:47,160 --> 01:08:50,840
+ to scale up infrastructure in case of spikes all right with that let's answer some questions
+
+1210
+01:09:00,440 --> 01:09:04,360
+ clusters in node.js allow multiple instances whereas worker threads allow multiple application threads in a
+
+1211
+01:09:04,360 --> 01:09:09,480
+ single instance okay that's what i'm worried about okay it lets you run multiple threads in the same
+
+1212
+01:09:09,480 --> 01:09:13,480
+ instance does that mean node.js is not multi-threaded anymore because you're you're saying it lets you
+
+1213
+01:09:13,480 --> 01:09:21,320
+ have multiple threads um yeah you send me the second thing uh you know worker threads so so there's the
+
+1214
+01:09:21,320 --> 01:09:25,480
+ concept of you know workers in the browser but i want to understand worker threads on node.js if that is
+
+1215
+01:09:25,480 --> 01:09:29,640
+ discipline does cluster worker do all the calculation yes if you look at the code
+
+1216
+01:09:32,440 --> 01:09:37,400
+ this calculation is being done on a worker so you know if you have 10 small whatever the child
+
+1217
+01:09:37,400 --> 01:09:40,840
+ process if you have 10 child processes that were created and a request comes to a specific
+
+1218
+01:09:40,840 --> 01:09:45,400
+ process id this thing over here then you know this logic is being run on that specific process id
+
+1219
+01:09:45,400 --> 01:09:47,960
+ or you know that specific process is handling or doing this very expensive computation
+
+1220
+01:09:48,680 --> 01:09:54,120
+ um notion can you explain horizontal scaling architecture again yeah we'll do this tomorrow
+
+1221
+01:09:54,120 --> 01:09:58,040
+ again let me quickly share horizontal scaling i'm assuming your question is what is horizontal scaling and
+
+1222
+01:09:58,040 --> 01:10:02,440
+ the answer is fairly simple if you have you know a backend application if you want to horizontally
+
+1223
+01:10:02,440 --> 01:10:06,200
+ scale it means you want to increase the number of servers that can handle requests you will usually
+
+1224
+01:10:06,200 --> 01:10:10,040
+ have a load balancer in front of them so the user will send a request to load balancer and the load
+
+1225
+01:10:10,040 --> 01:10:13,880
+ balancer as the name suggests will forward it to one of these instances if you feel like the load is
+
+1226
+01:10:13,880 --> 01:10:18,360
+ going up by a lot then you can horizontally scale which means you can add more instances or if you're
+
+1227
+01:10:18,360 --> 01:10:21,080
+ using the cluster module if you're using a language like us that's handling you know creating threads
+
+1228
+01:10:21,080 --> 01:10:24,120
+ to handle all the requests then you can vertically scale as well you can increase the size of a
+
+1229
+01:10:24,120 --> 01:10:30,120
+ machine those are the two ways to do scaling um off-topic request okay i answered that
+
+1230
+01:10:31,800 --> 01:10:35,640
+ let me start on the bottom are we using all the cores by using uh cluster modules yes we are
+
+1231
+01:10:35,640 --> 01:10:40,120
+ starting 10 it's similar to you starting 10 node index.js processes so yes if you start if you start
+
+1232
+01:10:40,120 --> 01:10:45,240
+ node index.js processes or if you run node index.js 10 times then yes they can theoretically run on
+
+1233
+01:10:45,240 --> 01:10:49,160
+ all 10 cores of your machine do they as someone said someone tried and started and node.js processes
+
+1234
+01:10:49,160 --> 01:10:53,720
+ you know infinite by loops they all of them cannot all of these are very expensive i mean they are
+
+1235
+01:10:53,720 --> 01:10:57,800
+ completely used whenever the cpu comes to them cpu realizes it does not leave me it keeps on
+
+1236
+01:10:57,800 --> 01:11:01,000
+ running me again and again so whenever it interleaves back to zoom or google chrome is when they
+
+1237
+01:11:01,000 --> 01:11:04,520
+ might be you know the core might be used for something else but yes theoretically if your machine
+
+1238
+01:11:04,520 --> 01:11:08,600
+ was running no other application then yes if you start 10 node.js processes or if you use the cluster module
+
+1239
+01:11:08,600 --> 01:11:13,640
+ you can use the power of all 10 of those cores please revise this we will tomorrow revise this
+
+1240
+01:11:13,640 --> 01:11:16,040
+ hold on this link to we will anyway start from top but yeah sure happy to
+
+1241
+01:11:19,800 --> 01:11:23,320
+ the node keeps send requests the same server because a feature in chrome at the browsers
+
+1242
+01:11:23,320 --> 01:11:26,280
+ if both requests come chrome wait for the first request to finish and then save the result and
+
+1243
+01:11:26,280 --> 01:11:29,960
+ pass it on so avoid command shift r i tried command shift r as well still did the same thing and also
+
+1244
+01:11:29,960 --> 01:11:33,000
+ this happens in postman this happens in curl also so this was a browser specific thing why would it happen in
+
+1245
+01:11:33,000 --> 01:11:35,320
+ curl why would it happen in the terminal if i'm running curl
+
+1246
+01:11:37,400 --> 01:11:40,600
+ as you oh no it does not happen in curl so yeah it's definitely something in the browser and postman
+
+1247
+01:11:40,600 --> 01:11:43,640
+ so yeah if i send the request on the browser then the pid changes in every request it is a browser
+
+1248
+01:11:43,640 --> 01:11:47,080
+ specific thing that's what i had guessed only but uh yeah so that you want you to two stack up
+
+1249
+01:11:47,080 --> 01:11:58,440
+ only one of those responding uh makes sense we have a similar problem and what was the solution
+
+1250
+01:11:59,000 --> 01:12:01,560
+ the volume you have some problem you might be using set timeout here
+
+1251
+01:12:02,280 --> 01:12:06,280
+ said that being said said that the comment is true cluster does not do round robin load balancing so
+
+1252
+01:12:06,280 --> 01:12:07,400
+ as long as work one is available
+
+1253
+01:12:10,280 --> 01:12:13,960
+ difference between f5 and control f5 my best guess is that your browser is keeping a connection to the server live
+
+1254
+01:12:13,960 --> 01:12:18,360
+ ah that might be it so that might be it the browser is keeping a connection alive to the server how i
+
+1255
+01:12:18,360 --> 01:12:22,440
+ don't know but you know because after every if i tried the same thing after 10 seconds then it was
+
+1256
+01:12:22,440 --> 01:12:25,800
+ not a problem if i stay here for 20 seconds and then refresh then it was going to another worker
+
+1257
+01:12:25,800 --> 01:12:28,280
+ but if i immediately keep refreshing then it went to the same worker so it's probably creating a
+
+1258
+01:12:28,280 --> 01:12:31,400
+ connection somehow to the worker and then you're not letting go of it for the next 10 seconds 20
+
+1259
+01:12:31,400 --> 01:12:34,040
+ seconds this is why you know the same pid keep on coming if i wait for some time in the place then
+
+1260
+01:12:34,040 --> 01:12:37,400
+ it happens then if i refresh it again and again here only then it doesn't happen so yeah good find
+
+1261
+01:12:38,440 --> 01:12:42,600
+ should we do 25 25 dollars let's do 25 dollars in case you need it amount if finding the link
+
+1262
+01:12:42,600 --> 01:12:46,680
+ sir can you show how to implement auto scaling in one two hundred projects yes we will
+
+1263
+01:12:47,800 --> 01:12:52,600
+ we will yes i will understand auto scaling generally tomorrow we will understand auto scaling groups
+
+1264
+01:12:52,600 --> 01:12:56,840
+ uh in sorry auto scaling constructs in kubernetes and then of course we can add them to you know
+
+1265
+01:12:56,840 --> 01:13:00,920
+ whatever projects we're creating uh how to calculate requests per second for my application without
+
+1266
+01:13:00,920 --> 01:13:05,560
+ doing a load test you need a load test for that you just need some basic monitoring what is monitoring
+
+1267
+01:13:06,360 --> 01:13:08,600
+ that's the name is just monitoring the number of requests there are multiple ways of doing it we
+
+1268
+01:13:08,600 --> 01:13:12,040
+ will cover this in one two hundred when we reach new relic or grafana so google about them that
+
+1269
+01:13:12,040 --> 01:13:14,440
+ there's one way to monitor number of requests but generally basically your system is you know
+
+1270
+01:13:14,440 --> 01:13:18,360
+ logging all the requests that are coming and uh you know you take those requests and put them in
+
+1271
+01:13:18,360 --> 01:13:21,000
+ different system but you know grafana does this or uh prometheus does this little more
+
+1272
+01:13:21,000 --> 01:13:26,120
+ elegant fashion which is something we'll discuss in one two hundred um sir will you show how to
+
+1273
+01:13:26,680 --> 01:13:30,760
+ can you share the cpu realization after poking different processes yes you can when i recreate
+
+1274
+01:13:30,760 --> 01:13:34,760
+ whatever i did and you know i'm not overloading if i put like a while loop here let me put like
+
+1275
+01:13:34,760 --> 01:13:38,920
+ let me decrease the num total cpus to three over here and let me in the in this process rather
+
+1276
+01:13:38,920 --> 01:13:40,840
+ than creating an app server let me do an infinite volume here
+
+1277
+01:13:44,680 --> 01:13:51,720
+ then ctr plus plus now if i run this and if i go to you know whatever htop you will see
+
+1278
+01:13:56,920 --> 01:14:01,400
+ why do i have so many i thought it decreased to three worker one two three four five six a lot of
+
+1279
+01:14:01,400 --> 01:14:07,000
+ work started which is all of these over here and there is zero cpu utilization here for some reason
+
+1280
+01:14:07,000 --> 01:14:11,960
+ let's also log firstly let's decrease we did oh it's just in typescript my bad tsc-d i forgot to compile it
+
+1281
+01:14:11,960 --> 01:14:15,000
+ which is why as you saw there were like 10 processes they were at 0% utilization because you know i was
+
+1282
+01:14:15,000 --> 01:14:17,160
+ not sending requested but now let me compile this code what is the code again what is the change that
+
+1283
+01:14:17,160 --> 01:14:20,680
+ i've made whenever the fork happens in the else which is in the child process i have an infinite
+
+1284
+01:14:20,680 --> 01:14:23,320
+ for loop so you probably keep running for you know infinitely which means it will be a cpu intensive
+
+1285
+01:14:23,320 --> 01:14:29,160
+ process let's compile the code let's run it primary is running probably child children as well
+
+1286
+01:14:30,040 --> 01:14:33,480
+ you will see one node.js process running in 96 another one in 96 another one in 96 there are three
+
+1287
+01:14:33,480 --> 01:14:37,240
+ node.js processes as i said it's if you use the cluster module a new process is what is started
+
+1288
+01:14:37,240 --> 01:14:39,560
+ which means you know you will still see three of them over here it's similar to doing
+
+1289
+01:14:39,560 --> 01:14:42,760
+ node.js the thing that cluster module provides you is you have a single port that can now handle all
+
+1290
+01:14:42,760 --> 01:14:46,440
+ the incoming requests so yeah that's the auto cpu utilization after starting multiple processes
+
+1291
+01:14:46,440 --> 01:14:49,400
+ if you have started normally you know with the original code that we had then you know as you saw
+
+1292
+01:14:50,440 --> 01:14:54,360
+ in you know edge top over here i saw 10 different processes they had zero utilization because i'm not
+
+1293
+01:14:54,360 --> 01:14:57,240
+ sending any requests from the browser to them so you know the cpu was at zero percent when we
+
+1294
+01:14:57,240 --> 01:15:01,160
+ reach kubernetes i have actually i structured the syllabus yesterday i think there is three to four
+
+1295
+01:15:01,160 --> 01:15:04,760
+ more weeks before we reach the right side of the syllabus which includes you know monitoring and
+
+1296
+01:15:04,760 --> 01:15:11,960
+ advanced stuff so four weeks i would say how to cancel that the node keeps send requests to
+
+1297
+01:15:11,960 --> 01:15:15,080
+ same server okay answer that sir will you show how to implement answer that
+
+1298
+01:15:20,680 --> 01:15:24,440
+ i don't remember sir i gave the bounty i'm sorry i was not able to review it um i've seen it um
+
+1299
+01:15:24,440 --> 01:15:28,200
+ i just need to merge it there's all the amount here you can get that but yeah i'll merge it soon
+
+1300
+01:15:28,200 --> 01:15:43,880
+ all right one more round of questions guys let's do it all right cluster pid answer
+
+1301
+01:15:46,280 --> 01:15:49,160
+ when you when a new connection is established it is assigned to one of the worker processes and the
+
+1302
+01:15:49,160 --> 01:15:51,880
+ worker process will handle all subsequent requests for that connection until the connection is closed
+
+1303
+01:15:51,880 --> 01:15:55,640
+ there's a connection timeout suppose the connection was assigned to one of the workers which is
+
+1304
+01:15:55,640 --> 01:15:57,960
+ why it was having the same id as long as the connection remains open what does connection
+
+1305
+01:15:57,960 --> 01:16:02,360
+ remaining open mean the problem is if i open the network tab over here you will notice you know
+
+1306
+01:16:02,360 --> 01:16:05,480
+ the request ends so what do you mean when you say connection is open i did that in the stack of
+
+1307
+01:16:05,480 --> 01:16:08,760
+ flow after that someone else sent as well well after something the browser closed the connection due to
+
+1308
+01:16:08,760 --> 01:16:12,200
+ an activity so you're saying the http request is somehow active or something else what do you mean
+
+1309
+01:16:12,200 --> 01:16:15,400
+ when you say connection causing that makes sense that was the other thing
+
+1310
+01:16:17,800 --> 01:16:20,200
+ the master process you know just the cluster model creates a master process the master process
+
+1311
+01:16:20,200 --> 01:16:23,080
+ responsible for creating and managing the worker process exactly that's a great way to put it i probably did not
+
+1312
+01:16:23,080 --> 01:16:26,520
+ mention this at all okay you know what is the is primarily doing here what is the master process
+
+1313
+01:16:26,520 --> 01:16:29,480
+ doing here all it's doing is creating a bunch of forks and what is the other thing worker
+
+1314
+01:16:29,480 --> 01:16:32,760
+ processes are actually supposed to you know run the thing that's supposed to run on multiple cores
+
+1315
+01:16:32,760 --> 01:16:35,320
+ and then distribute connections when a client connects to your node.js server the connection is
+
+1316
+01:16:35,320 --> 01:16:38,440
+ received by the master process and the master process then distributes it to individual child
+
+1317
+01:16:38,440 --> 01:16:41,400
+ processes that's a great sort of you know thing to screenshot and more comprehensive we can
+
+1318
+01:16:41,400 --> 01:16:47,480
+ understand um you know what happens all right um i guess you run all freelancing
+
+1319
+01:16:47,480 --> 01:16:50,920
+ goes to kia technologies firm can you share the importance of starting agency firm as well yes
+
+1320
+01:16:50,920 --> 01:16:54,840
+ for freelancing um the benefit is you know it only applies if you earn under you know some certain
+
+1321
+01:16:55,480 --> 01:16:59,240
+ income package which is you earn less than 75 lakhs number one you know if you have a company you
+
+1322
+01:16:59,240 --> 01:17:02,840
+ know llc or private you know get the easiest one you can for number one distribute salaries which is
+
+1323
+01:17:02,840 --> 01:17:07,720
+ pretty legal you can say my mom is my ceo my sister is my ceo whatever give them titles and you know
+
+1324
+01:17:07,720 --> 01:17:10,440
+ distribute salary what is that why is there a benefit there there are slap income slacks you know whoever is
+
+1325
+01:17:10,440 --> 01:17:13,880
+ getting less than 10 lakhs doesn't have to pay a lot in taxes so you know you first distribute amongst 10 members of your family
+
+1326
+01:17:13,880 --> 01:17:18,200
+ that's not benefit you have other benefits you know this is not really a benefit if you read about
+
+1327
+01:17:18,200 --> 01:17:21,640
+ it 4480 and 4480 um you can't really use them in tech because you have to show expenses
+
+1328
+01:17:21,640 --> 01:17:24,280
+ and tech doesn't have any expenses but people do it i don't recommend doing it what i recommend
+
+1329
+01:17:24,280 --> 01:17:28,680
+ doing is you know employees and you know distributing money and c is all your best answers
+
+1330
+01:17:28,680 --> 01:17:30,280
+ okay notion doc notion doc
+
+1331
+01:17:36,120 --> 01:17:38,680
+ yes uh forking over here is why i'm going to forking in c plus plus jai akumar
+
+1332
+01:17:41,160 --> 01:17:44,840
+ browser browser browser disable cash if you enable it again that makes sense so yeah but i still don't
+
+1333
+01:17:44,840 --> 01:17:47,240
+ understand what yeah caching makes sense if you say something's being cached somehow
+
+1334
+01:17:47,800 --> 01:17:50,840
+ then i mean i'll be like sure when someone said connection remains open i just want to understand
+
+1335
+01:17:50,840 --> 01:17:56,040
+ what caching means over here um when the last person come last time will probably come monday
+
+1336
+01:17:56,040 --> 01:17:59,320
+ uh and that's a quote probably a month guys uh
+
+1337
+01:18:01,400 --> 01:18:04,840
+ in case of hotstar serving the same things might be multiple users it is a use case for caching right
+
+1338
+01:18:04,840 --> 01:18:08,760
+ how does asg help there yes it is a use case for caching but what is caching where do you think
+
+1339
+01:18:08,760 --> 01:18:14,600
+ caching happens it happens on machines right what is a cache if there are multiple people in punjab
+
+1340
+01:18:14,600 --> 01:18:18,680
+ you want to make sure all the people in punjab get the data from the machine in punjab if multiple
+
+1341
+01:18:18,680 --> 01:18:24,760
+ people are in rajasthan you want your source in mumbai sends video to a machine in gujarat then
+
+1342
+01:18:24,760 --> 01:18:28,440
+ everyone gets it from the same thing right so you do have to cache and you know a lot of times you
+
+1343
+01:18:28,440 --> 01:18:32,760
+ don't need caching you need cds you know content with the networks which pretty much do what you're saying
+
+1344
+01:18:32,760 --> 01:18:36,200
+ the cache files um but yeah go through the video covers it in detail it's on youtube this is for
+
+1345
+01:18:36,200 --> 01:18:41,560
+ architecture video you'll see that like a big guy explaining how they do what they do once answer
+
+1346
+01:18:41,560 --> 01:18:47,240
+ that i'm not in thailand but otherwise there are multiple a solution countries that can have the same
+
+1347
+01:18:51,960 --> 01:18:55,240
+ how much is it's a good question it's something i'm also trying to figure out an answer do we need to
+
+1348
+01:18:55,240 --> 01:18:58,680
+ have some flavor of full stack in that three because you know most projects are full stack only other than
+
+1349
+01:18:58,680 --> 01:19:01,960
+ writing the contract you do one of the full stack stuff so answer is yes i mean the what you've done
+
+1350
+01:19:01,960 --> 01:19:04,280
+ in the code is more than enough you don't need anything more than that in full stack we might
+
+1351
+01:19:04,280 --> 01:19:09,080
+ have a small mini you know full stack bootcamp in web3 as well because yeah which one is better pm2
+
+1352
+01:19:09,080 --> 01:19:14,920
+ or the code one what is the code one one pm2 or code one what does code one mean it's pm2 this
+
+1353
+01:19:14,920 --> 01:19:20,280
+ is pm2 are there two different pm2's i have no idea i don't use anyone use pm2 um it's um yeah we
+
+1354
+01:19:20,280 --> 01:19:22,840
+ just use it right now because i have a single server but you know eventually your containerize your
+
+1355
+01:19:22,840 --> 01:19:25,640
+ applications and you just start a dock or container in you know restart mode so if it drops it
+
+1356
+01:19:25,640 --> 01:19:30,040
+ it starts um yeah so doesn't matter you use anyone for now but eventually you won't be using them
+
+1357
+01:19:30,040 --> 01:19:32,840
+ what if we have an auto scaling then what will happen if someone ddos is the website considering
+
+1358
+01:19:32,840 --> 01:19:36,920
+ we didn't have detection your servers will blow up yes your servers will increase right you of course
+
+1359
+01:19:36,920 --> 01:19:39,640
+ have a max limit in auto scaling you have a million max when you auto scale you have a million max
+
+1360
+01:19:39,640 --> 01:19:43,400
+ can i at max have 50 machines so someone ddos is you have 50 machines and that's what you'll pay for it
+
+1361
+01:19:43,400 --> 01:19:46,840
+ if we drain users and packets will lose our users disconnect from the connection they might see lag yes
+
+1362
+01:19:46,840 --> 01:19:49,960
+ if you drain users which you avoid as much as possible in a web socket connection but yes if you do that
+
+1363
+01:19:49,960 --> 01:19:53,800
+ there will be a lag of you some message being missed i don't know you will need to refetch the
+
+1364
+01:19:53,800 --> 01:19:57,800
+ messages when you when the connection of the users if youtube is so in youtube suppose i upload a video
+
+1365
+01:19:57,800 --> 01:20:00,760
+ quality to 1080p will youtube transform also convert it to 1080p or will i try to fix the maximum quality
+
+1366
+01:20:00,760 --> 01:20:04,360
+ interval it will most probably i don't know actually how youtube does it i would assume they they still
+
+1367
+01:20:04,360 --> 01:20:06,920
+ convert your 1080p into another 1080p version because you know their 1080p version might have
+
+1368
+01:20:06,920 --> 01:20:11,080
+ optimizations a lot of compression that you know is good because you might just upload 100 gp video
+
+1369
+01:20:11,080 --> 01:20:14,440
+ if you upload 100 gp video doesn't mean all the end users when they're in 1080p mode they should also
+
+1370
+01:20:14,440 --> 01:20:18,200
+ not see 100 gp right so it will compress it the video so it will it will answer is yes it does recreate the
+
+1371
+01:20:18,200 --> 01:20:22,680
+ 90p variant all scaling and maintaining a warm pool all these things do we code this or is it more like
+
+1372
+01:20:22,680 --> 01:20:25,960
+ turning on some service it'll handle great question there are gys for this for what we'll understand
+
+1373
+01:20:25,960 --> 01:20:31,320
+ the gyi there are clis for this there are you know node.js libraries for this so you can do pretty much
+
+1374
+01:20:31,320 --> 01:20:33,880
+ all of this you know using anything you want you do it from gyi you of course don't want to do it from
+
+1375
+01:20:33,880 --> 01:20:36,920
+ gyi you want you know what we discussed we discussed you know there'll be a process that will be
+
+1376
+01:20:36,920 --> 01:20:40,360
+ listening to the aggregate values there will be a process that will be listening to the aggregate values
+
+1377
+01:20:40,360 --> 01:20:43,160
+ and telling the auto scaling group yeah please scale it out to 10 machines please scale up to 20 machines
+
+1378
+01:20:43,160 --> 01:20:47,480
+ so you know there's a node there needs to be node.js library that can talk to an auto scaling group so
+
+1379
+01:20:47,480 --> 01:20:54,600
+ yeah uh see this see this um i couldn't do because of slow laptop decrease this decrease the number
+
+1380
+01:20:54,600 --> 01:21:01,400
+ of cps to 2 and then try it right answer answer answer answer all right cool guys should we call it
+
+1381
+01:21:01,400 --> 01:21:03,880
+ or should we do one more round let's do one more and then we'll call it
+
+1382
+01:21:09,000 --> 01:21:11,400
+ there is a keep live header in the browser it takes some interval
+
+1383
+01:21:11,400 --> 01:21:14,760
+ but there is nothing but yeah fine things i can't select what is that could be the keep live header
+
+1384
+01:21:14,760 --> 01:21:18,840
+ i don't know probably yeah i have a few doubts in the thread please check this thing
+
+1385
+01:21:20,600 --> 01:21:26,920
+ oh my god you naughty boy akhil i mean i'm not gonna go ppns you would have found out where i was
+
+1386
+01:21:27,560 --> 01:21:31,640
+ but no you will not i was able to read it in the title so very very fishy the first time i'm seeing
+
+1387
+01:21:31,640 --> 01:21:35,320
+ like a double check links like i think fishy what he sent was an ip the thing that would you know
+
+1388
+01:21:36,360 --> 01:21:40,920
+ sorry sir you're smart i'm smarter if you are bad i am your dad if uh the crypto
+
+1389
+01:21:40,920 --> 01:21:43,640
+ course launches in may and it takes five months to end when the crypto bull run end by then
+
+1390
+01:21:44,360 --> 01:21:49,000
+ i mean i i trust me i cannot predict this no one can break this if i were to yes it might and might
+
+1391
+01:21:49,000 --> 01:21:50,360
+ be on the bullish of the bulls we don't know
+
+1392
+01:21:55,720 --> 01:21:59,080
+ uh no cluster only one person yeah i saw this as well in the morning
+
+1393
+01:21:59,080 --> 01:22:02,760
+ uh and you know this is answer pretty much gets us nowhere um yeah
+
+1394
+01:22:04,920 --> 01:22:08,600
+ is what if someone sends malicious code to the video what does youtube i mean i'm sure they have
+
+1395
+01:22:08,600 --> 01:22:11,160
+ bunch of text to make sure that the video format is like a very common attack vector whenever you're
+
+1396
+01:22:11,160 --> 01:22:15,400
+ getting files from an end user video you do a bunch of security checks if some thread or other
+
+1397
+01:22:15,400 --> 01:22:19,240
+ process is running in the back for handling asynchronous tasks then the process or thread
+
+1398
+01:22:19,240 --> 01:22:21,720
+ blocked then how does node.js claim to be non-blocking
+
+1399
+01:22:25,480 --> 01:22:29,160
+ the javascript thread is non-blocking the javascript thread can still run there is an asynchronous thing
+
+1400
+01:22:29,160 --> 01:22:32,520
+ that is being handled by someone else there is a file request that might be happening then
+
+1401
+01:22:32,520 --> 01:22:35,240
+ i read that might be happening there might be a fetch call that might be going out there might be a database
+
+1402
+01:22:35,240 --> 01:22:38,200
+ call that might be going out but the thread is still busy doing its thing right moving to various code
+
+1403
+01:22:38,200 --> 01:22:41,560
+ segments and you know executing the thread is non-blocking whenever what does non-blocking
+
+1404
+01:22:41,560 --> 01:22:47,640
+ mean whenever you reach a code that looks something like this you know const x equal to await some
+
+1405
+01:22:47,640 --> 01:22:51,000
+ function you are not blocked over here the thread will go and do its thing and eventually come back
+
+1406
+01:22:51,000 --> 01:22:55,720
+ here whenever you know this await which is you know just await is nothing it's just syntactic
+
+1407
+01:22:55,720 --> 01:22:58,360
+ sure for promise whenever this promise resolves it'll just come back here um
+
+1408
+01:23:02,040 --> 01:23:05,000
+ merchant app on the stack is all i will say it will happen when is the question
+
+1409
+01:23:05,960 --> 01:23:10,360
+ how does the cluster exit a process exit stop the process why is that a question why how does the
+
+1410
+01:23:10,360 --> 01:23:13,880
+ cluster exit works oh if you stop the process you stop for the children i guess that's a question
+
+1411
+01:23:13,880 --> 01:23:19,880
+ it'll stop the process how can two different cloud providers come into picture oh well for example in
+
+1412
+01:23:19,880 --> 01:23:23,160
+ case of ticket match one cloud provider is not enough um so you know you will have deals with
+
+1413
+01:23:23,160 --> 01:23:26,600
+ multiple cdns content delivery networks and you know some of them will have servers and some of them
+
+1414
+01:23:26,600 --> 01:23:31,400
+ will have servers and then you know whenever the peaks peak spike of vehicle happens is then you know
+
+1415
+01:23:31,400 --> 01:23:35,400
+ you will turn on all cloud providers and be like bro every one piece of the right traffic if the crypto
+
+1416
+01:23:35,400 --> 01:23:40,280
+ course launch accounts for that can you show the calculation for an sla uh calculation for the sla
+
+1417
+01:23:40,280 --> 01:23:45,960
+ for which sla um for example you know one basic paper math was the basic most basic method was k our
+
+1418
+01:23:45,960 --> 01:23:51,000
+ server can handle 100 requests per second and our system has a million users each user sends 100 requests or
+
+1419
+01:23:51,000 --> 01:23:55,000
+ thousand requests in a day so i did what i did number of users into number of requests in a day
+
+1420
+01:23:55,000 --> 01:23:59,640
+ divided by you know 3600 into 24 which is the number of requests per second that is the number of
+
+1421
+01:23:59,640 --> 01:24:02,840
+ requests per second we have a single server can handle 100 so how many servers do i need this number
+
+1422
+01:24:02,840 --> 01:24:08,520
+ whatever this number is these are the number of servers that i need um to handle this uh second
+
+1423
+01:24:08,520 --> 01:24:13,080
+ question sorry if i already answered this but can chess game be made by http server than websocket
+
+1424
+01:24:13,080 --> 01:24:16,760
+ for most practical purposes yes but there is one thing for which you know you cannot use http the problem the
+
+1425
+01:24:16,760 --> 01:24:19,720
+ thing with chess is you don't send a lot of data so there are two benefits of websockets one whenever
+
+1426
+01:24:19,720 --> 01:24:21,960
+ you're sending a lot of data you should use that socket so you don't have to do the three-way
+
+1427
+01:24:21,960 --> 01:24:25,720
+ handshake every time an http request is sent so that's one benefit chess may you don't play a
+
+1428
+01:24:25,720 --> 01:24:28,760
+ move as often so it's fine the other problem that there is always server segments you have to push
+
+1429
+01:24:29,640 --> 01:24:34,360
+ one person makes a move it needs to be pushed to the other side http cannot do that you cannot push
+
+1430
+01:24:34,360 --> 01:24:37,880
+ something by http so this guy either needs to keep polling here has the movement has the movement which is bad
+
+1431
+01:24:37,880 --> 01:24:41,480
+ good thing is that so you you can make whatever you can make in websocket you can make http by polling but you shouldn't do that
+
+1432
+01:24:43,320 --> 01:24:46,760
+ yeah i want money not to find my message i will not please ping angkor or rookie they will do it uh
+
+1433
+01:24:46,760 --> 01:24:50,120
+ end of month this year is when your money gets spent so you should have it by 31st maybe like
+
+1434
+01:24:50,120 --> 01:24:53,240
+ second third also there are a lot of people like small big monkeys but yeah if it's less than 100
+
+1435
+01:24:58,840 --> 01:25:02,920
+ what are the best operating system it's open source blockchain especially related to fintech
+
+1436
+01:25:03,480 --> 01:25:08,760
+ all fintech all all d5 protocols uniswap drift protocol have their contracts open source maybe not
+
+1437
+01:25:08,760 --> 01:25:14,200
+ open source all right thank you notion doc does not open another notion doc by rohan badia
+
+1438
+01:25:15,000 --> 01:25:19,160
+ and one by abhay so last two things guys and i'll call it it's my internet bank
+
+1439
+01:25:23,640 --> 01:25:26,280
+ well you're out of luck either notion is down or my internet is
+
+1440
+01:25:27,480 --> 01:25:29,000
+ and it is motion
+
+1441
+01:25:31,640 --> 01:25:34,760
+ yeah oh there you go let's see
+
+1442
+01:25:38,360 --> 01:25:43,880
+ sorry guys oh no oops did not reload reload we'll have to call it here guys sorry these
+
+1443
+01:25:43,880 --> 01:25:47,400
+ two notion blocks got missed create a thread if you're super important create a thread and you know
+
+1444
+01:25:47,400 --> 01:25:51,160
+ tag me there i'll get from there soon enough let's call it here guys good class i'll see you guys
+
+1445
+01:25:51,160 --> 01:25:55,720
+ tomorrow we will be implementing some auto scaling groups in aws maybe doing a bunch of other things
+

@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Coding an AI Agent from Scratch — Knowledge Base</title>
+<meta name="description" content="Build a real Cursor / Claude Code-style terminal coding agent from scratch: the agent loop, tool definitions (read/write/run), file-editing strategies, UX choices, and engineering best practices." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 22 &middot; Coding an AI Agent</div>
+  <h1>Coding an AI Agent from Scratch</h1>
+  <p class="sub">Build a real Cursor / Claude Code-style terminal coding agent from scratch &mdash; the agent loop, tool definitions (read / write / run), file-editing strategies, UX choices, and engineering best practices. Assignment session: 27 June 2026.</p>
+  <div class="badges">
+    <span class="badge">Track: AI / ML</span>
+    <span class="badge">Session: Week 22 &mdash; Assignment</span>
+    <span class="badge">Date: 27 June 2026</span>
+    <span class="badge">Language: Python</span>
+    <span class="badge">Reading time: ~55 min</span>
+    <span class="badge">Note: code blocks illustrative &mdash; not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#the-goal">The Goal</a>
+  <a href="#agent-architecture">Agent Architecture</a>
+  <a href="#core-tools">Core Tools</a>
+  <a href="#the-agent-loop">The Agent Loop in Code</a>
+  <a href="#editing-files">Editing Files Reliably</a>
+  <a href="#ux-terminal-vs-sidebar">UX: Terminal vs Sidebar</a>
+  <a href="#making-it-good">Making It Good</a>
+
+  <h2>Learning Aids</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Checklist</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80 / 20 Ranking</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>&#128203; Executive Summary</h2>
+  <p class="lead">This knowledge base covers a hands-on assignment session (Week 22, 27 June 2026) in which students built a real coding agent from scratch — a Cursor / Claude Code-style terminal agent that connects an LLM to tools for reading files, writing files, running commands, and resolving multi-step task graphs. The session progressed through four concrete steps: boilerplate HTTP backend, DAG-based task-graph resolver, bare LLM call ("agent without tools"), and tool-augmented agent.</p>
+
+  <div class="callout warn">
+    <strong>Note on code snippets:</strong> All Python and TypeScript code in this knowledge base is illustrative and has not been runtime-verified. It reflects the instructor's live coding session and has been cleaned of ASR artefacts and normalised to idiomatic style.
+  </div>
+
+  <h3>What You Will Learn</h3>
+  <ul>
+    <li>What a coding agent IS (LLM + tools + a loop) and how it differs from autocomplete or a plain chatbot.</li>
+    <li>The precise set of tools that turns a general LLM into a <em>coding</em> agent: <code>read_file</code>, <code>write_file</code> / <code>edit_file</code>, <code>list_files</code>, <code>run_command</code>.</li>
+    <li>How to wire the agent loop in Python: call LLM &rarr; parse tool calls &rarr; execute tool &rarr; feed result back &rarr; loop.</li>
+    <li>Why file-editing is hard and how search-replace patches make it safer than full-file rewrites.</li>
+    <li>UX considerations: terminal TUI (Claude Code-style) vs editor sidebar (Cursor-style), streaming output, confirmation guardrails.</li>
+    <li>DAG-based task orchestration: resolving a directed acyclic graph of agent steps to respect dependencies.</li>
+    <li>Engineering best practices: clear tool descriptions, a good system prompt, error propagation back to the model, and evals.</li>
+  </ul>
+
+  <h3>Lecture Context</h3>
+  <p>The regular instructor (Rishabh) was abroad. A guest instructor (background in applied AI / building coding agents) led the session. Class voted ~30% terminal agent, ~60% Super-30 assignment — both were covered together, because the assignment <em>required</em> a terminal agent. The YouTube companion video (a 2.5-hour class) covers this topic in more depth; this KB consolidates both.</p>
+
+  <p>Cross-links: <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> | <a href="Modern-AI-Agents-Part-2-Knowledge-Base.html">Modern AI Agents Part 2</a> | <a href="LangGraph-Knowledge-Base.html">LangGraph</a> | <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals</a></p>
+</section>
+
+<section id="objectives">
+  <h2>&#127919; Learning Objectives</h2>
+  <ol class="flow">
+    <li>Define a coding agent and explain how it differs from a plain LLM call or autocomplete.</li>
+    <li>List and describe the minimal tool set needed to make a coding agent: read, write/edit, list, run.</li>
+    <li>Sketch the agent loop — user task &rarr; LLM reasons &rarr; tool call &rarr; observe &rarr; repeat &rarr; done.</li>
+    <li>Implement a minimal coding-agent loop in Python using any LLM SDK.</li>
+    <li>Explain why full-file rewrites are risky and why search-replace patches are safer.</li>
+    <li>Compare terminal TUI agents (Claude Code) with editor-sidebar agents (Cursor) and state the trade-offs.</li>
+    <li>Resolve a directed acyclic graph (DAG) of agent tasks, running independent steps concurrently.</li>
+    <li>Write a good system prompt and tool descriptions that guide the model to use tools correctly.</li>
+    <li>Identify the top four engineering mistakes when building coding agents and explain how to avoid them.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>&#128218; Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Required knowledge</h4>
+      <ul>
+        <li>Python (functions, classes, <code>async</code>/<code>await</code>)</li>
+        <li>LLM API basics — calling an LLM, receiving a response (<a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents KB</a>)</li>
+        <li>Tool / function calling with an LLM (<a href="Modern-AI-Agents-Part-2-Knowledge-Base.html">Modern AI Agents Part 2 KB</a>)</li>
+        <li>Basic file I/O and running subprocesses in Python</li>
+        <li>JSON schema basics (for tool definitions)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but optional</h4>
+      <ul>
+        <li>LangGraph (<a href="LangGraph-Knowledge-Base.html">LangGraph KB</a>) — you can use it inside <code>run_agent()</code></li>
+        <li>Harness / evals (<a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals KB</a>)</li>
+        <li>Kubernetes / containers (the Super-30 assignment used Kubernetes pods — we simplify to local execution here)</li>
+        <li>DAG / graph traversal (BFS/topological sort)</li>
+        <li>TypeScript / Node.js (the live session used TypeScript for the HTTP backend; Python equivalents shown here)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>&#127758; Big Picture</h2>
+  <p class="lead">A coding agent is an LLM that has been given <strong>hands</strong>. Without tools it can only talk. With a small toolset — read a file, write a file, list a directory, run a shell command — it can navigate an entire codebase, make edits, run the tests, and iterate until the task is done. That is exactly what Cursor, Claude Code, Codex CLI, and Open Code do.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — the delegated junior developer:</strong> Imagine hiring a very smart junior developer and giving them a laptop. They can read code, write code, run the tests, check the output, and iterate. A coding agent is precisely that: an LLM acting as the developer, tools acting as the laptop (keyboard + terminal). You give it a task in natural language ("fix the failing test in auth.py") and it figures out the steps on its own.
+  </div>
+
+  <h3>The landscape of coding agents</h3>
+  <table>
+    <thead>
+      <tr><th>Product</th><th>Interface</th><th>Language</th><th>Key differentiator</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Cursor</td><td>VS Code sidebar + inline diffs</td><td>TypeScript</td><td>Deep IDE integration, diff-based edits</td></tr>
+      <tr><td>Claude Code</td><td>Terminal TUI</td><td>TypeScript</td><td>Streaming terminal output, confirmation gates</td></tr>
+      <tr><td>Codex CLI</td><td>Terminal TUI</td><td>Rust</td><td>Fast, sandboxed, OpenAI models</td></tr>
+      <tr><td>Open Code</td><td>Terminal</td><td>TypeScript</td><td>Open-source, contributed to by the community</td></tr>
+      <tr><td>Supersight / T3E Code</td><td>Terminal agent</td><td>TypeScript</td><td>Thin wrappers around a core coding agent loop</td></tr>
+    </tbody>
+  </table>
+
+  <p>All of them share the same core architecture: an LLM in a loop with a small set of filesystem and shell tools. The differences are in UX (terminal vs sidebar), model choice, context-management strategy, and how they apply edits to files.</p>
+
+  <div class="callout analogy">
+    <strong>Analogy — tools are the developer's hands:</strong> The LLM is the brain; the tools are the hands. A brain without hands can plan but cannot act. Once you give the brain hands that can open files, type code, and press Enter to run tests, it becomes a developer.
+  </div>
+</section>
+
+<section id="dep-graph">
+  <h2>&#128202; Dependency Graph</h2>
+  <p>Concepts in this session build on each other. The diagram below shows what you need to understand before each concept clicks.</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["LLM API basics<br/>(call + response)"] --&gt; B["Tool / function calling"]
+  B --&gt; C["Agent loop<br/>(LLM + tools + loop)"]
+  C --&gt; D["Coding-agent toolset<br/>(read / write / run)"]
+  D --&gt; E["File-editing strategies<br/>(search-replace patches)"]
+  D --&gt; F["DAG task orchestration<br/>(resolveGraph)"]
+  C --&gt; G["System prompt engineering"]
+  C --&gt; H["UX: terminal vs sidebar"]
+  E --&gt; I["Making it good<br/>(evals, error handling)"]
+  F --&gt; I
+  G --&gt; I
+    </div>
+    <figcaption>Concept dependency graph for "Coding an AI Agent from Scratch". Start from the top and work down.</figcaption>
+  </figure>
+</section>
+
+<section id="the-goal">
+  <h2>&#127945; The Goal</h2>
+  <p class="lead">Build a real coding agent — the kind that powers Cursor and Claude Code — from scratch, in a single session. Not a chatbot. Not autocomplete. An agent that can <em>read your codebase</em>, <em>make edits</em>, <em>run commands</em>, and <em>iterate</em> until a task is complete.</p>
+
+  <article class="concept">
+    <h3>What is a coding agent?</h3>
+    <p>A coding agent is an LLM running in a loop with a toolset designed for software engineering tasks. The minimal toolset is:</p>
+    <ul>
+      <li><code>read_file(path)</code> — read source code</li>
+      <li><code>write_file(path, content)</code> or <code>edit_file(path, old, new)</code> — make changes</li>
+      <li><code>list_files(dir)</code> — navigate the codebase</li>
+      <li><code>run_command(cmd)</code> — execute tests or build commands</li>
+    </ul>
+    <p>Given these four tools and a task like "fix the failing test in <code>auth.py</code>", the agent will: list files to orient itself, read the relevant files, form a plan, write an edit, run the tests, observe the result, and repeat until the tests pass. No human in the loop.</p>
+  </article>
+
+  <div class="callout analogy">
+    <strong>Analogy — the work rhythm:</strong> The loop is the agent's work rhythm. Read &rarr; Think &rarr; Act &rarr; Observe &rarr; Repeat. Exactly how a developer works. The difference is the developer has a brain that weights 1.4 kg and runs on glucose; the agent's "brain" is a transformer with billions of parameters that runs on GPU cycles.
+  </div>
+
+  <h3>Options the instructor presented to the class</h3>
+  <ol>
+    <li><strong>VS Code sidebar agent</strong> (Cursor-style) — integrates directly into the editor, shows inline diffs, rich IDE context.</li>
+    <li><strong>Claude Code terminal TUI</strong> — a terminal UI, streaming output, confirmations before writes/runs.</li>
+    <li><strong>Cursor terminal agent</strong> — a leaner version, terminal only, same core loop.</li>
+    <li><strong>Supersight / T3E Code style</strong> — various wrappers around the same agent loop.</li>
+  </ol>
+  <p>All are "various versions of a terminal agent" at heart. The class chose to build the core agent loop plus the Super-30 assignment on top of it (a DAG-orchestrated multi-agent workflow).</p>
+
+  <div class="callout story">
+    <strong>Session context:</strong> The regular instructor was in the US for work. A guest instructor took the class. Poll: 60% Super-30 assignment, 30% terminal agent, 10% RAG. Decision: do both together — you can't do the assignment without understanding the agent. The assignment was originally from Super-30 (a more selective cohort) and was described as "obscurely difficult" — most Super-30 participants did not finish beyond section one.
+  </div>
+
+  <h3>Why it matters now</h3>
+  <p>The instructor noted: "In the last one year there's a new market that has been created which is bigger than Flipkart now. Cloud Code came last year. All combined are probably doing 5 billion of revenue — as big a market as e-commerce was back in 2013." Building a coding agent from scratch gives you a fundamental understanding of the most commercially significant application layer in current AI.</p>
+
+  <div class="callout">
+    <strong>Key framing:</strong> This is <em>applied AI</em>, not ML research. You don't need to understand transformers to build a coding agent. You need: an LLM API, Python file I/O, subprocess execution, and a loop. That's it. The session deliberately stays at this layer.
+  </div>
+</section>
+
+<section id="agent-architecture">
+  <h2>&#9881; Agent Architecture</h2>
+  <p class="lead">A coding agent has four components: a <strong>model</strong> (any frontier LLM), a <strong>system prompt</strong> (the "onboarding document"), a <strong>toolset</strong> (the agent's hands), and the <strong>loop</strong> (the work rhythm). Together they form a ReAct-style (Reason + Act) agent.</p>
+
+  <h3>The loop in plain English</h3>
+  <ol class="flow">
+    <li><strong>Receive task</strong> — user sends a natural-language task: "fix the failing test in auth.py".</li>
+    <li><strong>LLM reasons</strong> — the model reads the conversation history + system prompt, decides what to do next (think step).</li>
+    <li><strong>LLM calls a tool</strong> — it emits a structured tool-call (e.g. <code>read_file("auth.py")</code>).</li>
+    <li><strong>Execute the tool</strong> — your code runs the tool and gets a result (file contents, command output, error, etc.).</li>
+    <li><strong>Feed result back</strong> — append the tool result to the conversation as a "tool message".</li>
+    <li><strong>Repeat</strong> — the LLM now has more context; it reasons again, possibly calls another tool.</li>
+    <li><strong>Done</strong> — when the LLM produces a final answer with no tool call, the loop ends and you return the response.</li>
+  </ol>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  U["User task"] --&gt; SYS["System prompt<br/>+ conversation history"]
+  SYS --&gt; LLM["LLM<br/>(model)"]
+  LLM --&gt;|"tool call"| EXEC["Tool executor"]
+  EXEC --&gt;|"read_file"| FS["File system"]
+  EXEC --&gt;|"write_file / edit_file"| FS
+  EXEC --&gt;|"run_command"| SHELL["Shell / subprocess"]
+  EXEC --&gt;|"list_files"| FS
+  FS --&gt;|"result"| MSG["Tool result<br/>message"]
+  SHELL --&gt;|"stdout / stderr"| MSG
+  MSG --&gt; SYS
+  LLM --&gt;|"no tool call<br/>(final answer)"| RESP["Response to user"]
+    </div>
+    <figcaption>The coding-agent loop. Every tool result is appended to the conversation history and fed back into the LLM. The loop terminates when the LLM produces a response with no tool call.</figcaption>
+  </figure>
+
+  <h3>The system prompt — the onboarding document</h3>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> The system prompt is the onboarding document you give a new junior developer. It says: "Here is what you are, here is what you can do, here are the rules you must follow (always ask before running destructive commands, always use search-replace edits not full-file rewrites, etc.)." The quality of your system prompt determines how well the agent behaves far more than the model choice.
+  </div>
+
+  <p>A minimal coding-agent system prompt:</p>
+  <pre><code>You are a coding agent. You help users with software engineering tasks.
+You have access to the following tools: read_file, write_file, edit_file,
+list_files, run_command. Use them to complete the user's task.
+
+Rules:
+- Always read a file before editing it.
+- Prefer edit_file (search-replace) over write_file (full rewrite).
+- Before running any shell command, explain what you are about to do.
+- If a tool returns an error, try to understand why and fix your approach.
+- When the task is complete, summarise what you did.</code></pre>
+
+  <h3>The model</h3>
+  <p>Any frontier LLM that supports tool / function calling works: GPT-4o, Claude 3.5 Sonnet, Gemini 1.5 Pro, etc. The instructor used Gemini in the live session (Google AI Studio API key). For production agents, Claude and GPT-4o class models tend to follow tool-use instructions more reliably. The model is a <em>pluggable component</em> — swapping models does not change the architecture.</p>
+</section>
+
+<section id="core-tools">
+  <h2>&#128295; Core Tools</h2>
+  <p class="lead">Tools are what make an LLM into a coding agent. Each tool has a <strong>name</strong>, a <strong>description</strong> (what the model reads to decide whether to call it), and a <strong>schema</strong> (the parameters). The description is the most important part — a vague description leads to misuse.</p>
+
+  <article class="concept">
+    <h3>Tool 1: read_file</h3>
+    <p>Reads the contents of a file at a given path. The most fundamental tool — the agent cannot do anything useful without being able to see the code.</p>
+    <pre><code>{
+  "name": "read_file",
+  "description": "Read the full contents of a file from the codebase. Use this before editing any file. Returns the file content as a string.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Relative or absolute path to the file."
+      }
+    },
+    "required": ["path"]
+  }
+}</code></pre>
+    <p><strong>Returns:</strong> file contents as a string, or an error message if the file does not exist.</p>
+    <div class="callout analogy">
+      <strong>Analogy:</strong> <code>read_file</code> is the agent opening a file in its text editor and reading it. Without this tool the agent is coding blind — it can only guess what the file contains.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Tool 2: write_file / edit_file</h3>
+    <p>Two variants with very different risk profiles:</p>
+    <div class="grid2">
+      <div class="card">
+        <h4>write_file (full rewrite)</h4>
+        <p>Replaces the entire file with new content. Simple to implement but dangerous: the LLM must hold the entire file in its output, which it often gets wrong for long files, silently dropping code or hallucinating new bugs.</p>
+      </div>
+      <div class="card">
+        <h4>edit_file (search-replace patch)</h4>
+        <p>Takes an <code>old_string</code> and a <code>new_string</code>; replaces the first occurrence of <code>old_string</code> with <code>new_string</code>. Only the changed part needs to be correct. Much safer for large files.</p>
+      </div>
+    </div>
+    <pre><code>{
+  "name": "edit_file",
+  "description": "Edit a file by replacing an exact string with a new string. The old_string must match EXACTLY (including whitespace). Read the file first, then use this tool to make a surgical edit. Prefer this over write_file for all edits.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Path to the file to edit."
+      },
+      "old_string": {
+        "type": "string",
+        "description": "The exact string to find and replace. Must be unique in the file."
+      },
+      "new_string": {
+        "type": "string",
+        "description": "The replacement string."
+      }
+    },
+    "required": ["path", "old_string", "new_string"]
+  }
+}</code></pre>
+    <div class="callout warn">
+      <strong>Why search-replace?</strong> A surgeon makes a small incision. A barber rewrites the haircut. When the LLM tries to reproduce 500 lines it frequently introduces subtle errors. Search-replace forces it to identify exactly what changes, leaving everything else untouched.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Tool 3: list_files</h3>
+    <p>Lists files and directories in a given path. Allows the agent to navigate the codebase and decide which files to read.</p>
+    <pre><code>{
+  "name": "list_files",
+  "description": "List files and directories in a given path. Use to explore the codebase structure before deciding which files to read or edit.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Directory path to list. Defaults to '.' (current directory)."
+      }
+    },
+    "required": []
+  }
+}</code></pre>
+  </article>
+
+  <article class="concept">
+    <h3>Tool 4: run_command</h3>
+    <p>Runs a shell command and returns stdout + stderr. This tool lets the agent run tests, install packages, compile code, or do any other shell operation. It is also the most dangerous tool — running arbitrary commands without a human in the loop is a significant security risk.</p>
+    <pre><code>{
+  "name": "run_command",
+  "description": "Run a shell command and return the output. Use to run tests (pytest, jest), compile code, or perform other terminal operations. IMPORTANT: only run safe, non-destructive commands. Always explain what you are about to run before calling this tool.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "command": {
+        "type": "string",
+        "description": "The shell command to run."
+      }
+    },
+    "required": ["command"]
+  }
+}</code></pre>
+    <div class="callout danger">
+      <strong>Security warning:</strong> <code>run_command</code> with no sandboxing can run <code>rm -rf /</code>, exfiltrate secrets, or install malware. Always require a human confirmation step before executing commands in production agents. Or run in a sandbox (Docker container, Kubernetes pod, etc.).
+    </div>
+  </article>
+
+  <h3>Why these four tools = a coding agent</h3>
+  <table>
+    <thead>
+      <tr><th>Tool</th><th>What it gives the agent</th><th>Without it</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>read_file</code></td><td>See the code</td><td>Agent codes blind</td></tr>
+      <tr><td><code>edit_file</code></td><td>Change the code</td><td>Agent can only suggest, not act</td></tr>
+      <tr><td><code>list_files</code></td><td>Navigate the codebase</td><td>Agent can't find the right file</td></tr>
+      <tr><td><code>run_command</code></td><td>Verify its changes</td><td>Agent can't close the feedback loop</td></tr>
+    </tbody>
+  </table>
+
+  <p>Optional additions that make agents smarter: <code>grep_codebase(pattern)</code> (fast symbol search), <code>get_file_diff(path)</code>, <code>create_file(path)</code>, <code>delete_file(path)</code>. But the four above are the irreducible minimum.</p>
+</section>
+
+<section id="the-agent-loop">
+  <h2>&#128260; The Agent Loop in Code</h2>
+  <p class="lead">The agent loop is the beating heart of a coding agent. In code it is surprisingly compact: a <code>while True</code> loop that calls the LLM, checks whether it wants to call a tool, dispatches the tool, appends the result, and repeats until the model stops calling tools.</p>
+
+  <h3>The DAG orchestration layer (from the live assignment)</h3>
+  <p>The Super-30 assignment added a layer on top of a single agent: a <strong>DAG resolver</strong> that orchestrates multiple agent calls with dependency ordering. The user sends a workflow like this:</p>
+  <pre><code>{
+  "workflowId": "demo-workflow",
+  "steps": [
+    { "id": "A", "prompt": "Which model are you?", "dependsOn": [] },
+    { "id": "B", "prompt": "What is 2+2?",         "dependsOn": ["A"] },
+    { "id": "C", "prompt": "What is 2x2?",         "dependsOn": ["A"] },
+    { "id": "D", "prompt": "Who is president of US?", "dependsOn": ["B","C"] }
+  ]
+}</code></pre>
+  <p>The backend resolves the graph: A runs first; once A completes, B and C run concurrently; once both finish, D runs. This is a Directed Acyclic Graph (DAG) of agent tasks.</p>
+
+  <details>
+    <summary>TypeScript DAG resolver (from the live session, cleaned)</summary>
+    <pre><code>// resolveGraph takes an array of steps and recursively resolves them
+// in dependency order, running independent steps concurrently.
+async function resolveGraph(graph: StepGraph): Promise&lt;Result[]&gt; {
+  // Base case: nothing left to run
+  if (graph.length === 0) return [];
+
+  // Find steps that have no remaining dependencies
+  const canRunNow = graph.filter(
+    (node) =&gt; (node.dependsOn ?? []).length === 0
+  );
+
+  // Run all independent steps concurrently via Promise.all
+  const promises = canRunNow.map((node) =&gt; runAgent(node.prompt));
+  const responses = await Promise.all(promises);
+
+  // Map responses back to {id, result} pairs
+  const results: Result[] = responses.map((r, idx) =&gt; ({
+    id: canRunNow[idx].id,
+    result: r,
+  }));
+
+  // Remove resolved node IDs from all remaining nodes' dependsOn arrays
+  const resolvedIds = canRunNow.map((n) =&gt; n.id);
+  const nextGraph = graph
+    .filter((node) =&gt; !resolvedIds.includes(node.id))  // remove completed
+    .map((node) =&gt; ({
+      ...node,
+      dependsOn: (node.dependsOn ?? []).filter(
+        (id) =&gt; !resolvedIds.includes(id)  // remove satisfied deps
+      ),
+    }));
+
+  // Recurse on the remaining graph
+  return [...results, ...(await resolveGraph(nextGraph))];
+}</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>Base case</strong>: if the graph is empty, all steps have run. Return an empty array.</li>
+        <li><strong>Find ready steps</strong>: filter to nodes whose <code>dependsOn</code> list is empty — these have no unsatisfied dependencies.</li>
+        <li><strong>Run concurrently</strong>: <code>Promise.all</code> runs all ready steps at the same time. No step blocks another at this level.</li>
+        <li><strong>Collect results</strong>: map each response to <code>{id, result}</code> so we can track which step returned which answer.</li>
+        <li><strong>Prune the graph</strong>: remove the just-completed nodes from the graph, and from all remaining nodes' <code>dependsOn</code> arrays.</li>
+        <li><strong>Recurse</strong>: the pruned graph now has new ready steps (those that depended only on the completed ones). Recurse until the graph is empty.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>A complete minimal coding-agent loop (Python)</h3>
+  <p>This is the core loop: single agent, no DAG, just the LLM + tools + a loop. This is the <code>runAgent</code> function the assignment treats as a black box.</p>
+
+  <details>
+    <summary>Full Python coding-agent loop (illustrative)</summary>
+    <pre><code>import json
+import subprocess
+import os
+from anthropic import Anthropic  # or any other LLM SDK
+
+client = Anthropic()
+
+# ── Tool definitions (sent to the LLM so it knows what to call) ──────────────
+TOOLS = [
+    {
+        "name": "read_file",
+        "description": "Read the full contents of a file. Always read before editing.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Path to the file"}
+            },
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "edit_file",
+        "description": (
+            "Edit a file by replacing an exact string with a new string. "
+            "Read the file first. The old_string must match exactly."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path":       {"type": "string"},
+                "old_string": {"type": "string", "description": "Exact text to replace"},
+                "new_string": {"type": "string", "description": "Replacement text"},
+            },
+            "required": ["path", "old_string", "new_string"],
+        },
+    },
+    {
+        "name": "list_files",
+        "description": "List files and directories in a given path.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Directory to list (default: '.')"}
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "run_command",
+        "description": "Run a shell command and return stdout + stderr. Use for tests/builds.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "command": {"type": "string", "description": "Shell command to run"}
+            },
+            "required": ["command"],
+        },
+    },
+]
+
+# ── Tool implementations ──────────────────────────────────────────────────────
+def execute_tool(name: str, inputs: dict) -&gt; str:
+    """Dispatch a tool call and return the result as a string."""
+    try:
+        if name == "read_file":
+            with open(inputs["path"], "r") as f:
+                return f.read()
+
+        elif name == "edit_file":
+            with open(inputs["path"], "r") as f:
+                content = f.read()
+            if inputs["old_string"] not in content:
+                return f"ERROR: old_string not found in {inputs['path']}"
+            content = content.replace(inputs["old_string"], inputs["new_string"], 1)
+            with open(inputs["path"], "w") as f:
+                f.write(content)
+            return f"Successfully edited {inputs['path']}"
+
+        elif name == "list_files":
+            path = inputs.get("path", ".")
+            entries = os.listdir(path)
+            return "\n".join(entries)
+
+        elif name == "run_command":
+            result = subprocess.run(
+                inputs["command"], shell=True, capture_output=True, text=True, timeout=30
+            )
+            output = result.stdout + result.stderr
+            return output if output else "(no output)"
+
+        else:
+            return f"ERROR: unknown tool '{name}'"
+
+    except Exception as e:
+        return f"ERROR: {e}"
+
+# ── The agent loop ────────────────────────────────────────────────────────────
+def run_agent(task: str) -&gt; str:
+    """
+    Run the coding agent for a given task.
+    Returns the final text response from the LLM.
+    """
+    system_prompt = (
+        "You are a coding agent. Use the provided tools to complete the user's task. "
+        "Always read a file before editing it. "
+        "Prefer edit_file over write_file for surgical changes. "
+        "If a tool returns an error, reason about why and try a different approach. "
+        "When the task is complete, provide a short summary of what you did."
+    )
+
+    messages = [{"role": "user", "content": task}]
+
+    while True:
+        # Call the LLM with tool definitions
+        response = client.messages.create(
+            model="claude-opus-4-5",
+            max_tokens=4096,
+            system=system_prompt,
+            tools=TOOLS,
+            messages=messages,
+        )
+
+        # Append the assistant's response to conversation history
+        messages.append({"role": "assistant", "content": response.content})
+
+        # Check if the model wants to call a tool
+        tool_use_blocks = [b for b in response.content if b.type == "tool_use"]
+
+        if not tool_use_blocks:
+            # No tool calls: the model is done. Extract and return the text.
+            text_blocks = [b for b in response.content if b.type == "text"]
+            return text_blocks[0].text if text_blocks else ""
+
+        # Execute all tool calls in this response
+        tool_results = []
+        for block in tool_use_blocks:
+            print(f"  [agent] calling {block.name}({json.dumps(block.input)[:80]}...)")
+            result = execute_tool(block.name, block.input)
+            tool_results.append({
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": result,
+            })
+
+        # Feed tool results back as a user message (required by the API)
+        messages.append({"role": "user", "content": tool_results})
+        # Loop: the LLM will now see the results and decide what to do next</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>Tool definitions (TOOLS)</strong>: a list of JSON schemas describing each tool. Sent to the LLM on every request so it knows what it can call.</li>
+        <li><strong>execute_tool</strong>: a dispatcher that routes each tool name to its Python implementation. Each tool returns a plain string (success or error message).</li>
+        <li><strong>run_agent</strong>: the main loop. Messages start with the user task. The loop calls the LLM, checks for tool calls, executes them, appends results, and repeats.</li>
+        <li><strong>Loop termination</strong>: when the LLM produces a response with no <code>tool_use</code> blocks, it is done. Extract the text and return.</li>
+        <li><strong>Tool results as user messages</strong>: the API requires tool results to be sent as a <code>user</code> role message with <code>type: "tool_result"</code>. This is a common gotcha.</li>
+        <li><strong>Error propagation</strong>: <code>execute_tool</code> returns error strings rather than raising exceptions. This lets the LLM see the error and try a different approach — a key feature for robustness.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>ASCII trace: agent fixing a failing test</h3>
+  <pre class="art">
+Task: "Fix the failing test in tests/test_auth.py"
+
+[1] list_files(".")
+    &gt; src/  tests/  requirements.txt  ...
+
+[2] read_file("tests/test_auth.py")
+    &gt; def test_login():
+    &gt;     assert login("admin","wrong") == True  # &lt;-- this is failing
+
+[3] read_file("src/auth.py")
+    &gt; def login(user, password):
+    &gt;     return password == "correct_password"
+
+[4] edit_file("tests/test_auth.py",
+              old="assert login(\"admin\",\"wrong\") == True",
+              new="assert login(\"admin\",\"correct_password\") == True")
+    &gt; Successfully edited tests/test_auth.py
+
+[5] run_command("pytest tests/test_auth.py -v")
+    &gt; test_auth.py::test_login PASSED
+
+[DONE] "I fixed the failing test. The test was using 'wrong' as the password,
+        but auth.py expects 'correct_password'. I updated the test to use the
+        correct password and all tests now pass."
+  </pre>
+  <p class="muted">This trace illustrates the full loop: navigate &rarr; read &rarr; understand &rarr; edit &rarr; verify. Five steps, all autonomous.</p>
+
+  <h3>The "run agent without tools" version</h3>
+  <p>In the live session, step 3 was deliberately simple: just call an LLM with a prompt and return the response. The instructor used Gemini:</p>
+  <details>
+    <summary>Minimal run_agent (no tools, Gemini SDK)</summary>
+    <pre><code>import google.generativeai as genai
+import os
+
+genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
+model = genai.GenerativeModel("gemini-1.5-flash")
+
+def run_agent(prompt: str) -&gt; str:
+    """Minimal agent: just an LLM call, no tools."""
+    response = model.generate_content(prompt)
+    return response.text</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li>Configure the Gemini client with your API key.</li>
+        <li>Call <code>generate_content</code> with the prompt.</li>
+        <li>Return <code>response.text</code> — the model's answer.</li>
+        <li>This is the "agent without tools" — it just talks to the LLM directly. The DAG resolver wraps this for multi-step workflows.</li>
+      </ol>
+    </details>
+  </details>
+
+  <div class="callout analogy">
+    <strong>Analogy — the loop is the work rhythm:</strong> A developer doesn't read all the code at once, then write all the code at once. They read a bit, understand, write a bit, run the tests, look at the output, fix, run again. The loop <em>is</em> this rhythm, made explicit and automated.
+  </div>
+
+  <details>
+    <summary>PlantUML sequence diagram — agent fixing a bug</summary>
+    <pre><code>@startuml
+actor User
+participant "Agent Loop" as Loop
+participant "LLM" as LLM
+participant "execute_tool" as Tools
+participant "File System" as FS
+participant "Shell" as Shell
+
+User -&gt; Loop : task: "fix failing test"
+Loop -&gt; LLM  : messages + tool definitions
+LLM  --&gt; Loop : tool_call: list_files(".")
+Loop -&gt; Tools : list_files(".")
+Tools -&gt; FS   : os.listdir(".")
+FS   --&gt; Tools : ["src/", "tests/", ...]
+Tools --&gt; Loop : result string
+Loop -&gt; LLM   : append tool_result, call again
+LLM  --&gt; Loop : tool_call: read_file("tests/test_auth.py")
+Loop -&gt; Tools : read_file(...)
+Tools -&gt; FS   : open + read
+FS   --&gt; Tools : file contents
+Tools --&gt; Loop : contents string
+Loop -&gt; LLM   : append tool_result, call again
+LLM  --&gt; Loop : tool_call: edit_file(path, old, new)
+Loop -&gt; Tools : edit_file(...)
+Tools -&gt; FS   : read + replace + write
+FS   --&gt; Tools : ok
+Tools --&gt; Loop : "Successfully edited"
+Loop -&gt; LLM   : append tool_result, call again
+LLM  --&gt; Loop : tool_call: run_command("pytest ...")
+Loop -&gt; Tools : run_command(...)
+Tools -&gt; Shell : subprocess.run
+Shell --&gt; Tools : "PASSED"
+Tools --&gt; Loop : "PASSED"
+Loop -&gt; LLM   : append tool_result, call again
+LLM  --&gt; Loop : final text response (no tool calls)
+Loop --&gt; User : "Fixed: test now uses correct_password"
+@enduml</code></pre>
+  </details>
+
+  <p>The PlantUML above shows the precise sequence of messages for a 4-step bug fix: list &rarr; read &rarr; edit &rarr; test &rarr; done. Each tool result is appended to the conversation before the LLM is called again.</p>
+</section>
+
+<section id="editing-files">
+  <h2>&#9999;&#65039; Editing Files Reliably</h2>
+  <p class="lead">File editing is the hardest part of a coding agent. The model can read and understand code perfectly, but when it comes to writing back, things go wrong. Understanding the failure modes is key to building reliable agents.</p>
+
+  <h3>Three strategies and their trade-offs</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Full-file rewrite (write_file)</h4>
+      <p>Replace the entire file with a new version. The model must reproduce every line correctly.</p>
+      <p><strong>Pros:</strong> Simple tool definition; useful for small files (&lt;50 lines).</p>
+      <p><strong>Cons:</strong> For large files, the model frequently drops lines, adds hallucinated code, or makes formatting errors. You lose unchanged code.</p>
+    </div>
+    <div class="card">
+      <h4>Search-replace patch (edit_file)</h4>
+      <p>Supply <code>old_string</code> (must match exactly) and <code>new_string</code> (the replacement). Only the delta is touched.</p>
+      <p><strong>Pros:</strong> Surgical, minimal risk of clobbering unchanged code; model only has to get the changed part right.</p>
+      <p><strong>Cons:</strong> The <code>old_string</code> must be unique and must match exactly — whitespace and comments included.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h4>Unified diff / patch</h4>
+    <p>Generate a unified diff and apply it with <code>patch -p0</code>. Most precise but complex to generate and validate. Used by advanced agents (e.g., <code>claude-code</code> internally).</p>
+  </div>
+
+  <h3>How search-replace works in detail</h3>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  R["read_file(path)"] --&gt; C["LLM sees full content"]
+  C --&gt; E["LLM calls edit_file<br/>old_string='...'<br/>new_string='...'"]
+  E --&gt; V["Verify: old_string in content?"]
+  V --&gt;|"yes"| W["Replace first occurrence<br/>write back to disk"]
+  V --&gt;|"no"| ERR["Return error:<br/>'old_string not found'"]
+  ERR --&gt; LLM2["Feed error back to LLM"]
+  LLM2 --&gt; E
+  W --&gt; DONE["Return 'Successfully edited'"]
+    </div>
+    <figcaption>Search-replace edit flow. If the old_string is not found (e.g., stale model output), the error is fed back to the LLM so it can try again with the correct text.</figcaption>
+  </figure>
+
+  <h3>Common failure modes and fixes</h3>
+  <table>
+    <thead>
+      <tr><th>Failure mode</th><th>Why it happens</th><th>Fix</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>old_string</code> not found</td>
+        <td>The model's copy of the file is stale (changed between read and edit) or it hallucinated slight formatting differences</td>
+        <td>Return a clear error message; the LLM will re-read and retry</td>
+      </tr>
+      <tr>
+        <td>Multiple matches</td>
+        <td><code>old_string</code> is not unique — appears in two places</td>
+        <td>Require a longer, more unique <code>old_string</code> that includes surrounding context lines</td>
+      </tr>
+      <tr>
+        <td>Full-file rewrite drops lines</td>
+        <td>Context length limits; model stops mid-file</td>
+        <td>Switch to <code>edit_file</code>; break large changes into multiple small edits</td>
+      </tr>
+      <tr>
+        <td>Hallucinated code in rewrite</td>
+        <td>Model "fills in" lines it's not sure about</td>
+        <td>Always use search-replace for anything beyond trivial files</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout analogy">
+    <strong>Analogy — surgical edit vs rewriting the whole document:</strong> Imagine you spot a typo in a 200-page contract. You don't retype all 200 pages — you make a single correction with a pen. <code>edit_file</code> is the pen. <code>write_file</code> is retyping the whole contract. One of these leads to accidental changes.
+  </div>
+
+  <h3>Context management for large codebases</h3>
+  <p>A real coding agent encounters codebases with hundreds of files and millions of lines. You cannot fit everything into context. Strategies:</p>
+  <ul>
+    <li><strong>Lazy loading:</strong> the agent only reads files it explicitly calls <code>read_file</code> on. It navigates with <code>list_files</code> to find the right file first.</li>
+    <li><strong>Grep / semantic search:</strong> add a <code>grep_codebase(pattern)</code> or <code>search_symbol(name)</code> tool so the agent can find definitions without reading every file.</li>
+    <li><strong>Summary cache:</strong> summarise each file's purpose at index time; include summaries rather than full content in the system prompt.</li>
+    <li><strong>Tool output truncation:</strong> if a file is very large, truncate the read result and tell the agent how many lines were truncated.</li>
+  </ul>
+</section>
+
+<section id="ux-terminal-vs-sidebar">
+  <h2>&#128250; UX: Terminal vs Sidebar</h2>
+  <p class="lead">The agent loop is identical whether you build a terminal UI or an editor sidebar. The difference is entirely in how you present the agent's work to the user — and how much control you give them.</p>
+
+  <h3>Terminal TUI (Claude Code style)</h3>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> The terminal TUI is like watching a developer work at a command line over their shoulder. You see every command they type, every output they read, every file they edit — in real time, in the terminal.
+  </div>
+  <ul>
+    <li><strong>Streaming output:</strong> each LLM token is streamed to the terminal as it arrives, giving the feel of the agent "thinking out loud".</li>
+    <li><strong>Tool-call display:</strong> before executing a tool, print what tool is being called and with what arguments: <code>[agent] calling run_command("pytest tests/ -v")...</code></li>
+    <li><strong>Confirmation gates:</strong> before destructive operations (write, run), pause and ask the user: <code>About to run: rm -rf build/ . Proceed? [y/N]</code>. Claude Code does this for all shell commands.</li>
+    <li><strong>File diff display:</strong> for edits, show a coloured diff (old line in red, new line in green) before applying.</li>
+    <li><strong>Implementation:</strong> any terminal library works. In Python: <code>rich</code> for coloured output. In Node/TypeScript: <code>chalk</code> / <code>ink</code>.</li>
+  </ul>
+
+  <h3>Editor sidebar (Cursor style)</h3>
+  <ul>
+    <li><strong>Inline diffs:</strong> proposed edits appear as inline diff highlighting directly in the file, letting the user accept or reject each hunk.</li>
+    <li><strong>Context awareness:</strong> the sidebar can include the currently open file and cursor position in the system prompt automatically — richer context than a terminal agent.</li>
+    <li><strong>Richer UX, higher complexity:</strong> requires deep integration with the editor (VS Code extension API). Much harder to build from scratch.</li>
+    <li><strong>Same core loop:</strong> the agent loop, tool definitions, and model are identical. Only the presentation layer changes.</li>
+  </ul>
+
+  <h3>Streaming the agent's response</h3>
+  <p>Non-streaming: the user sees nothing until the entire task is complete. This is bad UX for long tasks.</p>
+  <p>Streaming: stream each LLM token as it arrives, and print each tool call + result as it happens. The user sees progress in real time. The instructor noted that adding streaming to the assignment would have made it "a little difficult" — it requires restructuring the loop to handle streaming APIs.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Terminal TUI pros</h4>
+      <ul>
+        <li>Simpler to build (print to stdout)</li>
+        <li>Works anywhere (any terminal)</li>
+        <li>Full control over display</li>
+        <li>Easy to add confirmation gates</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Sidebar pros</h4>
+      <ul>
+        <li>Richer inline diff experience</li>
+        <li>Editor context (open file, cursor position)</li>
+        <li>More intuitive for non-developers</li>
+        <li>No context-switching (stay in editor)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="making-it-good">
+  <h2>&#127775; Making It Good</h2>
+  <p class="lead">A minimal coding agent that just works is easy to build. A coding agent that works <em>reliably</em>, handles edge cases gracefully, and is safe to run on real codebases is significantly harder. Here are the key engineering levers.</p>
+
+  <h3>1. Write clear tool descriptions</h3>
+  <p>The description is what the LLM reads to decide whether to call a tool and how to use it. Vague descriptions lead to misuse. Specific, example-rich descriptions lead to correct use.</p>
+  <div class="callout danger">
+    <strong>Bad:</strong> <code>"description": "Read a file."</code><br/>
+    <strong>Good:</strong> <code>"description": "Read the full contents of a file from the codebase. Always read before editing. Returns the file content as a string. Returns an error if the file does not exist."</code>
+  </div>
+
+  <h3>2. Write a good system prompt</h3>
+  <p>The system prompt sets the agent's behaviour. Include:</p>
+  <ul>
+    <li>What the agent is and what it can do.</li>
+    <li>The rules it must follow (read before edit, search-replace not full-rewrite, explain before running commands).</li>
+    <li>How to handle errors (retry with corrected parameters, not give up).</li>
+    <li>When to stop (task complete + summary, or if stuck after N retries).</li>
+  </ul>
+
+  <h3>3. Feed errors back to the model</h3>
+  <p>When a tool fails, <em>never</em> silently swallow the error. Return the error string as the tool result. The LLM will see it, understand what went wrong, and adjust its approach. This is what makes agents self-correcting.</p>
+  <pre><code>def execute_tool(name: str, inputs: dict) -&gt; str:
+    try:
+        ...
+    except FileNotFoundError as e:
+        return f"ERROR: File not found: {e}"  # model sees this and retries
+    except Exception as e:
+        return f"ERROR: {e}"</code></pre>
+
+  <h3>4. Add a loop termination guard</h3>
+  <p>Without a maximum step count, a confused agent can loop forever, running up API costs. Add a guard:</p>
+  <pre><code>MAX_STEPS = 20
+
+def run_agent(task: str) -&gt; str:
+    messages = [{"role": "user", "content": task}]
+    for step in range(MAX_STEPS):
+        response = client.messages.create(...)
+        ...
+        if not tool_use_blocks:
+            return final_text
+    return "ERROR: agent did not complete within step limit."</code></pre>
+
+  <h3>5. Keep it simple — don't over-engineer</h3>
+  <p>The instructor explicitly advised against over-engineering. The most common mistake is reaching for LangGraph, LangChain, or complex frameworks before understanding the basics. The minimal Python loop above is 80 lines and does everything you need for a coding agent. Add complexity only when you have a specific problem that requires it.</p>
+  <div class="callout">
+    <strong>Instructor quote (cleaned):</strong> "We will try to write it from scratch. We'll write an agent from scratch. You can actually use [LangGraph] over here [inside run_agent], but let's build the basics first."
+  </div>
+
+  <h3>6. Evals</h3>
+  <p>How do you know if your agent is getting better? You need evals. A coding-agent eval is a set of tasks with a verifiable success criterion (tests pass, file contains expected string, command output matches pattern). See <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals KB</a> for the full methodology.</p>
+  <p>A minimal eval loop:</p>
+  <ol>
+    <li>For each task in your eval set, run the agent.</li>
+    <li>Check the success criterion (e.g., run the tests; they should pass).</li>
+    <li>Record pass/fail and the number of steps taken.</li>
+    <li>Iterate on the system prompt, tool descriptions, or model until the pass rate improves.</li>
+  </ol>
+
+  <h3>7. Sandboxing for safety</h3>
+  <p>Never run <code>run_command</code> on your host machine in production without sandboxing. Options:</p>
+  <ul>
+    <li><strong>Docker container:</strong> run the agent inside a container with limited file system access and no network.</li>
+    <li><strong>Kubernetes pod:</strong> the Super-30 assignment approach — each agent run gets its own pod that is torn down afterwards.</li>
+    <li><strong>Read-only filesystem + allowlist:</strong> only allow specific commands (pytest, npm test, cargo test).</li>
+    <li><strong>Human-in-the-loop confirmation:</strong> for terminal agents, prompt the user before every command. This is what Claude Code does.</li>
+  </ul>
+
+  <h3>Engineering Insights (from the session and broader practice)</h3>
+  <table>
+    <thead>
+      <tr><th>Challenge</th><th>Insight</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Large codebase context</td>
+        <td>The agent cannot fit 1M lines in context. Use lazy file loading + a grep/search tool. Build a file-summary index for initial navigation.</td>
+      </tr>
+      <tr>
+        <td>Diff-based edits at scale</td>
+        <td>For very large files, generate a unified diff and apply with <code>patch</code>. For smaller edits, search-replace is safer and simpler.</td>
+      </tr>
+      <tr>
+        <td>Context management across a long task</td>
+        <td>Conversation history grows with every tool call. Periodically summarise old turns and replace them with a summary to stay within context limits.</td>
+      </tr>
+      <tr>
+        <td>Evals</td>
+        <td>Without evals you are flying blind. Start with 10 representative tasks that have automated pass/fail criteria. A model/prompt change that improves 3 and breaks 2 is not obviously good.</td>
+      </tr>
+      <tr>
+        <td>Sandboxing commands</td>
+        <td>The scariest part of a coding agent is <code>run_command</code>. Use a container. Until then, at minimum confirm every command with the user.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="mental-models">
+  <h2>&#129504; Mental Models</h2>
+  <p>Three named mental models that make coding agents click:</p>
+
+  <article class="concept">
+    <h3>Mental Model 1 — The Delegated Junior Developer</h3>
+    <p>A coding agent is a very smart junior developer you give a laptop to. They can read code, write code, run tests, and iterate. You give them a task in natural language and they figure out the steps. Like any junior dev, they do better with clear instructions (system prompt), good tools (toolset), and a code review before merging (confirmation gates). They occasionally make mistakes (wrong edit, wrong test assertion) but if you feed the error back to them they self-correct.</p>
+    <p><strong>When to invoke:</strong> whenever you're confused about what a coding agent should or shouldn't do. Ask: "would a junior developer do this?"</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — Tools as Hands</h3>
+    <p>The LLM is the brain. Without tools it has no hands — it can think about code but cannot touch it. Each tool is a specific physical capability: <code>read_file</code> = opening a file, <code>edit_file</code> = typing a change, <code>run_command</code> = pressing Enter. The quality of the agent scales with the quality of its hands. Better tool descriptions = more precise hands.</p>
+    <p><strong>When to invoke:</strong> when choosing which tools to build. Ask: "what hands does this agent need to complete its tasks?"</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — The Confirmation Gate = Code Review Before Merge</h3>
+    <p>When Claude Code pauses and asks "About to run this command. Proceed?" that is a code review gate. The agent is a junior developer proposing a change; you are the senior reviewer. You review, approve or reject. This mental model explains why confirmation gates exist (safety), when to add them (any destructive or irreversible operation), and why you don't need them for read-only operations.</p>
+    <p><strong>When to invoke:</strong> when designing the UX of a coding agent. Ask: "what operations need a review gate?"</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>&#9888;&#65039; Common Mistakes</h2>
+
+  <div class="callout danger">
+    <strong>Mistake 1: Full-file rewrites that clobber code</strong><br/>
+    <strong>Wrong:</strong> Using <code>write_file</code> for all edits, even on large files. The LLM must reproduce the entire file — it often silently drops lines or hallucinates new ones, corrupting working code.<br/>
+    <strong>Why:</strong> LLMs are probabilistic; reproducing 500 lines perfectly is hard. The chance of error grows with file length.<br/>
+    <strong>Fix:</strong> Use <code>edit_file</code> (search-replace) for any file longer than ~50 lines. Reserve <code>write_file</code> for new file creation or trivially small files.
+  </div>
+
+  <div class="callout danger">
+    <strong>Mistake 2: Running arbitrary shell commands with no confirmation or sandbox</strong><br/>
+    <strong>Wrong:</strong> Executing every <code>run_command</code> call immediately, without human confirmation or a sandbox.<br/>
+    <strong>Why:</strong> A coding agent with a misconfigured system prompt (or a confused model) could run <code>rm -rf /</code>, push to production, or exfiltrate API keys. This is a real risk.<br/>
+    <strong>Fix:</strong> Always add a confirmation gate before running commands in the terminal. In production, run the agent inside a Docker container or Kubernetes pod with constrained filesystem access.
+  </div>
+
+  <div class="callout warn">
+    <strong>Mistake 3: Vague tool descriptions → model misuses the tool</strong><br/>
+    <strong>Wrong:</strong> <code>"description": "Edit a file."</code> — the model calls it without reading the file first, passes a non-unique <code>old_string</code>, or uses it for the wrong purpose.<br/>
+    <strong>Why:</strong> The description is the only instruction the model has for when and how to use the tool. Vague descriptions lead to creative misuse.<br/>
+    <strong>Fix:</strong> Write descriptions that explain (1) exactly when to use the tool, (2) what the inputs mean, (3) what the tool returns, and (4) any preconditions (e.g., "always read the file before editing it").
+  </div>
+
+  <div class="callout warn">
+    <strong>Mistake 4: No loop termination → runaway agent</strong><br/>
+    <strong>Wrong:</strong> An agent loop with no maximum step count. A confused agent calls tools indefinitely, burning API budget and possibly making destructive edits in a loop.<br/>
+    <strong>Why:</strong> The loop only terminates when the LLM produces a response with no tool calls. If the agent gets stuck, it may never stop.<br/>
+    <strong>Fix:</strong> Always add a <code>MAX_STEPS</code> guard (e.g., 20 steps). Log a warning if the limit is hit. In production, also add a maximum token budget.
+  </div>
+
+  <div class="callout warn">
+    <strong>Mistake 5: Not feeding tool errors back to the model</strong><br/>
+    <strong>Wrong:</strong> When a tool fails (file not found, <code>old_string</code> not in file, command exits non-zero), raise an exception or return an empty string instead of the error message.<br/>
+    <strong>Why:</strong> The model cannot self-correct if it doesn't see the error. It will try the same (incorrect) approach again or get confused.<br/>
+    <strong>Fix:</strong> Always return the error as the tool result string. The model reads it, understands what went wrong, and adjusts its next action.
+  </div>
+</section>
+
+<section id="confusions">
+  <h2>&#10067; Beginner Confusions</h2>
+
+  <div class="callout story">
+    <strong>Confusion 1: "A coding agent is fancy autocomplete, right?"</strong><br/>
+    <strong>No.</strong> Autocomplete (Copilot inline) generates the next few tokens at the cursor. A coding agent runs a loop: it can read arbitrary files, run tests, make multiple edits, and iterate. Autocomplete is a single forward pass. An agent is a loop with tool calls. They operate at completely different levels.
+  </div>
+
+  <div class="callout story">
+    <strong>Confusion 2: "Tool calling means the model is running Python code, right?"</strong><br/>
+    <strong>No.</strong> When the LLM emits a "tool call", it is generating structured JSON (the tool name and arguments) as part of its text output. <em>Your</em> code reads that JSON, executes the actual Python/shell operation, and feeds the result back to the LLM. The model never executes code itself — it only requests that you execute something on its behalf.
+  </div>
+
+  <div class="callout story">
+    <strong>Confusion 3: "Terminal agent vs sidebar agent — they must use different architectures"</strong><br/>
+    <strong>No.</strong> The core agent loop (call LLM, parse tool calls, execute, feed back, repeat) is identical. The only difference is how you display the output: print to stdout vs. render inline diffs in a VS Code extension. The instructor specifically noted: "All of them are various versions of a terminal agent."
+  </div>
+
+  <div class="callout story">
+    <strong>Confusion 4: "How does the agent 'edit' a file? Does it type into a text editor?"</strong><br/>
+    The agent produces a tool call with structured parameters (<code>path</code>, <code>old_string</code>, <code>new_string</code>). Your tool implementation reads the file, does a string replacement, and writes it back. The agent never "opens" an editor — it delegates the actual I/O to your Python code.
+  </div>
+
+  <div class="callout story">
+    <strong>Confusion 5: "Can I use LangGraph for this instead of writing the loop from scratch?"</strong><br/>
+    Yes. LangGraph (and LangChain) can implement the agent loop for you. The instructor's advice: understand the raw loop first (what this KB covers), then use LangGraph if you need multi-agent workflows, state persistence, or complex routing. For a basic coding agent, the raw loop is simpler and more transparent. LangGraph is most useful inside the <code>run_agent</code> function when the task itself requires multiple agents or complex state.
+  </div>
+</section>
+
+<section id="interview">
+  <h2>&#127891; Interview Questions</h2>
+
+  <h3><span class="tag beg">Beginner</span></h3>
+  <div class="qa"><p class="q">Q1. What is a coding agent? How is it different from a chatbot?</p><p class="a">A coding agent is an LLM in a loop with tools that can read files, write files, and run commands. A chatbot just talks. A coding agent can act: it reads your codebase, makes changes, runs tests, and iterates. The loop and the toolset are what distinguish it.</p></div>
+  <div class="qa"><p class="q">Q2. Name the four minimum tools a coding agent needs and explain each in one sentence.</p><p class="a">read_file (see code), edit_file / write_file (change code), list_files (navigate the codebase), run_command (verify changes by running tests or builds).</p></div>
+  <div class="qa"><p class="q">Q3. What is tool calling? Does the LLM execute the tool directly?</p><p class="a">Tool calling is the LLM emitting a structured JSON request to invoke a named function. The LLM does not execute the tool — it produces structured output; your code reads it, runs the actual function, and returns the result as another message.</p></div>
+  <div class="qa"><p class="q">Q4. When does the coding-agent loop terminate?</p><p class="a">When the LLM produces a response containing no tool-call blocks — only a final text answer. Alternatively, when a maximum step count is reached (a safety guard against runaway loops).</p></div>
+
+  <h3><span class="tag tech">Intermediate</span></h3>
+  <div class="qa"><p class="q">Q5. Why is search-replace (edit_file) safer than full-file rewrite (write_file)?</p><p class="a">Full-file rewrite requires the LLM to reproduce every line of a potentially large file. It frequently drops lines or halluccinates changes. Search-replace only requires the changed portion to be correct, leaving everything else untouched. It is surgical rather than wholesale.</p></div>
+  <div class="qa"><p class="q">Q6. What happens if a tool call fails (e.g., old_string not found)? How should your agent handle it?</p><p class="a">Return the error string as the tool result (e.g., "ERROR: old_string not found in auth.py"). The LLM sees the error, reasons about why it failed, and tries a different approach — typically re-reading the file to get the current content. Never swallow errors silently.</p></div>
+  <div class="qa"><p class="q">Q7. What is a DAG in the context of agent task orchestration? Give an example.</p><p class="a">A Directed Acyclic Graph where each node is an agent step and each edge is a dependency. Steps with no incoming edges run first; steps whose dependencies have all completed can then run (possibly concurrently with each other). Example: steps A &rarr; B, A &rarr; C, B+C &rarr; D. A runs first, B and C run concurrently after A, D runs after both B and C.</p></div>
+  <div class="qa"><p class="q">Q8. How do you prevent a coding agent from running forever?</p><p class="a">Add a MAX_STEPS counter to the loop. After a fixed number of iterations (e.g., 20) without a final answer, break the loop and return an error. Also consider a maximum token budget. Log a warning so you can investigate what caused the agent to get stuck.</p></div>
+
+  <h3><span class="tag adv">Advanced</span></h3>
+  <div class="qa"><p class="q">Q9. How would you handle a coding agent working on a codebase with 500,000 lines of code? The model context is 200K tokens.</p><p class="a">You cannot fit the codebase in context. Use lazy loading: the agent reads only files it explicitly requests. Add a grep/semantic-search tool so the agent can find symbol definitions without reading every file. Build a file-summary index for initial navigation. Optionally, summarise old conversation turns to compress history. Context management becomes the core engineering challenge.</p></div>
+  <div class="qa"><p class="q">Q10. What are the security risks of a run_command tool, and how do you mitigate them?</p><p class="a">A confused or manipulated agent could run destructive commands (rm -rf, curl | bash), push to production, or exfiltrate secrets. Mitigations: (1) human-in-the-loop confirmation before every command (Claude Code approach); (2) sandboxed execution environment (Docker, Kubernetes pod) with limited filesystem access and no external network; (3) command allowlisting (only permit test runners and build commands); (4) read-only mode where commands are shown but not executed until approved.</p></div>
+  <div class="qa"><p class="q">Q11. Compare the agent loop pattern to ReAct (Reason + Act). What is similar, what is different?</p><p class="a">ReAct explicitly interleaves reasoning traces (Thought: ...) with actions (Act: ...) and observations (Obs: ...). Modern tool-calling agents use the same structure but encode it differently: the reasoning is inside the LLM's token generation (not always surfaced as explicit text), the action is a structured tool-call block, and the observation is the tool-result message. The pattern is the same; the encoding differs.</p></div>
+
+  <h3><span class="tag adv">System Design</span></h3>
+  <div class="qa"><p class="q">Q12. Design a Cursor-like coding agent. What are the components, how do they interact, and what are the hardest engineering challenges?</p><p class="a">Components: (1) Editor extension (VS Code) that provides the UI — inline diff view, chat panel; (2) Language server that provides codebase context (open file, cursor position, LSP symbols); (3) Agent backend — the LLM + tool loop running as a service; (4) Tool implementations — read/write/list/run, running in a sandboxed subprocess; (5) Diff engine — generating and applying unified diffs rather than full-file rewrites. Hardest challenges: (a) context management for large codebases; (b) reliable file editing without clobbering unchanged code; (c) sandboxing run_command safely; (d) streaming partial tool results to the UI; (e) evals to measure improvement over time.</p></div>
+  <div class="qa"><p class="q">Q13. Design a multi-agent workflow system (like the Super-30 assignment) that orchestrates N coding agents on a DAG of tasks. How do you scale it?</p><p class="a">Architecture: an HTTP backend receives a workflow definition (a JSON DAG of steps); a DAG resolver finds "ready" steps (no unsatisfied deps); a task queue (Redis or in-memory) dispatches ready steps to worker processes; each worker runs a coding agent (LLM + tools) in a sandboxed environment (Docker/Kubernetes pod); when a worker completes it publishes a completion event; the backend consumes the event, marks the step done, resolves the DAG again to find newly ready steps, and dispatches them. Scaling: use Kubernetes to auto-scale worker pods. Use Redis Streams as the step and result queues for durability. Add a status API so clients can poll progress. The hard part is DAG state consistency — the backend must be the single source of truth for step statuses.</p></div>
+</section>
+
+<section id="qna">
+  <h2>&#128483; Live Q&amp;A</h2>
+  <p class="muted">Questions from the live session, grouped by theme, cleaned of ASR artefacts.</p>
+
+  <h3>Theme 1: Choosing the right technology</h3>
+  <div class="qa">
+    <p class="q">Q: "Can LangGraph / LangChain be used for this assignment?"</p>
+    <p class="a">A: Yes. If you use LangGraph, use it inside the <code>run_agent</code> function — not for the DAG orchestration layer above it (that's your own code). The instructor chose to write the agent loop from scratch to ensure everyone understood the fundamentals.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Does Python make more sense than TypeScript for applied AI?"</p>
+    <p class="a">A: It's debatable. Most open-source agent libraries (LangGraph, CrewAI, AutoGen) are Python. But Claude Code, Cursor, Open Code, and Codex CLI are all TypeScript. At the applied AI layer, TypeScript is completely viable. Python's edge is the ecosystem of ML research tools (PyTorch, HuggingFace) — but for a coding agent that calls an LLM API, either language works equally well.</p>
+  </div>
+
+  <h3>Theme 2: Open source contributions</h3>
+  <div class="qa">
+    <p class="q">Q: "Which repository should we contribute to for AI coding agents?"</p>
+    <p class="a">A: The instructor's honest take: most large AI repos are now overwhelmed with AI-generated PRs and auto-resolved issues. The leverage from open-source contributions is lower than it used to be. Better approach: build Open Code (or your own coding agent) from scratch. You learn more and the work is more uniquely yours.</p>
+  </div>
+
+  <h3>Theme 3: The assignment</h3>
+  <div class="qa">
+    <p class="q">Q: "Why is section 1 a DSA question? I thought this was an AI assignment."</p>
+    <p class="a">A: Section 1 is a DAG resolver — a graph algorithm problem. The instructor intentionally placed it first because: (1) you cannot build the rest of the system without it; (2) it tests core software engineering skills independently of AI knowledge; (3) it was the hardest section for Super-30 participants. "Even in Super 30 I doubt more than 10-15 people were able to do this part."</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: "Is streaming the agent response required?"</p>
+    <p class="a">A: Not for sections 1–3. Streaming would be step 5 (homework). The instructor noted: "That is when this would have gotten a little difficult" — streaming requires restructuring the loop to use streaming API responses rather than waiting for the full response before processing.</p>
+  </div>
+
+  <h3>Theme 4: The broader industry context</h3>
+  <div class="qa">
+    <p class="q">Q: "What's the market opportunity in coding agents?"</p>
+    <p class="a">A: The instructor estimated the combined ARR of Claude Code, Cursor, and related products at ~$5B — comparable to e-commerce in India in 2013. "If you were going crazy over Flipkart back in 2013, there is no reason not to spend time [on coding agents]." The applied AI layer (building coding agents) requires less specialised knowledge than ML research or GPU infrastructure, making it accessible.</p>
+  </div>
+</section>
+
+<section id="code-reference">
+  <h2>&#128196; Code Reference</h2>
+  <p>A complete, self-contained minimal coding agent. Copy, set your API key, and run. All code illustrative — not runtime-verified.</p>
+
+  <details open>
+    <summary>Full minimal coding-agent loop (Python, Anthropic SDK)</summary>
+    <pre><code>"""
+Minimal coding agent — illustrative.
+Requires: pip install anthropic
+Set ANTHROPIC_API_KEY environment variable.
+"""
+import json, subprocess, os
+from anthropic import Anthropic
+
+client = Anthropic()
+
+# ─── Tool definitions ────────────────────────────────────────────────────────
+TOOLS = [
+  {
+    "name": "read_file",
+    "description": (
+      "Read the full contents of a file. "
+      "Always call this before editing any file. "
+      "Returns file content as a string, or an error if not found."
+    ),
+    "input_schema": {
+      "type": "object",
+      "properties": {"path": {"type": "string", "description": "Path to file"}},
+      "required": ["path"],
+    },
+  },
+  {
+    "name": "edit_file",
+    "description": (
+      "Surgically edit a file: replace old_string with new_string. "
+      "Read the file first. old_string must match exactly (whitespace included). "
+      "Prefer this over write_file for all non-trivial files."
+    ),
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path":       {"type": "string"},
+        "old_string": {"type": "string", "description": "Exact text to find"},
+        "new_string": {"type": "string", "description": "Replacement text"},
+      },
+      "required": ["path", "old_string", "new_string"],
+    },
+  },
+  {
+    "name": "write_file",
+    "description": (
+      "Write (or create) a file with given content. "
+      "Use only for NEW files or files under 50 lines. "
+      "For existing larger files, prefer edit_file."
+    ),
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path":    {"type": "string"},
+        "content": {"type": "string", "description": "Full file content"},
+      },
+      "required": ["path", "content"],
+    },
+  },
+  {
+    "name": "list_files",
+    "description": "List files and directories in a given path. Use to navigate the codebase.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "description": "Directory to list (default: '.')"}
+      },
+      "required": [],
+    },
+  },
+  {
+    "name": "run_command",
+    "description": (
+      "Run a shell command and return stdout + stderr. "
+      "Use for running tests (pytest, jest, cargo test), builds, or other safe operations. "
+      "Explain what you are about to run before calling this tool."
+    ),
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "command": {"type": "string", "description": "Shell command to execute"}
+      },
+      "required": ["command"],
+    },
+  },
+]
+
+# ─── Tool executor ────────────────────────────────────────────────────────────
+def execute_tool(name: str, inputs: dict) -&gt; str:
+    """Run a tool and return its result as a string (errors included)."""
+    try:
+        if name == "read_file":
+            with open(inputs["path"], "r", encoding="utf-8") as f:
+                return f.read()
+
+        elif name == "edit_file":
+            with open(inputs["path"], "r", encoding="utf-8") as f:
+                content = f.read()
+            if inputs["old_string"] not in content:
+                return (
+                    f"ERROR: old_string not found in {inputs['path']}. "
+                    "Re-read the file to get the current content before retrying."
+                )
+            updated = content.replace(inputs["old_string"], inputs["new_string"], 1)
+            with open(inputs["path"], "w", encoding="utf-8") as f:
+                f.write(updated)
+            return f"Successfully edited {inputs['path']}"
+
+        elif name == "write_file":
+            os.makedirs(os.path.dirname(inputs["path"]) or ".", exist_ok=True)
+            with open(inputs["path"], "w", encoding="utf-8") as f:
+                f.write(inputs["content"])
+            return f"Successfully wrote {inputs['path']}"
+
+        elif name == "list_files":
+            path = inputs.get("path", ".")
+            entries = os.listdir(path)
+            return "\n".join(sorted(entries)) or "(empty directory)"
+
+        elif name == "run_command":
+            result = subprocess.run(
+                inputs["command"],
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            output = (result.stdout + result.stderr).strip()
+            return output or f"(exit code {result.returncode}, no output)"
+
+        else:
+            return f"ERROR: Unknown tool '{name}'"
+
+    except FileNotFoundError:
+        return f"ERROR: File not found: {inputs.get('path', '?')}"
+    except PermissionError as e:
+        return f"ERROR: Permission denied: {e}"
+    except Exception as e:
+        return f"ERROR: {type(e).__name__}: {e}"
+
+# ─── Agent loop ───────────────────────────────────────────────────────────────
+SYSTEM_PROMPT = """You are a coding agent. Use the provided tools to complete
+the user's software engineering task.
+
+Rules:
+- Always read a file before editing it.
+- Prefer edit_file (search-replace) over write_file for existing files.
+- Before running any shell command, think about whether it is safe.
+- If a tool returns an error, reason about why and try a different approach.
+- When the task is complete, summarise what you did and what changed.
+"""
+
+MAX_STEPS = 25  # safety guard against runaway loops
+
+def run_agent(task: str, verbose: bool = True) -&gt; str:
+    """
+    Run the coding agent loop for a given task.
+    Returns the final text response from the LLM.
+    """
+    messages = [{"role": "user", "content": task}]
+
+    for step in range(MAX_STEPS):
+        response = client.messages.create(
+            model="claude-opus-4-5",
+            max_tokens=4096,
+            system=SYSTEM_PROMPT,
+            tools=TOOLS,
+            messages=messages,
+        )
+
+        # Add assistant response to history
+        messages.append({"role": "assistant", "content": response.content})
+
+        # Find tool calls (if any)
+        tool_blocks = [b for b in response.content if b.type == "tool_use"]
+
+        if not tool_blocks:
+            # No more tool calls: the agent is done
+            text = next((b.text for b in response.content if b.type == "text"), "")
+            if verbose:
+                print(f"\n[done after {step+1} step(s)]\n{text}")
+            return text
+
+        # Execute each tool call and collect results
+        tool_results = []
+        for block in tool_blocks:
+            args_preview = json.dumps(block.input)[:100]
+            if verbose:
+                print(f"  [{step+1}] {block.name}({args_preview}...)")
+            result = execute_tool(block.name, block.input)
+            if verbose:
+                print(f"       &gt; {result[:120]}")
+            tool_results.append({
+                "type":        "tool_result",
+                "tool_use_id": block.id,
+                "content":     result,
+            })
+
+        # Feed results back as a user message and loop
+        messages.append({"role": "user", "content": tool_results})
+
+    # Exceeded step limit
+    return f"ERROR: agent did not complete within {MAX_STEPS} steps."
+
+# ─── Example usage ────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    result = run_agent(
+        "List the Python files in the current directory, "
+        "then create a hello.py file that prints 'Hello from the coding agent!'."
+    )
+    print(result)</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>TOOLS</strong>: five tool definitions. Each has a name, a description (what the LLM reads), and an input_schema (the parameters it must supply).</li>
+        <li><strong>execute_tool</strong>: maps each tool name to its implementation. Returns a string in all cases — success message, file content, command output, or an error string. Never raises; always returns.</li>
+        <li><strong>SYSTEM_PROMPT</strong>: the agent's "onboarding document". Rules for behaviour, tool usage, and task completion.</li>
+        <li><strong>run_agent loop</strong>: calls the LLM with TOOLS + conversation history. Finds tool_use blocks in the response. Executes each one. Appends results as a user message. Repeats until no tool calls remain.</li>
+        <li><strong>Loop termination</strong>: (a) no tool_use blocks in the response — normal completion; (b) MAX_STEPS exceeded — safety guard.</li>
+        <li><strong>verbose mode</strong>: prints each tool call and a preview of the result, so you can watch the agent work in real time. This is the terminal TUI in its simplest form.</li>
+      </ol>
+    </details>
+  </details>
+
+  <details>
+    <summary>DAG resolver (Python translation from the live TypeScript)</summary>
+    <pre><code>from dataclasses import dataclass, field
+from typing import Optional
+import asyncio
+
+@dataclass
+class Step:
+    id: str
+    prompt: str
+    depends_on: list[str] = field(default_factory=list)
+
+@dataclass
+class StepResult:
+    id: str
+    result: str
+
+async def resolve_graph(graph: list[Step]) -&gt; list[StepResult]:
+    """
+    Recursively resolve a DAG of steps, running independent steps concurrently.
+    """
+    if not graph:
+        return []
+
+    # Steps with no remaining dependencies can run now
+    can_run = [s for s in graph if len(s.depends_on) == 0]
+
+    if not can_run:
+        # Cycle or unsatisfied dependency — guard against infinite recursion
+        raise ValueError(f"No runnable steps found. Possible cycle: {graph}")
+
+    # Run all ready steps concurrently
+    results = await asyncio.gather(
+        *[asyncio.to_thread(run_agent, step.prompt) for step in can_run]
+    )
+
+    step_results = [
+        StepResult(id=can_run[i].id, result=results[i])
+        for i in range(len(can_run))
+    ]
+
+    resolved_ids = {s.id for s in can_run}
+
+    # Remove completed steps; remove their IDs from remaining deps
+    next_graph = [
+        Step(
+            id=s.id,
+            prompt=s.prompt,
+            depends_on=[d for d in s.depends_on if d not in resolved_ids],
+        )
+        for s in graph
+        if s.id not in resolved_ids
+    ]
+
+    return step_results + await resolve_graph(next_graph)</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>Base case</strong>: if the graph is empty, all steps have been processed.</li>
+        <li><strong>Find ready steps</strong>: steps whose <code>depends_on</code> list is empty have no unsatisfied dependencies.</li>
+        <li><strong>Cycle guard</strong>: if there are remaining steps but none are runnable, the graph has a cycle. Raise an error.</li>
+        <li><strong>Concurrent execution</strong>: <code>asyncio.gather</code> runs all ready steps concurrently. <code>asyncio.to_thread</code> wraps the synchronous <code>run_agent</code> call so it doesn't block the event loop.</li>
+        <li><strong>Prune resolved steps</strong>: remove completed steps from the graph and their IDs from the <code>depends_on</code> lists of remaining steps.</li>
+        <li><strong>Recurse</strong>: with a smaller graph, new steps become ready. Repeat until empty.</li>
+      </ol>
+    </details>
+  </details>
+</section>
+
+<section id="action-items">
+  <h2>&#9989; Action Items</h2>
+  <p>Concrete things to build this week, in increasing difficulty:</p>
+  <ol class="flow">
+    <li>
+      <strong>Build the minimal coding agent (3 tools only)</strong><br/>
+      Implement <code>read_file</code>, <code>edit_file</code>, and <code>run_command</code>. Test it on a task: "Add a docstring to every function in <code>utils.py</code>." Verify the edits are correct and the agent stopped cleanly.
+    </li>
+    <li>
+      <strong>Add a confirmation gate to run_command</strong><br/>
+      Before executing any shell command, print the command and ask: <code>Run this? [y/N]</code>. Refuse if the user says no. This makes your agent safe to run locally.
+    </li>
+    <li>
+      <strong>Build the DAG resolver (section 1 of the Super-30 assignment)</strong><br/>
+      Implement <code>resolve_graph</code> such that: steps with no dependencies run first; independent steps run concurrently; steps only run after all their dependencies complete. Test with at least a 4-step DAG (A &rarr; B, A &rarr; C, B+C &rarr; D).
+    </li>
+    <li>
+      <strong>Wire the DAG resolver to the coding agent (section 2)</strong><br/>
+      Expose an HTTP endpoint <code>POST /workflow</code> that accepts a JSON workflow definition, resolves the DAG, and calls <code>run_agent</code> for each step in order. Return the results of all steps.
+    </li>
+    <li>
+      <strong>Stream the agent's response to the client</strong><br/>
+      Use Server-Sent Events (SSE) or WebSockets to stream each LLM token and each tool call to the client as they happen. Show the agent's work in real time.
+    </li>
+    <li>
+      <strong>Write 5 evals for your agent</strong><br/>
+      Create 5 tasks with automated pass/fail criteria (run tests, check file content, etc.). Measure your agent's pass rate. Change the system prompt or model and re-measure.
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>&#128260; Revision Checklist</h2>
+  <p>Check each item before your next session or interview:</p>
+  <ul>
+    <li>Can you draw the coding-agent loop from memory (user &rarr; LLM &rarr; tool &rarr; result &rarr; loop)?</li>
+    <li>Can you name the four minimum tools and explain each in one sentence?</li>
+    <li>Can you explain why search-replace (edit_file) is safer than full-file rewrite (write_file)?</li>
+    <li>Can you write a complete 80-line Python agent loop from scratch?</li>
+    <li>Can you implement a recursive DAG resolver that runs independent steps concurrently?</li>
+    <li>Can you explain what happens when a tool call fails and how the agent self-corrects?</li>
+    <li>Can you list three strategies for handling large codebases that exceed context limits?</li>
+    <li>Can you describe two approaches to sandboxing <code>run_command</code>?</li>
+    <li>Can you compare a terminal TUI agent with an editor-sidebar agent?</li>
+    <li>Can you explain the difference between a coding agent and autocomplete?</li>
+  </ul>
+
+  <h3>Key concepts to explain to a colleague</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Core loop</h4>
+      <p>call LLM with tools + history &rarr; parse tool calls &rarr; execute &rarr; append result &rarr; repeat until no tool calls</p>
+    </div>
+    <div class="card">
+      <h4>Why edit_file beats write_file</h4>
+      <p>surgical vs wholesale; minimal surface area for errors; easier for the LLM to get right</p>
+    </div>
+    <div class="card">
+      <h4>DAG orchestration</h4>
+      <p>find ready steps (no deps) &rarr; run concurrently &rarr; prune completed &rarr; recurse</p>
+    </div>
+    <div class="card">
+      <h4>Errors → self-correction</h4>
+      <p>always return errors as tool results; the LLM reads them and adjusts; never swallow silently</p>
+    </div>
+  </div>
+</section>
+
+<section id="cheatsheet">
+  <h2>&#128203; Cheat Sheet</h2>
+
+  <h3>Part 1 — Key Concepts</h3>
+  <table>
+    <thead><tr><th>Concept</th><th>One-line summary</th></tr></thead>
+    <tbody>
+      <tr><td>Coding agent</td><td>LLM + tools (read/write/run) + a loop = autonomous software engineering</td></tr>
+      <tr><td>Agent loop</td><td>call LLM &rarr; parse tool calls &rarr; execute &rarr; append result &rarr; repeat</td></tr>
+      <tr><td>Tool calling</td><td>LLM emits structured JSON; your code executes the actual function and returns the result</td></tr>
+      <tr><td>Search-replace edit</td><td>replace old_string with new_string; surgical; only the delta is at risk</td></tr>
+      <tr><td>DAG resolver</td><td>recursive graph traversal: run ready steps concurrently, prune, repeat</td></tr>
+      <tr><td>System prompt</td><td>the agent's onboarding document; defines behaviour, rules, error handling</td></tr>
+      <tr><td>Tool description</td><td>the only instruction the LLM has for how to use the tool; make it precise</td></tr>
+      <tr><td>Confirmation gate</td><td>human review before destructive/irreversible operations (run, write)</td></tr>
+      <tr><td>MAX_STEPS guard</td><td>terminate the loop after N iterations to prevent runaway agents</td></tr>
+      <tr><td>Sandboxing</td><td>run commands inside Docker/K8s with constrained filesystem and no external network</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Key Tools (the minimal coding-agent toolset)</h3>
+  <table>
+    <thead><tr><th>Tool</th><th>Parameters</th><th>Returns</th><th>Use for</th></tr></thead>
+    <tbody>
+      <tr><td>read_file</td><td>path</td><td>file content string</td><td>see code before editing</td></tr>
+      <tr><td>edit_file</td><td>path, old_string, new_string</td><td>"Successfully edited" or error</td><td>surgical code changes</td></tr>
+      <tr><td>write_file</td><td>path, content</td><td>"Successfully wrote" or error</td><td>new files / very small files</td></tr>
+      <tr><td>list_files</td><td>path (optional)</td><td>newline-separated entries</td><td>codebase navigation</td></tr>
+      <tr><td>run_command</td><td>command</td><td>stdout + stderr</td><td>run tests, build, verify</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 3 — Key Code Patterns</h3>
+  <table>
+    <thead><tr><th>Pattern</th><th>Where used</th></tr></thead>
+    <tbody>
+      <tr><td><code>for step in range(MAX_STEPS):</code></td><td>loop termination guard</td></tr>
+      <tr><td><code>tool_blocks = [b for b in response.content if b.type == "tool_use"]</code></td><td>detect tool calls</td></tr>
+      <tr><td><code>if not tool_blocks: return final_text</code></td><td>loop exit condition</td></tr>
+      <tr><td><code>{"type":"tool_result","tool_use_id":..., "content":...}</code></td><td>feed result back to LLM</td></tr>
+      <tr><td><code>content.replace(old, new, 1)</code></td><td>search-replace, first occurrence only</td></tr>
+      <tr><td><code>await asyncio.gather(*[...])</code></td><td>run independent steps concurrently</td></tr>
+      <tr><td><code>[s for s in graph if len(s.depends_on)==0]</code></td><td>find ready DAG nodes</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 4 — Key Definitions</h3>
+  <table>
+    <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+    <tbody>
+      <tr><td>ReAct</td><td>Reason + Act: the pattern of interleaving reasoning and tool use in an agent loop</td></tr>
+      <tr><td>DAG</td><td>Directed Acyclic Graph: a graph where every edge has a direction and there are no cycles. Used for dependency ordering of agent tasks.</td></tr>
+      <tr><td>Tool call</td><td>Structured JSON output from the LLM requesting execution of a named function with given arguments</td></tr>
+      <tr><td>Tool result message</td><td>A "user"-role message containing the output of a tool execution, fed back to the LLM</td></tr>
+      <tr><td>Search-replace patch</td><td>An edit operation that replaces an exact substring (old_string) with a new substring, leaving all other content unchanged</td></tr>
+      <tr><td>Sandbox</td><td>An isolated execution environment (Docker, K8s pod) that limits what a tool can do — no internet, constrained filesystem</td></tr>
+      <tr><td>Terminal TUI</td><td>Terminal User Interface — a text-based UI for the terminal, as used by Claude Code</td></tr>
+      <tr><td>System prompt</td><td>Instructions prepended to every LLM call that define the agent's identity, capabilities, and rules</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="8020">
+  <h2>&#127944; 80 / 20 Ranking</h2>
+  <p class="lead">20% of concepts deliver 80% of the practical value. Ranked by leverage:</p>
+
+  <ol class="flow">
+    <li>
+      <strong><span class="rank">1.</span> The agent loop</strong> — call LLM &rarr; parse tool calls &rarr; execute &rarr; append result &rarr; repeat. This is the entire architecture. Everything else is a detail on top of this loop. Understand this deeply.
+    </li>
+    <li>
+      <strong><span class="rank">2.</span> edit_file (search-replace) over write_file</strong> — the single most impactful practice for reliability. Prevents the most common catastrophic failure (clobbering working code). Use it by default.
+    </li>
+    <li>
+      <strong><span class="rank">3.</span> Feed tool errors back to the LLM</strong> — this is what makes agents self-correcting. Without it, every error is a dead end. With it, the agent can diagnose and retry. A 2-line change with enormous impact.
+    </li>
+    <li>
+      <strong><span class="rank">4.</span> Tool descriptions</strong> — the LLM reads these to decide when and how to call each tool. Better descriptions = fewer misuse errors. Write them like API documentation for a human.
+    </li>
+    <li>
+      <strong><span class="rank">5.</span> The system prompt</strong> — sets the agent's entire behavioural framework. Iterate on this to get reliable, safe, and helpful behaviour. More impactful than model choice in many cases.
+    </li>
+    <li>
+      <strong><span class="rank">6.</span> MAX_STEPS guard</strong> — one line of code that prevents runaway agents and unbounded API spend. Always include it.
+    </li>
+    <li>
+      <strong><span class="rank">7.</span> run_command confirmation gate</strong> — one confirmation prompt before executing commands. Prevents most catastrophic accidents. Essential before using the agent on real codebases.
+    </li>
+    <li>
+      <strong><span class="rank">8.</span> DAG resolver</strong> — needed once you have multi-step workflows with dependencies. The recursive pattern is the same every time: find ready nodes, run concurrently, prune, recurse.
+    </li>
+    <li>
+      <strong><span class="rank">9.</span> Lazy file loading for large codebases</strong> — the agent reads only files it calls read_file on. Add list_files + grep to navigate. Do not try to put the whole codebase in context.
+    </li>
+    <li>
+      <strong><span class="rank">10.</span> Evals</strong> — without automated pass/fail criteria you cannot measure whether changes to the system prompt or model actually improve the agent. Build 10 evals early.
+    </li>
+  </ol>
+
+  <div class="callout analogy">
+    <strong>The 80/20 version in one sentence:</strong> Build a Python loop that calls an LLM with five tools (read/write/edit/list/run), feed errors back as tool results, use search-replace edits not full rewrites, add a MAX_STEPS guard, and confirm before running commands. That's 90% of what makes a production coding agent.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Coding an AI Agent from Scratch &mdash; Knowledge Base &middot; Week 22 AI/ML &middot; 27 June 2026</p>
+  <p>Cross-links: <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> &middot; <a href="Modern-AI-Agents-Part-2-Knowledge-Base.html">Modern AI Agents Part 2</a> &middot; <a href="LangGraph-Knowledge-Base.html">LangGraph</a> &middot; <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals</a></p>
+</footer>
+</body>
+</html>

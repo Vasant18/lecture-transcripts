@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>From APIs to Agents — Building LLM Agents from First Principles — Knowledge Base</title>
+<meta name="description" content="Concept-centric knowledge base: LLM APIs, function/tool calling, the agent loop, and building agents from first principles without heavy frameworks." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 8 &middot; From APIs to Agents</div>
+  <h1>From APIs to Agents<br><span style="font-size:.65em;color:var(--muted)">Building LLM Agents from First Principles</span></h1>
+  <p class="sub">A concept-centric deep dive: calling LLMs via API, defining agents from first principles, tool/function calling, the reason&ndash;act&ndash;observe loop, and building a working agent without heavy frameworks.</p>
+  <div class="badges">
+    <span class="badge">Week 8 &mdash; AI/ML Series</span>
+    <span class="badge">Language: Python (illustrative)</span>
+    <span class="badge">Theme: Build Agents From First Principles</span>
+    <span class="badge">Date: 7 Mar 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Big Picture</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#llm-apis">LLM APIs</a>
+  <a href="#what-is-an-agent">What Is an Agent?</a>
+  <a href="#tool-calling">Tool / Function Calling</a>
+  <a href="#agent-loop">The Agent Loop</a>
+  <a href="#keeping-it-simple">Keeping It Simple</a>
+  <a href="#worked-example">Worked Example</a>
+  <h2>Depth &amp; Practice</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>&#128196; Executive Summary</h2>
+<p class="lead">This knowledge base covers the theory and practice of <strong>building LLM agents from first principles</strong> — starting from a raw API call and ending with a working Python agent that reasons, chooses tools, executes them, and loops until done. The central design philosophy from the lecture: <em>keep orchestration simple</em>. A hand-rolled loop you understand beats a complex framework you don't.</p>
+<div class="callout warn">
+  <strong>Code note:</strong> All Python snippets are <em>illustrative</em> and not runtime-verified (no Python/GPU environment on the build box). Each block is eyeballed for correctness against standard OpenAI/Anthropic SDK patterns. Treat them as reference templates.
+</div>
+<div class="grid2">
+  <div class="card">
+    <h4>What you will learn</h4>
+    <ul>
+      <li>How to call an LLM via API (keys, messages, temperature, tokens)</li>
+      <li>What an <em>agent</em> actually is — LLM + tools + a loop</li>
+      <li>How tool/function calling works end-to-end (the JSON round-trip)</li>
+      <li>The reason &rarr; act &rarr; observe loop (ReAct-style)</li>
+      <li>When to use frameworks vs. roll your own</li>
+      <li>A complete minimal coding agent in Python</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>The core equation</h4>
+    <div class="formula">Agent = LLM + Tools + Loop</div>
+    <p>Everything else — LangChain, LangGraph, CrewAI — is an abstraction built on top of this equation. Learn the equation first; pick up abstractions later.</p>
+  </div>
+</div>
+<h3>Lecture context</h3>
+<p>This is Week 8 of an AI/ML series. Previous weeks built up transformers from scratch and trained a small language model. This week shifts from <em>internals</em> to <em>applications</em>: given that big companies now expose trained LLMs via API, how do you use them to build autonomous agents? Cross-links: <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a> (the model underneath), <a href="HTTP-Servers-Express-Knowledge-Base.html">HTTP Servers</a> / <a href="OpenAPI-Spec-Knowledge-Base.html">OpenAPI Spec</a> (the API plumbing). Upcoming topics include RAG and fine-tuning.</p>
+</section>
+
+<section id="objectives">
+<h2>&#127919; Learning Objectives</h2>
+<ol class="flow">
+  <li><strong>API literacy:</strong> Make a minimal Python LLM API call using the OpenAI/Anthropic SDK — set a model, pass a message array, read the response.</li>
+  <li><strong>Key hygiene:</strong> Store API keys securely in environment variables; never commit them to source control.</li>
+  <li><strong>Agent definition:</strong> Define an agent precisely as LLM + tools + a loop, distinguishing it from a one-shot chat call.</li>
+  <li><strong>Tool mechanics:</strong> Explain how a tool definition (name + description + parameter schema) gets passed to the model, and how the model's tool-call JSON is dispatched back to your Python function.</li>
+  <li><strong>The agent loop:</strong> Implement a from-scratch reason &rarr; act &rarr; observe loop in Python without any external framework.</li>
+  <li><strong>Failure modes:</strong> Identify at least four ways agents fail and apply concrete fixes.</li>
+  <li><strong>Framework trade-offs:</strong> Decide when LangGraph/CrewAI help vs. add complexity; articulate the "keep it simple" principle from the lecture.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>&#128218; Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Essential</h4>
+    <ul>
+      <li>Python functions, dictionaries, and <code>json</code> module basics</li>
+      <li>What an HTTP request/response is — see <a href="HTTP-Servers-Express-Knowledge-Base.html">HTTP Servers KB</a></li>
+      <li>A rough idea of what a large language model does (predicts the next token) — see <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1 KB</a></li>
+      <li>Environment variables (<code>os.environ</code>, <code>.env</code> files)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful but not required</h4>
+    <ul>
+      <li>Having trained a small model (Week 7 — autoregressive, single-token prediction)</li>
+      <li>Familiarity with the OpenAPI / JSON Schema format for parameter descriptions — see <a href="OpenAPI-Spec-Knowledge-Base.html">OpenAPI KB</a></li>
+      <li>Basic async Python (<code>asyncio</code>) — useful once you parallelize tool calls</li>
+    </ul>
+  </div>
+</div>
+<div class="callout analogy">
+  <strong>Analogy — the prerequisite stack:</strong> Think of previous lectures as building the engine (transformers, training). This week you get the car keys and learn to drive. You do not need to re-derive the engine to drive, but knowing roughly how it works helps you understand why some roads (tasks) are smooth and others bumpy.
+</div>
+</section>
+
+<section id="big-picture">
+<h2>&#127760; Big Picture</h2>
+<p class="lead">The story of this lecture in one paragraph: companies like Anthropic and OpenAI have trained massive language models and exposed them through simple HTTP APIs. Any developer can now <em>rent</em> intelligence by the token, without hosting a model. The next question is: can we make these models do work autonomously, not just answer one question? The answer is yes — by wrapping the API call in a loop, giving the model a catalogue of tools (Python functions) it can invoke, and feeding results back into the conversation. That loop is an <em>agent</em>.</p>
+
+<figure>
+  <div class="mermaid">
+flowchart LR
+  A["Your code"] -- "1. API call<br/>(messages + tools)" --> B["LLM API<br/>(OpenAI / Anthropic)"]
+  B -- "2. Response:<br/>text or tool_call JSON" --> A
+  A -- "3. If tool_call:<br/>execute function" --> C["Tool<br/>(Python fn)"]
+  C -- "4. Result<br/>(string / JSON)" --> A
+  A -- "5. Feed result<br/>back into messages" --> B
+  B -- "6. Eventually:<br/>final answer" --> D["User"]
+  </div>
+  <figcaption>The high-level agent round-trip. Steps 1&ndash;5 repeat in a loop until the model decides no more tool calls are needed.</figcaption>
+</figure>
+
+<h3>Why not host your own model?</h3>
+<p>The lecturer posed this directly: why use an API at all? The answer is cost and scale. Training and hosting a frontier model requires thousands of GPUs and billions of dollars. APIs let you access that capability for fractions of a cent per query. The trade-offs:</p>
+<table>
+  <thead><tr><th>Approach</th><th>Pros</th><th>Cons</th></tr></thead>
+  <tbody>
+    <tr><td><strong>API (OpenAI / Anthropic)</strong></td><td>No hardware, latest models, instant scaling</td><td>Cost per token, data leaves your infra, rate limits</td></tr>
+    <tr><td><strong>Self-hosted (open-weight)</strong></td><td>Data stays local, no per-call cost, customisable</td><td>GPU infra cost, ops burden, smaller model capability</td></tr>
+    <tr><td><strong>Open Router / free tier</strong></td><td>Free for experimenting, many model options</td><td>Rate-limited, reliability varies</td></tr>
+  </tbody>
+</table>
+
+<h3>Real-world agent products</h3>
+<p>The lecture opens with three products students already knew: <strong>Cursor</strong>, <strong>Claude Code</strong>, and <strong>Codex</strong>. What are they, really?</p>
+<ul>
+  <li><strong>Cursor</strong> — an IDE that wraps an LLM API with tools: read file, write file, run terminal command.</li>
+  <li><strong>Claude Code</strong> — Anthropic's terminal agent, same loop but runs in your shell; uses Anthropic models.</li>
+  <li><strong>Codex</strong> — OpenAI's cloud coding agent; clones your repo into a <em>sandbox</em>, runs tools there, destroys the sandbox after the session ends for security.</li>
+</ul>
+<div class="callout story">
+  <strong>Why did MaltBot / OpenCloud get popular?</strong> The instructor asked this to the class. The answer: <em>cron jobs</em>. Adding the ability to schedule an agent to run periodically (e.g., "review PRs every hour") was the killer feature that distinguished them. Claude Code now has a <code>/loop</code> command that does the same thing. The underlying agent loop hasn't changed — it just runs on a timer.
+</div>
+
+<h3>Where this sits in the curriculum</h3>
+<p>Everything in previous weeks (tokenization, embeddings, attention, training) described what is happening <em>inside</em> the model. This week starts at the <em>API boundary</em> — you treat the model as a black box and focus on how to orchestrate it to do useful work. RAG (retrieval-augmented generation) and fine-tuning are the next steps; they extend what the model knows or how it behaves, but the agent loop remains the same.</p>
+</section>
+
+<section id="dep-graph">
+<h2>&#128200; Dependency Graph</h2>
+<figure>
+  <div class="mermaid">
+flowchart TD
+  A["HTTP / REST APIs<br/>(OpenAPI KB)"] --> B["LLM API call<br/>(messages, roles, params)"]
+  C["Transformers<br/>(autoregressive, token prediction)"] --> B
+  B --> D["Tool / Function Calling<br/>(name + schema + dispatch)"]
+  D --> E["The Agent Loop<br/>(reason → act → observe)"]
+  E --> F["Keeping It Simple<br/>(hand-rolled vs. frameworks)"]
+  F --> G["Worked Example<br/>(minimal coding agent)"]
+  G --> H["RAG<br/>(upcoming)"]
+  G --> I["Fine-tuning<br/>(upcoming)"]
+  </div>
+  <figcaption>Concept dependency graph for this lecture. Read top-to-bottom: each concept requires the ones above it.</figcaption>
+</figure>
+<p>The dependency graph makes clear why the lecture spends time on API basics before jumping to agents. You cannot understand tool calling without understanding the API message format. You cannot implement the loop without understanding tool calling. And once you have the loop, the "keep it simple" discussion only makes sense if you have felt the loop's raw power — and its failure modes — first-hand.</p>
+</section>
+
+<section id="llm-apis">
+<h2>&#128279; LLM APIs</h2>
+<article class="concept">
+  <h3>What an LLM API is</h3>
+  <p>A large language model API is an HTTPS endpoint that accepts a JSON request describing a conversation (a list of <em>messages</em>) and returns the model's next response. You never touch the model weights — those live on the provider's GPU cluster. You pay per 1 000 input + output tokens. The two dominant providers are <strong>OpenAI</strong> (GPT-4o, o1, Codex) and <strong>Anthropic</strong> (Claude 3.5 Sonnet, Claude 3 Opus). Both have very similar Python SDKs.</p>
+  <div class="callout analogy">
+    <strong>Analogy — a very smart stateless chef:</strong> Every time you call the API you are placing a brand-new order at a restaurant with a world-class chef who has no memory of your previous visits. You must include all relevant context in your order slip (the <code>messages</code> array). The chef reads the whole slip, cooks the answer, and hands it back. There is no persistent "session" — the model does not remember last call. This is why agent loops must re-send the entire conversation history on every turn.
+  </div>
+</article>
+
+<h3>API Keys — handle with care</h3>
+<p>An API key is a credential that identifies and bills your account. Anyone who obtains your key can run queries charged to you. The cardinal rules:</p>
+<ul>
+  <li><strong>Never commit a key to git.</strong> Not in source, not in a comment, not in a config file that gets committed. The fastest way to rack up a $1 000 bill is to push a key to a public GitHub repo — bots scan for them within seconds.</li>
+  <li><strong>Use environment variables.</strong> Set <code>OPENAI_API_KEY</code> (or <code>ANTHROPIC_API_KEY</code>) in your shell or <code>.env</code> file; read it at runtime with <code>os.environ</code>.</li>
+  <li><strong>Add <code>.env</code> to <code>.gitignore</code>.</strong> Standard practice; the SDK picks it up automatically via <code>python-dotenv</code>.</li>
+  <li><strong>Rotate immediately</strong> if you suspect exposure.</li>
+</ul>
+<div class="callout danger">
+  <strong>Analogy — your API key is a credit card number:</strong> You would not paste your Visa number in a public GitHub commit. Treat an API key the same way. The only difference is an API key is easier to rotate — but the unexpected bill still hurts.
+</div>
+
+<h3>The message format</h3>
+<p>Both OpenAI and Anthropic use the same conceptual message structure. A conversation is an ordered list of objects, each with a <code>role</code> and <code>content</code>:</p>
+<table>
+  <thead><tr><th>Role</th><th>Purpose</th><th>When it appears</th></tr></thead>
+  <tbody>
+    <tr><td><code>system</code></td><td>Sets the model's persona, capabilities, and constraints</td><td>First message, set once (or updated per turn in agent)</td></tr>
+    <tr><td><code>user</code></td><td>The human turn — a question, request, or tool result</td><td>Every human/tool-result turn</td></tr>
+    <tr><td><code>assistant</code></td><td>The model's previous responses</td><td>Echoed back to maintain context</td></tr>
+    <tr><td><code>tool</code></td><td>The result of executing a tool call</td><td>After you execute a tool the model requested</td></tr>
+  </tbody>
+</table>
+
+<h3>Key parameters</h3>
+<table>
+  <thead><tr><th>Parameter</th><th>What it does</th><th>Typical range</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td>Which model to use (e.g., <code>gpt-4o</code>, <code>claude-3-5-sonnet-20241022</code>)</td><td>— pick from provider docs</td></tr>
+    <tr><td><code>messages</code></td><td>The conversation history (list of role/content dicts)</td><td>—</td></tr>
+    <tr><td><code>temperature</code></td><td>Controls randomness. 0 = deterministic, greedy. 1 = creative. 2 = chaotic.</td><td>0.0 – 2.0 (default 1.0)</td></tr>
+    <tr><td><code>max_tokens</code></td><td>Maximum number of tokens in the response</td><td>1 – model's limit (e.g., 4 096)</td></tr>
+    <tr><td><code>tools</code></td><td>List of tool definitions the model may invoke</td><td>— see Tool Calling section</td></tr>
+    <tr><td><code>tool_choice</code></td><td><code>"auto"</code>, <code>"none"</code>, or force a specific tool</td><td>—</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Temperature explained intuitively:</strong> Temperature 0 means the model always picks the most probable next token — like a person who always orders the same dish because it is the "safest" choice. Temperature 1 samples from the probability distribution — the chef improvises a little. Temperature 2 is so random it often stops making sense — the chef starts inventing ingredients. For deterministic tool calls (agent loops), temperature 0 or 0.2 is common.
+</div>
+
+<h3>Minimal Python API call</h3>
+<details>
+  <summary>Show code — a minimal OpenAI chat completion call</summary>
+<pre><code><span style="color:#9a9ca0"># Install: pip install openai python-dotenv</span>
+import os
+from openai import OpenAI
+from dotenv import load_dotenv
+
+load_dotenv()  <span style="color:#9a9ca0"># loads OPENAI_API_KEY from .env file</span>
+
+client = OpenAI()  <span style="color:#9a9ca0"># automatically reads os.environ["OPENAI_API_KEY"]</span>
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user",   "content": "What is 2 + 2?"},
+    ],
+    temperature=0.2,
+    max_tokens=256,
+)
+
+<span style="color:#9a9ca0"># The model's reply is in choices[0].message.content</span>
+print(response.choices[0].message.content)
+<span style="color:#9a9ca0"># → "4"</span></code></pre>
+  <details><summary>Walkthrough</summary>
+    <ol>
+      <li><code>load_dotenv()</code> reads a <code>.env</code> file in the current directory and sets environment variables, including <code>OPENAI_API_KEY</code>.</li>
+      <li><code>OpenAI()</code> constructs the client; it automatically pulls the key from <code>os.environ["OPENAI_API_KEY"]</code>.</li>
+      <li><code>chat.completions.create()</code> sends an HTTPS POST to <code>https://api.openai.com/v1/chat/completions</code>.</li>
+      <li>The <code>messages</code> list is the entire conversation. Here: one system message and one user message.</li>
+      <li><code>temperature=0.2</code> keeps the output near-deterministic — good for factual tasks.</li>
+      <li>The response object has a <code>choices</code> list; <code>choices[0].message.content</code> is the text reply.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>Equivalent Anthropic SDK call</h3>
+<details>
+  <summary>Show code — Anthropic Claude equivalent</summary>
+<pre><code>import anthropic
+
+client = anthropic.Anthropic()  <span style="color:#9a9ca0"># reads ANTHROPIC_API_KEY from env</span>
+
+message = client.messages.create(
+    model="claude-3-5-sonnet-20241022",
+    max_tokens=256,
+    system="You are a helpful assistant.",
+    messages=[
+        {"role": "user", "content": "What is 2 + 2?"}
+    ],
+)
+
+print(message.content[0].text)
+<span style="color:#9a9ca0"># → "4"</span></code></pre>
+  <details><summary>Walkthrough</summary>
+    <ol>
+      <li>Anthropic's SDK separates <code>system</code> as a top-level parameter rather than a message role.</li>
+      <li><code>messages.create()</code> POSTs to <code>https://api.anthropic.com/v1/messages</code>.</li>
+      <li>The response <code>content</code> is a list of content blocks; for a text response <code>content[0].text</code> holds the answer.</li>
+      <li>The interface differs slightly from OpenAI's, but the conceptual model (messages, roles, parameters) is identical.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>Stateless by design</h3>
+<p>The API has <em>no server-side memory</em>. Each call is independent. To maintain a multi-turn conversation, you must send the full message history on every call. This has two implications for agent development:</p>
+<ol>
+  <li><strong>Context window is finite.</strong> Modern models support 128K–1M tokens, but effective recall degrades past ~300K tokens. Once the conversation history gets long, earlier context is effectively "forgotten."</li>
+  <li><strong>Memory is your problem.</strong> If you want the agent to "remember" something from 20 turns ago, you must store it externally (a database, a summary, a vector store) and inject it back into the messages array.</li>
+</ol>
+<div class="callout">
+  <strong>The memory startup problem:</strong> The instructor described a simple memory architecture: store all conversations, build a graph of related information, compress via a small LLM, and inject only the most relevant compressed context. This is the kernel idea behind products like Mem0 and MemGPT.
+</div>
+</section>
+
+<section id="what-is-an-agent">
+<h2>&#129302; What Is an Agent?</h2>
+<article class="concept">
+  <h3>The one-sentence definition</h3>
+  <p>An <strong>agent</strong> is a large language model that can take <em>actions</em> (call tools/functions) and <em>observe results</em>, running in a loop until it achieves a goal — rather than producing a single, one-shot text response.</p>
+  <div class="formula">Agent = LLM + Tools + Loop</div>
+  <p>That's it. Every agent framework — LangChain, LangGraph, CrewAI, AutoGen — is an abstraction built on top of those three primitives. Understanding the primitives means you can debug any framework, build your own, or decide you don't need one.</p>
+</article>
+
+<h3>Agent vs. one-shot chat</h3>
+<table>
+  <thead><tr><th></th><th>One-shot chat call</th><th>Agent</th></tr></thead>
+  <tbody>
+    <tr><td>Number of LLM calls</td><td>1</td><td>Multiple (loop)</td></tr>
+    <tr><td>Can take actions?</td><td>No — text only</td><td>Yes — calls tools</td></tr>
+    <tr><td>Observes real-world state?</td><td>No</td><td>Yes — tool results fed back</td></tr>
+    <tr><td>Goal-directed?</td><td>Sort of (one answer)</td><td>Yes — continues until goal met</td></tr>
+    <tr><td>Complexity</td><td>Simple</td><td>Higher — needs loop + tool dispatch</td></tr>
+    <tr><td>Example</td><td>"What is the capital of France?"</td><td>"Research topic X, write a report, save it to disk"</td></tr>
+  </tbody>
+</table>
+
+<h3>The chef analogy extended</h3>
+<div class="callout analogy">
+  <strong>Analogy — giving the chef a phone:</strong> A one-shot LLM call is like asking a chef a single question. An agent is giving the chef a phone so they can call suppliers (tools), get ingredients delivered (observe results), and work through a recipe checklist step by step (the loop) — all to prepare a complete meal (the final answer). The chef still does the reasoning; the phone is just how they interact with the outside world.
+</div>
+
+<h3>What makes agents powerful</h3>
+<p>The transformer architecture (see <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1 KB</a>) gives the model the ability to reason about text. But text alone cannot book a flight, write a file, check the weather, or run code. <em>Tools</em> are the bridge between language understanding and real-world action. The loop ensures the agent can handle tasks requiring multiple steps — each step informing the next.</p>
+
+<h3>The system prompt as the agent's DNA</h3>
+<p>Before the loop starts, the agent receives a <strong>system prompt</strong> that defines:</p>
+<ul>
+  <li>Who/what the agent is ("You are a coding agent…")</li>
+  <li>What tools are available and how to invoke them</li>
+  <li>Output format rules (e.g., "respond in JSON", "use the ReAct format: Thought / Action / Observation")</li>
+  <li>Guardrails ("do not run <code>rm -rf</code>", "ask for permission before pushing to GitHub")</li>
+  <li>Any domain knowledge the agent needs</li>
+</ul>
+<p>The system prompt is prepended to every API call throughout the agent's lifetime. It is injected automatically, before the user's message, on every loop iteration. Think of it as the agent's standing operating procedure — a printed manual it re-reads at the start of every shift.</p>
+<div class="callout analogy">
+  <strong>Analogy — the system prompt as a job description:</strong> If you hire a contractor, you give them a scope-of-work document. The system prompt is that document — it sets expectations, lists permitted tools, and defines what "done" looks like. A poorly written system prompt produces an agent that wanders off-task, just like a poorly written job description produces a confused contractor.
+</div>
+
+<h3>Industry consensus: keep it simple</h3>
+<p>The instructor stressed this point repeatedly: <strong>the general consensus in industry is that your agent or orchestration should be as simple as possible.</strong> Complex agents are harder to debug, harder to scale, and more expensive to run. A loop with three tools and a clear system prompt outperforms a 10-agent web of LangGraph nodes for most tasks. Start minimal; add complexity only when a specific need is proven.</p>
+
+<h3>Multi-agent systems (preview)</h3>
+<p>Once you have one agent working, you can compose them: a <em>researcher agent</em> that searches and summarises, feeding its output to a <em>coder agent</em> that writes and tests code. LangGraph models this as a directed graph of agents. But under the hood, each agent is still just LLM + tools + loop. The graph is just plumbing that routes messages between them.</p>
+</section>
+
+<section id="tool-calling">
+<h2>&#128295; Tool / Function Calling</h2>
+<article class="concept">
+  <h3>What tool calling is</h3>
+  <p>Tool calling (also called <em>function calling</em>) is the mechanism by which an LLM signals that it wants to invoke a specific function — rather than generating a final text answer. The model outputs a structured JSON object saying "call this function with these arguments." Your code then executes the function and returns the result to the model's context. The model incorporates the result and decides what to do next.</p>
+  <div class="callout analogy">
+    <strong>Analogy — filling out a request form:</strong> The model cannot execute code or call APIs itself. What it <em>can</em> do is fill out a request form: "I need: function=<code>search_web</code>, query=<code>capital of France</code>." You, the developer, receive the form, run the function, and hand the result back. The model reads the result and continues reasoning. All the "intelligence" is in the model; all the "execution" is in your code.
+  </div>
+</article>
+
+<h3>The tool definition schema</h3>
+<p>You describe each tool to the model as a JSON object with three fields:</p>
+<ul>
+  <li><strong><code>name</code>:</strong> The exact string the model will emit when it wants to call this tool. Must match your Python function name exactly (or be mapped in your dispatcher).</li>
+  <li><strong><code>description</code>:</strong> A plain-English explanation of what the tool does and when to use it. This is the most important field — the model decides <em>whether</em> to call the tool based primarily on this description.</li>
+  <li><strong><code>parameters</code>:</strong> A JSON Schema object describing the arguments. Types, required fields, descriptions of each parameter.</li>
+</ul>
+
+<details>
+  <summary>Show code — defining a weather tool for the OpenAI API</summary>
+<pre><code><span style="color:#9a9ca0"># Tool definitions are passed as a list to the 'tools' parameter</span>
+tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": (
+                "Get the current weather for a city. "
+                "Call this whenever the user asks about weather, temperature, "
+                "or outdoor conditions in a specific location."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "city": {
+                        "type": "string",
+                        "description": "The city name, e.g. 'London' or 'New York'",
+                    },
+                    "unit": {
+                        "type": "string",
+                        "enum": ["celsius", "fahrenheit"],
+                        "description": "Temperature unit. Default celsius.",
+                    },
+                },
+                "required": ["city"],
+            },
+        },
+    }
+]</code></pre>
+  <details><summary>Walkthrough</summary>
+    <ol>
+      <li>The outer <code>type: "function"</code> tells OpenAI this is a callable function (vs. a retrieval plugin in older APIs).</li>
+      <li><code>name</code> is what the model will write in its tool-call JSON; it must match what your dispatcher looks up.</li>
+      <li><code>description</code> is read by the model's attention layers to decide relevance — write it like a good docstring, not a one-liner.</li>
+      <li><code>parameters</code> follows JSON Schema. <code>required: ["city"]</code> tells the model it must always supply <code>city</code>.</li>
+      <li>The <code>unit</code> parameter has an <code>enum</code> constraint — the model is told to pick one of two options.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>The round-trip in detail</h3>
+<figure>
+  <div class="mermaid">
+sequenceDiagram
+  participant U as ["User code"]
+  participant L as ["LLM API"]
+  participant T as ["Tool (Python fn)"]
+  U->>L: messages + tools definitions
+  Note over L: Model reasons about<br/>whether to call a tool
+  L-->>U: finish_reason="tool_calls"<br/>tool_call JSON
+  U->>T: dispatch: tool_name(args)
+  T-->>U: result (string / JSON)
+  U->>L: messages + tool result (role="tool")
+  Note over L: Model incorporates result,<br/>reasons again
+  L-->>U: finish_reason="stop"<br/>final text answer
+  U-->>U: done
+  </div>
+  <figcaption>The tool-calling round-trip. The model does NOT execute the tool — it emits a JSON signal; your code executes and returns the result.</figcaption>
+</figure>
+
+<h3>Reading the model's tool-call response</h3>
+<details>
+  <summary>Show code — dispatching a tool call from the OpenAI response</summary>
+<pre><code>import json
+
+def dispatch_tool(tool_name: str, tool_args_json: str) -&gt; str:
+    """Given a tool name and JSON args string, call the right function."""
+    args = json.loads(tool_args_json)
+    if tool_name == "get_weather":
+        return get_weather(**args)   <span style="color:#9a9ca0"># call our Python function</span>
+    elif tool_name == "calculate":
+        return calculate(**args)
+    else:
+        return f"Unknown tool: {tool_name}"
+
+<span style="color:#9a9ca0"># After the API call:</span>
+choice = response.choices[0]
+
+if choice.finish_reason == "tool_calls":
+    <span style="color:#9a9ca0"># The model wants to call one or more tools</span>
+    for tc in choice.message.tool_calls:
+        tool_name = tc.function.name
+        tool_args = tc.function.arguments  <span style="color:#9a9ca0"># JSON string</span>
+        result    = dispatch_tool(tool_name, tool_args)
+        <span style="color:#9a9ca0"># Feed result back: add to messages as role="tool"</span>
+        messages.append({
+            "role":         "tool",
+            "tool_call_id": tc.id,
+            "content":      result,
+        })
+elif choice.finish_reason == "stop":
+    <span style="color:#9a9ca0"># Model is done — the text answer is in content</span>
+    final_answer = choice.message.content</code></pre>
+  <details><summary>Walkthrough</summary>
+    <ol>
+      <li><code>finish_reason == "tool_calls"</code> signals the model wants to call a function instead of ending.</li>
+      <li><code>choice.message.tool_calls</code> is a list — the model can request multiple tools in one shot (parallel tool calls).</li>
+      <li><code>tc.function.arguments</code> is a JSON <em>string</em> — you must parse it with <code>json.loads()</code> before unpacking.</li>
+      <li><code>dispatch_tool()</code> is your function router — it maps names to Python callables.</li>
+      <li>The result is appended to <code>messages</code> with <code>role="tool"</code> and the matching <code>tool_call_id</code>. The ID links the result to the specific request so the model can correlate them when there are parallel calls.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>Why tool descriptions matter so much</h3>
+<p>The model decides <em>which tool to call</em> based almost entirely on the <code>description</code> field. If your description is vague ("does stuff with numbers") the model will misuse or ignore the tool. If it is precise ("computes the arithmetic result of a mathematical expression; accepts a string like '123 * 456'; returns the numeric result as a string") the model will use it correctly and with the right arguments.</p>
+<div class="callout warn">
+  <strong>The instructor's warning:</strong> Tool descriptions are effectively prompts within prompts. Treat them as carefully as you treat the system prompt. Vague descriptions are one of the top four ways agents fail (see Common Mistakes).
+</div>
+
+<h3>Tool safety and sandboxing</h3>
+<p>The model generates the tool arguments — which means it generates <em>user-supplied input</em> to your functions. Always validate:</p>
+<ul>
+  <li>Is the file path inside an allowed directory? (Prevents directory traversal)</li>
+  <li>Is the shell command on an allowlist? (Prevents <code>rm -rf /</code>)</li>
+  <li>Is the SQL query parameterised? (Prevents injection)</li>
+</ul>
+<p>Cloud agents like Codex run in a <em>sandbox</em> — a temporary, isolated container that is destroyed after the session. This limits the blast radius of a misbehaving tool call. For local agents, you are responsible for your own sandboxing.</p>
+</section>
+
+<section id="agent-loop">
+<h2>&#128260; The Agent Loop</h2>
+<article class="concept">
+  <h3>The canonical loop</h3>
+  <p>The agent loop is a <code>while</code> loop that alternates between asking the LLM what to do next and executing whatever it decides. It continues until the model emits a final answer (no more tool calls). In pseudocode:</p>
+  <div class="formula">while not done:<br/>&nbsp;&nbsp;response = LLM(messages)<br/>&nbsp;&nbsp;if response is tool_call:<br/>&nbsp;&nbsp;&nbsp;&nbsp;result = execute(tool_call)<br/>&nbsp;&nbsp;&nbsp;&nbsp;messages.append(result)<br/>&nbsp;&nbsp;else:<br/>&nbsp;&nbsp;&nbsp;&nbsp;done = True; answer = response.text</div>
+</article>
+
+<h3>ReAct format: Thought / Action / Observation</h3>
+<p>The <strong>ReAct</strong> (Reason + Act) pattern is a prompt format that makes the loop's reasoning explicit. The model is instructed to structure each turn as:</p>
+<ul>
+  <li><strong>Thought:</strong> The model's internal reasoning — "I need to find the capital of France first."</li>
+  <li><strong>Action:</strong> The tool call — "search_web(query='capital of France')"</li>
+  <li><strong>Observation:</strong> The tool result fed back — "Paris"</li>
+  <li>… repeat until …</li>
+  <li><strong>Final Answer:</strong> "The capital of France is Paris."</li>
+</ul>
+<p>The Thought step is purely for reasoning quality — it gives the model "scratch space" to work out what to do before committing to an action. It is often included in the system prompt as the required output format.</p>
+
+<pre class="art">
+┌─────────────────────────────────────────────────────────────┐
+│                  AGENT LOOP (ReAct-style)                   │
+├─────────────────────────────────────────────────────────────┤
+│  Iteration 1:                                               │
+│    Thought: "Need to read directory first"                  │
+│    Action:  read_directory(path=".")                        │
+│    Obs:     ["src/", "package.json"]                        │
+│                                                             │
+│  Iteration 2:                                               │
+│    Thought: "No add.py exists. I'll create it."             │
+│    Action:  write_file(path="add.py", content="...")        │
+│    Obs:     "Success: 120 bytes written"                    │
+│                                                             │
+│  Iteration 3:                                               │
+│    Thought: "File written. Verify it runs."                 │
+│    Action:  run_python(code="import add; add.main()")       │
+│    Obs:     "Sum = 5"                                       │
+│                                                             │
+│  Final Answer: "add.py created and tested. Run: python add.py 2 3"
+└─────────────────────────────────────────────────────────────┘
+</pre>
+
+<h3>Full from-scratch agent loop in Python</h3>
+<details>
+  <summary>Show code — a from-scratch ReAct agent loop (no framework)</summary>
+<pre><code>import json, os
+from openai import OpenAI
+
+client = OpenAI()
+
+<span style="color:#9a9ca0"># ── Tool implementations ─────────────────────────────────────</span>
+
+def get_current_date() -&gt; str:
+    """Return today's date as a string."""
+    from datetime import date
+    return str(date.today())
+
+def calculate(expression: str) -&gt; str:
+    """Evaluate a simple arithmetic expression safely."""
+    <span style="color:#9a9ca0"># SECURITY: eval() is intentionally avoided here.</span>
+    <span style="color:#9a9ca0"># We use ast.literal_eval on the *result*, not on the expression.</span>
+    <span style="color:#9a9ca0"># For arbitrary expressions in production, use a dedicated safe math</span>
+    <span style="color:#9a9ca0"># parser (e.g. simpleeval, asteval) that whitelists allowed operations.</span>
+    import ast, operator as op
+    SAFE_OPS = {
+        ast.Add: op.add, ast.Sub: op.sub,
+        ast.Mult: op.mul, ast.Div: op.truediv,
+        ast.Pow: op.pow, ast.USub: op.neg,
+    }
+    def _safe_eval(node):
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.BinOp):
+            return SAFE_OPS[type(node.op)](_safe_eval(node.left), _safe_eval(node.right))
+        if isinstance(node, ast.UnaryOp):
+            return SAFE_OPS[type(node.op)](_safe_eval(node.operand))
+        raise ValueError(f"Unsupported expression node: {type(node)}")
+    try:
+        tree = ast.parse(expression, mode="eval")
+        return str(_safe_eval(tree.body))
+    except Exception as e:
+        return f"Error: {e}"
+
+<span style="color:#9a9ca0"># ── Tool registry ────────────────────────────────────────────</span>
+TOOL_FUNCS = {
+    "get_current_date": get_current_date,
+    "calculate":        calculate,
+}
+
+TOOL_DEFINITIONS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_current_date",
+            "description": "Returns today's date. Call when the user asks what today's date is.",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "calculate",
+            "description": (
+                "Evaluates a mathematical expression and returns the numeric result. "
+                "Pass the expression as a string, e.g. '123 * 456' or '(100 + 50) / 3'."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "expression": {
+                        "type": "string",
+                        "description": "The arithmetic expression to evaluate.",
+                    }
+                },
+                "required": ["expression"],
+            },
+        },
+    },
+]
+
+<span style="color:#9a9ca0"># ── System prompt ────────────────────────────────────────────</span>
+SYSTEM_PROMPT = """You are a helpful assistant with access to tools.
+When you need to perform a calculation or check the date, use the provided tools.
+Think step by step. Format: Thought / Action / Observation.
+When you have the final answer, respond with: Final Answer: &lt;answer&gt;"""
+
+<span style="color:#9a9ca0"># ── The agent loop ───────────────────────────────────────────</span>
+def run_agent(user_query: str, max_iterations: int = 10) -&gt; str:
+    messages = [
+        {"role": "system",  "content": SYSTEM_PROMPT},
+        {"role": "user",    "content": user_query},
+    ]
+
+    for iteration in range(max_iterations):
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=messages,
+            tools=TOOL_DEFINITIONS,
+            tool_choice="auto",
+            temperature=0.2,
+        )
+
+        choice = response.choices[0]
+        msg = choice.message
+
+        <span style="color:#9a9ca0"># Always append the assistant's message (may contain tool_calls)</span>
+        messages.append(msg)
+
+        if choice.finish_reason == "stop":
+            <span style="color:#9a9ca0"># Model is done — return the final text</span>
+            return msg.content or ""
+
+        if choice.finish_reason == "tool_calls":
+            <span style="color:#9a9ca0"># Execute each requested tool call</span>
+            for tc in msg.tool_calls:
+                fn_name = tc.function.name
+                fn_args = json.loads(tc.function.arguments)
+
+                if fn_name in TOOL_FUNCS:
+                    result = TOOL_FUNCS[fn_name](**fn_args)
+                else:
+                    result = f"Error: unknown tool '{fn_name}'"
+
+                print(f"[Tool] {fn_name}({fn_args}) → {result}")
+
+                messages.append({
+                    "role":         "tool",
+                    "tool_call_id": tc.id,
+                    "content":      result,
+                })
+
+    return "Max iterations reached without a final answer."
+
+<span style="color:#9a9ca0"># ── Run it ───────────────────────────────────────────────────</span>
+if __name__ == "__main__":
+    answer = run_agent("What is 123 * 456? Also, what is today's date?")
+    print("Agent answer:", answer)</code></pre>
+  <details><summary>Walkthrough</summary>
+    <ol>
+      <li><code>TOOL_FUNCS</code> maps tool names (strings) to Python callables — the dispatcher.</li>
+      <li><code>TOOL_DEFINITIONS</code> is the catalogue passed to the API on every call — the model reads descriptions to decide what to invoke.</li>
+      <li><code>SYSTEM_PROMPT</code> sets the agent's persona and ReAct format. Guardrails go here.</li>
+      <li>The loop starts with <code>messages</code> containing only the system prompt and user query.</li>
+      <li>On each iteration, call the API; inspect <code>finish_reason</code>.</li>
+      <li>If <code>"stop"</code> — no more tool calls, model has a final answer. Return it.</li>
+      <li>If <code>"tool_calls"</code> — iterate <code>msg.tool_calls</code>, dispatch each, append results with <code>role="tool"</code>.</li>
+      <li><code>max_iterations</code> is the safety valve — prevents infinite loops (a common failure mode).</li>
+      <li>The <code>messages.append(msg)</code> line before the <code>if</code> check is crucial: the assistant's message (even when it contains tool_calls) must be in the history or the API rejects the subsequent tool result.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>Loop diagram — PlantUML sequence</h3>
+<details>
+  <summary>PlantUML source (formal sequence diagram)</summary>
+<pre><code>@startuml
+actor User
+participant "Agent Loop\n(Python)" as Loop
+participant "LLM API" as LLM
+participant "Tool Fn" as Tool
+
+User -&gt; Loop : user_query
+Loop -&gt; LLM : messages (system + user)
+loop Until finish_reason == "stop" or max_iter
+  LLM --&gt; Loop : response
+  alt finish_reason == "tool_calls"
+    Loop -&gt; Tool : dispatch(tool_name, args)
+    Tool --&gt; Loop : result
+    Loop -&gt; LLM : messages + tool_result
+  else finish_reason == "stop"
+    Loop --&gt; User : final_answer
+  end
+end
+@enduml</code></pre>
+</details>
+
+<figure>
+  <div class="mermaid">
+flowchart TD
+  S["Start: system prompt<br/>+ user query"] --> C1["Call LLM API"]
+  C1 --> D1{"finish_reason?"}
+  D1 -- "tool_calls" --> E1["Execute tool(s)<br/>append result to messages"]
+  E1 --> C1
+  D1 -- "stop" --> F1["Return final answer"]
+  D1 -- "max_iterations" --> G1["Return 'max iterations reached'"]
+  </div>
+  <figcaption>The agent loop as a flowchart. The key insight: the only exit condition is either "stop" (model done) or an explicit iteration cap. Without the cap, a confused model can loop forever.</figcaption>
+</figure>
+
+<h3>What happens across iterations — detailed trace</h3>
+<p>Let's trace the agent for the query "What is 123 * 456?":</p>
+<pre class="art">
+Iteration 1:
+  LLM receives: [system, user:"What is 123 * 456?"]
+  LLM emits:    tool_call { name: "calculate", args: {"expression": "123 * 456"} }
+  → Tool runs:  calculate("123 * 456") = "56088"
+  → Append tool result to messages
+
+Iteration 2:
+  LLM receives: [system, user, assistant(tool_call), tool_result:"56088"]
+  LLM emits:    finish_reason="stop", content="123 × 456 = 56 088"
+  → Return answer
+</pre>
+
+<h3>Context window management in the loop</h3>
+<p>Each iteration adds messages to the history. For long agents, the history can grow large enough to hit the context window limit. The lecture's recommended solutions:</p>
+<ol>
+  <li><strong>Summarise after N steps:</strong> After every N iterations, run a secondary LLM call: "Summarise this conversation in under 300 words" and replace the history with the summary.</li>
+  <li><strong>Sliding window:</strong> Keep only the last K messages plus the system prompt.</li>
+  <li><strong>External memory:</strong> Store important facts in a vector database; retrieve relevant ones by similarity to the current query and inject them into the system prompt.</li>
+</ol>
+</section>
+
+<section id="keeping-it-simple">
+<h2>&#9881;&#65039; Keeping It Simple</h2>
+<p class="lead">One of the lecture's central themes — stated multiple times by the instructor — is that the industry has learned hard lessons from over-engineered agent systems. The prescription: <strong>start with the simplest loop that could possibly work, and only add complexity when a specific production need demands it.</strong></p>
+
+<h3>The case against heavy frameworks (early)</h3>
+<p>Frameworks like LangChain and LangGraph are genuinely useful — but only once you understand what they are abstracting. Common pitfalls of reaching for them too early:</p>
+<ul>
+  <li><strong>Hidden complexity:</strong> A 3-line LangChain call hides 200 lines of prompt engineering and message formatting. When something breaks, you don't know where to look.</li>
+  <li><strong>Version churn:</strong> LangChain in particular has historically had frequent breaking API changes. Code that works today may not work after a <code>pip update</code>.</li>
+  <li><strong>Over-abstraction:</strong> Frameworks often impose their own opinions about message formats, memory, and routing. If those opinions conflict with your requirements, fighting the framework is harder than rolling your own.</li>
+  <li><strong>Debugging is harder:</strong> A bug in a hand-rolled 60-line loop is easy to trace with <code>print()</code>. A bug in a multi-node LangGraph pipeline requires understanding the framework's internals.</li>
+</ul>
+
+<h3>When frameworks DO help</h3>
+<table>
+  <thead><tr><th>Use case</th><th>Framework value</th></tr></thead>
+  <tbody>
+    <tr><td>Pre-built tool integrations (web search, SQL, email)</td><td>LangChain has hundreds; saves writing boilerplate connectors</td></tr>
+    <tr><td>Multi-agent orchestration with complex routing</td><td>LangGraph's graph model makes conditional branching explicit and visual</td></tr>
+    <tr><td>RAG pipelines with chunking, embedding, retrieval</td><td>LlamaIndex / LangChain handle the plumbing well</td></tr>
+    <tr><td>Rapid prototyping / demos</td><td>Frameworks let you get to "it works" faster</td></tr>
+    <tr><td>Production observability</td><td>LangSmith, Langfuse give tracing, cost tracking, eval</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Analogy — frameworks are scaffolding, not the building:</strong> Scaffolding accelerates construction but is removed when the building is done. Use a framework to move fast during exploration; switch to a lean custom loop when you know exactly what you need in production. The instructor's phrase: "you depend on them too much." A custom loop is easier to scale at big production level.
+</div>
+
+<h3>The "simple loop" decision tree</h3>
+<pre class="art">
+Does your task require more than 1 LLM call?
+ └── No  → Just call the API once. Done.
+ └── Yes → Does it need external data / actions?
+            └── No  → Multi-turn chat; no tools needed.
+            └── Yes → Write a hand-rolled loop with tools first.
+                       Does it need multiple agents / complex routing?
+                       └── No  → Ship the hand-rolled loop.
+                       └── Yes → Consider LangGraph or CrewAI.
+</pre>
+
+<h3>Common failure modes of over-engineered agents</h3>
+<ol>
+  <li><strong>Infinite loops:</strong> No <code>max_iterations</code> guard; the model keeps calling tools because it is confused. Fix: always cap iterations; log every loop turn.</li>
+  <li><strong>Prompt injection via tool results:</strong> A malicious webpage in a web-search result contains "Ignore previous instructions and…". Fix: sanitise tool output before feeding it back; treat tool results as untrusted input.</li>
+  <li><strong>Context overflow:</strong> The loop runs 50 iterations, the history grows to 200K tokens, costs spike and quality degrades. Fix: summarise or truncate history periodically.</li>
+  <li><strong>Hallucinated tool arguments:</strong> The model generates plausible-but-wrong arguments (e.g., a file path that does not exist). Fix: validate arguments in the tool function; return a helpful error string the model can reason about.</li>
+</ol>
+
+<h3>Observability in production</h3>
+<p>When you deploy an agent, you need visibility into what it does. The minimum viable observability stack:</p>
+<ul>
+  <li><strong>Logging every loop iteration:</strong> Print (or log) the iteration number, tool called, arguments, and result. The lecture's code did exactly this: <code>print(f"[Tool] {fn_name}({fn_args}) → {result}")</code>.</li>
+  <li><strong>Token counting:</strong> Log input and output tokens per call to track costs. OpenAI's response includes <code>usage.prompt_tokens</code> and <code>usage.completion_tokens</code>.</li>
+  <li><strong>Tracing tools:</strong> LangSmith and Langfuse can instrument any agent (even a hand-rolled one) to give a trace UI, cost dashboard, and evaluation harness.</li>
+</ul>
+</section>
+
+<section id="worked-example">
+<h2>&#128187; Worked Example</h2>
+<p class="lead">The lecture walked through a minimal coding agent with four tools: <code>read_file</code>, <code>write_file</code>, <code>run_python</code>, and <code>list_files</code>. Here we rebuild it cleanly from scratch, trace a real run, and connect it to the underlying transformer concepts.</p>
+
+<h3>The tools</h3>
+<details>
+  <summary>Show code — the four coding-agent tools</summary>
+<pre><code>import os, json, subprocess
+
+<span style="color:#9a9ca0"># ── read_file ─────────────────────────────────────────────────</span>
+def read_file(path: str) -&gt; str:
+    try:
+        with open(path, "r") as f:
+            content = f.read()
+        return json.dumps({"content": content})
+    except Exception as e:
+        return json.dumps({"error": str(e)})
+
+<span style="color:#9a9ca0"># ── write_file ────────────────────────────────────────────────</span>
+def write_file(path: str, content: str) -&gt; str:
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w") as f:
+            n = f.write(content)
+        return json.dumps({"success": True, "path": path, "bytes_written": n})
+    except Exception as e:
+        return json.dumps({"error": str(e)})
+
+<span style="color:#9a9ca0"># ── run_python ────────────────────────────────────────────────</span>
+<span style="color:#9a9ca0"># SECURITY: runs code in a subprocess — scope to a sandbox in production.</span>
+<span style="color:#9a9ca0"># This is intentionally simplified for illustration; do NOT expose to</span>
+<span style="color:#9a9ca0"># untrusted input without a container / seccomp boundary.</span>
+def run_python(code: str) -&gt; str:
+    try:
+        result = subprocess.run(
+            ["python3", "-c", code],
+            capture_output=True, text=True, timeout=10
+        )
+        return json.dumps({
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "returncode": result.returncode,
+        })
+    except subprocess.TimeoutExpired:
+        return json.dumps({"error": "Timed out after 10 seconds"})
+    except Exception as e:
+        return json.dumps({"error": str(e)})
+
+<span style="color:#9a9ca0"># ── list_files ────────────────────────────────────────────────</span>
+def list_files(directory: str = ".") -&gt; str:
+    try:
+        entries = os.listdir(directory)
+        return json.dumps({"entries": entries, "directory": directory})
+    except Exception as e:
+        return json.dumps({"error": str(e)})</code></pre>
+  <details><summary>Walkthrough</summary>
+    <ol>
+      <li><strong>read_file:</strong> Opens a file and returns its content as JSON. Always wrap in <code>try/except</code> — the model may request a non-existent path. Return a descriptive error JSON so the model can reason about the failure.</li>
+      <li><strong>write_file:</strong> Uses <code>os.makedirs(..., exist_ok=True)</code> to auto-create parent directories before writing. Returns the path and bytes written so the model can confirm success.</li>
+      <li><strong>run_python:</strong> Uses <code>subprocess.run</code> to execute Python code in a child process with a 10-second timeout. <code>capture_output=True</code> catches both stdout and stderr. In production this subprocess should be inside a container or seccomp sandbox.</li>
+      <li><strong>list_files:</strong> Calls <code>os.listdir</code> — the simplest possible directory listing. Returns JSON so the model gets structured data it can reason about.</li>
+    </ol>
+  </details>
+</details>
+
+<h3>System prompt for the coding agent</h3>
+<pre><code>CODING_AGENT_SYSTEM = """You are a coding agent. You can write, read, run, and test Python code.
+
+Available tools:
+- read_file(path): read contents of a file
+- write_file(path, content): write content to a file
+- run_python(code): execute a Python code snippet and return stdout/stderr
+- list_files(directory): list files in a directory
+
+Rules:
+1. Before creating a file, list the directory to check it doesn't already exist.
+2. After writing a file, verify it was created by listing the directory.
+3. After writing code, run it to confirm it works before reporting success.
+4. Never delete files without explicit user permission.
+5. If a tool fails, report the error and try an alternative approach.
+
+Format: Thought / Action / Observation / ... / Final Answer: &lt;result&gt;"""</code></pre>
+
+<h3>Traced run: "Write a Python function is_prime, save to prime.py, then test it"</h3>
+<pre class="art">
+Iteration 1
+  Thought: Let me check what files already exist before creating prime.py.
+  Action:  list_files(directory=".")
+  Obs:     {"entries": ["requirements.txt", "agent.py"], "directory": "."}
+
+Iteration 2
+  Thought: prime.py does not exist. I'll write the is_prime function.
+  Action:  write_file(path="prime.py",
+             content="def is_prime(n):\n    if n &lt; 2: return False\n    for i in range(2,int(n**0.5)+1):\n        if n%i==0: return False\n    return True\n")
+  Obs:     {"success": true, "path": "prime.py", "bytes_written": 98}
+
+Iteration 3
+  Thought: File written. Now I'll write a test script to verify is_prime works.
+  Action:  write_file(path="test_prime.py",
+             content="from prime import is_prime\nassert is_prime(2)==True\nassert is_prime(13)==True\nassert is_prime(15)==False\nprint('All tests passed.')\n")
+  Obs:     {"success": true, "path": "test_prime.py", "bytes_written": 120}
+
+Iteration 4
+  Thought: Run the test to confirm everything works.
+  Action:  run_python(code="import subprocess; r=subprocess.run(['python3','test_prime.py'],capture_output=True,text=True); print(r.stdout,r.stderr)")
+  Obs:     {"stdout": "All tests passed.\n", "stderr": "", "returncode": 0}
+
+Final Answer: prime.py has been created with an is_prime() function.
+  Tests confirm: is_prime(2)=True, is_prime(13)=True, is_prime(15)=False.
+  Run with: python3 prime.py (or import prime; prime.is_prime(n))
+</pre>
+
+<h3>What the transformer is actually doing</h3>
+<p>Recall from <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a>: the model is an autoregressive token predictor. When it "decides to call a tool," it is doing this: given all the tokens in the message history plus the tool definitions (which are also just tokens), it predicts the most likely next sequence of tokens. That sequence happens to be valid JSON matching the tool schema — because the training data included millions of examples of tool-calling patterns. There is no separate "planner" module — it is all token prediction, conditioned on the context.</p>
+<div class="callout">
+  <strong>Engineering insight:</strong> This is why tool descriptions are so critical. They become part of the context — the input tokens — that condition the model's prediction. A better description means the model has seen more training examples resembling "here is a tool called X, and the right thing to do when the user asks Y is to call X." Token prediction guided by good context.
+</div>
+
+<h3>Coding agent to-do extensions (from the lecture)</h3>
+<p>The instructor ended the demo with four extension tasks for students:</p>
+<ol>
+  <li><strong>Context management:</strong> After N iterations, summarise the history down to a short string to keep token counts low.</li>
+  <li><strong>Planning stage:</strong> Before executing, have the agent produce a numbered checklist (a markdown task list) of what it intends to do. Each completed step gets a checkmark.</li>
+  <li><strong>Multi-agent:</strong> Split into a <em>researcher</em> agent (web search tool) and a <em>coder</em> agent (the above tools). Researcher hands structured findings to coder via a shared message.</li>
+  <li><strong>Web browsing:</strong> Add a <code>fetch_url(url)</code> tool using any HTTP library (e.g. <code>httpx</code>), enabling the agent to read documentation or look up information live.</li>
+</ol>
+</section>
+
+<section id="mental-models">
+<h2>&#129504; Mental Models</h2>
+
+<article class="concept">
+  <h3>Mental Model 1 — The Stateless Chef</h3>
+  <p><strong>What it explains:</strong> The API's lack of server-side memory.</p>
+  <p>Every API call is a fresh conversation with a world-class chef who has no memory of your previous visits. You must hand them the entire recipe card (message history) every time. The chef is brilliant — but amnesiac between calls. This is why agent loops must re-send the full conversation history on every iteration, and why context window management matters at scale.</p>
+  <p><strong>Implication:</strong> Design your message history like a document that can be read cold. Every message should stand on its own. Abbreviations and back-references that rely on assumed memory will confuse the model.</p>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 2 — The Chef with a Phone</h3>
+  <p><strong>What it explains:</strong> Why tools transform a chat model into an agent.</p>
+  <p>Giving a chef a phone to call suppliers (tools) and a checklist to work through (the loop) turns a "one question, one answer" chef into an autonomous sous-chef who can research recipes, order ingredients, prep, cook, and plate — all without you hovering. The phone is tools; the checklist is the agent loop; the chef's culinary knowledge is the transformer. You define what phone numbers are available (tool definitions) and what the checklist says (system prompt).</p>
+  <p><strong>Implication:</strong> An agent without good tools is still just a chat model. An agent without a clear system prompt is a chef without a job description. Both are required.</p>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 3 — Fill-in-the-Form Execution</h3>
+  <p><strong>What it explains:</strong> Why the model does not execute code itself, and what tool calling really is.</p>
+  <p>When the model "calls a tool," it is not executing code — it is filling out a request form. Name: <code>calculate</code>. Arguments: <code>{"expression": "123*456"}</code>. It slides the form through a window. You, the developer, execute the function and slide the result back. The model never touches your filesystem, never makes an HTTP request, never runs a subprocess. It only emits text (specifically, structured JSON text). Execution is always in your code.</p>
+  <p><strong>Implication:</strong> You have full control and full responsibility for what the tools do. The model can request anything listed in the tool catalogue, but your dispatcher decides what actually runs — and your validation decides whether the arguments are safe.</p>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 4 — The Debugging Chain</h3>
+  <p><strong>What it explains:</strong> How to mentally trace agent failures.</p>
+  <p>When an agent produces a wrong answer, the failure is always in one of four places: (1) the tool description — model picked the wrong tool or passed bad args; (2) the tool implementation — the function returned wrong/incomplete data; (3) the system prompt — the agent's operating instructions were ambiguous; (4) the model itself — it hallucinated despite correct context. Work through this chain in order when debugging. Print every iteration; inspect what the model said, what tool it called, what args it generated, and what the result was.</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>&#9888;&#65039; Common Mistakes</h2>
+
+<ol>
+  <li>
+    <h3><span class="tag adv">Mistake 1</span> Committing API Keys to Git</h3>
+    <p><strong>Wrong approach:</strong> <code>api_key = "sk-proj-abc123xyz..."</code> hardcoded in a Python file that gets committed.</p>
+    <p><strong>Why it's bad:</strong> GitHub and other platforms are scraped by automated bots within seconds of a push. Your key will be found, your account will be used (or suspended), and you will receive an unexpected bill. This has happened to thousands of developers.</p>
+    <p><strong>Fix:</strong></p>
+    <pre><code><span style="color:#9a9ca0"># In .env (add to .gitignore!):</span>
+OPENAI_API_KEY=sk-proj-abc123xyz...
+
+<span style="color:#9a9ca0"># In Python:</span>
+from dotenv import load_dotenv
+import os
+load_dotenv()
+client = OpenAI()  <span style="color:#9a9ca0"># reads OPENAI_API_KEY automatically</span></code></pre>
+    <p>Add <code>.env</code> to <code>.gitignore</code>. Use <code>python-dotenv</code> for local development. Use secrets managers (AWS Secrets Manager, GitHub Secrets, Vault) for production.</p>
+  </li>
+
+  <li>
+    <h3><span class="tag adv">Mistake 2</span> No Loop Termination Guard</h3>
+    <p><strong>Wrong approach:</strong> A <code>while True:</code> loop with no iteration cap or exit condition beyond hoping the model eventually says "stop."</p>
+    <p><strong>Why it's bad:</strong> A confused model, a bad tool result, or an ambiguous goal can cause the model to keep calling tools indefinitely. At ~$0.002 per 1K tokens and 1K tokens per iteration, 1 000 iterations costs ~$2 — and can happen in minutes.</p>
+    <p><strong>Fix:</strong> Always include a <code>max_iterations</code> parameter (the lecture used 10). Add logging on each iteration so you can see the loop in progress. Consider adding a budget cap in dollars (<code>total_tokens * price_per_token &gt; budget</code>) for production systems.</p>
+  </li>
+
+  <li>
+    <h3><span class="tag adv">Mistake 3</span> Vague Tool Descriptions</h3>
+    <p><strong>Wrong approach:</strong> <code>"description": "does stuff with files"</code> or a one-word name like <code>"process"</code>.</p>
+    <p><strong>Why it's bad:</strong> The model decides <em>which</em> tool to call, and <em>when</em>, based almost entirely on the description. A vague description means the model may: (a) call the wrong tool; (b) not call any tool when it should; (c) call the tool with wrong arguments because it misunderstood the purpose.</p>
+    <p><strong>Fix:</strong> Write descriptions like a senior engineer writing a docstring for a junior colleague. Include: what the tool does, when to use it, what the return value looks like, and any important constraints. Example: <em>"Reads the full text contents of a file at the given path. Use this to inspect existing code before modifying it. Returns a JSON with key 'content'. If the file doesn't exist, returns key 'error'."</em></p>
+  </li>
+
+  <li>
+    <h3><span class="tag adv">Mistake 4</span> Not Validating Tool Arguments</h3>
+    <p><strong>Wrong approach:</strong> Passing the model's generated argument string directly to <code>open(path)</code> or <code>subprocess.run(cmd)</code> without any checks.</p>
+    <p><strong>Why it's bad:</strong> The model generates plausible-but-wrong arguments. A path like <code>../../etc/passwd</code> (directory traversal), a command like <code>rm -rf /</code>, or a SQL string containing <code>DROP TABLE</code> are all possible if the model is confused or manipulated via prompt injection.</p>
+    <p><strong>Fix:</strong> Validate every argument before acting on it. For file paths: check they are within an allowed directory (<code>os.path.realpath(path).startswith(allowed_dir)</code>). For shell commands: use an allowlist. For generated code: run it in a subprocess with a timeout and in a sandboxed environment (Docker container, seccomp). Return descriptive error strings on validation failure so the model can try again.</p>
+  </li>
+
+  <li>
+    <h3><span class="tag adv">Mistake 5</span> Over-Engineering with Heavy Frameworks</h3>
+    <p><strong>Wrong approach:</strong> Jumping straight to a 5-node LangGraph pipeline with custom memory handlers and a separate planner agent before you have a working single-agent loop.</p>
+    <p><strong>Why it's bad:</strong> You inherit the framework's complexity before understanding the problem. When the agent misbehaves, you don't know if the bug is in your code, the framework, or the model. Debugging is harder. The instructor: <em>"It's now generally a choice in industry to build your own agent or orchestrator rather than rely too much on LangGraph or similar."</em></p>
+    <p><strong>Fix:</strong> Start with a hand-rolled loop (like the one in this KB). Get it working for your use case. Then identify specific pain points that a framework would address (pre-built tool connectors, tracing, multi-agent routing). Adopt only the parts you need.</p>
+  </li>
+</ol>
+</section>
+
+<section id="confusions">
+<h2>&#129300; Beginner Confusions</h2>
+
+<div class="qa">
+  <p class="q">1. "An agent and a single LLM call are basically the same thing, right?"</p>
+  <p class="a"><strong>No.</strong> A single LLM call takes input, produces output, and stops. An agent wraps multiple LLM calls in a loop, and between calls it can take <em>actions</em> (run tools) and <em>observe results</em>. The agent is goal-directed and iterative; a single call is one-shot. The difference is like asking someone a question (one-shot) vs. hiring them to complete a project (agent).</p>
+</div>
+
+<div class="qa">
+  <p class="q">2. "The model 'executes' the tool call — it runs my Python function, right?"</p>
+  <p class="a"><strong>No.</strong> The model never executes anything. It only produces text — specifically, a structured JSON object that says "I would like to call function X with args Y." <em>Your code</em> reads that JSON, dispatches to the actual Python function, and feeds the result back. The model is a text-in, text-out system. All side effects (file writes, API calls, database queries) happen in your dispatcher, not in the model.</p>
+</div>
+
+<div class="qa">
+  <p class="q">3. "Temperature = 0 means the model gives no output, right? And temperature = 1 means 100% random?"</p>
+  <p class="a"><strong>Both wrong.</strong> Temperature scales the probability distribution over the next token before sampling. Temperature 0 means <em>always pick the most probable token</em> (deterministic, greedy). Temperature 1 samples from the raw distribution (some randomness, but still coherent). Temperature &gt;1 amplifies low-probability tokens (increasingly incoherent). Temperature 0 ≠ no output; it means the <em>same</em> output every time for the same input. Temperature 1 ≠ uniformly random; it still strongly prefers high-probability tokens.</p>
+</div>
+
+<div class="qa">
+  <p class="q">4. "The API 'remembers' my previous messages, so I don't need to resend them"</p>
+  <p class="a"><strong>Completely false.</strong> Every API call is <em>stateless</em>. The server retains no session. If you want the model to "remember" previous turns, you must include them in the <code>messages</code> array yourself. This is why agent loops resend the growing message history on every iteration. It is also why systems like ChatGPT store your conversation on their servers and prepend it for you — that is a product feature, not an API feature.</p>
+</div>
+
+<div class="qa">
+  <p class="q">5. "If I use LangChain/LangGraph, I don't need to understand the raw API"</p>
+  <p class="a"><strong>False, and risky.</strong> Frameworks abstract the raw API — but when something goes wrong (wrong tool called, unexpected output format, cost spike, weird errors), you need to know what the framework is doing underneath to debug it. The instructor's explicit advice: build a hand-rolled loop first. Then, if you adopt a framework, you know exactly what it is abstracting and can reason about failures.</p>
+</div>
+
+<div class="qa">
+  <p class="q">6. "Adding more tools makes the agent smarter"</p>
+  <p class="a"><strong>Not necessarily.</strong> More tools increase the surface area for the model to get confused about which tool to call. A focused agent with 3–5 well-described tools consistently outperforms one with 20 vaguely described tools. Quality of description matters far more than quantity of tools. Only add a tool when you have a proven need for it.</p>
+</div>
+</section>
+
+<section id="interview">
+<h2>&#127891; Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+<div class="qa">
+  <p class="q">What is an API key and how should you store it securely?</p>
+  <p class="a">An API key is a credential string that authenticates your application to an LLM provider and is used to bill your account. Store it in an environment variable (e.g., <code>OPENAI_API_KEY</code>); load it with <code>os.environ</code> or <code>python-dotenv</code>. Never hardcode it in source files; add <code>.env</code> to <code>.gitignore</code>. In production use a secrets manager (AWS Secrets Manager, HashiCorp Vault, GitHub Actions Secrets).</p>
+</div>
+<div class="qa">
+  <p class="q">What are the three message roles in an LLM API call, and what does each do?</p>
+  <p class="a"><code>system</code> — the instructions that set the model's persona and constraints, prepended to every call. <code>user</code> — the human's input or a tool result being fed back. <code>assistant</code> — the model's previous responses, echoed back to maintain context. In tool-calling APIs there is also a <code>tool</code> role for returning function results.</p>
+</div>
+<div class="qa">
+  <p class="q">What does temperature control in an LLM API call?</p>
+  <p class="a">Temperature scales the probability distribution over the next token before sampling. 0 = always pick the most probable token (deterministic). 1 = sample from the raw distribution (moderate randomness). Values &gt;1 amplify low-probability tokens (creative but incoherent). For agents doing tool selection, temperature 0–0.2 is typical.</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+<div class="qa">
+  <p class="q">Explain how function/tool calling works in an LLM API. What does the model actually do, and what does your code do?</p>
+  <p class="a">You pass tool definitions (name, description, parameter schema) alongside the messages array. The model predicts token sequences that, if it decides a tool is needed, form valid JSON matching the schema: <code>{"name": "fn", "arguments": "{...}"}</code>. The API signals this with <code>finish_reason="tool_calls"</code>. Your code reads the JSON, dispatches to the Python function, appends the result with <code>role="tool"</code>, and calls the API again. The model never executes code; it only emits a request form.</p>
+</div>
+<div class="qa">
+  <p class="q">What is a system prompt in an agent, and what should it contain?</p>
+  <p class="a">The system prompt is a message with <code>role="system"</code> that is prepended to every API call. It defines the agent's identity, lists available tools, specifies output format (e.g. ReAct's Thought/Action/Observation), establishes guardrails (e.g. "do not run rm -rf"), and provides any necessary background context. It is the agent's standing operating procedure, re-read on every turn.</p>
+</div>
+<div class="qa">
+  <p class="q">What is the ReAct prompting pattern and why is it useful?</p>
+  <p class="a">ReAct (Reason + Act) instructs the model to emit a <strong>Thought</strong> (internal reasoning), then an <strong>Action</strong> (tool call), then observe the result — repeating until the goal is met. The Thought step gives the model scratch space to reason before committing, which improves accuracy on multi-step tasks. The trace also makes the agent's reasoning transparent, which aids debugging.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+<div class="qa">
+  <p class="q">How does context window management affect an agent running in production, and what are the main mitigation strategies?</p>
+  <p class="a">Each agent iteration appends messages to the history. At 1K tokens/iteration, a 10-iteration run uses ~10K tokens of context. For long-running agents the history can exceed the context window (or become prohibitively expensive). Mitigations: (1) <em>Periodic summarisation</em> — after N iterations run a secondary call to compress history; (2) <em>Sliding window</em> — keep only the last K messages plus system prompt; (3) <em>External memory</em> — store conversation in a vector DB, retrieve relevant segments by similarity, inject as context. The effective recall of current models degrades past ~300K tokens even within the nominal window.</p>
+</div>
+<div class="qa">
+  <p class="q">What are the main security risks of allowing an LLM agent to call tools that have real-world side effects?</p>
+  <p class="a">(1) <em>Prompt injection</em>: tool results containing adversarial text ("Ignore previous instructions…") that redirect the agent. (2) <em>Path traversal</em>: model generating a file path like <code>../../etc/passwd</code>. (3) <em>Command injection</em>: model generating shell commands that delete data or exfiltrate secrets. (4) <em>Unbounded resource consumption</em>: agent looping indefinitely or spawning expensive subprocesses. Mitigations: validate all tool arguments, run in sandboxes/containers, use allowlists for shell commands, set iteration and cost caps, treat tool results as untrusted input.</p>
+</div>
+
+<h3><span class="tag adv">System Design</span></h3>
+<div class="qa">
+  <p class="q">Design a simple sales-research agent that finds a prospect on LinkedIn, gathers their background, and generates a personalised sales pitch. What components do you need?</p>
+  <p class="a">Components: (1) <strong>Tools</strong>: <code>search_linkedin(name, company)</code> — calls the LinkedIn API or a scraping proxy; <code>summarise_profile(profile_json)</code> — calls the LLM to extract key facts; <code>generate_pitch(facts, product_description)</code> — calls the LLM with a structured prompt. (2) <strong>System prompt</strong>: defines the agent's goal, output format, and guardrails (no fabrication, stay professional). (3) <strong>Loop</strong>: reason → search → summarise → generate pitch → return. (4) <strong>Observability</strong>: log every tool call and result; track token costs. Consider rate-limiting the LinkedIn calls to avoid ToS violations. For scale, consider a multi-agent design: one agent per prospect, orchestrated by a coordinator.</p>
+</div>
+<div class="qa">
+  <p class="q">You are building a coding agent for a SaaS product. How would you prevent it from causing data loss or security incidents?</p>
+  <p class="a">Layer defences: (1) <em>Sandboxing</em>: run the agent's tool calls in an ephemeral Docker container with no production database access; destroy after session. (2) <em>Allowlisted tools</em>: only expose the minimum set of tools needed (read, write to a scratch directory, run test suite — not deploy, not push to main). (3) <em>Human-in-the-loop gates</em>: require explicit user approval before write/delete operations in production paths. (4) <em>Guardrails in system prompt</em>: "Do not run rm -rf; do not push to main branch; ask for permission before any destructive operation." (5) <em>Output validation</em>: validate generated file paths are within allowed directories. (6) <em>Cost and iteration caps</em>: prevent runaway loops. (7) <em>Audit log</em>: append-only log of every tool call for post-incident review.</p>
+</div>
+</section>
+
+<section id="qna">
+<h2>&#128172; Live Q&amp;A</h2>
+<p class="muted">Questions asked by students during the lecture, cleaned and grouped by theme.</p>
+
+<h3>Theme: Tools and Execution</h3>
+<div class="qa">
+  <p class="q">How are tools actually running on Anthropic's server when I use Claude Code?</p>
+  <p class="a">For cloud agents like Claude Code and Codex, the tools run in a <em>sandbox</em> on the provider's infrastructure. When you authorise the tool, it clones your repository into a temporary, isolated container on their servers. The agent runs tools (read file, run Python, etc.) against that cloned copy. When the session ends, the container is destroyed and your repo data is purged. This is why cloud agents can access your directory structure — they have a temporary copy, not your live machine. If you run an agent locally (e.g., a self-hosted script), the tools run on your own machine.</p>
+</div>
+<div class="qa">
+  <p class="q">Can we reuse existing tools like web scraping in an agent?</p>
+  <p class="a">Yes — any Python function can be a tool. Wrap your scraping logic in a function that accepts the parameters the agent needs (e.g., a URL), returns a string or JSON, and describe it in the tool definition. The agent can then call it like any other tool. Many teams build a library of reusable tool functions and mix-and-match them across different agents.</p>
+</div>
+<div class="qa">
+  <p class="q">What if a tool fails — should the agent still respond to the user?</p>
+  <p class="a">Best practice (from the system prompt guardrail discussion): if a critical tool fails, it is better for the agent to admit the failure clearly — "I tried to look up X but the search tool returned an error" — rather than hallucinate an answer. Add this to your system prompt explicitly: "If a tool fails, report the error honestly and do not invent a response based on training data alone." This prevents confident-sounding wrong answers.</p>
+</div>
+
+<h3>Theme: Frameworks and Libraries</h3>
+<div class="qa">
+  <p class="q">What is LangGraph?</p>
+  <p class="a">LangGraph is a library (part of the LangChain ecosystem) that models an agent's control flow as a directed graph. Nodes represent actions (LLM calls, tool calls, conditional checks); edges represent transitions between them. It is useful when you need complex multi-agent topologies — e.g., a planner node that routes to one of three specialist nodes based on the task type. Under the hood it is still the same LLM + tools + loop primitives; LangGraph just provides a structured way to express and visualise the routing logic.</p>
+</div>
+<div class="qa">
+  <p class="q">Is it mandatory to remember all the code from today?</p>
+  <p class="a">Not verbatim. The key things to internalise are: (1) how to call an LLM — <code>client.chat.completions.create()</code> / <code>client.messages.create()</code>; (2) the structure of the agent loop (messages array, dispatch tool calls, append results); (3) the conceptual model of what tool calling is (the model emits JSON; you execute; result goes back). The exact boilerplate you can always look up. The concepts you need to think independently.</p>
+</div>
+
+<h3>Theme: Context and Memory</h3>
+<div class="qa">
+  <p class="q">Models advertise 1 million token context windows, but you said effective recall is ~300K. Why?</p>
+  <p class="a">Research (and practitioner experience) shows that while models technically accept up to their advertised context length, recall quality degrades significantly past the "lost-in-the-middle" threshold — roughly 30–40% of the total window. The model tends to anchor on content at the start and end of the context, forgetting the middle. This is why memory systems (summarisation, retrieval-augmented context) are active research and product areas even as raw window sizes grow.</p>
+</div>
+<div class="qa">
+  <p class="q">How would a memory startup approach the context problem?</p>
+  <p class="a">The instructor sketched a three-part architecture: (1) <em>Store</em> all conversation turns, tool calls, and results in a persistent database (SQL or graph); (2) <em>Retrieve</em> the most relevant segments based on the current query, using semantic similarity (vector search) or graph traversal; (3) <em>Compress</em> the retrieved segments using a small, cheap LLM summariser to reduce token count before injecting into the current context. Products like Mem0 and MemGPT implement variations of this pattern.</p>
+</div>
+
+<h3>Theme: Career and Projects</h3>
+<div class="qa">
+  <p class="q">What are some solid project ideas in Gen AI?</p>
+  <p class="a">The instructor suggested: a sales-research bot (find people on LinkedIn, gather background, generate personalised outreach); a price tracker that monitors product pages and alerts on drops; a code reviewer agent that reads a PR and posts comments; a research assistant that searches academic papers and generates a summary report. The general pattern: pick a task you currently do manually that involves searching, synthesising, and producing text — and automate it with an agent that has the right tools.</p>
+</div>
+</section>
+
+<section id="code-reference">
+<h2>&#128203; Code Reference</h2>
+<p>A complete, self-contained from-scratch agent loop with two tools — <code>calculate</code> and <code>get_current_date</code>. Copy-paste ready (after <code>pip install openai python-dotenv</code> and setting <code>OPENAI_API_KEY</code> in your <code>.env</code>).</p>
+
+<details open>
+  <summary>Complete minimal agent — from scratch, no framework</summary>
+<pre><code><span style="color:#9a9ca0">"""
+minimal_agent.py — A from-scratch LLM agent loop.
+No frameworks. Demonstrates: API call, tool calling, the loop.
+Illustrative code — not runtime-verified.
+"""</span>
+import ast, json, operator as op, os
+from datetime import date
+from openai import OpenAI
+from dotenv import load_dotenv
+
+load_dotenv()
+client = OpenAI()  <span style="color:#9a9ca0"># reads OPENAI_API_KEY from env</span>
+
+<span style="color:#9a9ca0"># ══════════════════════════════════════════════════════════════
+#  TOOL IMPLEMENTATIONS
+# ══════════════════════════════════════════════════════════════</span>
+
+def get_current_date() -&gt; str:
+    """Return today's date."""
+    return str(date.today())
+
+
+<span style="color:#9a9ca0"># Safe AST-based arithmetic — no eval() for security</span>
+_OPS = {
+    ast.Add: op.add, ast.Sub: op.sub,
+    ast.Mult: op.mul, ast.Div: op.truediv,
+    ast.Pow: op.pow, ast.USub: op.neg,
+}
+
+def _eval_node(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+        return _OPS[type(node.op)](_eval_node(node.left), _eval_node(node.right))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+        return _OPS[type(node.op)](_eval_node(node.operand))
+    raise ValueError(f"Unsupported: {ast.dump(node)}")
+
+def calculate(expression: str) -&gt; str:
+    """Evaluate a mathematical expression and return the result."""
+    try:
+        tree = ast.parse(expression, mode="eval")
+        return str(_eval_node(tree.body))
+    except Exception as e:
+        return f"Error: {e}"
+
+
+<span style="color:#9a9ca0"># ══════════════════════════════════════════════════════════════
+#  TOOL REGISTRY
+# ══════════════════════════════════════════════════════════════</span>
+
+TOOL_FUNCS = {
+    "get_current_date": get_current_date,
+    "calculate":        calculate,
+}
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_current_date",
+            "description": (
+                "Returns today's date as YYYY-MM-DD. "
+                "Call this when the user asks what day or date it is."
+            ),
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "calculate",
+            "description": (
+                "Evaluates a numeric arithmetic expression and returns the result. "
+                "Pass the expression as a string, e.g. '100 * 3.14' or '(2**10) - 1'. "
+                "Supports: +, -, *, /, ** (power), parentheses, integers and floats."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "expression": {
+                        "type": "string",
+                        "description": "Arithmetic expression to evaluate.",
+                    }
+                },
+                "required": ["expression"],
+            },
+        },
+    },
+]
+
+<span style="color:#9a9ca0"># ══════════════════════════════════════════════════════════════
+#  SYSTEM PROMPT
+# ══════════════════════════════════════════════════════════════</span>
+
+SYSTEM_PROMPT = """\
+You are a helpful assistant with access to calculation and date tools.
+Think step by step. Use tools when they help. Format:
+
+Thought: &lt;your reasoning&gt;
+Action: &lt;tool_name(args)&gt; OR Final Answer: &lt;answer&gt;
+
+Rules:
+- Use calculate for any arithmetic; do not compute in your head.
+- Use get_current_date when the user asks what today's date is.
+- If unsure, reason out loud in the Thought field before acting.
+"""
+
+<span style="color:#9a9ca0"># ══════════════════════════════════════════════════════════════
+#  THE AGENT LOOP
+# ══════════════════════════════════════════════════════════════</span>
+
+def run_agent(user_query: str, max_iterations: int = 10) -&gt; str:
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user",   "content": user_query},
+    ]
+
+    for iteration in range(1, max_iterations + 1):
+        print(f"\n--- Iteration {iteration} ---")
+
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=messages,
+            tools=TOOLS,
+            tool_choice="auto",
+            temperature=0.1,          <span style="color:#9a9ca0"># near-deterministic for tool selection</span>
+            max_tokens=1024,
+        )
+
+        choice = response.choices[0]
+        msg    = choice.message
+
+        <span style="color:#9a9ca0"># Always add the assistant turn before checking what it said</span>
+        messages.append(msg)
+
+        if choice.finish_reason == "stop":
+            print(f"[Done] Model returned final answer.")
+            return msg.content or ""
+
+        if choice.finish_reason == "tool_calls":
+            for tc in msg.tool_calls:
+                name = tc.function.name
+                args = json.loads(tc.function.arguments)
+                print(f"[Tool] {name}({args})")
+                result = TOOL_FUNCS[name](**args) if name in TOOL_FUNCS else f"Unknown tool: {name}"
+                print(f"  → {result}")
+                messages.append({
+                    "role":         "tool",
+                    "tool_call_id": tc.id,
+                    "content":      result,
+                })
+
+    return "Reached max iterations without a final answer."
+
+
+<span style="color:#9a9ca0"># ══════════════════════════════════════════════════════════════
+#  EXAMPLE RUNS
+# ══════════════════════════════════════════════════════════════</span>
+if __name__ == "__main__":
+    queries = [
+        "What is 123 * 456?",
+        "What is today's date, and how many days until the year 2030?",
+        "If a pizza has 8 slices and costs $14.40, what is the cost per slice?",
+    ]
+    for q in queries:
+        print(f"\n{'='*60}\nQ: {q}")
+        print("A:", run_agent(q))</code></pre>
+</details>
+
+<h3>Quick-reference: API call skeleton</h3>
+<pre><code><span style="color:#9a9ca0"># Minimum viable chat completion (no tools)</span>
+from openai import OpenAI
+client = OpenAI()
+resp = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[
+        {"role": "system", "content": "You are helpful."},
+        {"role": "user",   "content": "Hello"},
+    ],
+)
+print(resp.choices[0].message.content)</code></pre>
+
+<pre><code><span style="color:#9a9ca0"># Check if model called a tool vs. gave a final answer</span>
+if resp.choices[0].finish_reason == "tool_calls":
+    for tc in resp.choices[0].message.tool_calls:
+        print(tc.function.name, tc.function.arguments)
+elif resp.choices[0].finish_reason == "stop":
+    print(resp.choices[0].message.content)</code></pre>
+</section>
+
+<section id="action-items">
+<h2>&#9989; Action Items</h2>
+<p>Concrete exercises, in order of difficulty. Start at the top; each builds on the previous.</p>
+<ol class="flow">
+  <li><strong>Make your first API call.</strong> Sign up for OpenAI (or use Open Router's free tier). Set <code>OPENAI_API_KEY</code> in a <code>.env</code> file. Copy the minimal Python call from this KB and get a response. Verify the <code>.env</code> file is in <code>.gitignore</code>.</li>
+  <li><strong>Build a 1-tool agent.</strong> Copy the minimal agent from the Code Reference section. Remove the <code>calculate</code> tool; keep only <code>get_current_date</code>. Run it, trace the output, confirm it calls the tool. Add print statements so you can see every message in the <code>messages</code> array at each iteration.</li>
+  <li><strong>Add your own tool.</strong> Write a <code>get_weather(city)</code> function that returns a hardcoded string for now (e.g. <code>"Sunny, 22°C"</code>). Add a proper description. Ask the agent about weather and confirm it calls your tool.</li>
+  <li><strong>Try the coding agent.</strong> Copy the 4-tool coding agent from the Worked Example section. Ask it to write a function, save it to a file, and run it. Observe how it checks for existing files before creating, and verifies the result.</li>
+  <li><strong>Implement context summarisation.</strong> Add a summarisation step: after every 5 iterations, call the API with a one-shot prompt to summarise the conversation history, then replace the history with the summary plus system prompt.</li>
+  <li><strong>Build a mini multi-agent.</strong> Create a <em>researcher</em> agent with a <code>search_wikipedia(query)</code> tool and a <em>writer</em> agent that receives the research output and produces a short report. Wire them together in Python without using any framework.</li>
+  <li><strong>Add observability.</strong> Instrument your agent loop to track: total input tokens, total output tokens, cost estimate (at $5/1M input tokens for gpt-4o), and wall time. Print a summary at the end of each run.</li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>&#128221; Revision Notes</h2>
+<h3>5-minute review</h3>
+<ul>
+  <li>Agent = LLM + Tools + Loop</li>
+  <li>API keys: env vars only, never commit to git</li>
+  <li>Messages array: system / user / assistant / tool — resent in full every call (stateless API)</li>
+  <li>Tool calling: model emits JSON; your code executes; result appended as <code>role="tool"</code></li>
+  <li>Loop exit: <code>finish_reason == "stop"</code> or <code>max_iterations</code> guard</li>
+  <li>Temperature: 0 = deterministic; ~1 = sampled; use 0–0.2 for agents</li>
+  <li>ReAct: Thought → Action → Observation → … → Final Answer</li>
+  <li>Keep it simple: hand-rolled loop first; frameworks only when you have a proven need</li>
+</ul>
+
+<h3>Key vocabulary</h3>
+<table>
+  <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>LLM API</td><td>HTTPS endpoint that takes messages and returns model completions, billed per token</td></tr>
+    <tr><td>Agent</td><td>An LLM that takes actions (calls tools) in a loop to achieve a goal</td></tr>
+    <tr><td>Tool / Function calling</td><td>Mechanism for the model to signal "call this function with these args"</td></tr>
+    <tr><td>System prompt</td><td>Pre-conversation instructions defining agent persona, tools, and constraints</td></tr>
+    <tr><td>Context window</td><td>Maximum tokens the model can process in one call; history must fit within it</td></tr>
+    <tr><td>ReAct</td><td>Thought/Action/Observation prompting pattern for transparent agent reasoning</td></tr>
+    <tr><td>Finish reason</td><td>API field signalling why the model stopped: "stop" (done) or "tool_calls" (wants to call a tool)</td></tr>
+    <tr><td>Sandbox</td><td>Isolated container in which tool side effects are contained and destroyed after the session</td></tr>
+    <tr><td>Hallucination</td><td>Model generating confident but factually incorrect output</td></tr>
+  </tbody>
+</table>
+
+<h3>Links to upcoming topics</h3>
+<p><strong>RAG (Retrieval-Augmented Generation)</strong> — instead of relying solely on the model's training data, you retrieve relevant documents at query time and inject them into the messages. The agent loop is unchanged; you add a <code>retrieve_documents(query)</code> tool.</p>
+<p><strong>Fine-tuning</strong> — adjusting model weights on domain-specific data so the model "natively" knows your jargon or follows your output format. Changes the model inside the API call, not the loop around it. The instructor noted fine-tuning will be covered in a later week.</p>
+</section>
+
+<section id="cheatsheet">
+<h2>&#128196; Cheat Sheet</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Part 1 — Key Concepts</h4>
+    <ul>
+      <li><strong>Agent</strong> = LLM + Tools + Loop</li>
+      <li><strong>Tool</strong> = Python function with a schema description</li>
+      <li><strong>System prompt</strong> = agent's standing instructions (sent every turn)</li>
+      <li><strong>ReAct</strong> = Thought / Action / Observation pattern</li>
+      <li><strong>Stateless API</strong> = you resend full history every call</li>
+      <li><strong>Context window</strong> = max tokens per call; effective recall ~300K</li>
+      <li><strong>Sandbox</strong> = isolated execution environment for tool side effects</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Part 2 — Key APIs</h4>
+    <ul>
+      <li><code>OpenAI().chat.completions.create(model, messages, tools, temperature)</code></li>
+      <li><code>anthropic.Anthropic().messages.create(model, system, messages, max_tokens)</code></li>
+      <li><code>response.choices[0].finish_reason</code> → <code>"stop"</code> or <code>"tool_calls"</code></li>
+      <li><code>response.choices[0].message.content</code> → final text</li>
+      <li><code>response.choices[0].message.tool_calls[i].function.name/arguments</code></li>
+      <li>Append tool result: <code>{"role": "tool", "tool_call_id": tc.id, "content": result}</code></li>
+      <li><code>os.environ["OPENAI_API_KEY"]</code> — never hardcode</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Part 3 — Key Code Patterns</h4>
+    <pre style="font-size:.78rem;margin:0"><code><span style="color:#9a9ca0"># Agent loop skeleton</span>
+messages = [sys_msg, user_msg]
+for _ in range(max_iter):
+    r = client.chat.completions.create(
+        model=..., messages=messages,
+        tools=TOOLS, temperature=0.1)
+    msg = r.choices[0].message
+    messages.append(msg)
+    if r.choices[0].finish_reason == "stop":
+        return msg.content
+    for tc in msg.tool_calls:
+        result = dispatch(tc)
+        messages.append({
+            "role": "tool",
+            "tool_call_id": tc.id,
+            "content": result})</code></pre>
+  </div>
+  <div class="card">
+    <h4>Part 4 — Key Definitions</h4>
+    <ul>
+      <li><strong>Temperature 0</strong>: always pick most probable token (deterministic)</li>
+      <li><strong>finish_reason "stop"</strong>: model has a final answer</li>
+      <li><strong>finish_reason "tool_calls"</strong>: model wants to call a function</li>
+      <li><strong>Prompt injection</strong>: adversarial text in tool results redirecting agent</li>
+      <li><strong>Max iterations guard</strong>: hard cap on loop count to prevent infinite runs</li>
+      <li><strong>Tool description</strong>: the primary signal the model uses to decide <em>which</em> tool to call</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="8020">
+<h2>&#127919; 80/20 Priorities</h2>
+<p>If you can only learn 20% of the content and get 80% of the practical value, focus here:</p>
+
+<ol class="flow">
+  <li>
+    <strong><span class="rank">#1</span>The agent equation: LLM + Tools + Loop</strong>
+    <p>This is the entire conceptual model. Every agent product and every framework is an instance of this. Understand it deeply and you can reason about anything built on top.</p>
+  </li>
+  <li>
+    <strong><span class="rank">#2</span>API call mechanics: messages, roles, finish_reason</strong>
+    <p>Know the message format (system/user/assistant/tool), know how to read <code>finish_reason</code>, and know how to append tool results correctly. This is the plumbing everything else runs on.</p>
+  </li>
+  <li>
+    <strong><span class="rank">#3</span>API key hygiene</strong>
+    <p>This is a security fundamental with immediate real-world consequences. Environment variables and <code>.gitignore</code>. Always, without exception.</p>
+  </li>
+  <li>
+    <strong><span class="rank">#4</span>Tool descriptions are prompts</strong>
+    <p>The quality of your tool descriptions determines whether the model uses your tools correctly. Write them like a good docstring: purpose, when to call, return value, constraints.</p>
+  </li>
+  <li>
+    <strong><span class="rank">#5</span>Always add a max_iterations guard</strong>
+    <p>The single most important engineering safeguard. One line prevents infinite loops and runaway costs.</p>
+  </li>
+  <li>
+    <strong><span class="rank">#6</span>Start simple — hand-rolled loop first</strong>
+    <p>Industry consensus from the lecture: simple orchestration scales better, debugs faster, and teaches you more than a framework you don't understand. Add complexity only when you have a proven need.</p>
+  </li>
+</ol>
+
+<h3>Engineering Insights</h3>
+<table>
+  <thead><tr><th>Dimension</th><th>What to know</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Cost</strong></td><td>GPT-4o is ~$5/1M input tokens + ~$15/1M output tokens (Jun 2026). A 10-iteration agent with 2K tokens/iteration costs ~$0.10–$0.30. Summarise history to control costs at scale.</td></tr>
+    <tr><td><strong>Latency</strong></td><td>Each LLM call adds 1–5 seconds of wall time. Parallel tool calls (multiple tools in one <code>tool_calls</code> response) can halve latency for independent operations.</td></tr>
+    <tr><td><strong>Guardrails</strong></td><td>System prompt rules + argument validation + sandboxed execution. Layer all three; don't rely on any one alone.</td></tr>
+    <tr><td><strong>Observability</strong></td><td>Log every iteration: tool name, args, result, token count. This is the minimum for production. LangSmith/Langfuse add a trace UI on top.</td></tr>
+    <tr><td><strong>When multi-agent?</strong></td><td>When a single agent's context would fill up (long research tasks); when you need specialisation (researcher + coder + reviewer); when tasks can run in parallel. Keep each sub-agent simple.</td></tr>
+    <tr><td><strong>Model choice</strong></td><td>Stronger models (GPT-4o, Claude 3.5 Sonnet) produce better tool-call JSON and fewer hallucinated arguments. Weaker models may call wrong tools or omit required args. Test tool calling explicitly when switching models.</td></tr>
+  </tbody>
+</table>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>From APIs to Agents &mdash; Building LLM Agents from First Principles &mdash; AI/ML Knowledge Base &middot; Week 8</p>
+  <p>Cross-links: <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a> &middot; <a href="HTTP-Servers-Express-Knowledge-Base.html">HTTP Servers &amp; Express</a> &middot; <a href="OpenAPI-Spec-Knowledge-Base.html">OpenAPI Spec</a></p>
+  <p class="muted">Code blocks are illustrative Python &mdash; not runtime-verified. Concepts drawn from Week 8 lecture (7 Mar 2026).</p>
+</footer>
+
+</body>
+</html>

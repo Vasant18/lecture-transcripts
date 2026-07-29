@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RAG — Retrieval-Augmented Generation — Part 1 — Knowledge Base</title>
+<meta name="description" content="RAG Part 1: Retrieval-Augmented Generation from the ground up — the problem, embeddings, the indexing and query pipeline, chunking, and a minimal Python implementation. Concept-centric AI/ML knowledge base." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 9 &middot; RAG from the Ground Up</div>
+  <h1>RAG &mdash; Retrieval-Augmented Generation<br/><span style="font-size:.65em;color:var(--muted)">Part 1: The Problem, Embeddings, and the Pipeline</span></h1>
+  <p class="sub">How LLMs are augmented with external knowledge at inference time: the retrieval-augmented generation pattern from first principles &mdash; why it exists, how embeddings enable it, and how to build a minimal RAG system in Python.</p>
+  <div class="badges">
+    <span class="badge">Topic: RAG Part 1</span>
+    <span class="badge">Embeddings &amp; Vector Similarity</span>
+    <span class="badge">Indexing + Query Pipeline</span>
+    <span class="badge">Python (illustrative)</span>
+    <span class="badge">Date: 26 Jun 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <h2>Orientation</h2>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#problem-rag-solves">The Problem RAG Solves</a>
+  <a href="#what-is-rag">What Is RAG</a>
+  <a href="#embeddings">Embeddings</a>
+  <a href="#rag-pipeline">The RAG Pipeline</a>
+  <a href="#chunking">Chunking</a>
+  <a href="#minimal-rag-code">Minimal RAG in Code</a>
+  <h2>Synthesis</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">Retrieval-Augmented Generation (RAG) is the dominant pattern for connecting a frozen Large Language Model to live, private, or domain-specific knowledge without retraining. Instead of hoping the model already knows the answer, RAG <em>retrieves</em> the relevant pieces from your knowledge store at query time and <em>augments</em> the prompt so the model generates a grounded, citable response.</p>
+  <div class="callout analogy">
+    <strong>One-sentence intuition:</strong> RAG = giving a brilliant but amnesiac consultant access to the right files before they answer your question, rather than expecting them to have memorised every document you've ever written.
+  </div>
+  <p>This knowledge base covers RAG Part 1: the four problems that motivate RAG, what embeddings are and why they are the key primitive, the full two-phase pipeline (offline indexing + online query), chunking strategies, and a minimal Python implementation. <a href="RAG-Part-2-Knowledge-Base.html">RAG Part 2</a> covers vector databases, advanced retrieval (re-ranking, hybrid search), and production concerns.</p>
+  <div class="callout warn">
+    <strong>Code note:</strong> All Python code blocks in this knowledge base are <em>illustrative</em>. They are not executed or runtime-verified during the build — treat them as faithful pseudocode that follows correct API patterns for the OpenAI SDK, sentence-transformers, and ChromaDB.
+  </div>
+  <h3>What this lecture covered (Week 9, 26 Jun 2026)</h3>
+  <ul>
+    <li>The four core problems RAG solves: knowledge cutoff, private data, context-window limits, confident hallucination.</li>
+    <li>The RAG definition: retrieve relevant documents, augment the prompt, generate a grounded answer.</li>
+    <li>Embeddings as dense semantic vectors; why cosine similarity enables meaning-based retrieval.</li>
+    <li>The two-phase pipeline: offline <strong>Ingestion</strong> (parse → chunk → embed → store) and online <strong>Query</strong> (embed query → retrieve top-k → prompt → LLM).</li>
+    <li>Chunking strategies: fixed-size, recursive, LLM-based, AST-based; tradeoffs and the paper-cutting analogy.</li>
+    <li>Retrieval improvements: hybrid search (semantic + BM25 keyword), contextual retrieval, re-ranking via cross-encoder, compression.</li>
+    <li>The U-shaped attention finding: LLMs attend most to the beginning and end of context windows.</li>
+  </ul>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After studying this knowledge base you will be able to:</p>
+  <ol>
+    <li>Articulate the four problems with frozen LLMs that motivate RAG and choose when RAG is (and is not) the right tool.</li>
+    <li>Explain what a text embedding is, how cosine similarity enables semantic retrieval, and name two embedding models.</li>
+    <li>Describe every step of the RAG indexing pipeline (load → chunk → embed → store) and the query pipeline (embed → retrieve → augment → generate).</li>
+    <li>Compare fixed-size, recursive, LLM-based, and AST-based chunking strategies and justify a choice for a given dataset.</li>
+    <li>Explain chunk overlap, why it matters, and the consequences of chunks that are too large or too small.</li>
+    <li>Implement a minimal working RAG system in Python using an embedding model, a vector store, and an LLM API.</li>
+    <li>Distinguish RAG from fine-tuning: when to use each, and why RAG does not change model weights.</li>
+    <li>Describe hybrid search (semantic + keyword/BM25), re-ranking via cross-encoder, and contextual retrieval.</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Assumed knowledge</h4>
+      <ul>
+        <li><strong>LLM basics</strong> — what a language model is, how it is trained, what a prompt and a completion are. See <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a>.</li>
+        <li><strong>Embeddings / tokenization</strong> — the idea that text is mapped to vectors; from the embeddings lecture earlier in this series.</li>
+        <li><strong>Python comfort</strong> — functions, lists, dicts, <code>for</code> loops, basic OOP.</li>
+        <li><strong>API usage</strong> — calling an HTTP API from Python (openai SDK or requests). See <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but not required</h4>
+      <ul>
+        <li>Vector/matrix math (dot product, norms) — covered in this KB where needed.</li>
+        <li>Transformer attention — helps understand cross-encoders; see <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a>.</li>
+        <li>SQL or NoSQL databases — vector databases share the concept of querying a store by similarity instead of equality.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>A vanilla LLM is a static artefact: it was trained on a fixed corpus, its weights are frozen after training, and it has no mechanism to learn from new events or private data at inference time. Every response it gives comes purely from pattern-matching against what it saw during training.</p>
+  <p>RAG adds a <strong>dynamic knowledge side-channel</strong>. Before the LLM ever sees the user's question, a retrieval system fetches the most relevant documents from an external store and injects them into the prompt as additional context. The LLM is now answering with open-book access to exactly the right pages, rather than from memory alone.</p>
+  <div class="callout analogy">
+    <strong>The open-book exam analogy:</strong> A closed-book exam tests what you have memorised. An open-book exam lets you consult notes. RAG turns every LLM query into an open-book exam — the trick is making sure the right pages are on the desk before the clock starts.
+  </div>
+  <p>The result is a system that can answer questions about:</p>
+  <ul>
+    <li>Events that happened after the model's training cutoff (latest news, new API docs).</li>
+    <li>Private corporate data that was never in the training set (Slack archives, internal wikis, legal case files).</li>
+    <li>Highly specific factual queries where the model would otherwise confabulate confidently.</li>
+  </ul>
+  <p>Cursor (the AI code editor) is a real-world example from the lecture: it builds a RAG index over your codebase so the LLM can answer questions about code it has never seen before. Claude Code, by contrast, operates differently — an interesting contrast we will return to in the interview section.</p>
+</section>
+
+<section id="dep-graph">
+  <h2>Dependency Graph</h2>
+  <p>The concepts in this KB build on each other in a specific order. Read top-to-bottom if this is your first encounter with RAG.</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["LLM basics<br/>(frozen weights, training data)"] --> B["The 4 problems<br/>(cutoff, private, context, hallucination)"]
+  B --> C["RAG definition<br/>(retrieve + augment + generate)"]
+  C --> D["Embeddings<br/>(text → dense vector, cosine sim)"]
+  D --> E["Indexing pipeline<br/>(parse → chunk → embed → store)"]
+  E --> F["Chunking strategies<br/>(fixed / recursive / LLM / AST)"]
+  E --> G["Vector store<br/>(store + similarity query)"]
+  G --> H["Query pipeline<br/>(embed query → top-k → prompt → LLM)"]
+  F --> H
+  H --> I["Improvements<br/>(hybrid search, re-rank, contextual)"]
+  I --> J["RAG Part 2<br/>(vector DBs, production)"]
+    </div>
+    <figcaption>Concept dependency graph for RAG Part 1. Each node is a prerequisite for the nodes below it.</figcaption>
+  </figure>
+  <h3>Cross-links to other KBs</h3>
+  <table>
+    <thead><tr><th>KB</th><th>Why it matters here</th></tr></thead>
+    <tbody>
+      <tr><td><a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a></td><td>The LLM that generates the final answer; the embedding model that converts text to vectors; cross-encoders used in re-ranking are also transformer-based.</td></tr>
+      <tr><td><a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a></td><td>How to call the LLM and embedding APIs from Python; the agentic loop that RAG fits inside.</td></tr>
+      <tr><td><a href="RAG-Part-2-Knowledge-Base.html">RAG Part 2</a></td><td>Vector database internals (HNSW, IVF), production concerns, advanced RAG variants (graph RAG, RAPTOR), re-ranking deep-dive.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="problem-rag-solves">
+  <h2>The Problem RAG Solves</h2>
+  <article class="concept">
+    <h3>LLMs are frozen in time</h3>
+    <p>When training ends, a language model's weights are fixed. Every query it handles from that point on is answered purely from the statistical patterns it absorbed during training — patterns that reflect the world as it existed in the training corpus, not as it exists now. This creates four specific failure modes.</p>
+  </article>
+
+  <h3>Failure Mode 1 — Knowledge Cutoff (Staleness)</h3>
+  <p>Every LLM has a training cutoff date. Libraries release new versions. APIs change their method signatures. New papers are published. New events happen. The model knows none of this. Ask GPT-4 about an npm package that was renamed two months ago and it will confidently tell you the old package name.</p>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> The LLM is an expert who took a very long sabbatical and has just come back. They know everything that happened before they left, but have no idea what changed while they were away.
+  </div>
+  <p>The lecture gave a concrete example: if an LLM was trained a year ago and an API's method signature changed since then, the model will give you the old call signature. Without RAG, the only fix is to wait for a new model release or fine-tune — both expensive.</p>
+
+  <h3>Failure Mode 2 — No Private Knowledge</h3>
+  <p>The LLM has never seen your company's internal Slack messages, your proprietary legal filings, your customer support tickets, or your codebase. These are not on the public internet. The model cannot answer questions about data it was never trained on.</p>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> Asking a brilliant general-knowledge consultant about your company's internal processes is pointless — they have never worked there. You need to brief them first.
+  </div>
+  <p>The lecture used Harvey (an AI legal tech company) as a real-world case study. Harvey employs teams of lawyers to curate extremely precise legal case data. This data is private, high-value, and completely absent from any public LLM's training set. Their RAG pipeline feeds the relevant case documents into every LLM query, making the model act as a domain expert on their private data — without ever needing to expose that data to OpenAI's training pipeline (they have contractual data non-use agreements).</p>
+
+  <h3>Failure Mode 3 — Context Window Limits</h3>
+  <p>Even if you wanted to just paste your entire 10,000-document knowledge base into the prompt, you cannot. LLMs have a finite context window (e.g. 128k tokens for GPT-4o, 200k for Claude 3.5 Sonnet). A large enterprise knowledge base can run to hundreds of millions of tokens. You cannot fit it in the prompt.</p>
+  <div class="callout warn">
+    <strong>The naive solution fails at scale.</strong> For a handful of changed facts, pasting them into the prompt is fine. For thousands of documents, it is not. RAG lets you pass only the relevant fragments — typically 3–10 chunks — rather than every document.
+  </div>
+  <p>The lecture gives a precise decision rule: <strong>if the information that has changed is small enough to fit comfortably in a prompt without confusing the model, just put it in the prompt. You do not need RAG.</strong> RAG becomes necessary when the knowledge base grows to thousands of documents where brute-force context stuffing is not viable.</p>
+  <p>There is also a subtler issue: even within the context window, LLMs do not attend uniformly. A finding from mechanistic interpretability research (discussed at the end of the lecture) shows that LLMs exhibit <strong>U-shaped attention</strong>: they pay the most attention to content at the very beginning and very end of the context, and comparatively less to the middle. Passing 100,000 tokens of context does not mean the model reads all of it equally — the retrieval stage must surface the right fragments to guarantee they land in the high-attention zones.</p>
+
+  <h3>Failure Mode 4 — Confident Hallucination</h3>
+  <p>LLMs do not know what they do not know. When queried about something absent from their training data, they frequently generate a plausible-sounding but fabricated answer — with the same confident tone as a correct answer. This is particularly dangerous in legal, medical, and financial applications where a confidently stated falsehood can cause real harm.</p>
+  <div class="callout danger">
+    <strong>Hallucination is not just uncertainty — it is confident wrongness.</strong> An LLM asked "What was the revenue of ACME Corp in Q3 2024?" will not say "I don't know." It will give a number. RAG grounds the answer in real documents and (if prompted correctly) forces the model to say "I don't have enough information" when the relevant document is absent rather than inventing an answer.
+  </div>
+  <p>The lecture's code demo showed this directly: a naive semantic search retrieved the Q2 2024 financial report with the highest confidence score when the question was about Q3 2024. Without hybrid search, the LLM would have answered using the wrong quarter's data — confidently. Adding keyword search (BM25) to match "Q3" explicitly fixed the retrieval failure.</p>
+
+  <h3>RAG vs. Fine-Tuning vs. Prompt Stuffing — Decision Guide</h3>
+  <table>
+    <thead><tr><th>Approach</th><th>When to use</th><th>Limitation</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Prompt stuffing</strong> (paste facts in the prompt)</td><td>Small, stable set of facts that change rarely; single API update</td><td>Does not scale; eats context window; model may lose focus on user question</td></tr>
+      <tr><td><strong>RAG</strong></td><td>Large, dynamic knowledge base (&gt;hundreds of docs); private data; data that updates frequently</td><td>Retrieval can fail (wrong chunk retrieved); pipeline complexity; latency</td></tr>
+      <tr><td><strong>Fine-tuning</strong></td><td>You want the model to be generally better at a domain or to follow a specific style consistently; large stable training corpus</td><td>Must retrain whenever data changes; expensive; does not easily add new facts post-training</td></tr>
+    </tbody>
+  </table>
+  <div class="callout analogy">
+    <strong>Fine-tuning vs. RAG in one sentence:</strong> Fine-tuning changes what the model <em>knows</em> (bakes facts into weights). RAG changes what the model <em>sees</em> (puts the facts in the prompt at inference time). RAG wins when the knowledge is private, large, or frequently changing.
+  </div>
+</section>
+
+<section id="what-is-rag">
+  <h2>What Is RAG</h2>
+  <p><strong>Retrieval-Augmented Generation</strong> is an inference-time technique that augments an LLM prompt with documents retrieved from an external knowledge store, enabling the model to generate answers grounded in real, current, or private data.</p>
+  <div class="formula">RAG = RETRIEVE(query, knowledge_store) → AUGMENT(prompt + retrieved_docs) → GENERATE(LLM)</div>
+  <p>Three words, three components:</p>
+  <ul>
+    <li><strong>Retrieval</strong> — given the user's query, find the most semantically (and/or lexically) similar pieces of text from a pre-built index.</li>
+    <li><strong>Augmentation</strong> — combine the retrieved documents with the user's original question into a single augmented prompt.</li>
+    <li><strong>Generation</strong> — pass the augmented prompt to the LLM and return its completion.</li>
+  </ul>
+  <div class="callout analogy">
+    <strong>Analogy — The open-book exam:</strong> RAG is the difference between a closed-book exam (LLM answering from memory) and an open-book exam (LLM consulting the right textbook pages). RAG is not cheating — it is the correct engineering choice when the answer lives in documents, not in weights.
+  </div>
+
+  <h3>What RAG is NOT</h3>
+  <ul>
+    <li>RAG does <strong>not</strong> retrain the model. The model's weights are never touched. This is purely an inference-time technique.</li>
+    <li>RAG does <strong>not</strong> guarantee no hallucination — if the relevant document is not in the knowledge base, or if retrieval fails to find it, the LLM can still hallucinate. RAG <em>reduces</em> hallucination by grounding the answer in real documents; it does not eliminate it.</li>
+    <li>RAG is <strong>not</strong> the same as fine-tuning. Fine-tuning bakes knowledge into weights permanently; RAG injects context dynamically at query time.</li>
+    <li>RAG is <strong>not</strong> always the right answer. For small, static knowledge, a well-crafted system prompt is simpler and cheaper.</li>
+  </ul>
+
+  <h3>The RAG loop at a glance</h3>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  U["User<br/>Query"] --> E1["Embed<br/>Query"]
+  E1 --> VDB["Vector Store<br/>(pre-built index)"]
+  VDB --> R["Retrieve<br/>top-k chunks"]
+  R --> P["Build<br/>Augmented Prompt"]
+  U --> P
+  P --> LLM["LLM<br/>API"]
+  LLM --> A["Grounded<br/>Answer"]
+    </div>
+    <figcaption>The RAG query loop. The vector store was built offline (indexing phase). At query time, the user's question is embedded, top-k similar chunks are retrieved, and they are combined with the question before calling the LLM.</figcaption>
+  </figure>
+
+  <h3>A concrete example</h3>
+  <p>User asks: <em>"What is our company's remote work policy for international travel?"</em></p>
+  <ol class="flow">
+    <li>The question is embedded into a 1536-dimensional vector.</li>
+    <li>The vector store returns the 5 most similar chunks — all from the "Remote Work Policy" document, specifically the section on international travel.</li>
+    <li>The augmented prompt reads: <code>"Context: [chunk 1] [chunk 2] [chunk 3]… Question: What is our company's remote work policy for international travel?"</code></li>
+    <li>The LLM generates an answer citing the retrieved sections. If the policy document is absent from the store, it says: "I don't have enough information to answer that question."</li>
+  </ol>
+  <p>Without RAG, the LLM would either hallucinate a generic policy or correctly say it does not know — but neither is useful for a company-specific question. With RAG, the answer is grounded in the actual document.</p>
+</section>
+
+<section id="embeddings">
+  <h2>Embeddings</h2>
+  <p>Embeddings are the key primitive that makes RAG possible. Without the ability to convert text into dense semantic vectors, there is no efficient way to find which documents are relevant to a query.</p>
+
+  <h3>Intuition: GPS coordinates in meaning-space</h3>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> An embedding is like a GPS coordinate in meaning-space. Words and sentences that mean similar things cluster close together, just as physical locations that are near each other have nearby coordinates. "Dog" and "puppy" are geographically close in meaning-space; "dog" and "quantum mechanics" are far apart. Semantic retrieval is just asking: "which documents have coordinates close to my query's coordinate?"
+  </div>
+
+  <h3>What an embedding model does</h3>
+  <p>An embedding model takes a string of text as input and outputs a fixed-length vector of floating-point numbers. The vector captures the <em>semantic meaning</em> of the text in a high-dimensional space (typically 384 to 3072 dimensions depending on the model). The key property:</p>
+  <ul>
+    <li><strong>Semantically similar text → nearby vectors.</strong> "The dog barked loudly" and "The hound was noisy" produce vectors that are close together, even though they share no exact words.</li>
+    <li><strong>Semantically dissimilar text → distant vectors.</strong> "The dog barked loudly" and "The integral of x squared is x cubed over 3" produce distant vectors.</li>
+  </ul>
+  <p>Popular embedding models include:</p>
+  <ul>
+    <li><strong>OpenAI text-embedding-3-small / text-embedding-3-large</strong> — cloud API, excellent quality, 1536 / 3072 dimensions.</li>
+    <li><strong>sentence-transformers/all-MiniLM-L6-v2</strong> — open-source, runs locally, 384 dimensions, fast and surprisingly good for retrieval.</li>
+    <li><strong>sentence-transformers/all-mpnet-base-v2</strong> — open-source, 768 dimensions, higher quality than MiniLM at slightly higher cost.</li>
+  </ul>
+
+  <h3>Cosine Similarity — the retrieval metric</h3>
+  <p>To find which stored vector is closest to a query vector, RAG systems use <strong>cosine similarity</strong>. Cosine similarity measures the angle between two vectors, not their absolute distance — this makes it scale-invariant (it does not matter how long the vectors are, only their direction).</p>
+  <div class="formula">cos θ = (A · B) / (‖A‖ × ‖B‖)</div>
+  <p>Where:</p>
+  <ul>
+    <li><code>A · B</code> is the dot product: Σ aᵢ × bᵢ (sum of element-wise products)</li>
+    <li><code>‖A‖</code> is the Euclidean norm of A: √(Σ aᵢ²)</li>
+    <li>The result ranges from −1 (opposite meaning) to +1 (identical meaning), with 0 meaning unrelated.</li>
+  </ul>
+  <p>In practice, for retrieval we normalise all vectors to unit length first, so cosine similarity reduces to a plain dot product — which is extremely fast to compute, even for millions of vectors.</p>
+
+  <h3>Tiny worked example (2D toy vectors)</h3>
+  <pre class="art">
+Query:    "remote work policy"   →  Q = [0.8, 0.6]
+Doc A:    "work from home rules" →  A = [0.7, 0.7]
+Doc B:    "financial reporting"  →  B = [-0.5, 0.9]
+
+cos(Q, A) = (0.8×0.7 + 0.6×0.7) / (1.0 × 0.99)
+          = (0.56 + 0.42) / 0.99 ≈ 0.99  ← very similar!
+
+cos(Q, B) = (0.8×-0.5 + 0.6×0.9) / (1.0 × 1.03)
+          = (-0.40 + 0.54) / 1.03 ≈ 0.14  ← dissimilar
+
+→ Retrieve Doc A (remote work) not Doc B (financial reporting).
+  </pre>
+
+  <h3>Embeddings in vector space — ASCII visualization</h3>
+  <pre class="art">
+            meaning-space (simplified to 2D)
+
+ ▲ dim 2
+ │                    × "automobile"
+ │         × "car"   × "vehicle"
+ │                × "truck"
+ │
+ │
+ │                                × "quantum physics"
+ │    × "dog"  × "puppy"          × "calculus"
+ │   × "hound" × "canine"
+ │                                        × "integral"
+ └────────────────────────────────────────────── ▶ dim 1
+
+Semantically similar words cluster together.
+Query vector lands near its semantic neighbourhood.
+Top-k retrieval = "find the k nearest neighbours in this space."
+  </pre>
+
+  <h3>Embeddings vs. Tokens — a key distinction</h3>
+  <div class="callout warn">
+    <strong>Do not confuse embeddings with tokens.</strong> Tokens are the subword units the LLM processes internally (e.g. "un", "##related" in BERT tokenisation). Embeddings are the dense vectors produced by an embedding <em>model</em> for semantic retrieval. They are related concepts (LLMs internally use token embeddings) but serve completely different purposes in a RAG system.
+  </div>
+
+  <details>
+    <summary>Python: embedding a string with OpenAI's API (illustrative)</summary>
+    <pre><code># pip install openai
+import openai
+
+client = openai.OpenAI()  # reads OPENAI_API_KEY from environment
+
+def embed(text: str) -&gt; list[float]:
+    """Return a 1536-dim embedding vector for the given text."""
+    response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=text
+    )
+    return response.data[0].embedding   # list of 1536 floats
+
+# Example
+vec = embed("What is the remote work policy for international travel?")
+print(f"Vector dimension: {len(vec)}")        # 1536
+print(f"First 5 values: {vec[:5]}")           # e.g. [0.012, -0.043, ...]
+    </code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>openai.OpenAI()</code> — creates a client; picks up API key from env.</li>
+        <li><code>client.embeddings.create(model=..., input=...)</code> — calls the embedding endpoint; "input" is the text to embed.</li>
+        <li><code>response.data[0].embedding</code> — the response may contain multiple embeddings if you pass a list; we take the first.</li>
+        <li>The returned list has 1536 elements for text-embedding-3-small; each is a float32.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Why embeddings matter more than keyword matching for RAG</h3>
+  <p>Traditional keyword search (e.g. SQL <code>LIKE '%remote work%'</code>) fails when the user writes "working abroad" and the document says "international remote policy". The words don't overlap but the meanings do. Embeddings solve this by encoding meaning rather than literal characters — so "automobile" and "car" are close even though they share zero characters.</p>
+  <p>The lecture demonstrated this concretely: the embedding model correctly retrieved "automobile" documents when the query contained "car", because the embedding space learned from massive text data that these concepts are semantically equivalent.</p>
+  <p>Deeper coverage of vector stores (HNSW, IVF, approximate nearest-neighbour algorithms) is in <a href="RAG-Part-2-Knowledge-Base.html">RAG Part 2</a>.</p>
+</section>
+
+<section id="rag-pipeline">
+  <h2>The RAG Pipeline</h2>
+  <p>A RAG system has two distinct phases. The <strong>Indexing phase</strong> runs offline (once, or whenever data changes). The <strong>Query phase</strong> runs at user request time, typically in real-time.</p>
+
+  <h3>Phase 1: Indexing (Offline)</h3>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  D["Raw Documents<br/>(PDF, HTML, code, text)"] --> P["Parse &amp; Clean<br/>(extract text, handle images/tables)"]
+  P --> C["Chunk<br/>(split into pieces)"]
+  C --> EM["Embed each chunk<br/>(text → vector)"]
+  EM --> VS["Store in<br/>Vector Database"]
+    </div>
+    <figcaption>RAG Indexing pipeline (offline). Each step prepares documents so they can be retrieved efficiently at query time.</figcaption>
+  </figure>
+
+  <ol class="flow">
+    <li><strong>Load &amp; Parse</strong> — load your raw documents (PDF, HTML, Markdown, code files, etc.) and extract clean text. Tables, images, and graphs need special handling — a simple text extractor will discard them or produce garbage. Use specialised parsers: PyMuPDF for PDFs with tables, Unstructured.io for mixed media. Garbage in = garbage out.</li>
+    <li><strong>Chunk</strong> — split each document into smaller pieces (chunks). The chunk size determines retrieval granularity. Too large → imprecise retrieval. Too small → lost context. See the Chunking section for strategies.</li>
+    <li><strong>Embed each chunk</strong> — pass each chunk through an embedding model to produce a vector. This is a one-time cost per chunk.</li>
+    <li><strong>Store in vector database</strong> — write each (chunk_text, embedding_vector, metadata) record to a vector store (ChromaDB, Pinecone, Weaviate, Qdrant, pgvector). The store builds an index (HNSW or IVF) that makes nearest-neighbour lookup fast at query time.</li>
+  </ol>
+
+  <h3>Phase 2: Query (Online, real-time)</h3>
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  Q["User Question"] --> EQ["Embed Question<br/>(text → vector)"]
+  EQ --> VDB["Vector Database<br/>similarity search"]
+  VDB --> R["Top-k chunks<br/>(retrieved docs)"]
+  R --> AP["Build Augmented Prompt<br/>(chunks + question)"]
+  Q --> AP
+  AP --> LLM["LLM API<br/>(GPT-4o, Claude, etc.)"]
+  LLM --> ANS["Grounded Answer<br/>(with citations)"]
+    </div>
+    <figcaption>RAG Query pipeline (real-time). The user's question is embedded, matched against the pre-built index, and the top-k results are injected into the prompt before calling the LLM.</figcaption>
+  </figure>
+
+  <ol class="flow">
+    <li><strong>Embed the query</strong> — use the <em>same</em> embedding model as was used during indexing (critical: mismatched models produce incompatible vector spaces).</li>
+    <li><strong>Similarity search</strong> — query the vector database for the top-k most similar chunk vectors. k is typically 3–10; too few = missing context, too many = bloating the prompt and risking distraction.</li>
+    <li><strong>Build augmented prompt</strong> — concatenate the retrieved chunk texts with the user's question. Common template: <code>"Context:\n[chunk 1]\n[chunk 2]\n...\nQuestion: {user_question}\nAnswer based only on the context above. If unsure, say so."</code></li>
+    <li><strong>Call the LLM</strong> — pass the augmented prompt. The LLM now has ground-truth context to reference.</li>
+    <li><strong>Return grounded answer</strong> — optionally ask the LLM to cite sources (which document / chunk each claim came from). This makes hallucinations detectable — if the LLM cannot cite a source, it is likely confabulating.</li>
+  </ol>
+
+  <h3>Retrieval improvements (introduced in the lecture)</h3>
+
+  <h4>Hybrid Search (Semantic + Keyword)</h4>
+  <p>Pure semantic search can miss exact-match queries. "Q3 2024" is not a semantic concept — it is an exact string. Semantic search might return "Q2 2024" documents (vectorially similar) instead of "Q3 2024" documents. The fix is <strong>hybrid search</strong>: combine semantic similarity with BM25 keyword scoring (sparse retrieval). Results from both passes are merged and re-ranked.</p>
+  <div class="callout analogy">
+    <strong>Analogy:</strong> Semantic search is like a librarian who finds books about similar topics. Keyword search is like the library's card catalogue — it finds exact titles and authors. Hybrid search uses both.
+  </div>
+  <p>The lecture's live demo showed this precisely: the naive semantic RAG retrieved Q2 when asked about Q3 (semantically similar financial documents). Adding BM25 keyword matching for "Q3" fixed the retrieval failure immediately.</p>
+
+  <h4>Contextual Retrieval (Anthropic technique)</h4>
+  <p>Many chunks lose context when ripped out of their parent document. A chunk that says "The company's revenue grew by 3%" is ambiguous without knowing which company, which time period. Anthropic proposed <strong>contextual retrieval</strong>: before embedding, prepend a short LLM-generated summary to each chunk. The summary captures provenance (e.g. "From ACME Corp Q3 2024 SEC filing:"). At retrieval time, the embedding and keyword search now operate on the enriched chunk, making matches much more precise.</p>
+
+  <h4>Re-Ranking (Second-pass precision)</h4>
+  <p>Embedding-based retrieval is fast but approximate. After retrieving the top-100 candidates from the vector store, a second, more expensive pass using a <strong>cross-encoder</strong> re-scores each candidate against the query jointly (not independently). The cross-encoder is a transformer (typically BERT-based) that takes the query and a candidate together and outputs a relevance score. The top-5 after re-ranking are what gets passed to the LLM.</p>
+  <div class="callout analogy">
+    <strong>Re-ranking = the interview round.</strong> The vector store does the resume screen (fast, approximate, returns 100 candidates). The cross-encoder is the human interviewer (slow, precise, picks the best 5). The lecture's job-application analogy: first pass filters 10,000 applicants to 200 on keywords. Second pass (human review) picks the 2 who actually fit the role.
+  </div>
+  <table>
+    <thead><tr><th>Stage</th><th>Technique</th><th>Speed</th><th>Precision</th><th>Output</th></tr></thead>
+    <tbody>
+      <tr><td>First pass</td><td>Embedding similarity + BM25 (hybrid)</td><td>Fast (ms)</td><td>Approximate</td><td>Top 100 chunks</td></tr>
+      <tr><td>Second pass</td><td>Cross-encoder re-ranking</td><td>Slower (100-500ms)</td><td>High</td><td>Top 3–10 chunks</td></tr>
+      <tr><td>LLM call</td><td>Prompt augmentation + generation</td><td>500ms – 2s</td><td>N/A</td><td>Final answer</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Compression</h4>
+  <p>Retrieved chunks may contain noise — sentences that happen to be in the same chunk but are irrelevant to the query. Compression uses a small LLM to extract only the relevant sentences from each retrieved chunk before stuffing them into the final prompt. This reduces token usage and reduces the chance the LLM is distracted by irrelevant text.</p>
+
+  <h3>The U-shaped attention finding</h3>
+  <div class="callout story">
+    <strong>Research insight:</strong> A paper from the mechanistic interpretability field (cited in the lecture as "lost in the middle") found that LLMs pay most attention to content at the <em>start</em> and <em>end</em> of the context window. Content in the middle receives disproportionately less attention. This has a direct RAG implication: put the most important retrieved chunks either at the very beginning or the very end of the augmented prompt, not buried in the middle.
+  </div>
+
+  <details>
+    <summary>PlantUML sequence diagram — full RAG pipeline</summary>
+    <pre><code>@startuml
+actor User
+participant "RAG System" as RAG
+participant "Embedding Model" as EM
+participant "Vector DB" as VDB
+participant "Cross-Encoder" as CE
+participant "LLM" as LLM
+
+User -&gt; RAG: ask("What is our leave policy?")
+RAG -&gt; EM: embed(question)
+EM --&gt; RAG: query_vector
+
+RAG -&gt; VDB: similarity_search(query_vector, top_k=100)
+VDB --&gt; RAG: [chunk_1, chunk_2, ... chunk_100]
+
+RAG -&gt; CE: rerank(question, [chunk_1..100])
+CE --&gt; RAG: top_5_chunks (scored)
+
+RAG -&gt; LLM: prompt = context(top_5) + question
+LLM --&gt; RAG: answer with citations
+
+RAG --&gt; User: grounded_answer
+@enduml
+    </code></pre>
+    <figcaption>Sequence diagram of the full RAG query pipeline including re-ranking.</figcaption>
+  </details>
+
+  <p>The Mermaid equivalent of the sequence above:</p>
+  <figure>
+    <div class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant R as RAG System
+  participant E as Embed Model
+  participant V as Vector DB
+  participant C as Cross-Encoder
+  participant L as LLM
+  U->>R: ask("What is our leave policy?")
+  R->>E: embed(question)
+  E-->>R: query_vector
+  R->>V: similarity_search(top_k=100)
+  V-->>R: 100 candidate chunks
+  R->>C: rerank(question, 100 chunks)
+  C-->>R: top 5 chunks
+  R->>L: augmented prompt (top5 + question)
+  L-->>R: grounded answer + citations
+  R-->>U: final answer
+    </div>
+    <figcaption>Sequence diagram of the full RAG query pipeline with re-ranking.</figcaption>
+  </figure>
+</section>
+
+<section id="chunking">
+  <h2>Chunking</h2>
+  <p>Chunking is the process of splitting documents into smaller pieces before embedding them. It is arguably the most important engineering decision in a RAG system. Poor chunking is the number-one cause of poor retrieval quality — the lecture stated this explicitly.</p>
+
+  <h3>Why chunk at all?</h3>
+  <div class="callout analogy">
+    <strong>Analogy — index cards vs. full books:</strong> Imagine your knowledge base is a library. You want to hand the LLM the 3 most relevant "pages" for a given question. If each "page" is actually an entire book, you have terrible granularity — you can only hand over a book, not a page. If each index card contains one sentence, you have the opposite problem: you need 500 cards to cover a topic. The right chunk size is something like one to three paragraphs — a self-contained idea that can be retrieved on its own.
+  </div>
+  <p>Embedding an entire 1,000-page book into a single vector loses all internal structure. If the user asks about Chapter 7, the whole book's vector is returned, which semantically resembles the whole book — not Chapter 7. Chunking gives every idea its own addressable location in vector space.</p>
+
+  <h3>Chunking strategies</h3>
+
+  <h4>1. Fixed-Size Chunking</h4>
+  <p>Split at a fixed token/word/character count regardless of document structure. Simple to implement. Fast.</p>
+  <pre class="art">
+"The quick brown fox | jumps over the lazy dog. | The dog was sleeping | soundly in the sun."
+  chunk 1 (5 words)     chunk 2 (5 words)          chunk 3 (4 words)       chunk 4 (4 words)
+  </pre>
+  <p><strong>Why it is bad:</strong> it cuts arbitrarily through sentences, paragraphs, and semantic ideas. A sentence like "The ACME Corporation reported" might be cut after "reported", leaving the key fact ("revenue of $4.2B") in the next chunk. The LLM receiving only one of these chunks will hallucinate the missing half.</p>
+  <p>The lecture's paper-cutting analogy: take three pieces of paper with information written on them. Cut them at random with scissors. Mix the pieces up. Now ask someone to find the name of a character — if the name spans two pieces, they are in trouble.</p>
+
+  <h4>2. Recursive / Semantic Chunking</h4>
+  <p>Split at natural boundaries: paragraphs first, then sentences, then characters, as fallback. This respects the document's semantic structure. A paragraph that is too long is split at its sentence boundaries; a sentence that is too long is split at commas.</p>
+  <div class="callout analogy">
+    <strong>Why recursive is better:</strong> A paragraph is a human-authored unit of thought. Splitting at paragraph boundaries means each chunk is a coherent idea. The model is much more likely to retrieve and correctly use a complete paragraph than a randomly-sliced fragment.
+  </div>
+  <p>In the lecture's Colab demo, fixed-size chunking with 200 words produced chunks of exactly 100 words each (splitting mid-thought). Recursive chunking on the same document produced chunks of 61, 44, and 44 words — shorter, but each ending at a natural stopping point (a full stop or a paragraph break).</p>
+
+  <h4>3. LLM-Based Chunking</h4>
+  <p>Pass the entire document to an LLM and ask it to identify ideal chunk boundaries. The LLM uses its attention mechanism to understand the semantic structure of the document. Produces the best chunk quality — but is expensive (one LLM call per document) and slow. Worth it for high-value, infrequently-updated documents.</p>
+
+  <h4>4. AST-Based Chunking (for code)</h4>
+  <p>Parse source code using its Abstract Syntax Tree. Chunk at function/method/class boundaries. This is the correct approach for code-based RAG (like Cursor). Each chunk is guaranteed to be a complete syntactic unit — not a partial function. Splitting a function definition in the middle would produce a semantically meaningless chunk.</p>
+
+  <h4>5. Structure-Based Chunking</h4>
+  <p>Use document structure (HTML tags, Markdown headers, PDF bookmarks) to define chunk boundaries. A section under an H2 heading is a natural chunk. Works well for well-structured documents like wikis, API docs, and technical manuals.</p>
+
+  <h3>Chunk size and overlap tradeoffs</h3>
+  <table>
+    <thead><tr><th>Chunk size</th><th>Pros</th><th>Cons</th></tr></thead>
+    <tbody>
+      <tr><td>Too small (&lt;50 tokens)</td><td>Precise retrieval of specific facts</td><td>No context — LLM gets a fragment without enough surrounding meaning; may lose the "why"</td></tr>
+      <tr><td>Just right (~100–500 tokens)</td><td>Retrievable, self-contained idea unit</td><td>Requires careful strategy selection</td></tr>
+      <tr><td>Too large (&gt;1000 tokens)</td><td>Rich context in each chunk</td><td>Imprecise retrieval — many topics in one chunk; bloats the prompt; LLM attends to wrong parts</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Chunk Overlap</h3>
+  <p>Even with recursive chunking, a sentence can straddle a chunk boundary. <strong>Overlap</strong> repeats the last N tokens of chunk i at the start of chunk i+1. This means a fact that lands near a boundary is captured in full in at least one of the two adjacent chunks.</p>
+  <pre class="art">
+Without overlap:
+  Chunk 1: "...the contract was signed on 14 March"
+  Chunk 2: "2024 and the terms included..."
+
+With overlap (20 tokens):
+  Chunk 1: "...the contract was signed on 14 March"
+  Chunk 2: "signed on 14 March 2024 and the terms included..."  ← date is now complete in chunk 2
+  </pre>
+  <div class="callout warn">
+    <strong>Overlap tradeoff:</strong> More overlap = fewer boundary-loss bugs, but increases total storage and embedding cost. Typical overlap is 10–20% of chunk size. Do not set overlap &gt; 50% or you are storing every piece of information twice.
+  </div>
+
+  <h3>How to evaluate your chunking quality</h3>
+  <p>The lecture's practical advice: generate 10 sample chunks from your dataset and manually inspect them. Ask:</p>
+  <ul>
+    <li>Is each chunk independently understandable without reading the surrounding chunks?</li>
+    <li>Does any chunk cut a key fact in half?</li>
+    <li>Do adjacent chunks repeat the same content redundantly (too much overlap)?</li>
+    <li>Are any chunks empty or near-empty (chunking artefact)?</li>
+  </ul>
+  <p>You can also ask an LLM to evaluate your chunks: pass it each chunk and ask "Is this a coherent, self-contained piece of information?" — a quick and surprisingly effective quality gate.</p>
+</section>
+
+<section id="minimal-rag-code">
+  <h2>Minimal RAG in Code</h2>
+  <p>This section builds a complete, end-to-end RAG system step by step — from raw text documents to a working Q&amp;A system. All code is Python, illustrative, and not runtime-verified.</p>
+
+  <h3>Architecture overview</h3>
+  <pre class="art">
+INDEXING (run once):
+  raw_docs
+    → chunk()          # split into pieces
+    → embed_all()      # text → vectors
+    → store()          # save to in-memory list (or ChromaDB)
+
+QUERY (run per user question):
+  user_question
+    → embed()          # text → vector
+    → retrieve_top_k() # cosine similarity against stored chunks
+    → build_prompt()   # inject chunks + question
+    → call_llm()       # OpenAI / Anthropic SDK
+    → answer
+  </pre>
+
+  <h3>Step 1 — Chunking</h3>
+  <details>
+    <summary>Python: simple recursive chunking</summary>
+    <pre><code>from __future__ import annotations
+
+def chunk_text(
+    text: str,
+    chunk_size: int = 300,
+    overlap: int = 50
+) -&gt; list[str]:
+    """
+    Recursively split text at sentence boundaries,
+    then fall back to fixed size if needed.
+    Returns a list of chunk strings.
+    """
+    sentences = text.replace("\n", " ").split(". ")  # rough sentence split
+    chunks: list[str] = []
+    current: list[str] = []
+    current_len = 0
+
+    for sent in sentences:
+        sent = sent.strip()
+        if not sent:
+            continue
+        word_count = len(sent.split())
+
+        if current_len + word_count &gt; chunk_size and current:
+            # flush current chunk
+            chunks.append(". ".join(current) + ".")
+            # carry over overlap words
+            overlap_tokens = " ".join(
+                " ".join(current).split()[-overlap:]
+            )
+            current = [overlap_tokens, sent]
+            current_len = len(overlap_tokens.split()) + word_count
+        else:
+            current.append(sent)
+            current_len += word_count
+
+    if current:
+        chunks.append(". ".join(current) + ".")
+
+    return chunks
+
+
+# Example
+doc = (
+    "ACME Corp reported Q3 2024 revenue of 4.2 billion dollars. "
+    "This represents a 12% increase year-over-year. "
+    "The growth was driven primarily by the cloud division. "
+    "The CEO stated that margins are expected to improve in Q4."
+)
+chunks = chunk_text(doc, chunk_size=20, overlap=5)
+for i, c in enumerate(chunks):
+    print(f"Chunk {i+1}: {c}")
+    </code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li>We split on ". " as a rough sentence boundary (production code would use a proper NLP sentence tokeniser).</li>
+        <li>We accumulate sentences until adding the next sentence would exceed <code>chunk_size</code> words.</li>
+        <li>When we flush a chunk, we carry over the last <code>overlap</code> words into the start of the next chunk to avoid boundary information loss.</li>
+        <li>The final partial chunk is flushed at the end.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Step 2 — Embedding</h3>
+  <details>
+    <summary>Python: embed a list of chunks</summary>
+    <pre><code>import openai
+import math
+
+client = openai.OpenAI()  # OPENAI_API_KEY from env
+
+def embed(texts: list[str]) -&gt; list[list[float]]:
+    """
+    Embed a list of strings. Returns a parallel list of vectors.
+    Uses batching: OpenAI allows up to 2048 inputs per call.
+    """
+    batch_size = 100
+    all_vectors: list[list[float]] = []
+
+    for i in range(0, len(texts), batch_size):
+        batch = texts[i : i + batch_size]
+        response = client.embeddings.create(
+            model="text-embedding-3-small",
+            input=batch
+        )
+        # data is returned in order
+        all_vectors.extend(item.embedding for item in response.data)
+
+    return all_vectors  # shape: [len(texts), 1536]
+
+
+def cosine_similarity(a: list[float], b: list[float]) -&gt; float:
+    """Cosine similarity between two unit-norm vectors."""
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+    </code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>embed()</code> batches inputs to avoid single-call limits and maps each string to a 1536-dim float list.</li>
+        <li><code>cosine_similarity()</code> computes the angle-based similarity. For unit-norm vectors (which text-embedding-3-small returns), this reduces to a simple dot product.</li>
+        <li>The result ranges from −1 (opposite) to +1 (identical meaning).</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Step 3 — In-memory vector store + retrieval</h3>
+  <details>
+    <summary>Python: store vectors and retrieve top-k</summary>
+    <pre><code>from dataclasses import dataclass
+
+@dataclass
+class IndexedChunk:
+    text: str
+    vector: list[float]
+    source: str  # document name / metadata
+
+
+def build_index(
+    documents: dict[str, str]  # {doc_name: full_text}
+) -&gt; list[IndexedChunk]:
+    """
+    Chunk every document, embed all chunks, return an in-memory index.
+    """
+    all_chunks: list[str] = []
+    chunk_sources: list[str] = []
+
+    for doc_name, doc_text in documents.items():
+        chunks = chunk_text(doc_text)
+        all_chunks.extend(chunks)
+        chunk_sources.extend([doc_name] * len(chunks))
+
+    vectors = embed(all_chunks)  # batch embed everything
+
+    return [
+        IndexedChunk(text=t, vector=v, source=s)
+        for t, v, s in zip(all_chunks, vectors, chunk_sources)
+    ]
+
+
+def retrieve(
+    query: str,
+    index: list[IndexedChunk],
+    top_k: int = 5
+) -&gt; list[IndexedChunk]:
+    """
+    Embed the query, score all chunks by cosine similarity,
+    return the top_k most similar chunks.
+    """
+    query_vec = embed([query])[0]  # single vector
+
+    scored = [
+        (cosine_similarity(query_vec, chunk.vector), chunk)
+        for chunk in index
+    ]
+    scored.sort(key=lambda x: x[0], reverse=True)  # highest similarity first
+
+    return [chunk for _, chunk in scored[:top_k]]
+    </code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>build_index()</code> iterates over every document, chunks it, batch-embeds all chunks in one call, and wraps each chunk with its metadata into an <code>IndexedChunk</code>.</li>
+        <li><code>retrieve()</code> embeds the query, computes cosine similarity against every chunk in the index (O(n) linear scan — fine for hundreds of chunks; use a vector DB for millions), and returns the top-k.</li>
+        <li>This is the naive in-memory approach. For production use ChromaDB, Pinecone, or Weaviate which build an HNSW index for sub-millisecond retrieval over millions of vectors.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Step 4 — Augmented prompt + LLM call</h3>
+  <details>
+    <summary>Python: build the augmented prompt and call GPT-4o</summary>
+    <pre><code>def build_augmented_prompt(
+    question: str,
+    retrieved_chunks: list[IndexedChunk]
+) -&gt; str:
+    """Construct the RAG prompt from retrieved context + user question."""
+    context_parts = []
+    for i, chunk in enumerate(retrieved_chunks, 1):
+        context_parts.append(f"[Source {i}: {chunk.source}]\n{chunk.text}")
+
+    context = "\n\n".join(context_parts)
+
+    return (
+        f"You are a helpful assistant. Answer the question using ONLY the "
+        f"context below. If the context does not contain the answer, say "
+        f"'I don't have enough information to answer that.'\n\n"
+        f"Context:\n{context}\n\n"
+        f"Question: {question}\n\n"
+        f"Answer (cite the source number for each claim):"
+    )
+
+
+def rag_query(
+    question: str,
+    index: list[IndexedChunk],
+    top_k: int = 5
+) -&gt; str:
+    """Full RAG query: retrieve → augment → generate."""
+    chunks = retrieve(question, index, top_k=top_k)
+    prompt = build_augmented_prompt(question, chunks)
+
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.1,  # low temp for factual retrieval
+    )
+    return response.choices[0].message.content
+
+
+# --- Usage example ---
+DOCUMENTS = {
+    "remote_policy.txt": (
+        "Employees may work remotely for up to 30 days per year from "
+        "international locations. Prior approval from HR is required. "
+        "All remote work must comply with local tax regulations."
+    ),
+    "leave_policy.txt": (
+        "Annual leave is 20 days per year. Sick leave is unlimited subject "
+        "to medical certification. Parental leave is 16 weeks at full pay."
+    ),
+}
+
+index = build_index(DOCUMENTS)
+answer = rag_query("How many days can I work remotely from abroad?", index)
+print(answer)
+# Expected: "Employees may work remotely for up to 30 days per year from
+# international locations [Source 1: remote_policy.txt]..."
+    </code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>build_augmented_prompt()</code> formats retrieved chunks with source labels so the LLM can cite them in its answer.</li>
+        <li>The system instruction "Answer using ONLY the context" is critical — without it, the LLM will freely hallucinate from its parametric memory.</li>
+        <li>"If the context does not contain the answer, say so" prevents confident hallucination when retrieval fails.</li>
+        <li><code>temperature=0.1</code> keeps the LLM in near-deterministic mode; for factual retrieval you want reproducible answers, not creative paraphrase.</li>
+        <li><code>rag_query()</code> composes the full pipeline: one function from question to answer.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Using ChromaDB instead of an in-memory list</h3>
+  <details>
+    <summary>Python: ChromaDB vector store (illustrative)</summary>
+    <pre><code># pip install chromadb
+import chromadb
+
+chroma = chromadb.Client()
+collection = chroma.create_collection(
+    name="company_docs",
+    # ChromaDB can call an embedding function automatically
+)
+
+def index_to_chroma(
+    documents: dict[str, str],
+    collection: chromadb.Collection
+) -&gt; None:
+    """Chunk, embed, and upsert documents into ChromaDB."""
+    all_ids: list[str] = []
+    all_texts: list[str] = []
+    all_metadatas: list[dict] = []
+
+    for doc_name, doc_text in documents.items():
+        chunks = chunk_text(doc_text)
+        for j, chunk in enumerate(chunks):
+            all_ids.append(f"{doc_name}_{j}")
+            all_texts.append(chunk)
+            all_metadatas.append({"source": doc_name, "chunk_index": j})
+
+    embeddings = embed(all_texts)  # batch
+
+    collection.add(
+        ids=all_ids,
+        documents=all_texts,
+        embeddings=embeddings,
+        metadatas=all_metadatas
+    )
+
+
+def chroma_retrieve(
+    query: str,
+    collection: chromadb.Collection,
+    top_k: int = 5
+) -&gt; list[dict]:
+    """Retrieve top-k chunks from ChromaDB."""
+    query_vec = embed([query])[0]
+    results = collection.query(
+        query_embeddings=[query_vec],
+        n_results=top_k,
+        include=["documents", "metadatas", "distances"]
+    )
+    return [
+        {"text": doc, "source": meta["source"], "distance": dist}
+        for doc, meta, dist in zip(
+            results["documents"][0],
+            results["metadatas"][0],
+            results["distances"][0]
+        )
+    ]
+    </code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>chromadb.Client()</code> creates an in-memory client. For persistence use <code>chromadb.PersistentClient(path="./chroma_db")</code>.</li>
+        <li><code>collection.add()</code> takes parallel lists of ids, texts, embeddings, and metadata. IDs must be unique strings.</li>
+        <li><code>collection.query()</code> takes a query embedding and returns the n_results most similar items along with their distances.</li>
+        <li>ChromaDB stores the vectors and builds an HNSW index automatically, enabling sub-millisecond retrieval even for millions of chunks.</li>
+      </ol>
+    </details>
+  </details>
+</section>
+
+<section id="mental-models">
+  <h2>Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — The Open-Book Exam</h3>
+    <p>A frozen LLM is a closed-book exam: it answers only from memory. RAG converts every query into an open-book exam: the system fetches the right pages from the filing cabinet before the LLM starts writing. The LLM's job shifts from "recall facts" to "synthesise and present facts from the provided material." This is why RAG reduces hallucination — the model is now evaluating evidence, not generating from imagination.</p>
+    <p><strong>Implication:</strong> If the relevant pages are not in the filing cabinet (the knowledge base), the model will still hallucinate. RAG does not fix hallucination — it provides evidence that suppresses it. Garbage in, garbage out still applies.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — GPS Coordinates in Meaning-Space</h3>
+    <p>Every piece of text has a GPS coordinate in a high-dimensional meaning-space, computed by the embedding model. Semantically similar texts have nearby coordinates. Retrieval is navigating this space: embed the query (get its coordinates), find the k nearest points (retrieve the nearest chunks), read the documents at those coordinates.</p>
+    <p><strong>Implication:</strong> Two documents can be "near each other" even if they share no exact words. "How to fire an employee" and "steps for employee termination" will have nearby embeddings. Keyword search would miss this; semantic search would not. Conversely, two documents can share many words but mean different things ("left" as in direction vs. "left" as in past tense of "leave") — embeddings usually capture context well enough to separate these.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — The Librarian + the Two-Pass Hire</h3>
+    <p><strong>Retrieval as a librarian:</strong> The vector database is a very fast librarian who has pre-indexed every book (chunk) in the library. When you ask a question, the librarian fetches the 100 most relevant books in milliseconds. But the librarian is fast and approximate — they use a quick heuristic (embedding similarity) to decide relevance.</p>
+    <p><strong>Re-ranking as the expert reviewer:</strong> The cross-encoder is a domain expert who takes those 100 candidate books and carefully reads each one against your specific question, then picks the 5 best. This second pass is slow but precise.</p>
+    <p><strong>Implication:</strong> The two-pass architecture exists because there is a fundamental speed/precision tradeoff. Embedding similarity is O(n) and fast but approximate. Cross-encoder scoring is O(k × sequence_length) and slow but precise. You use the fast pass to narrow the search space, then the slow pass to pick the final candidates.</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <div class="card" style="margin-bottom:16px">
+    <h4>Mistake 1 — Chunks Too Large</h4>
+    <span class="tag adv">Wrong</span>
+    <p>Setting chunk_size=2000 tokens (or, worst case, one chunk per document) because "more context is better."</p>
+    <span class="tag beg">Why it fails</span>
+    <p>A large chunk embeds many different topics into one vector. The vector becomes an average over those topics — it is semantically vague. When a query is about one specific topic, the chunk's vector may not be close enough to match, even though the relevant sentence is somewhere inside the chunk. Retrieval fails at granularity.</p>
+    <span class="tag tech">Fix</span>
+    <p>Use 200–500 token chunks (or sentence/paragraph boundaries via recursive chunking). Inspect 10 sample chunks manually to validate they are coherent and self-contained.</p>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h4>Mistake 2 — No Overlap, Context Lost at Boundaries</h4>
+    <span class="tag adv">Wrong</span>
+    <p>Setting overlap=0 and then wondering why the model gets confused by seemingly garbled chunks.</p>
+    <span class="tag beg">Why it fails</span>
+    <p>A key fact — "ACME Corp reported revenue of $4.2B in Q3 2024" — can straddle a chunk boundary. Without overlap, one chunk ends at "ACME Corp reported revenue of $4.2B" and the next begins with "in Q3 2024." Neither chunk contains the complete fact. The LLM either hallucinates the missing half or gives an incomplete answer.</p>
+    <span class="tag tech">Fix</span>
+    <p>Set overlap to 10–20% of chunk_size (e.g. 50 tokens for a 300-token chunk). This ensures facts near boundaries are fully captured in at least one adjacent chunk.</p>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h4>Mistake 3 — Retrieving Too Many Chunks (Context Window Bloat)</h4>
+    <span class="tag adv">Wrong</span>
+    <p>Passing top_k=50 to the LLM "to be safe."</p>
+    <span class="tag beg">Why it fails</span>
+    <p>More retrieved context is not always better. First, it consumes expensive tokens. Second, due to the U-shaped attention effect, content in the middle of a very long context window receives less attention from the LLM. Third, irrelevant chunks can distract the model and reduce precision. Fourth, you hit context window limits faster.</p>
+    <span class="tag tech">Fix</span>
+    <p>Start with top_k=5. Use re-ranking to get from top-100 (first pass) to top-5 (second pass) rather than passing all 100. Use compression to further reduce noise.</p>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h4>Mistake 4 — Confusing RAG with Fine-Tuning</h4>
+    <span class="tag adv">Wrong</span>
+    <p>Building a RAG system and then being surprised that "the model still doesn't know our domain."</p>
+    <span class="tag beg">Why it fails</span>
+    <p>RAG does not change the model's weights. If your documents are in the knowledge base but retrieval fails (wrong chunk returned, or the document was never indexed), the LLM has no access to that knowledge. RAG is not fine-tuning — it injects knowledge at inference time by putting it in the prompt, not by training the model on it.</p>
+    <span class="tag tech">Fix</span>
+    <p>Test retrieval quality separately from generation quality. Log what chunks were retrieved for each query. If retrieval is bad, fix chunking/embedding/hybrid search before touching the LLM prompt.</p>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h4>Mistake 5 — Using Only Semantic Search for Exact-Match Queries</h4>
+    <span class="tag adv">Wrong</span>
+    <p>Using only vector similarity when the user asks for "policy number 14-B" or "Q3 2024 revenue."</p>
+    <span class="tag beg">Why it fails</span>
+    <p>Semantic similarity cannot distinguish "Q2 2024" from "Q3 2024" reliably — both are financial quarterly reports about the same company and are vectorially very close. Policy number 14-B and policy number 14-A may have near-identical embeddings. The exact string match is what distinguishes them, and semantic search misses it.</p>
+    <span class="tag tech">Fix</span>
+    <p>Use hybrid search: combine vector similarity (semantic) with BM25 keyword scoring (sparse). For queries containing IDs, dates, or exact names, the keyword component dominates correctly.</p>
+  </div>
+
+  <div class="card">
+    <h4>Mistake 6 — Garbage In, Garbage Out (Skipping Data Preparation)</h4>
+    <span class="tag adv">Wrong</span>
+    <p>Running PDF files through a naive text extractor and accepting whatever text is produced.</p>
+    <span class="tag beg">Why it fails</span>
+    <p>PDFs containing tables, graphs, images, and multi-column layouts produce garbled text from a naive extractor. The extracted "text" for a revenue table might be "4.2 12.3 8.1 16.4 Q1 Q2 Q3 Q4" — unusable. The embedding model will produce a meaningless vector for this fragment, and retrieval will silently fail.</p>
+    <span class="tag tech">Fix</span>
+    <p>Use document-aware parsers (PyMuPDF, Unstructured.io, AWS Textract, Azure Document Intelligence). Validate extracted text quality for a sample of each document type in your corpus before building the full index.</p>
+  </div>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="qa">
+    <p class="q">1. "RAG and fine-tuning both improve LLM answers — aren't they the same thing?"</p>
+    <p class="a">No. Fine-tuning bakes knowledge into the model's weights permanently through additional training. RAG injects knowledge into the prompt at inference time without touching weights. Fine-tuning changes <em>what the model knows</em>; RAG changes <em>what the model sees</em>. Key practical difference: with RAG you can add new documents to the knowledge base instantly without retraining. With fine-tuning, every new fact requires a new training run.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">2. "Are embeddings the same as tokens?"</p>
+    <p class="a">No, though they are related. Tokens are the subword units the LLM processes (e.g. the word "running" might become ["run", "##ning"] in BERT tokenisation). Each token has an internal embedding inside the LLM — a vector the model uses to represent it. An "embedding model" (as used in RAG) is a separate model trained to produce a single fixed-dimension vector for an entire string (sentence/paragraph). These are different tools for different purposes: token embeddings are for language modelling; sentence/chunk embeddings are for semantic retrieval.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">3. "If context windows are getting bigger (1M tokens), do we still need RAG?"</p>
+    <p class="a">Partially. A very large context window does reduce the need for retrieval in some cases. But: (a) filling a 1M-token context window costs roughly $10–100 per query at current pricing — expensive for millions of queries; (b) the U-shaped attention finding means even a 1M-token window will not attend equally to all content — retrieval still helps by putting the relevant content in high-attention positions; (c) private enterprise knowledge bases can be billions of tokens (years of Slack, email, documents) — even 1M tokens is not enough; (d) RAG is faster for fresh updates — add a document and it's immediately retrievable, no prompt reloading needed. RAG and long-context models are complementary, not mutually exclusive.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">4. "Does RAG prevent hallucination?"</p>
+    <p class="a">RAG <em>reduces</em> hallucination; it does not eliminate it. If the relevant document is not in the knowledge base, or if retrieval returns the wrong chunk, the LLM still generates an answer — and may confabulate. Two best practices that help: (a) include "If the context does not contain the answer, say you don't know" in the system prompt — this signals the model to admit uncertainty rather than guess; (b) ask the model to cite the specific source for each claim — claims that cannot be grounded in a source are likely hallucinated.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">5. "The embedding model returns a list of 1536 numbers. What do those numbers mean?"</p>
+    <p class="a">Individually, almost nothing. Each number is a coordinate in one dimension of an abstract 1536-dimensional space. The numbers only acquire meaning in relation to each other and to other vectors: what matters is whether two vectors are close together (similar meaning) or far apart (different meaning). You never interpret individual coordinates — you only compute distances (cosine similarity) between complete vectors.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">6. "Why not just use a database full-text search (LIKE, MATCH) instead of building all this vector infrastructure?"</p>
+    <p class="a">Full-text search only finds documents containing the exact words in the query. It misses synonyms, paraphrases, and semantic equivalences. A user asking "how to terminate an employee" would not match a document that says "employee dismissal procedure" with full-text search, but would match it perfectly with semantic (embedding) search. You need vector search for natural-language queries about meaning. Keyword/BM25 search is still useful for exact-match queries (IDs, dates, names) — hence hybrid search combines both.</p>
+  </div>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3>Beginner</h3>
+  <div class="qa">
+    <p class="q">What is RAG and why do we need it?</p>
+    <p class="a">RAG (Retrieval-Augmented Generation) is an inference-time technique that retrieves relevant documents from an external knowledge store and injects them into the LLM's prompt before generating an answer. We need it because LLMs are frozen at their training cutoff date, have no access to private data, have limited context windows, and hallucinate when they lack information. RAG solves all four problems without retraining the model.</p>
+  </div>
+  <div class="qa">
+    <p class="q">What is an embedding, and how does cosine similarity enable retrieval?</p>
+    <p class="a">An embedding is a fixed-dimension dense vector produced by an embedding model for a string of text. Semantically similar text produces nearby vectors. Cosine similarity measures the angle between two vectors (cos θ = A·B / ‖A‖‖B‖) — a value close to 1 means similar meaning. By embedding both the user query and all stored document chunks, then finding the chunks whose embeddings are closest to the query's embedding, we retrieve the most semantically relevant documents.</p>
+  </div>
+
+  <h3>Intermediate</h3>
+  <div class="qa">
+    <p class="q">Explain the RAG indexing pipeline and the RAG query pipeline.</p>
+    <p class="a">Indexing (offline): load raw documents → parse and clean text → chunk into pieces → embed each chunk → store (chunk_text, vector, metadata) in a vector database. Query (online): embed the user question using the same model → similarity-search the vector DB for top-k chunks → concatenate chunks into an augmented prompt with the question → call the LLM → return grounded answer. The key constraint: indexing and querying must use the same embedding model, as vectors from different models are incomparable.</p>
+  </div>
+  <div class="qa">
+    <p class="q">What is chunk overlap and why does it matter?</p>
+    <p class="a">Chunk overlap repeats the last N tokens of chunk i at the start of chunk i+1. It exists because facts can straddle chunk boundaries — if a key date or name is cut between two chunks, neither chunk contains the complete fact. Overlap ensures every fact near a boundary is captured completely in at least one adjacent chunk. The tradeoff is increased storage and embedding cost; typical overlap is 10–20% of chunk size.</p>
+  </div>
+  <div class="qa">
+    <p class="q">What is hybrid search and why is it better than semantic search alone?</p>
+    <p class="a">Hybrid search combines vector similarity (semantic search) with BM25 keyword scoring (sparse/lexical search). Semantic search misses exact-match queries — "Q3 2024" and "Q2 2024" have similar embeddings (both are financial quarterly reports). Keyword search matches exact strings. Hybrid search uses both signals: semantic similarity for meaning-based queries, keyword scoring for exact terms like IDs, dates, and names. Results from both passes are merged and re-ranked.</p>
+  </div>
+
+  <h3>Advanced</h3>
+  <div class="qa">
+    <p class="q">Explain re-ranking. What is a cross-encoder and how does it differ from bi-encoder retrieval?</p>
+    <p class="a">A bi-encoder independently embeds query and document into vectors, then scores them by cosine similarity — fast but approximate. A cross-encoder takes the query and a candidate document <em>together</em> as input to a transformer (typically BERT-based), allowing full cross-attention between query tokens and document tokens before producing a relevance score. This is far more precise but O(k × sequence_length) per candidate. Re-ranking uses the fast bi-encoder pass to get top-100 candidates, then the precise cross-encoder to re-score and pick top-5. This two-pass architecture balances speed with precision.</p>
+  </div>
+  <div class="qa">
+    <p class="q">What is contextual retrieval (Anthropic's technique) and what problem does it solve?</p>
+    <p class="a">When a chunk is extracted from its document, it loses provenance. A chunk saying "revenue grew by 3%" is ambiguous without knowing which company and time period. Contextual retrieval prepends an LLM-generated summary to each chunk before embedding: e.g. "From ACME Corp Q3 2024 SEC filing: revenue grew by 3%." This enriched chunk embeds and keyword-matches far more precisely at retrieval time. The cost is one LLM call per chunk during indexing, but the retrieval quality improvement is significant for financial, legal, and technical documents where provenance matters.</p>
+  </div>
+
+  <h3>System Design</h3>
+  <div class="qa">
+    <p class="q">Design a RAG-based Q&amp;A chatbot over a company's internal documentation (Confluence, Google Drive, Slack archives).</p>
+    <p class="a">
+      <strong>Ingestion service:</strong> Connectors to Confluence (REST API), Google Drive (Drive API), Slack (Export API). For each source: extract text using document-aware parsers (handle tables/images). Recursive chunking with 300-token chunks, 50-token overlap. Metadata: source_type, document_id, last_modified, author. Embed using text-embedding-3-small. Upsert to Pinecone (or pgvector for self-hosted). Re-index triggered by webhook on document change.
+      <strong>Query service:</strong> Embed user question. Hybrid search (semantic + BM25). Cross-encoder re-ranking to top-5. Contextual compression. Build prompt with citations. Call Claude or GPT-4o with temperature=0.1. Return answer with source links.
+      <strong>Infra concerns:</strong> Auth/ACL — only retrieve documents the user has access to (filter by user_id/group in vector DB metadata at query time). Evaluation: offline dataset of Q&amp;A pairs; measure retrieval recall@k and answer faithfulness. Monitoring: log which chunks were retrieved per query; flag low-confidence retrievals. Freshness: webhook-triggered incremental re-indexing, not full re-index.
+    </p>
+  </div>
+  <div class="qa">
+    <p class="q">When would you choose fine-tuning over RAG, and vice versa?</p>
+    <p class="a">Choose RAG when: data is large, private, or frequently updated; you need citations/grounding; adding new facts should be immediate (no retraining). Choose fine-tuning when: you want the model to adopt a specific style, format, or domain reasoning pattern that cannot be expressed by retrieval; the training corpus is stable and the cost of re-training on updates is acceptable; the task is more about how the model reasons than what facts it knows (e.g. fine-tune for legal reasoning style, not for legal case facts). In practice, many production systems use both: fine-tune for style/reasoning, RAG for knowledge.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A</h2>
+  <p>Questions asked by students during the lecture, cleaned and answered fully.</p>
+
+  <h4>Q: Can you do RAG without any libraries — just pure Python?</h4>
+  <div class="callout">
+    Yes. RAG is a pattern, not a framework. You need: (1) an embedding API (OpenAI or HuggingFace sentence-transformers); (2) a way to store and search vectors (even a plain Python list with cosine similarity works for small datasets); (3) an LLM API call. LangChain, LlamaIndex, and similar frameworks automate the plumbing but add no fundamental capability. For prototyping or learning, a raw Python implementation like the one in this KB is ideal.
+  </div>
+
+  <h4>Q: We talked about LLMs hallucinating. Does RAG start the hallucination problem?</h4>
+  <div class="callout">
+    RAG reduces hallucination, not eliminates it. The mechanism: the model is given real documents to reference, so it is much less likely to fabricate facts. But if retrieval fails (returns a wrong chunk) or if the knowledge base lacks the relevant document, the LLM can still hallucinate. The best mitigation is: (a) instruct the model to cite sources; (b) instruct it to say "I don't know" when the context is insufficient; (c) use re-ranking to ensure the retrieved chunks are actually relevant; (d) evaluate retrieval quality separately from generation quality.
+  </div>
+
+  <h4>Q: Which vector database is mostly used? Is Pinecone the best?</h4>
+  <div class="callout">
+    Pinecone is popular in production for fully-managed, serverless vector search. For development/prototyping: ChromaDB (in-memory or local persistence, very easy to start). For teams already using Postgres: pgvector (native Postgres extension — no separate infrastructure). Weaviate and Qdrant offer more advanced features (multi-tenancy, hybrid search built-in). HydraDB is newer but gaining traction for LLM-native use cases. The choice depends on scale, existing infrastructure, and whether you need managed vs. self-hosted. There is no universally "best" vector DB — Pinecone's strength is managed infrastructure; pgvector's strength is zero new infrastructure if you already use Postgres.
+  </div>
+
+  <h4>Q: Why does the number of words decrease in recursive chunking compared to fixed chunking?</h4>
+  <div class="callout">
+    Fixed chunking produces chunks of exactly N words (or tokens) regardless of natural boundaries. Recursive chunking splits at paragraph and sentence boundaries, so chunks are as short as needed to end at a natural stopping point. A paragraph might be 44 words — shorter than the 100-word fixed limit. Recursive chunks are variable in length (which is intentional) and typically average shorter than the fixed limit because they respect natural text boundaries rather than forcing content to fill an exact quota.
+  </div>
+
+  <h4>Q: Do we generate chunks for every query, or are they pre-computed?</h4>
+  <div class="callout">
+    Chunks are pre-computed during the indexing phase (offline). Documents are chunked and embedded once and stored in the vector database. At query time, only the query itself is embedded on the fly. The reason: embeddings are expensive (API calls or GPU computation). Pre-computing them means each document is only processed once, regardless of how many queries are made. Only re-index when the underlying documents change.
+  </div>
+
+  <h4>Q: For a legal tech company like Harvey, what stops the LLM from using their data for training?</h4>
+  <div class="callout">
+    Contractual agreements. Enterprise AI API contracts (OpenAI Enterprise, Anthropic Team/Enterprise) explicitly state that data sent through the API will not be used for model training. Additionally, Harvey uses RAG — the private data is only injected into the prompt at inference time. It is never used to update model weights. For highly regulated industries (legal, healthcare, finance) there are also on-premise deployment options (deploying open-source models like Llama locally) where the data never leaves the company's own servers.
+  </div>
+
+  <h4>Q: Why doesn't Claude Code use RAG but Cursor does?</h4>
+  <div class="callout">
+    The lecture flagged this as a discussion for Part 2. The short answer (inferred from the lecture): Claude Code operates as a CLI/agent that can read files directly using tool calls — it uses the actual filesystem as its knowledge source, not a pre-built index. Cursor builds a persistent vector index of your codebase so the LLM can answer questions about code without reading every file on every query. The tradeoff: Cursor's RAG index is fast and cheap per query but can become stale if the codebase changes faster than the index updates. Claude Code always reads the latest file state but pays the full file-reading cost per query. Part 2 will analyse these tradeoffs in detail.
+  </div>
+</section>
+
+<section id="code-reference">
+  <h2>Code Reference</h2>
+  <p>A self-contained minimal RAG implementation in Python. Copy-paste starting point — replace the documents dict with your own data and set your OPENAI_API_KEY.</p>
+
+  <details>
+    <summary>Complete minimal RAG — full file (illustrative, not runtime-verified)</summary>
+    <pre><code>"""
+minimal_rag.py
+--------------
+A complete, self-contained RAG system.
+Replace DOCUMENTS with your own content.
+Set OPENAI_API_KEY in your environment.
+
+No external vector DB needed — uses a plain Python list.
+For production, swap the in-memory store for ChromaDB / Pinecone.
+"""
+
+from __future__ import annotations
+import math
+import os
+from dataclasses import dataclass
+import openai
+
+# ─── Configuration ────────────────────────────────────────────────────────────
+EMBED_MODEL = "text-embedding-3-small"   # 1536 dims
+CHAT_MODEL  = "gpt-4o-mini"
+CHUNK_SIZE  = 300   # words
+OVERLAP     = 50    # words
+TOP_K       = 5
+
+client = openai.OpenAI()   # reads OPENAI_API_KEY from environment
+
+# ─── Sample documents (replace with your own) ─────────────────────────────────
+DOCUMENTS = {
+    "remote_policy.txt": """
+        Employees may work remotely for up to 30 working days per calendar year
+        from international locations. Prior written approval from HR and the
+        employee's manager is required at least 2 weeks in advance. All remote
+        work must comply with local tax and employment regulations. The company
+        is not liable for costs incurred while working internationally.
+    """,
+    "leave_policy.txt": """
+        Annual leave entitlement is 20 days per year. Unused leave may be
+        carried over for up to 5 days. Sick leave is unlimited subject to
+        medical certification after the third consecutive day. Parental leave
+        is 16 weeks at full pay for the primary caregiver and 4 weeks for the
+        secondary caregiver. All leave requests must be submitted via the HR
+        portal with at least 2 weeks notice for annual leave.
+    """,
+}
+
+# ─── 1. Chunking ──────────────────────────────────────────────────────────────
+def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = OVERLAP) -&gt; list[str]:
+    """Split text at sentence boundaries, respecting chunk_size (words)."""
+    text = " ".join(text.split())   # normalise whitespace
+    sentences = [s.strip() + "." for s in text.split(".") if s.strip()]
+    chunks: list[str] = []
+    current: list[str] = []
+    current_len = 0
+
+    for sent in sentences:
+        word_count = len(sent.split())
+        if current_len + word_count &gt; chunk_size and current:
+            chunks.append(" ".join(current))
+            # carry over last `overlap` words
+            tail = " ".join(" ".join(current).split()[-overlap:])
+            current = [tail, sent] if tail else [sent]
+            current_len = len(tail.split()) + word_count
+        else:
+            current.append(sent)
+            current_len += word_count
+
+    if current:
+        chunks.append(" ".join(current))
+    return [c for c in chunks if c.strip()]
+
+
+# ─── 2. Embedding ─────────────────────────────────────────────────────────────
+def embed(texts: list[str]) -&gt; list[list[float]]:
+    """Batch-embed a list of strings. Returns parallel list of vectors."""
+    vectors: list[list[float]] = []
+    for i in range(0, len(texts), 100):    # max 100 per API call (safe batch)
+        resp = client.embeddings.create(model=EMBED_MODEL, input=texts[i:i+100])
+        vectors.extend(item.embedding for item in resp.data)
+    return vectors
+
+
+def cosine_sim(a: list[float], b: list[float]) -&gt; float:
+    """Cosine similarity between two vectors."""
+    dot   = sum(x * y for x, y in zip(a, b))
+    na    = math.sqrt(sum(x * x for x in a))
+    nb    = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+# ─── 3. Index ─────────────────────────────────────────────────────────────────
+@dataclass
+class Chunk:
+    text: str
+    vector: list[float]
+    source: str
+
+
+def build_index(docs: dict[str, str]) -&gt; list[Chunk]:
+    """Chunk all documents, embed them, return flat index."""
+    all_texts: list[str] = []
+    all_sources: list[str] = []
+    for name, body in docs.items():
+        c = chunk_text(body)
+        all_texts.extend(c)
+        all_sources.extend([name] * len(c))
+    vecs = embed(all_texts)
+    return [Chunk(t, v, s) for t, v, s in zip(all_texts, vecs, all_sources)]
+
+
+# ─── 4. Retrieval ─────────────────────────────────────────────────────────────
+def retrieve(query: str, index: list[Chunk], top_k: int = TOP_K) -&gt; list[Chunk]:
+    """Embed query and return top_k most similar chunks."""
+    qv = embed([query])[0]
+    ranked = sorted(index, key=lambda c: cosine_sim(qv, c.vector), reverse=True)
+    return ranked[:top_k]
+
+
+# ─── 5. Augmented prompt ──────────────────────────────────────────────────────
+def build_prompt(question: str, chunks: list[Chunk]) -&gt; str:
+    ctx = "\n\n".join(
+        f"[{i+1}] ({c.source})\n{c.text}" for i, c in enumerate(chunks)
+    )
+    return (
+        "Answer the question using ONLY the context below. "
+        "Cite source numbers like [1]. "
+        "If the context does not contain the answer, say "
+        "'I don't have enough information.'\n\n"
+        f"Context:\n{ctx}\n\n"
+        f"Question: {question}\n\nAnswer:"
+    )
+
+
+# ─── 6. Generate ──────────────────────────────────────────────────────────────
+def rag_query(question: str, index: list[Chunk]) -&gt; str:
+    """Full RAG: retrieve → augment → generate."""
+    top_chunks = retrieve(question, index)
+    prompt     = build_prompt(question, top_chunks)
+    resp = client.chat.completions.create(
+        model=CHAT_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.1,
+    )
+    return resp.choices[0].message.content
+
+
+# ─── Main ─────────────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    print("Building index...")
+    idx = build_index(DOCUMENTS)
+    print(f"Indexed {len(idx)} chunks.\n")
+
+    questions = [
+        "How many days can I work remotely from abroad?",
+        "What is the parental leave policy?",
+        "Can I carry over unused annual leave?",
+    ]
+    for q in questions:
+        print(f"Q: {q}")
+        print(f"A: {rag_query(q, idx)}")
+        print("─" * 60)
+    </code></pre>
+    <details>
+      <summary>Walkthrough — line by line</summary>
+      <ol>
+        <li><strong>chunk_text()</strong> — normalises whitespace, splits on ". " as a sentence boundary, accumulates sentences until the word limit, then flushes and carries over <code>overlap</code> words for continuity.</li>
+        <li><strong>embed()</strong> — batches inputs in groups of 100 (safe API limit), calls text-embedding-3-small, returns parallel list of 1536-dim float vectors.</li>
+        <li><strong>cosine_sim()</strong> — implements the formula cos θ = A·B / (‖A‖ × ‖B‖) in pure Python. No numpy required.</li>
+        <li><strong>build_index()</strong> — iterates all documents, chunks each, batch-embeds all chunks in a single embed() call, zips texts/vectors/sources into Chunk objects.</li>
+        <li><strong>retrieve()</strong> — embeds the query, scores all chunks by cosine_sim, returns top_k. O(n) linear scan — fine for hundreds of chunks, use a vector DB for millions.</li>
+        <li><strong>build_prompt()</strong> — constructs the augmented prompt with numbered source citations. The "ONLY the context" instruction is critical for grounding.</li>
+        <li><strong>rag_query()</strong> — composes the pipeline: retrieve → prompt → LLM call → return answer.</li>
+        <li><strong>temperature=0.1</strong> — near-deterministic generation for factual Q&amp;A. Increase for more creative responses.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Key API reference</h3>
+  <table>
+    <thead><tr><th>Call</th><th>What it does</th><th>Key params</th></tr></thead>
+    <tbody>
+      <tr><td><code>client.embeddings.create(model, input)</code></td><td>Embed strings into vectors</td><td><code>model</code>: text-embedding-3-small/large; <code>input</code>: str or list[str]</td></tr>
+      <tr><td><code>client.chat.completions.create(model, messages, temperature)</code></td><td>Generate LLM completion</td><td><code>messages</code>: list of role/content dicts; <code>temperature</code>: 0–1</td></tr>
+      <tr><td><code>chroma.create_collection(name)</code></td><td>Create a vector collection</td><td><code>name</code>: unique string identifier</td></tr>
+      <tr><td><code>collection.add(ids, documents, embeddings, metadatas)</code></td><td>Upsert chunks into ChromaDB</td><td>All params are parallel lists</td></tr>
+      <tr><td><code>collection.query(query_embeddings, n_results)</code></td><td>Retrieve top-k by similarity</td><td><code>n_results</code>: how many to return</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+  <p>Concrete experiments to build intuition. Work through them in order.</p>
+  <ol class="flow">
+    <li><strong>Tiny RAG over 5 text files</strong> — create 5 plain-text files covering different topics (e.g. a recipe, a company policy, a news article, a book summary, a code tutorial). Run the minimal_rag.py from the Code Reference section. Ask 10 questions. Verify the answers against the source files. Identify at least one failure case.</li>
+    <li><strong>Compare chunking strategies</strong> — take one of your documents. Chunk it with (a) fixed 100 words, (b) recursive at sentence boundaries, (c) fixed 500 words. Print the first 5 chunks from each strategy. Which produces the most coherent, self-contained pieces? Which cuts information mid-sentence?</li>
+    <li><strong>Chunk size ablation</strong> — keep all other parameters constant. Run the same 10 questions with chunk_size=50, 200, 500, 1000. Measure how many questions the RAG answers correctly (manually verify). Plot quality vs. chunk size. Notice the inverted-U curve: too small loses context, too large loses precision.</li>
+    <li><strong>Find your failure case (from the lecture homework)</strong> — pick a query you know the answer to. Find a query where your RAG gives a wrong or incomplete answer. Inspect the retrieved chunks — is the retrieval wrong (wrong chunk returned) or the generation wrong (right chunk but wrong answer)? This diagnostic separates retrieval bugs from generation bugs.</li>
+    <li><strong>Add overlap</strong> — re-run with overlap=0, overlap=25, overlap=100. Find a fact that straddles a chunk boundary in your data. Verify that overlap=25 captures it correctly while overlap=0 misses it.</li>
+    <li><strong>Implement hybrid search</strong> — add BM25 scoring using the <code>rank_bm25</code> Python library. Merge BM25 scores with cosine similarity scores using a weighted sum (e.g. 0.5 × semantic + 0.5 × keyword). Test with a query containing an exact date or ID. Verify that hybrid outperforms pure semantic.</li>
+    <li><strong>Connect to a real knowledge source</strong> — point the RAG at your company's internal wiki, your Notion export, or a set of PDFs. Handle PDF parsing with PyMuPDF. Run real-world queries. This is where you encounter the messy-data problems the lecture warned about.</li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Notes</h2>
+  <h3>Five-minute recall test — cover the answers and try to recall</h3>
+  <table>
+    <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>What are the 4 problems RAG solves?</td><td>Knowledge cutoff, no private data, context window limits, confident hallucination.</td></tr>
+      <tr><td>What does RAG stand for?</td><td>Retrieval-Augmented Generation.</td></tr>
+      <tr><td>What is an embedding?</td><td>A fixed-dimension dense vector that encodes the semantic meaning of a text string, produced by an embedding model.</td></tr>
+      <tr><td>What formula is used for retrieval scoring?</td><td>Cosine similarity: cos θ = (A·B) / (‖A‖ × ‖B‖). Range: −1 to +1. Closer to 1 = more similar.</td></tr>
+      <tr><td>What are the steps of RAG indexing?</td><td>Parse → Chunk → Embed → Store in vector DB.</td></tr>
+      <tr><td>What are the steps of RAG query?</td><td>Embed query → similarity search top-k → build augmented prompt → LLM call → grounded answer.</td></tr>
+      <tr><td>Why is fixed-size chunking bad?</td><td>It cuts arbitrarily through sentences and semantic ideas, splitting facts across chunk boundaries.</td></tr>
+      <tr><td>What is chunk overlap for?</td><td>Preventing information loss at chunk boundaries by repeating the last N tokens of chunk i at the start of chunk i+1.</td></tr>
+      <tr><td>What is hybrid search?</td><td>Combining semantic (embedding) search with keyword (BM25) search to handle both meaning-based and exact-match queries.</td></tr>
+      <tr><td>What is re-ranking?</td><td>A second pass using a cross-encoder to precisely re-score top-100 candidate chunks and return only top-5, trading speed for precision.</td></tr>
+      <tr><td>How does RAG differ from fine-tuning?</td><td>RAG injects knowledge at inference time (no weight changes). Fine-tuning changes model weights through additional training. RAG is dynamic; fine-tuning is permanent.</td></tr>
+      <tr><td>What is the U-shaped attention finding?</td><td>LLMs attend most to the beginning and end of their context window, and less to the middle. Put the most important chunks at the start or end of the augmented prompt.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat Sheet</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Part 1 — Key Concepts</h4>
+      <ul>
+        <li><strong>RAG</strong> — Retrieval-Augmented Generation: retrieve relevant docs → augment prompt → generate answer.</li>
+        <li><strong>Embedding</strong> — text → fixed-dim dense vector encoding semantic meaning.</li>
+        <li><strong>Vector store</strong> — database of (text, vector, metadata) tuples; supports similarity search.</li>
+        <li><strong>Chunking</strong> — splitting documents into retrieval-granularity pieces before embedding.</li>
+        <li><strong>Hybrid search</strong> — semantic (vector) + keyword (BM25) combined retrieval.</li>
+        <li><strong>Re-ranking</strong> — cross-encoder second pass: top-100 → top-5 with higher precision.</li>
+        <li><strong>Contextual retrieval</strong> — prepend LLM summary to each chunk before embedding for better provenance.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Part 2 — Key Formulas</h4>
+      <div class="formula">cos θ = (A · B) / (‖A‖ × ‖B‖)</div>
+      <p>Where A · B = Σ aᵢbᵢ (dot product), ‖A‖ = √(Σ aᵢ²) (L2 norm).</p>
+      <p>Range: −1 (opposite) → 0 (unrelated) → +1 (identical meaning).</p>
+      <p>For unit-norm vectors: cosine sim = dot product (fast path).</p>
+      <p><strong>U-shaped attention:</strong> LLM attends most to tokens at start + end of context window; least to the middle.</p>
+    </div>
+    <div class="card">
+      <h4>Part 3 — Key Code / APIs</h4>
+      <pre><code># Embed
+client.embeddings.create(
+    model="text-embedding-3-small",
+    input=["text to embed"]
+)
+
+# RAG prompt template
+f"Context:\n{context}\nQuestion: {q}\n"
+ "Answer using only the context. "
+ "Cite sources. Say I don't know if unsure."
+
+# ChromaDB
+collection.add(ids, documents, embeddings, metadatas)
+collection.query(query_embeddings=[qvec], n_results=5)
+
+# BM25 (rank_bm25 library)
+from rank_bm25 import BM25Okapi
+bm25 = BM25Okapi([doc.split() for doc in corpus])
+scores = bm25.get_scores(query.split())
+      </code></pre>
+    </div>
+    <div class="card">
+      <h4>Part 4 — Key Definitions</h4>
+      <ul>
+        <li><strong>Indexing phase</strong> — offline pipeline: parse, chunk, embed, store. Run once per data update.</li>
+        <li><strong>Query phase</strong> — online pipeline: embed query, retrieve, augment, generate. Runs per user request.</li>
+        <li><strong>top-k</strong> — number of chunks retrieved; typically 3–10.</li>
+        <li><strong>Overlap</strong> — repeated tokens between adjacent chunks; prevents boundary information loss.</li>
+        <li><strong>Cross-encoder</strong> — re-ranker model that jointly encodes query + document for precise relevance scoring.</li>
+        <li><strong>BM25</strong> — sparse keyword retrieval algorithm (Okapi BM25); complements semantic search in hybrid mode.</li>
+        <li><strong>Hallucination</strong> — LLM generating confident but factually wrong answers. RAG reduces but does not eliminate.</li>
+        <li><strong>Chunk size</strong> — target word/token count per chunk; balance between granularity and context completeness.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="8020">
+  <h2>80/20 Ranked</h2>
+  <p>The 20% of ideas that explain 80% of what you need to know to build and use RAG effectively.</p>
+
+  <ol class="flow">
+    <li>
+      <strong><span class="rank">#1</span>The core RAG loop</strong><br/>
+      embed-query → similarity-search → augment-prompt → LLM. Every other RAG concept is a refinement of this loop. If you understand nothing else, understand this.
+    </li>
+    <li>
+      <strong><span class="rank">#2</span>Embeddings = semantic GPS</strong><br/>
+      Text → dense vector; similar meaning → nearby vector; retrieval = nearest-neighbour search. This is the foundational primitive that makes RAG work.
+    </li>
+    <li>
+      <strong><span class="rank">#3</span>Chunking quality determines retrieval quality</strong><br/>
+      Bad chunks = bad embeddings = bad retrieval = bad answers. The number-one cause of poor RAG performance is poor chunking. Use recursive/semantic chunking with overlap; inspect sample chunks manually.
+    </li>
+    <li>
+      <strong><span class="rank">#4</span>RAG ≠ fine-tuning</strong><br/>
+      RAG injects knowledge at inference time (prompt). Fine-tuning bakes it into weights at training time. Choose RAG for dynamic/private/large knowledge; fine-tuning for stable domain reasoning patterns.
+    </li>
+    <li>
+      <strong><span class="rank">#5</span>Hybrid search for robust retrieval</strong><br/>
+      Pure semantic search fails on exact-match queries (dates, IDs, names). Adding BM25 keyword scoring covers these cases. This one change often dramatically improves real-world RAG quality.
+    </li>
+    <li>
+      <strong><span class="rank">#6</span>Instruct the LLM to cite sources and say "I don't know"</strong><br/>
+      Two sentences in the system prompt that dramatically reduce hallucination: "Answer using only the context" and "Say I don't have enough information if the context doesn't contain the answer."
+    </li>
+    <li>
+      <strong><span class="rank">#7</span>Re-ranking for precision</strong><br/>
+      Fast bi-encoder retrieval (vector search) is approximate. Cross-encoder re-ranking is precise but slow. Two-pass: vector search returns top-100, cross-encoder picks top-5. Better answers, manageable latency.
+    </li>
+    <li>
+      <strong><span class="rank">#8</span>U-shaped attention — put important chunks first/last</strong><br/>
+      LLMs attend less to the middle of long contexts. Put your highest-scoring retrieved chunks at the start or end of the augmented prompt, not buried in the middle.
+    </li>
+    <li>
+      <strong><span class="rank">#9</span>RAG is a pipeline, not a single call</strong><br/>
+      Every step (parsing, chunking, embedding, storing, retrieving, re-ranking, prompting, generating) can fail independently. Log what was retrieved for each query. Separate retrieval quality debugging from generation quality debugging.
+    </li>
+    <li>
+      <strong><span class="rank">#10</span>Data quality is everything</strong><br/>
+      Garbage in, garbage out. Validate your parsed text before building the index. Handle PDFs, tables, images, and HTML with document-aware parsers. A perfectly tuned retrieval system over bad data will still give bad answers.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Evaluation: how to know if your RAG is good</h4>
+      <p>Build an offline evaluation dataset: 20–50 question-answer pairs where you know the ground-truth answer and which document it comes from. Measure:</p>
+      <ul>
+        <li><strong>Retrieval recall@k</strong> — does the relevant document appear in the top-k retrieved chunks?</li>
+        <li><strong>Answer faithfulness</strong> — does the answer contain only claims that can be traced back to the retrieved chunks (no hallucination)?</li>
+        <li><strong>Answer correctness</strong> — is the answer factually correct vs. the ground truth?</li>
+      </ul>
+      <p>Tools: RAGAS (open-source RAG evaluation framework) automates faithfulness and context recall metrics using an LLM judge.</p>
+    </div>
+    <div class="card">
+      <h4>When RAG vs. Fine-tuning vs. Long-context</h4>
+      <p><strong>Use RAG when:</strong> private or frequently updated data; large knowledge base (&gt;1000 docs); you need citations; you want zero retraining.</p>
+      <p><strong>Use fine-tuning when:</strong> stable domain; you want consistent reasoning style or output format; large labelled dataset available; willing to retrain for updates.</p>
+      <p><strong>Use long-context LLM when:</strong> total knowledge fits in window; queries are infrequent (cost is acceptable); you need every detail without retrieval risk. Combine with RAG: use retrieval to identify the top-5 most relevant files, then pass all 5 files fully into a long-context window — gets the precision of retrieval with the completeness of full-document context.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>RAG &mdash; Retrieval-Augmented Generation Part 1 &mdash; Knowledge Base &bull; AI/ML Lecture Series &bull; Built 2026-06-27</p>
+  <p>Related: <a href="RAG-Part-2-Knowledge-Base.html">RAG Part 2 (Vector DBs)</a> &bull; <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> &bull; <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a></p>
+</footer>
+</body>
+</html>

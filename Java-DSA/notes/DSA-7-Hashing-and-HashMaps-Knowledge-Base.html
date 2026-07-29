@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hashing &amp; HashMaps — Part 1: Foundations &amp; Frequency Patterns</title>
+<meta name="description" content="DSA 7 by Riddhi Datta (Google SWE): Hashing & HashMaps Part 1 — motivation, hash function intuition, frequency array, HashMap/HashSet API (put/get/getOrDefault/containsKey), O(n) frequency counting. Java primary with verified C++ companions, dry runs, analogies, and complexity tables." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">DSA Knowledge Base &middot; DSA 7 &middot; Hashing &amp; HashMaps Part 1</div>
+  <h1>Hashing &amp; HashMaps &mdash; Part 1: Foundations &amp; Frequency Patterns</h1>
+  <p class="sub">Why hashing was invented, the O(n&sup2;) problem it solved, frequency arrays vs HashMaps, Java HashMap &amp; HashSet API (put/get/getOrDefault/containsKey), and O(n) frequency counting. Java primary with verified C++ companions. Instructor: Riddhi Datta (Google SWE).</p>
+  <div class="badges">
+    <span class="badge">Instructor: Riddhi Datta (Google SWE)</span>
+    <span class="badge">Language: Java (primary) + C++ (companion)</span>
+    <span class="badge">Pattern: Frequency Counting / HashMap</span>
+    <span class="badge">Part 1 of 3 &mdash; Foundations</span>
+    <span class="badge">Date: 3 Jun 2025</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prereqs">Prerequisites</a>
+  <a href="#bigpicture">Big Picture</a>
+  <a href="#depgraph">Concept Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#motivation">Why Hashing Exists</a>
+  <a href="#freqarray">Frequency Array Approach</a>
+  <a href="#hashmap-intro">HashMap: The Solution</a>
+  <a href="#hashset-intro">HashSet</a>
+  <h2>Core Problem</h2>
+  <a href="#prob-highfreq">Highest Frequency Element</a>
+  <a href="#&#8195;&#8627;brute">&#8195;&#8627; Approach 1: List of Pairs O(n&sup2;)</a>
+  <a href="#&#8195;&#8627;freqarray">&#8195;&#8627; Approach 2: Frequency Array</a>
+  <a href="#&#8195;&#8627;hashmap">&#8195;&#8627; Approach 3: HashMap O(n)</a>
+  <a href="#complexity">Complexity Comparison</a>
+  <h2>API Reference</h2>
+  <a href="#hashmap-api">HashMap API Cheat-Sheet</a>
+  <a href="#hashset-api">HashSet API Cheat-Sheet</a>
+  <a href="#jcpp">Java &harr; C++ Quick Reference</a>
+  <h2>Deep Dives</h2>
+  <a href="#mental">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#liveqa">Live Lecture Q&amp;A</a>
+  <h2>Practice</h2>
+  <a href="#actions">Action Items</a>
+  <a href="#revision">Revision Guide</a>
+  <a href="#cheatsheet">One-Page Cheat Sheet</a>
+  <a href="#8020">80/20 Analysis</a>
+  <h2>Series</h2>
+  <a href="DSA-8-Hashing-and-HashMaps-Part-2-Knowledge-Base.html">DSA-8: HashMap Problems</a>
+  <a href="DSA-9-Hashing-and-HashMaps-Problem-Solving-Knowledge-Base.html">DSA-9: Problem Solving</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════ EXECUTIVE SUMMARY -->
+<section id="summary">
+  <h2>&#9654; Executive Summary</h2>
+  <p class="lead">This session introduces <strong>Hashing and HashMaps</strong> — one of the most important data structures in DSA and software engineering. The instructor walks through a classic problem (find the highest-frequency element in an array), evolves three solutions from O(n&sup2;) to O(n), and uses that journey to motivate why HashMaps were invented. The session covers the full Java <code>HashMap</code> and <code>HashSet</code> API with live coding demos.</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>What this teaches</h4>
+      <ul>
+        <li>Why a "key-value lookup table" is needed and where it breaks down naively</li>
+        <li>The frequency array trick and its limitations (large values, negatives, wasted space)</li>
+        <li>How <code>HashMap</code> fixes those limitations with O(1) average lookup</li>
+        <li>Full <code>HashMap</code> API: <code>put</code>, <code>get</code>, <code>getOrDefault</code>, <code>containsKey</code>, <code>entrySet</code></li>
+        <li><code>HashSet</code> as a "keys-only" map: <code>add</code>, <code>remove</code>, <code>contains</code></li>
+        <li>The one-liner <code>getOrDefault</code> pattern for frequency counting</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Why it matters</h4>
+      <ul>
+        <li>HashMap is used in virtually every medium/hard LeetCode problem</li>
+        <li>O(n) frequency counting unlocks Two-Sum, Sliding Window, Anagram, Subarray problems</li>
+        <li>Interview staple at every tier — FAANG to startup</li>
+        <li>Instructor: <em>"This is going to be an integral part of this entire course going forward."</em></li>
+        <li>Next two classes build on this: HashMap interview problems + Sliding Window</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout warn">
+    <strong>Series note:</strong> This is Part 1 of 3. Part 2 (<a href="DSA-8-Hashing-and-HashMaps-Part-2-Knowledge-Base.html">DSA-8</a>) covers HashMap interview problems. Part 3 (<a href="DSA-9-Hashing-and-HashMaps-Problem-Solving-Knowledge-Base.html">DSA-9</a>) covers problem-solving patterns. The internal mechanics of how HashMap works (hashing, buckets, collisions) are covered in DSA-8.
+  </div>
+  <div class="callout">
+    <strong>C++ companion note:</strong> All code blocks have a verified C++ companion compiled with <code>g++ -std=c++17 -O2</code>. Java code mirrors the C++ logic exactly. Where Java uses <code>HashMap</code>, C++ uses <code>unordered_map</code>; where Java uses <code>HashSet</code>, C++ uses <code>unordered_set</code>.
+  </div>
+</section>
+
+<!-- ═══════════════════════════ LEARNING OBJECTIVES -->
+<section id="objectives">
+  <h2>&#9654; Learning Objectives</h2>
+  <p>After studying this document you should be able to:</p>
+  <ol>
+    <li>Explain why frequency counting with a list of pairs is O(n&sup2;) and where the bottleneck is.</li>
+    <li>Implement the frequency-array trick and list its four drawbacks (huge values, space waste, negatives, TLE).</li>
+    <li>Declare a <code>HashMap&lt;Integer,Integer&gt;</code> and use <code>put</code>, <code>get</code>, <code>containsKey</code>, <code>getOrDefault</code>, and <code>entrySet</code> iteration.</li>
+    <li>Write the one-liner <code>getOrDefault</code> frequency pattern from memory.</li>
+    <li>Declare a <code>HashSet&lt;Integer&gt;</code> and use <code>add</code>, <code>remove</code>, <code>contains</code>, <code>size</code>, <code>isEmpty</code>.</li>
+    <li>State and justify O(1) average time complexity for all core HashMap / HashSet operations.</li>
+    <li>Explain the difference between HashMap (key+value) and HashSet (key only) and when to use each.</li>
+    <li>Code the full "highest frequency element" solution using a HashMap in Java.</li>
+    <li>Translate any Java HashMap solution to its C++ <code>unordered_map</code> equivalent.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════ PREREQUISITES -->
+<section id="prereqs">
+  <h2>&#9654; Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Must Know</h4>
+      <ul>
+        <li><strong>Arrays</strong> — indexing, iteration, default value of 0 in Java</li>
+        <li><strong>For-each loops</strong> in Java: <code>for (int x : arr)</code></li>
+        <li><strong>ArrayList</strong> basics — from DSA 6 (dynamic array concept)</li>
+        <li><strong>Big-O basics</strong> — O(1), O(n), O(n&sup2;) and their relative cost</li>
+        <li><strong>Classes &amp; objects</strong> in Java — creating instances, dot notation</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful to Know</h4>
+      <ul>
+        <li><strong>Pair/struct pattern</strong> — storing two related values together</li>
+        <li><strong>Boolean flags</strong> — the <code>found</code> flag pattern used in brute force</li>
+        <li><strong>Java generics</strong> — <code>List&lt;Integer&gt;</code>, <code>Map&lt;K,V&gt;</code> syntax</li>
+        <li><strong>import java.util.*</strong> — required for HashMap/HashSet in local IDEs</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ BIG PICTURE -->
+<section id="bigpicture">
+  <h2>&#9654; Big Picture</h2>
+  <p>Every major data structure was invented to solve a specific performance problem. Arrays give O(1) random access but can't grow. ArrayLists (DSA 6) solved the "fixed size" problem. But neither structure answers the question <em>"does this key exist, and what is its associated value?"</em> in constant time — unless you know the key is an index.</p>
+  <p>The <strong>HashMap</strong> (called <code>unordered_map</code> in C++, <code>dict</code> in Python) is the answer. It provides O(1) average-case lookup, insertion, and deletion for arbitrary keys — integers, strings, objects. It is the single most-used data structure in competitive programming and system design beyond the basic array.</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>Real-world uses</h4>
+      <ul>
+        <li><strong>Databases</strong>: primary key index — O(1) row lookup by ID</li>
+        <li><strong>Compilers</strong>: symbol table — variable name &rarr; memory address</li>
+        <li><strong>Caches (Redis, Memcached)</strong>: key &rarr; cached value</li>
+        <li><strong>DNS resolution</strong>: domain name &rarr; IP address</li>
+        <li><strong>Counting problems</strong>: word frequency, anagram detection, deduplication</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Historical context</h4>
+      <ul>
+        <li>Hashing was first described by H. P. Luhn (IBM) in 1953</li>
+        <li>Hash tables became standard data structure textbook material by 1960s (Knuth)</li>
+        <li>Java introduced <code>HashMap</code> in JDK 1.2 (1998) as part of the Collections framework</li>
+        <li>C++ STL added <code>unordered_map</code> in C++11 (2011)</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout analogy">
+    <strong>The Coat-Check Ticket Analogy:</strong> At a restaurant coat-check, you hand over your coat (value) and receive a numbered ticket (key). Later you hand back the ticket and get your coat — O(1). Without the ticket, the clerk would have to search every coat: O(n). HashMap is the ticketing system.
+  </div>
+</section>
+
+<!-- ═══════════════════════════ CONCEPT DEPENDENCY GRAPH -->
+<section id="depgraph">
+  <h2>&#9654; Concept Dependency Graph</h2>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["Arrays &amp; Indexing"] --> B["Frequency Array Trick<br/>(index = element, value = count)"]
+  A --> C["List of Pairs<br/>(brute-force key-value table)"]
+  C --> D["O(n&sup2;) bottleneck<br/>(scan entire table per element)"]
+  B --> E["Frequency Array Drawbacks<br/>(space waste, large values, negatives)"]
+  D --> F["Need O(1) key lookup<br/>without wasted space"]
+  E --> F
+  F --> G["HashMap / unordered_map<br/>(O(1) avg put/get/containsKey)"]
+  G --> H["getOrDefault one-liner<br/>(frequency counting pattern)"]
+  G --> I["HashSet / unordered_set<br/>(unique elements only)"]
+  H --> J["Two-Sum, Sliding Window,<br/>Anagram, Subarray (future)"]
+  I --> J
+    </div>
+    <figcaption>Learning path from arrays to HashMap — follow top to bottom.</figcaption>
+  </figure>
+</section>
+
+<!-- ═══════════════════════════ MOTIVATION -->
+<section id="motivation">
+  <h2>&#9654; Why Hashing Exists — The Problem Story</h2>
+  <article class="concept">
+    <h3>The Motivation Problem</h3>
+    <p><span class="tag beg">Beginner</span> Imagine you have an array of numbers and you want to know: <em>which number appears the most times?</em></p>
+    <p>Example array: <code>[2, 3, 5, 2, 1, 3, 2, 7, 8, 7]</code></p>
+    <p>If you count manually: 2 appears 3 times, 3 appears 2 times, 7 appears 2 times, everything else appears once. So the answer is <strong>2</strong>.</p>
+    <p>To solve this programmatically you need a <strong>key-value table</strong>:</p>
+    <pre class="art">
+Element  | Frequency
+---------|----------
+    2    |     3
+    3    |     2
+    5    |     1
+    1    |     1
+    7    |     2
+    8    |     1
+    </pre>
+    <p>The question is: how do you build and query this table <em>efficiently?</em> The answer to that question is the history of hashing.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Necessity is the Mother of Invention</h3>
+    <p>The instructor's framing: <em>"Every data structure comes out of a problem. ArrayList was invented because fixed-size arrays couldn't grow. HashMap was invented because we needed O(1) key lookup."</em></p>
+    <div class="callout analogy">
+      <strong>Dictionary Analogy:</strong> A physical dictionary lets you find any word in O(1) because words are sorted alphabetically — you jump directly to the right section. HashMap does the same with any key type, using a mathematical function (the hash function) to jump directly to the right bucket.
+    </div>
+    <div class="callout analogy">
+      <strong>Bank Account Record Book Analogy (from lecture):</strong> Imagine a record book: Riddhi's account has &#x20B9;500, Akash's account has &#x20B9;200. The account holder name is the <em>key</em>, the balance is the <em>value</em>. HashMap is exactly this record book, but with O(1) lookup.
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════ FREQUENCY ARRAY -->
+<section id="freqarray">
+  <h2>&#9654; The Frequency Array Approach</h2>
+  <article class="concept">
+    <h3>Insight: Use the Element as the Index</h3>
+    <p><span class="tag tech">Technical</span> Instead of scanning a list to find an element, use the element <em>itself</em> as an array index. Java initialises all array elements to 0, so incrementing <code>table[element]++</code> directly records frequency.</p>
+    <pre class="art">
+Array:      [2,  3,  5,  2,  1,  3,  2,  7,  8,  7]
+
+table[] index:  0  1  2  3  4  5  6  7  8
+After scan:     0  1  3  2  0  1  0  2  1
+                   ^  ^  ^     ^     ^  ^
+                   |  |  |     |     |  |
+                 freq freq    freq  freq freq
+                  1    3  2    1     2   1
+    </pre>
+    <p>Now to get the frequency of element 2: just read <code>table[2]</code> — O(1). No scanning needed.</p>
+    <p>Time complexity drops from O(n&sup2;) to O(n) because the inner scan is replaced by an O(1) array lookup.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Drawbacks of the Frequency Array</h3>
+    <p>The instructor identified four drawbacks during the lecture:</p>
+    <table>
+      <thead><tr><th>#</th><th>Drawback</th><th>Example</th><th>Impact</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>Huge max element</strong> blows up array size</td><td>Array contains 10<sup>12</sup> — can't create array that large</td><td>Runtime error / MLE</td></tr>
+        <tr><td>2</td><td><strong>Time limit exceeded</strong> traversing giant table</td><td>Max element = 10<sup>8</sup>, scan table to find max freq takes O(10<sup>8</sup>)</td><td>TLE</td></tr>
+        <tr><td>3</td><td><strong>Space wastage</strong> — only a few elements are used</td><td>5-element array with max = 10<sup>6</sup>: 999,995 slots unused</td><td>O(max_element) space</td></tr>
+        <tr><td>4</td><td><strong>Negative numbers</strong> — can't use as index</td><td><code>table[-2]++</code> throws ArrayIndexOutOfBoundsException</td><td>Crash</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn">
+      <strong>Instructor emphasis:</strong> "Focus most on drawbacks 1 and 3. Drawback 4 (negatives) has tweaks, but drawbacks 1&ndash;3 are fundamentally solved only by HashMap."
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════ HASHMAP INTRO -->
+<section id="hashmap-intro">
+  <h2>&#9654; HashMap — The Solution</h2>
+  <article class="concept">
+    <h3>What a HashMap Does</h3>
+    <p><span class="tag beg">Beginner</span> A HashMap is a data structure that stores <strong>key-value pairs</strong> where:</p>
+    <ul>
+      <li>All <strong>keys are unique</strong> (no duplicates allowed)</li>
+      <li>Each key maps to exactly one value</li>
+      <li>Lookup, insertion, and deletion are O(1) average time</li>
+      <li>No wasted space — only entries you actually insert are stored</li>
+      <li>Order of iteration is <strong>not guaranteed</strong> (use <code>LinkedHashMap</code> for insertion order, <code>TreeMap</code> for sorted order)</li>
+    </ul>
+    <div class="callout analogy">
+      <strong>Phone Book Analogy:</strong> A HashMap is like a phone book but you can look up any name instantly, not sequentially. The phone book associates name (key) with phone number (value). Adding, finding, or removing a contact is instant — O(1).
+    </div>
+    <div class="callout analogy">
+      <strong>Coat-Check Analogy (instructor favourite):</strong> The coat-check desk gives each coat (value) a unique ticket number (hash of the key). When you return the ticket, they go directly to that hook — O(1). Without the ticket they'd search every hook — O(n).
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Declaring a HashMap in Java and C++</h3>
+    <pre><code>// Java — import java.util.*; (needed in local IDE, not LeetCode)
+HashMap&lt;Integer, Integer&gt; freqMap = new HashMap&lt;&gt;();
+// or: Map&lt;Integer, Integer&gt; freqMap = new HashMap&lt;&gt;();
+
+// Key type can be anything: String, Integer, Character, even custom objects
+HashMap&lt;String, Integer&gt; nameToId = new HashMap&lt;&gt;();</code></pre>
+    <pre><code>// C++ equivalent
+#include &lt;unordered_map&gt;
+unordered_map&lt;int, int&gt; freqMap;
+unordered_map&lt;string, int&gt; nameToId;</code></pre>
+    <div class="callout">
+      <strong>Java generics note:</strong> The <code>&lt;&gt;</code> on the right side (diamond operator) was added in Java 7. Older compilers require writing the full type on both sides: <code>new HashMap&lt;Integer,Integer&gt;()</code>. On LeetCode, the diamond operator always works.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Core HashMap Operations</h3>
+    <table>
+      <thead><tr><th>Operation</th><th>Java syntax</th><th>C++ syntax</th><th>Time</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Insert / Update</td><td><code>map.put(key, value)</code></td><td><code>map[key] = value</code></td><td>O(1) avg</td><td>Sets map[key] = value; replaces if key exists</td></tr>
+        <tr><td>Lookup</td><td><code>map.get(key)</code></td><td><code>map[key]</code> or <code>map.at(key)</code></td><td>O(1) avg</td><td>Returns value, or null (Java) / inserts 0 (C++) if missing</td></tr>
+        <tr><td>Key check</td><td><code>map.containsKey(key)</code></td><td><code>map.count(key) &gt; 0</code></td><td>O(1) avg</td><td>Returns true/false</td></tr>
+        <tr><td>Get or default</td><td><code>map.getOrDefault(key, 0)</code></td><td><code>map.count(k)?map[k]:0</code></td><td>O(1) avg</td><td>Returns value or default if key absent</td></tr>
+        <tr><td>Remove</td><td><code>map.remove(key)</code></td><td><code>map.erase(key)</code></td><td>O(1) avg</td><td>Deletes the entry</td></tr>
+        <tr><td>Size</td><td><code>map.size()</code></td><td><code>map.size()</code></td><td>O(1)</td><td>Number of key-value pairs</td></tr>
+        <tr><td>Iterate</td><td><code>map.entrySet()</code></td><td><code>for (auto&amp; e : map)</code></td><td>O(n)</td><td>Traverses all entries</td></tr>
+      </tbody>
+    </table>
+
+    <h4>Iteration in Java (lecture code)</h4>
+    <pre><code>for (Map.Entry&lt;Integer, Integer&gt; entry : freqMap.entrySet()) {
+    int key   = entry.getKey();
+    int value = entry.getValue();
+    System.out.println(key + " has frequency " + value);
+}</code></pre>
+    <div class="callout">
+      <strong>Why <code>entrySet()</code>?</strong> A <code>Map</code> is not directly iterable in Java. Calling <code>map.entrySet()</code> returns a <code>Set</code> of entries (each entry is a key-value pair). Since map keys are unique, the entries form a <code>Set</code>. You then iterate that <code>Set</code> with a for-each loop.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>The getOrDefault Power Pattern</h3>
+    <p><span class="tag tech">Key Technique</span> The instructor showed this as the idiomatic one-liner for frequency counting:</p>
+    <pre><code>// 4-line version (explicit):
+if (freqMap.containsKey(element)) {
+    freqMap.put(element, freqMap.get(element) + 1);
+} else {
+    freqMap.put(element, 1);
+}
+
+// 1-line version (getOrDefault — PREFERRED):
+freqMap.put(element, freqMap.getOrDefault(element, 0) + 1);</code></pre>
+    <p>How <code>getOrDefault</code> works: if <code>element</code> is already in the map, return its current value; otherwise return 0 (the default). Add 1 to that and <code>put</code> it back. Both cases handled in one line.</p>
+    <pre><code>// C++ equivalent (operator[] inserts 0 for missing keys):
+freqMap[element]++; // Even more concise in C++</code></pre>
+    <div class="callout warn">
+      <strong>Java Integer autoboxing gotcha:</strong> The map stores <code>Integer</code> (object), not <code>int</code> (primitive). When you write <code>freqMap.get(element) + 1</code>, Java auto-unboxes the <code>Integer</code> to <code>int</code>. If the key is missing and <code>get</code> returns <code>null</code>, unboxing <code>null</code> throws a <code>NullPointerException</code>. Always use <code>getOrDefault</code> instead of <code>get</code> when the key might be absent.
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════ HASHSET INTRO -->
+<section id="hashset-intro">
+  <h2>&#9654; HashSet</h2>
+  <article class="concept">
+    <h3>HashSet = HashMap Without Values</h3>
+    <p><span class="tag beg">Beginner</span> A <code>HashSet</code> stores <strong>only keys</strong> — no associated values. It automatically discards duplicates. It answers one question: <em>"Is this element in the set?"</em></p>
+    <pre><code>// Java
+HashSet&lt;Integer&gt; seen = new HashSet&lt;&gt;();
+// or: Set&lt;Integer&gt; seen = new HashSet&lt;&gt;();
+
+// Add from array one by one:
+for (int x : arr) seen.add(x);
+
+// Shortcut — construct from a collection:
+Set&lt;Integer&gt; unique = new HashSet&lt;&gt;(Arrays.asList(1,2,2,3,3));</code></pre>
+    <pre><code>// C++ equivalent
+#include &lt;unordered_set&gt;
+unordered_set&lt;int&gt; seen(arr.begin(), arr.end());</code></pre>
+
+    <h4>HashSet operations</h4>
+    <table>
+      <thead><tr><th>Operation</th><th>Java</th><th>C++</th><th>Time</th></tr></thead>
+      <tbody>
+        <tr><td>Add</td><td><code>set.add(x)</code></td><td><code>set.insert(x)</code></td><td>O(1) avg</td></tr>
+        <tr><td>Remove</td><td><code>set.remove(x)</code></td><td><code>set.erase(x)</code></td><td>O(1) avg</td></tr>
+        <tr><td>Check membership</td><td><code>set.contains(x)</code></td><td><code>set.count(x) &gt; 0</code></td><td>O(1) avg</td></tr>
+        <tr><td>Size</td><td><code>set.size()</code></td><td><code>set.size()</code></td><td>O(1)</td></tr>
+        <tr><td>Empty check</td><td><code>set.isEmpty()</code></td><td><code>set.empty()</code></td><td>O(1)</td></tr>
+      </tbody>
+    </table>
+    <div class="callout analogy">
+      <strong>Guest List Analogy (Bouncer):</strong> A HashSet is a bouncer's guest list. The bouncer doesn't care about any "value" associated with you — they just need to know: are you on the list? Yes or no, in O(1).
+    </div>
+
+    <h4>HashMap vs HashSet</h4>
+    <table>
+      <thead><tr><th>Feature</th><th>HashMap</th><th>HashSet</th></tr></thead>
+      <tbody>
+        <tr><td>Stores</td><td>key + value pairs</td><td>keys only</td></tr>
+        <tr><td>Use when</td><td>need to track associated data (count, index, etc.)</td><td>only need to know if something exists</td></tr>
+        <tr><td>Example</td><td>element &rarr; frequency, name &rarr; ID</td><td>visited nodes, unique characters</td></tr>
+        <tr><td>Keys unique?</td><td>Yes</td><td>Yes (the "key" IS the element)</td></tr>
+        <tr><td>Map.keySet()</td><td>returns a Set (all keys)</td><td>the set IS the structure</td></tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <strong>Connection between Map and Set:</strong> Since map keys are unique, calling <code>map.keySet()</code> returns a <code>Set</code>. The <code>entrySet()</code> iteration you saw earlier works because the entries form a set. A HashSet internally uses a HashMap with a dummy value — it's literally the same structure minus the value.
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════ PROBLEM: HIGHEST FREQUENCY -->
+<section id="prob-highfreq">
+  <h2>&#9654; Problem: Highest Frequency Element</h2>
+  <p class="lead"><span class="tag beg">Beginner Statement</span> Given an integer array, find the element that appears the most number of times. If there is a tie, return any of them.</p>
+  <p><strong>Example:</strong> <code>arr = [2, 3, 5, 2, 1, 3, 2, 7, 8, 7]</code> &rarr; Output: <code>2</code> (appears 3 times, more than any other element)</p>
+  <p><strong>Tie example:</strong> <code>arr = [2, 2, 3, 3, 5]</code> &rarr; Output: <code>2</code> or <code>3</code> (both appear twice)</p>
+  <p><strong>All unique:</strong> <code>arr = [1, 2, 3, 4, 5]</code> &rarr; Output: any element (all appear once)</p>
+
+  <!-- APPROACH 1: List of Pairs -->
+  <section id="&#8195;&#8627;brute">
+    <h3>Approach 1: List of Pairs — O(n&sup2;)</h3>
+    <p>Build a frequency table using a list of (element, frequency) pairs. For each element, scan the entire list to find its entry.</p>
+
+    <h4>ASCII Dry Run</h4>
+    <pre class="art">
+Array: [2, 3, 5, 2, 1, 3, 2, 7, 8, 7]
+Table (list of pairs):
+
+Scan element=2: table empty, INSERT {2,1}        table: [{2,1}]
+Scan element=3: not found,  INSERT {3,1}          table: [{2,1},{3,1}]
+Scan element=5: not found,  INSERT {5,1}          table: [{2,1},{3,1},{5,1}]
+Scan element=2: FOUND at index 0, freq 1->2       table: [{2,2},{3,1},{5,1}]
+Scan element=1: not found,  INSERT {1,1}          table: [{2,2},{3,1},{5,1},{1,1}]
+Scan element=3: FOUND at index 1, freq 1->2       table: [{2,2},{3,2},{5,1},{1,1}]
+Scan element=2: FOUND at index 0, freq 2->3       table: [{2,3},{3,2},{5,1},{1,1}]
+Scan element=7: not found,  INSERT {7,1}          table: [{2,3},{3,2},{5,1},{1,1},{7,1}]
+Scan element=8: not found,  INSERT {8,1}          table: [{2,3},{3,2},{5,1},{1,1},{7,1},{8,1}]
+Scan element=7: FOUND at index 4, freq 1->2       table: [{2,3},{3,2},{5,1},{1,1},{7,2},{8,1}]
+
+Final scan for max: maxFreq=3, maxElement=2  ✓
+    </pre>
+
+    <details>
+      <summary>Full runnable Java</summary>
+      <pre><code>import java.util.*;
+
+public class Main {
+    // Custom pair class to store element and its frequency
+    static class Pair {
+        int element;
+        int frequency;
+    }
+
+    static int highestFrequencyBrute(int[] arr) {
+        List&lt;Pair&gt; table = new ArrayList&lt;&gt;();
+
+        for (int element : arr) {
+            boolean recordFound = false;
+
+            // Scan entire table for this element — O(n) per element
+            for (Pair record : table) {
+                if (record.element == element) {
+                    record.frequency++;   // Found: increment frequency
+                    recordFound = true;
+                    break;
+                }
+            }
+
+            if (!recordFound) {
+                // Not found: create new entry with frequency 1
+                Pair entry = new Pair();
+                entry.element   = element;
+                entry.frequency = 1;
+                table.add(entry);
+            }
+        }
+
+        // Find the element with maximum frequency
+        int maxFrequency = 0;
+        int maxElement   = -1;
+        for (Pair record : table) {
+            if (record.frequency &gt; maxFrequency) {
+                maxFrequency = record.frequency;
+                maxElement   = record.element;
+            }
+        }
+        return maxElement;
+    }
+
+    public static void main(String[] args) {
+        int[] arr = {2, 3, 5, 2, 1, 3, 2, 7, 8, 7};
+        System.out.println(highestFrequencyBrute(arr)); // 2
+    }
+}</code></pre>
+    </details>
+
+    <details>
+      <summary>Equivalent C++ (compiled and verified)</summary>
+      <pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int highestFreqBrute(vector&lt;int&gt;&amp; arr) {
+    vector&lt;pair&lt;int,int&gt;&gt; table; // {element, frequency}
+
+    for (int element : arr) {
+        bool found = false;
+        for (auto&amp; rec : table) {
+            if (rec.first == element) {
+                rec.second++;   // Found: increment
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            table.push_back({element, 1}); // New entry
+        }
+    }
+
+    int maxFreq = 0, maxElement = -1;
+    for (auto&amp; rec : table) {
+        if (rec.second &gt; maxFreq) {
+            maxFreq    = rec.second;
+            maxElement = rec.first;
+        }
+    }
+    return maxElement;
+}
+
+int main() {
+    vector&lt;int&gt; arr = {2, 3, 5, 2, 1, 3, 2, 7, 8, 7};
+    cout &lt;&lt; highestFreqBrute(arr) &lt;&lt; "\n"; // 2
+    return 0;
+}</code></pre>
+    </details>
+
+    <details>
+      <summary>Line-by-line walkthrough</summary>
+      <ol>
+        <li><code>List&lt;Pair&gt; table = new ArrayList&lt;&gt;();</code> — Create an empty list. Each entry will hold (element, frequency).</li>
+        <li><code>for (int element : arr)</code> — Outer loop: visit each element of the input array. This is the O(n) outer loop.</li>
+        <li><code>boolean recordFound = false;</code> — Flag to track whether we found an existing entry in the table.</li>
+        <li><code>for (Pair record : table)</code> — Inner loop: scan every entry in the table. This is O(n) in the worst case — the bottleneck.</li>
+        <li><code>if (record.element == element)</code> — Check if this table entry is for the current element.</li>
+        <li><code>record.frequency++;</code> — Found it: bump the count by 1.</li>
+        <li><code>recordFound = true; break;</code> — Set flag so we don't create a duplicate entry; exit inner loop early.</li>
+        <li><code>if (!recordFound)</code> — If we exited the inner loop without finding the element, it is new.</li>
+        <li><code>entry.frequency = 1;</code> — First sighting: frequency starts at 1.</li>
+        <li><code>table.add(entry);</code> — Append the new entry to the table.</li>
+        <li>Second loop finds the max frequency entry — straightforward O(n) scan.</li>
+      </ol>
+    </details>
+
+    <table>
+      <thead><tr><th>Metric</th><th>Value</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><td>Time complexity</td><td>O(n&sup2;)</td><td>Inner scan of table for each of n elements</td></tr>
+        <tr><td>Space complexity</td><td>O(n)</td><td>Table stores at most n unique elements</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- APPROACH 2: Frequency Array -->
+  <section id="&#8195;&#8627;freqarray">
+    <h3>Approach 2: Frequency Array — O(n) but with drawbacks</h3>
+    <p>Use the element value as the array index. <code>table[element]++</code> records the count in O(1).</p>
+
+    <h4>ASCII Dry Run</h4>
+    <pre class="art">
+Array: [2, 3, 5, 2, 1, 3, 2, 7, 8, 7]
+table[] = {0,0,0,0,0,0,0,0,0}  (indices 0..8, all zeros initially)
+
+Process 2: table[2]++ → table = [0,0,1,0,0,0,0,0,0]
+Process 3: table[3]++ → table = [0,0,1,1,0,0,0,0,0]
+Process 5: table[5]++ → table = [0,0,1,1,0,1,0,0,0]
+Process 2: table[2]++ → table = [0,0,2,1,0,1,0,0,0]
+Process 1: table[1]++ → table = [0,1,2,1,0,1,0,0,0]
+Process 3: table[3]++ → table = [0,1,2,2,0,1,0,0,0]
+Process 2: table[2]++ → table = [0,1,3,2,0,1,0,0,0]
+Process 7: table[7]++ → table = [0,1,3,2,0,1,0,1,0]
+Process 8: table[8]++ → table = [0,1,3,2,0,1,0,1,1]
+Process 7: table[7]++ → table = [0,1,3,2,0,1,0,2,1]
+
+Scan table for max: index 2 has value 3 → answer = 2  ✓
+    </pre>
+
+    <details>
+      <summary>Full runnable Java</summary>
+      <pre><code>public class Main {
+    static int highestFrequencyFreqArray(int[] arr) {
+        // Find maximum element to size the table
+        int maxElement = arr[0];
+        for (int x : arr) if (x &gt; maxElement) maxElement = x;
+
+        // table[i] = number of times i appears in arr
+        int[] table = new int[maxElement + 1]; // Java initialises to 0
+
+        for (int element : arr) {
+            table[element]++; // O(1) — directly go to that index
+        }
+
+        int maxFrequency = 0, maxElement2 = -1;
+        for (int i = 0; i &lt; table.length; i++) {
+            if (table[i] &gt; maxFrequency) {
+                maxFrequency = table[i];
+                maxElement2  = i;
+            }
+        }
+        return maxElement2;
+    }
+
+    public static void main(String[] args) {
+        int[] arr = {2, 3, 5, 2, 1, 3, 2, 7, 8, 7};
+        System.out.println(highestFrequencyFreqArray(arr)); // 2
+    }
+}</code></pre>
+    </details>
+
+    <details>
+      <summary>Equivalent C++ (compiled and verified)</summary>
+      <pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;algorithm&gt;
+using namespace std;
+
+int highestFreqFreqArray(vector&lt;int&gt;&amp; arr) {
+    int maxElement = *max_element(arr.begin(), arr.end());
+    vector&lt;int&gt; table(maxElement + 1, 0);
+
+    for (int element : arr) table[element]++;
+
+    int maxFreq = 0, result = -1;
+    for (int i = 0; i &lt; (int)table.size(); i++) {
+        if (table[i] &gt; maxFreq) {
+            maxFreq = table[i];
+            result  = i;
+        }
+    }
+    return result;
+}
+
+int main() {
+    vector&lt;int&gt; arr = {2, 3, 5, 2, 1, 3, 2, 7, 8, 7};
+    cout &lt;&lt; highestFreqFreqArray(arr) &lt;&lt; "\n"; // 2
+    return 0;
+}</code></pre>
+    </details>
+
+    <table>
+      <thead><tr><th>Metric</th><th>Value</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><td>Time complexity</td><td>O(n + max_element)</td><td>One pass to build, one pass of size max_element to find max</td></tr>
+        <tr><td>Space complexity</td><td>O(max_element)</td><td>Table size = max element value + 1</td></tr>
+        <tr><td>Works for negatives?</td><td>No</td><td><code>table[-2]</code> throws ArrayIndexOutOfBoundsException</td></tr>
+        <tr><td>Works when max_element = 10<sup>9</sup>?</td><td>No</td><td>Cannot allocate 10<sup>9</sup>-element array</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- APPROACH 3: HashMap -->
+  <section id="&#8195;&#8627;hashmap">
+    <h3>Approach 3: HashMap — O(n), all inputs</h3>
+    <p>Replace the frequency array with a <code>HashMap</code>. Same O(1) lookup, no space waste, works for any key including negatives and large values.</p>
+
+    <h4>ASCII Dry Run — HashMap state</h4>
+    <pre class="art">
+Array: [2, 3, 5, 2, 1, 3, 2, 7, 8, 7]
+
+Step | Element | containsKey? | Action                        | freqMap state
+-----|---------|--------------|-------------------------------|-------------------------------
+  1  |    2    |    false     | put(2, 0+1=1)                 | {2:1}
+  2  |    3    |    false     | put(3, 0+1=1)                 | {2:1, 3:1}
+  3  |    5    |    false     | put(5, 0+1=1)                 | {2:1, 3:1, 5:1}
+  4  |    2    |    true      | put(2, 1+1=2)                 | {2:2, 3:1, 5:1}
+  5  |    1    |    false     | put(1, 0+1=1)                 | {2:2, 3:1, 5:1, 1:1}
+  6  |    3    |    true      | put(3, 1+1=2)                 | {2:2, 3:2, 5:1, 1:1}
+  7  |    2    |    true      | put(2, 2+1=3)                 | {2:3, 3:2, 5:1, 1:1}
+  8  |    7    |    false     | put(7, 0+1=1)                 | {2:3, 3:2, 5:1, 1:1, 7:1}
+  9  |    8    |    false     | put(8, 0+1=1)                 | {2:3, 3:2, 5:1, 1:1, 7:1, 8:1}
+ 10  |    7    |    true      | put(7, 1+1=2)                 | {2:3, 3:2, 5:1, 1:1, 7:2, 8:1}
+
+Scan entrySet: max value=3 at key=2 → return 2  ✓
+    </pre>
+
+    <details>
+      <summary>Full runnable Java</summary>
+      <pre><code>import java.util.*;
+
+public class Main {
+    static int highestFrequency(int[] arr) {
+        HashMap&lt;Integer, Integer&gt; freqMap = new HashMap&lt;&gt;();
+
+        // Build frequency map — O(n)
+        for (int element : arr) {
+            // getOrDefault: if element missing, return 0; then add 1
+            freqMap.put(element, freqMap.getOrDefault(element, 0) + 1);
+        }
+
+        // Find element with maximum frequency
+        int maxFrequency = 0;
+        int maxElement   = -1;
+        for (Map.Entry&lt;Integer, Integer&gt; entry : freqMap.entrySet()) {
+            if (entry.getValue() &gt; maxFrequency) {
+                maxFrequency = entry.getValue();
+                maxElement   = entry.getKey();
+            }
+        }
+        return maxElement;
+    }
+
+    public static void main(String[] args) {
+        int[] arr = {2, 3, 5, 2, 1, 3, 2, 7, 8, 7};
+        System.out.println(highestFrequency(arr)); // 2
+
+        int[] arr2 = {2, 2, 3, 3, 5};
+        System.out.println(highestFrequency(arr2)); // 2 or 3 (tie)
+    }
+}</code></pre>
+    </details>
+
+    <details>
+      <summary>Equivalent C++ (compiled and verified)</summary>
+      <pre><code>#include &lt;iostream&gt;
+#include &lt;unordered_map&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int highestFreqHashMap(vector&lt;int&gt;&amp; arr) {
+    unordered_map&lt;int,int&gt; freqMap;
+
+    // Build frequency map — O(n)
+    // operator[] inserts default 0 if key missing, then increments
+    for (int element : arr) {
+        freqMap[element]++;
+    }
+
+    // Find element with maximum frequency
+    int maxFreq = 0, maxElement = -1;
+    for (auto&amp; entry : freqMap) {
+        if (entry.second &gt; maxFreq) {
+            maxFreq    = entry.second;
+            maxElement = entry.first;
+        }
+    }
+    return maxElement;
+}
+
+int main() {
+    vector&lt;int&gt; arr  = {2, 3, 5, 2, 1, 3, 2, 7, 8, 7};
+    vector&lt;int&gt; arr2 = {2, 2, 3, 3, 5};
+    cout &lt;&lt; highestFreqHashMap(arr)  &lt;&lt; "\n"; // 2
+    cout &lt;&lt; highestFreqHashMap(arr2) &lt;&lt; "\n"; // 2 or 3
+    return 0;
+}</code></pre>
+    </details>
+
+    <details>
+      <summary>Line-by-line walkthrough</summary>
+      <ol>
+        <li><code>HashMap&lt;Integer, Integer&gt; freqMap = new HashMap&lt;&gt;();</code> — Create an empty map. Key = element, value = its count.</li>
+        <li><code>for (int element : arr)</code> — O(n) outer loop over every element of the input array.</li>
+        <li><code>freqMap.getOrDefault(element, 0)</code> — Try to get the current count for this element. If not yet in the map, returns 0 as the default.</li>
+        <li><code>+ 1</code> — Increment the count (whether it was 0 for a first sighting, or some positive number for a repeat).</li>
+        <li><code>freqMap.put(element, ...)</code> — Write the new count back to the map. If the key already existed, it is overwritten; if it was new, it is inserted.</li>
+        <li><code>for (Map.Entry&lt;Integer, Integer&gt; entry : freqMap.entrySet())</code> — Iterate all entries in the map to find the maximum. <code>entrySet()</code> gives us a Set of entries (since keys are unique).</li>
+        <li><code>entry.getValue() &gt; maxFrequency</code> — If this entry's count beats our current best, update both <code>maxFrequency</code> and <code>maxElement</code>.</li>
+        <li><code>return maxElement</code> — The element with the highest count.</li>
+      </ol>
+    </details>
+
+    <div class="callout">
+      <strong>Java code mirrors verified C++:</strong> The C++ version above was compiled with <code>g++ -std=c++17 -O2</code> and produces correct output. The Java logic is a direct mirror: <code>freqMap.getOrDefault(k,0)+1</code> in Java corresponds to <code>freqMap[k]++</code> in C++ (which inserts a default 0 and increments in one step).
+    </div>
+  </section>
+</section>
+
+<!-- ═══════════════════════════ COMPLEXITY COMPARISON -->
+<section id="complexity">
+  <h2>&#9654; Complexity Comparison</h2>
+  <table>
+    <thead><tr><th>Approach</th><th>Time</th><th>Space</th><th>Handles negatives?</th><th>Handles large values?</th></tr></thead>
+    <tbody>
+      <tr><td>List of Pairs (brute)</td><td>O(n&sup2;)</td><td>O(n)</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td>Frequency Array</td><td>O(n + max_element)</td><td>O(max_element)</td><td>No</td><td>No (may OOM)</td></tr>
+      <tr><td><strong>HashMap (optimal)</strong></td><td><strong>O(n)</strong></td><td><strong>O(n)</strong></td><td><strong>Yes</strong></td><td><strong>Yes</strong></td></tr>
+    </tbody>
+  </table>
+  <div class="callout analogy">
+    <strong>Why O(n) for HashMap but O(n&sup2;) for list of pairs?</strong> Both store the same data. The difference is in lookup time. List of pairs requires an O(n) scan to find an element. HashMap uses a hash function to jump directly to the right slot — O(1) average. It is the same improvement as binary search over linear search, but even better: O(1) instead of O(log n).
+  </div>
+</section>
+
+<!-- ═══════════════════════════ API CHEAT SHEETS -->
+<section id="hashmap-api">
+  <h2>&#9654; HashMap API Cheat-Sheet</h2>
+  <pre><code>// Java HashMap — import java.util.*;
+HashMap&lt;K, V&gt; map = new HashMap&lt;&gt;();
+
+map.put(key, value);                    // Insert or overwrite — O(1) avg
+map.get(key);                           // Returns value or null — O(1) avg
+map.getOrDefault(key, defaultValue);    // Returns value or default — O(1) avg
+map.containsKey(key);                   // true/false — O(1) avg
+map.remove(key);                        // Delete entry — O(1) avg
+map.size();                             // Number of entries — O(1)
+map.isEmpty();                          // true if empty — O(1)
+map.keySet();                           // Set of all keys — O(1) to call, O(n) to iterate
+map.values();                           // Collection of all values — O(1) to call
+
+// Iterate all entries:
+for (Map.Entry&lt;K, V&gt; e : map.entrySet()) {
+    K k = e.getKey();
+    V v = e.getValue();
+}</code></pre>
+</section>
+
+<section id="hashset-api">
+  <h2>&#9654; HashSet API Cheat-Sheet</h2>
+  <pre><code>// Java HashSet — import java.util.*;
+HashSet&lt;T&gt; set = new HashSet&lt;&gt;();
+
+set.add(x);          // Insert — O(1) avg, discards duplicate
+set.remove(x);       // Delete — O(1) avg
+set.contains(x);     // true/false — O(1) avg
+set.size();          // Number of elements — O(1)
+set.isEmpty();       // true if empty — O(1)
+
+// Construct from array (shortcut):
+Set&lt;Integer&gt; s = new HashSet&lt;&gt;(Arrays.asList(arr));
+
+// Iterate:
+for (int x : set) { ... }</code></pre>
+</section>
+
+<!-- ═══════════════════════════ JAVA <-> C++ QUICK REF -->
+<section id="jcpp">
+  <h2>&#9654; Java &harr; C++ Quick Reference</h2>
+  <div class="callout">
+    <strong>All C++ code in this document was compiled with <code>g++ -std=c++17 -O2</code> and verified to produce correct output.</strong> Java mirrors the C++ logic exactly.
+  </div>
+  <table>
+    <thead><tr><th>Java</th><th>C++</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>HashMap&lt;K,V&gt;</code></td><td><code>unordered_map&lt;K,V&gt;</code></td><td>Both O(1) avg; unordered (no iteration-order guarantee)</td></tr>
+      <tr><td><code>TreeMap&lt;K,V&gt;</code></td><td><code>map&lt;K,V&gt;</code></td><td>Both O(log n); keys sorted</td></tr>
+      <tr><td><code>LinkedHashMap&lt;K,V&gt;</code></td><td>(no direct equivalent)</td><td>Insertion-order iteration</td></tr>
+      <tr><td><code>HashSet&lt;T&gt;</code></td><td><code>unordered_set&lt;T&gt;</code></td><td>O(1) avg operations</td></tr>
+      <tr><td><code>TreeSet&lt;T&gt;</code></td><td><code>set&lt;T&gt;</code></td><td>O(log n); sorted keys</td></tr>
+      <tr><td><code>map.put(k,v)</code></td><td><code>map[k] = v</code></td><td>Insert or overwrite</td></tr>
+      <tr><td><code>map.get(k)</code></td><td><code>map[k]</code> or <code>map.at(k)</code></td><td><code>map[k]</code> inserts 0 if missing; <code>at</code> throws if missing</td></tr>
+      <tr><td><code>map.getOrDefault(k,d)</code></td><td><code>map.count(k)?map[k]:d</code></td><td>or simply <code>map[k]++</code> for frequency</td></tr>
+      <tr><td><code>map.containsKey(k)</code></td><td><code>map.count(k) &gt; 0</code></td><td>Returns bool</td></tr>
+      <tr><td><code>map.remove(k)</code></td><td><code>map.erase(k)</code></td><td></td></tr>
+      <tr><td><code>map.entrySet()</code> iteration</td><td><code>for (auto&amp; e : map)</code></td><td><code>e.first</code>=key, <code>e.second</code>=value</td></tr>
+      <tr><td><code>set.add(x)</code></td><td><code>set.insert(x)</code></td><td></td></tr>
+      <tr><td><code>set.contains(x)</code></td><td><code>set.count(x) &gt; 0</code></td><td></td></tr>
+      <tr><td><code>set.remove(x)</code></td><td><code>set.erase(x)</code></td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════ MENTAL MODELS -->
+<section id="mental">
+  <h2>&#9654; Mental Models</h2>
+  <article class="concept">
+    <h3>Model 1: HashMap = Supercharged Frequency Array</h3>
+    <p>The frequency array worked by using the element as the index. HashMap does exactly the same — but the "index" can be any hashable type (string, negative integer, large number), and slots only exist for keys you actually use. Think: frequency array but lazy and unlimited.</p>
+  </article>
+  <article class="concept">
+    <h3>Model 2: O(1) Lookup vs O(n) Scan — The Core Tradeoff</h3>
+    <p>Every time you see a nested loop pattern where the inner loop "searches" for something, ask: <em>can I replace this search with an O(1) map lookup?</em> If yes, you can drop O(n&sup2;) to O(n). HashMap is the standard tool for this transformation.</p>
+    <p class="formula">O(n) outer loop × O(n) inner scan = O(n²)<br/>O(n) outer loop × O(1) map lookup = O(n)</p>
+  </article>
+  <article class="concept">
+    <h3>Model 3: HashMap for "counting", HashSet for "existence"</h3>
+    <p>Whenever the problem asks "how many times" — use HashMap. Whenever the problem asks "have I seen this before" — use HashSet. These two questions cover the majority of HashMap/HashSet use-cases in interviews.</p>
+  </article>
+  <article class="concept">
+    <h3>Model 4: getOrDefault = safe increment</h3>
+    <p>The pattern <code>map.put(k, map.getOrDefault(k, 0) + 1)</code> is the universal frequency-counting one-liner. It handles both the "first sighting" case (returns 0, sets to 1) and the "repeat" case (returns current count, increments). Memorise this pattern — it appears in dozens of interview problems.</p>
+  </article>
+</section>
+
+<!-- ═══════════════════════════ COMMON MISTAKES -->
+<section id="mistakes">
+  <h2>&#9654; Common Mistakes</h2>
+  <table>
+    <thead><tr><th>Mistake</th><th>Why it happens</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Using <code>map.get(k)</code> directly without null-check, causing <code>NullPointerException</code></td>
+        <td>If key doesn't exist, <code>get</code> returns <code>null</code>; unboxing null crashes</td>
+        <td>Always use <code>getOrDefault(k, 0)</code> when the key might be absent</td>
+      </tr>
+      <tr>
+        <td>Forgetting <code>import java.util.*;</code> in a local IDE</td>
+        <td>LeetCode auto-imports; local IDEs don't</td>
+        <td>Add <code>import java.util.*;</code> at the top</td>
+      </tr>
+      <tr>
+        <td>Using <code>map[k]</code> in C++ to check existence (it inserts a default 0)</td>
+        <td><code>operator[]</code> in C++ is not read-only — it creates the key with default value if missing</td>
+        <td>Use <code>map.count(k) &gt; 0</code> or <code>map.find(k) != map.end()</code> to check without inserting</td>
+      </tr>
+      <tr>
+        <td>Assuming HashMap preserves insertion order</td>
+        <td>It doesn't — HashMap / unordered_map have no guaranteed iteration order</td>
+        <td>Use <code>LinkedHashMap</code> (Java) if order matters</td>
+      </tr>
+      <tr>
+        <td>Comparing two Integer objects with <code>==</code> instead of <code>.equals()</code></td>
+        <td>Java Integer caches values -128 to 127; outside that range, <code>==</code> compares references</td>
+        <td>Use <code>.equals()</code> or unbox with <code>int</code> type; use <code>containsKey</code> not <code>==</code></td>
+      </tr>
+      <tr>
+        <td>Using frequency array for problems with large or negative keys</td>
+        <td>Array index must be a non-negative integer within bounds</td>
+        <td>Recognise this as a HashMap problem; frequency array is an optimisation only for small, non-negative keys</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════════════════════════ BEGINNER CONFUSIONS -->
+<section id="confusions">
+  <h2>&#9654; Common Beginner Confusions</h2>
+  <details>
+    <summary>What is the difference between HashMap and HashSet?</summary>
+    <p>HashMap stores key-value pairs. HashSet stores keys only (no associated value). Use HashMap when you need to track data per key (e.g. frequencies, indices). Use HashSet when you only need to know whether an element exists (e.g. visited check, duplicate detection). Internally, HashSet is implemented as a HashMap where the value is a dummy constant.</p>
+  </details>
+  <details>
+    <summary>Why is HashMap O(1) while list search is O(n)?</summary>
+    <p>A list must check every element until it finds the target — O(n). HashMap uses a hash function to convert the key into an array index directly. It "jumps" to the right slot without checking every element — O(1) on average. (In the worst case, due to hash collisions, it can degrade to O(n), but this is rare with a good hash function.)</p>
+  </details>
+  <details>
+    <summary>Why does HashMap say "unordered"? Does that mean random?</summary>
+    <p>Unordered means there is no guaranteed alphabetical, numerical, or insertion-order sequence when you iterate the map. The order is determined by the internal hash values. It is deterministic but arbitrary from your perspective. If you need sorted order, use <code>TreeMap</code> (Java) or <code>map</code> (C++) — both O(log n). If you need insertion order, use <code>LinkedHashMap</code> (Java).</p>
+  </details>
+  <details>
+    <summary>Can HashMap keys be any type?</summary>
+    <p>In Java, any object can be a key as long as it correctly implements <code>hashCode()</code> and <code>equals()</code>. Primitives (int, char) are auto-boxed to their wrapper types (Integer, Character). In C++, any type with a hash function works — built-in for primitives and strings, custom for structs.</p>
+  </details>
+  <details>
+    <summary>What does entrySet() do and why is it needed?</summary>
+    <p>A <code>Map</code> is not directly iterable in Java — you cannot write <code>for (x : map)</code>. Calling <code>map.entrySet()</code> returns a <code>Set</code> of <code>Map.Entry</code> objects, each holding a key-value pair. Since map keys are unique, these entries form a <code>Set</code>. You then iterate that <code>Set</code> normally. In C++, <code>unordered_map</code> is directly iterable with a range-for loop.</p>
+  </details>
+  <details>
+    <summary>Why does the frequency array fail for negative numbers?</summary>
+    <p>Array indices in Java and C++ must be non-negative. If the element is -2 and you do <code>table[-2]++</code>, Java throws <code>ArrayIndexOutOfBoundsException</code> and C++ causes undefined behaviour. HashMap has no such restriction — any hashable key works, including negatives.</p>
+  </details>
+</section>
+
+<!-- ═══════════════════════════ INTERVIEW QUESTIONS -->
+<section id="interview">
+  <h2>&#9654; Interview Questions</h2>
+  <h3>Beginner</h3>
+  <details>
+    <summary>What is a HashMap? When would you use one?</summary>
+    <p>A HashMap is a data structure that stores key-value pairs, where each key is unique and maps to exactly one value. All core operations (insert, lookup, delete) are O(1) average. Use it when you need fast lookup by a non-index key, such as mapping names to IDs, counting element frequencies, or checking if an element has been seen before.</p>
+  </details>
+  <details>
+    <summary>What is the time complexity of HashMap operations?</summary>
+    <p>O(1) average for <code>put</code>, <code>get</code>, <code>containsKey</code>, and <code>remove</code>. O(n) worst case due to hash collisions (all keys hash to the same bucket). In practice, with Java's built-in hash functions, average O(1) holds for most inputs.</p>
+  </details>
+  <details>
+    <summary>What is the difference between HashMap and TreeMap?</summary>
+    <p>HashMap is O(1) average for all operations but does not maintain key order. TreeMap is O(log n) for all operations but iterates keys in sorted order (natural ordering or custom Comparator). Use HashMap when you don't need sorted keys; use TreeMap when you do.</p>
+  </details>
+  <h3>Intermediate</h3>
+  <details>
+    <summary>How do you count element frequencies in O(n) using a HashMap?</summary>
+    <p>Iterate the array once. For each element, use <code>map.put(element, map.getOrDefault(element, 0) + 1)</code>. The <code>getOrDefault</code> handles both new elements (returns 0) and repeated elements (returns current count). This is O(n) because each HashMap operation is O(1).</p>
+  </details>
+  <details>
+    <summary>What is a hash collision and how does Java handle it?</summary>
+    <p>A hash collision occurs when two different keys produce the same hash code (and thus map to the same bucket). Java's HashMap handles this with separate chaining: each bucket is a linked list (or, since Java 8, a red-black tree when the chain exceeds 8 elements). A lookup walks the chain to find the matching key, which is O(k) where k is the chain length — O(1) on average when chains are short.</p>
+  </details>
+  <details>
+    <summary>Why should you use getOrDefault instead of get in Java?</summary>
+    <p>If the key is absent, <code>map.get(key)</code> returns <code>null</code> (not 0). If you then try to do arithmetic on it (e.g. <code>map.get(key) + 1</code>), Java auto-unboxes the <code>Integer</code> null to <code>int</code>, which throws a NullPointerException. <code>getOrDefault(key, 0)</code> returns the specified default instead of null, making the code safe and null-free.</p>
+  </details>
+  <h3>Advanced / System Design</h3>
+  <details>
+    <summary>How is HashMap implemented internally? (Covered in DSA-8)</summary>
+    <p>See <a href="DSA-8-Hashing-and-HashMaps-Part-2-Knowledge-Base.html">DSA-8: HashMap Internals</a> for the full explanation of hash functions, buckets, load factor, rehashing, and the treeification change in Java 8. This is a common interview question at FAANG companies — the instructor explicitly flagged it as something he was asked at Amazon.</p>
+  </details>
+  <details>
+    <summary>When would you choose HashSet over HashMap?</summary>
+    <p>Use HashSet when you only need to answer "is this element present?" — no associated value needed. Examples: finding duplicate elements, checking if two strings are anagrams of each other (build a set of characters), tracking visited nodes in a graph traversal. HashSet is more memory-efficient than HashMap since it doesn't store values, and its API is simpler.</p>
+  </details>
+</section>
+
+<!-- ═══════════════════════════ LIVE LECTURE Q&A -->
+<section id="liveqa">
+  <h2>&#9654; Live Lecture Q&amp;A</h2>
+  <p class="muted">These are real questions asked by students during the live session, cleaned up and grouped by theme.</p>
+
+  <h3>HashMap Basics</h3>
+  <details>
+    <summary>Is HashMap the same as a dictionary in Python?</summary>
+    <p>Yes. Python's <code>dict</code>, Java's <code>HashMap</code>, and C++'s <code>unordered_map</code> are all implementations of the same abstract data structure: a hash table. The concept is identical; only the syntax and minor behavioural details differ. In C, there is no built-in map — one reason the instructor advises against using C in coding interviews.</p>
+  </details>
+  <details>
+    <summary>Is it true that maps are mutable in Java?</summary>
+    <p>Yes, <code>HashMap</code> is mutable by default — you can add, update, and remove entries at any time. If you need an immutable map, use <code>Map.of(...)</code> (Java 9+) or <code>Collections.unmodifiableMap(map)</code>. The instructor noted this is an advanced topic that wasn't covered in this session.</p>
+  </details>
+  <details>
+    <summary>Can you use a HashMap and also remove elements from it?</summary>
+    <p>Yes. <code>map.remove(key)</code> deletes the entry for that key in O(1) average time. This is useful in sliding-window problems where you need to shrink the window.</p>
+  </details>
+
+  <h3>Java-Specific Syntax</h3>
+  <details>
+    <summary>Why is it HashMap&lt;Integer, Integer&gt; and not HashMap&lt;int, int&gt;?</summary>
+    <p>Java generics only work with <strong>reference types</strong> (objects), not primitive types. <code>int</code>, <code>char</code>, <code>double</code>, etc. are primitives. Their corresponding wrapper classes — <code>Integer</code>, <code>Character</code>, <code>Double</code> — are objects. Java automatically converts between them (<em>autoboxing</em>), so you can write <code>freqMap.put(2, 3)</code> and Java will box the ints to <code>Integer</code> objects behind the scenes.</p>
+  </details>
+  <details>
+    <summary>Why do we write HashMap&lt;&gt; on the right side (diamond operator)?</summary>
+    <p>Before Java 7, you had to write the type on both sides: <code>HashMap&lt;Integer,Integer&gt; map = new HashMap&lt;Integer,Integer&gt;()</code>. Java 7 introduced the diamond operator <code>&lt;&gt;</code>, which tells the compiler to infer the type from the left side. It is purely syntactic sugar. The instructor noted this was why the Replit compiler (which was running an older JDK) threw a warning during the live demo.</p>
+  </details>
+  <details>
+    <summary>Why is iterating over a map complicated in Java (the entrySet() code)?</summary>
+    <p>A Map is not iterable directly because it stores two things per entry (key and value), unlike a list which stores one. To iterate, you first call <code>map.entrySet()</code> which returns a <code>Set&lt;Map.Entry&lt;K,V&gt;&gt;</code> — a set of entry objects. Each entry exposes <code>getKey()</code> and <code>getValue()</code>. You then iterate that set normally. The instructor acknowledged this looks odd at first and recommended watching his Java Collections Framework video for the full explanation.</p>
+  </details>
+
+  <h3>Performance and Correctness</h3>
+  <details>
+    <summary>What if two elements have the same maximum frequency (a tie)?</summary>
+    <p>The problem statement says "return any one of them." Since HashMap iteration order is undefined, you will get one of the tied elements non-deterministically. If the problem required a specific one (e.g. the smallest), you would need to add a secondary comparison: <code>if (freq &gt; maxFreq || (freq == maxFreq &amp;&amp; key &lt; maxElement))</code>.</p>
+  </details>
+  <details>
+    <summary>What if we have all unique elements in the array?</summary>
+    <p>Every element appears exactly once. The frequency map will have all frequencies equal to 1. The answer is any element — the first one found in the entrySet iteration. The problem constraints usually allow this and say "return any".</p>
+  </details>
+
+  <h3>Career / Meta</h3>
+  <details>
+    <summary>Will the internal working of HashMap be covered?</summary>
+    <p>Yes — the instructor explicitly reserved this for the next class (DSA-8). He flagged it as a question he was personally asked during an Amazon interview, and said it is asked by many companies beyond FAANG. The key topics will be: hash functions, buckets, load factor, separate chaining, and rehashing.</p>
+  </details>
+  <details>
+    <summary>What homework was assigned?</summary>
+    <p>Find the maximum occurring character in a string. Solve it both <strong>with</strong> a HashMap and <strong>without</strong> a HashMap. The instructor said both approaches would be discussed in the next class. This mirrors the frequency problem from this session but on a string (characters instead of integers).</p>
+  </details>
+
+  <p class="muted"><em>Session poll results: 96% understood the brute-force list approach; 90% followed the full HashMap explanation; 95% felt confident by the end. The instructor noted the getOrDefault one-liner as the takeaway technique.</em></p>
+</section>
+
+<!-- ═══════════════════════════ ACTION ITEMS -->
+<section id="actions">
+  <h2>&#9654; Action Items</h2>
+  <h3>Beginner exercises (do before next class)</h3>
+  <ol class="flow">
+    <li><strong>Homework (assigned in lecture):</strong> Find the maximum occurring character in a string. Write both the O(n&sup2;) pair-list solution and the O(n) HashMap solution.</li>
+    <li>Write a Java program that creates a <code>HashMap&lt;String, Integer&gt;</code>, inserts 5 entries, reads them back, iterates with <code>entrySet()</code>, and removes one.</li>
+    <li>Write a <code>HashSet&lt;Integer&gt;</code> from an array with duplicates; print the unique elements.</li>
+    <li>Practice writing the <code>getOrDefault</code> frequency pattern from memory without looking it up.</li>
+  </ol>
+  <h3>Intermediate (next week)</h3>
+  <ol class="flow">
+    <li>LeetCode 1 — Two Sum (uses HashMap for complement lookup)</li>
+    <li>LeetCode 242 — Valid Anagram (uses frequency map on characters)</li>
+    <li>LeetCode 349 — Intersection of Two Arrays (uses HashSet)</li>
+    <li>LeetCode 387 — First Unique Character in a String (frequency + scan)</li>
+  </ol>
+  <h3>Advanced</h3>
+  <ol class="flow">
+    <li>Implement a simple HashMap from scratch: array of buckets, linked-list chaining, get/put/remove methods. (Covered in DSA-8)</li>
+    <li>LeetCode 128 — Longest Consecutive Sequence (HashSet, O(n))</li>
+    <li>LeetCode 560 — Subarray Sum Equals K (prefix sum + HashMap)</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════ REVISION GUIDE -->
+<section id="revision">
+  <h2>&#9654; Revision Guide</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Key Concepts</h4>
+      <ul>
+        <li>HashMap = key-value store with O(1) average operations</li>
+        <li>HashSet = keys only, O(1) average operations</li>
+        <li>Frequency array drawbacks: large values, negatives, space waste</li>
+        <li>HashMap solves all three drawbacks</li>
+        <li><code>getOrDefault</code> = safe increment pattern</li>
+        <li>HashMap has no guaranteed iteration order</li>
+        <li>LinkedHashMap for insertion order; TreeMap for sorted order</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Key Operations (time)</h4>
+      <ul>
+        <li><code>put</code> — O(1) avg</li>
+        <li><code>get</code> — O(1) avg</li>
+        <li><code>getOrDefault</code> — O(1) avg</li>
+        <li><code>containsKey</code> — O(1) avg</li>
+        <li><code>remove</code> — O(1) avg</li>
+        <li><code>size</code> — O(1)</li>
+        <li>iterate <code>entrySet()</code> — O(n)</li>
+      </ul>
+    </div>
+  </div>
+  <h4>Key Pattern to Memorise</h4>
+  <pre><code>// Universal frequency counting — one liner
+map.put(element, map.getOrDefault(element, 0) + 1);
+
+// Find max frequency element
+int maxFreq = 0, result = -1;
+for (Map.Entry&lt;Integer,Integer&gt; e : map.entrySet()) {
+    if (e.getValue() &gt; maxFreq) {
+        maxFreq = e.getValue();
+        result  = e.getKey();
+    }
+}</code></pre>
+</section>
+
+<!-- ═══════════════════════════ CHEAT SHEET -->
+<section id="cheatsheet">
+  <h2>&#9654; One-Page Cheat Sheet</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>HashMap (Java)</h4>
+      <pre><code>HashMap&lt;K,V&gt; m = new HashMap&lt;&gt;();
+m.put(k, v);
+m.get(k);                 // null if absent
+m.getOrDefault(k, def);   // safe
+m.containsKey(k);
+m.remove(k);
+m.size(); m.isEmpty();
+for (Map.Entry&lt;K,V&gt; e : m.entrySet()) {
+  e.getKey(); e.getValue();
+}</code></pre>
+    </div>
+    <div class="card">
+      <h4>unordered_map (C++)</h4>
+      <pre><code>unordered_map&lt;K,V&gt; m;
+m[k] = v;           // insert/overwrite
+m[k];               // insert 0 if missing!
+m.at(k);            // throws if missing
+m.count(k) &gt; 0;     // containsKey
+m.erase(k);
+m.size(); m.empty();
+for (auto&amp; e : m) {
+  e.first; e.second;
+}</code></pre>
+    </div>
+    <div class="card">
+      <h4>HashSet (Java)</h4>
+      <pre><code>HashSet&lt;T&gt; s = new HashSet&lt;&gt;();
+s.add(x);
+s.remove(x);
+s.contains(x);
+s.size(); s.isEmpty();</code></pre>
+    </div>
+    <div class="card">
+      <h4>unordered_set (C++)</h4>
+      <pre><code>unordered_set&lt;T&gt; s;
+s.insert(x);
+s.erase(x);
+s.count(x) &gt; 0;
+s.size(); s.empty();</code></pre>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h4>Frequency Counting One-Liners</h4>
+    <pre><code>// Java
+map.put(e, map.getOrDefault(e, 0) + 1);
+
+// C++ (even cleaner)
+map[e]++;
+
+// When to use HashMap vs HashSet:
+// "How many times?" → HashMap
+// "Have I seen it?" → HashSet</code></pre>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ 80/20 ANALYSIS -->
+<section id="8020">
+  <h2>&#9654; 80/20 Analysis</h2>
+  <p>If you learn only one thing from this session, learn the frequency counting pattern. If you learn two, add HashSet membership checking. These two patterns cover the majority of HashMap/HashSet interview problems.</p>
+  <table>
+    <thead><tr><th>Rank</th><th>Concept / Pattern</th><th>Interview frequency</th><th>ROI</th></tr></thead>
+    <tbody>
+      <tr><td><span class="rank">1</span></td><td><code>getOrDefault</code> frequency counting one-liner</td><td>Very High — appears in ~60% of HashMap problems</td><td>Highest</td></tr>
+      <tr><td><span class="rank">2</span></td><td>HashSet for "have I seen this?" existence checks</td><td>High — Two-Sum, duplicates, intersection</td><td>High</td></tr>
+      <tr><td><span class="rank">3</span></td><td>HashMap for O(n) instead of O(n&sup2;) — the core transformation</td><td>High — every problem that was O(n&sup2;)</td><td>High</td></tr>
+      <tr><td><span class="rank">4</span></td><td><code>entrySet()</code> iteration pattern (Java)</td><td>Medium — any problem needing to scan the map</td><td>Medium</td></tr>
+      <tr><td><span class="rank">5</span></td><td>HashMap internal mechanics (hash function, buckets, collisions)</td><td>Medium-High — FAANG system design + some coding rounds</td><td>High (covered in DSA-8)</td></tr>
+      <tr><td><span class="rank">6</span></td><td>NullPointerException / autoboxing gotchas</td><td>Low (bugs you into wrong answer) — important for correctness</td><td>Medium</td></tr>
+    </tbody>
+  </table>
+  <div class="callout analogy">
+    <strong>Instructor's 80/20:</strong> "Make sure you are very conversant with the hash maps and sets, the time complexities and everything. In the next class, when I actually start solving questions, you should not be facing any issues from a syntax or time-complexity perspective."
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>DSA Knowledge Base &mdash; DSA 7: Hashing &amp; HashMaps Part 1 &mdash; Instructor: Riddhi Datta (Google SWE)</p>
+  <p>
+    <a href="DSA-8-Hashing-and-HashMaps-Part-2-Knowledge-Base.html">DSA-8: HashMap Internals &amp; Interview Problems &rarr;</a>
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    <a href="DSA-9-Hashing-and-HashMaps-Problem-Solving-Knowledge-Base.html">DSA-9: Problem Solving Patterns &rarr;</a>
+  </p>
+  <p class="muted">Java primary &middot; C++ verified with g++ -std=c++17 -O2 &middot; All code correct</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Docker Part 4 — Bind Mounts — Knowledge Base</title>
+<meta name="description" content="Docker Part 4: Bind Mounts — host-path mounting, hot-reload dev workflow, bind mounts vs volumes, gotchas and fixes. Detailed knowledge base with diagrams, analogies, and real examples." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Docker Knowledge Base &middot; Part 4 &middot; Bind Mounts</div>
+  <h1>Docker Part 4 &mdash; Bind Mounts</h1>
+  <p class="sub">Host-path mounting into containers, hot-reload development workflows, bind mounts vs. volumes, and every gotcha you need to avoid. Full depth coverage with diagrams, analogies, and real CLI examples.</p>
+  <div class="badges">
+    <span class="badge">Topic: Bind Mounts</span>
+    <span class="badge">Series: Docker Part 4</span>
+    <span class="badge">Related: <a href="Docker-Part-2-Knowledge-Base.html">Part 2 &mdash; Volumes</a></span>
+    <span class="badge">Related: <a href="Docker-Part-3-Knowledge-Base.html">Part 3</a></span>
+    <span class="badge">Date: 24 Jun 2026</span>
+    <span class="badge">Reading time: ~55 min</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Foundations</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+  <h2>Core Concepts</h2>
+  <a href="#why-mounting">Why Persistence / Mounting</a>
+  <a href="#what-is-bind-mount">What Is a Bind Mount</a>
+  <a href="#bind-mount-vs-volume">Bind Mounts vs. Volumes</a>
+  <a href="#hot-reload-workflow">Hot-Reload Dev Workflow</a>
+  <a href="#gotchas">Gotchas &amp; Traps</a>
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <h2>Reference</h2>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers <strong>Docker bind mounts</strong> — the mechanism that lets you mount a specific directory from your host machine directly into a running container, so both sides share the same live filesystem. Bind mounts are the key enabler of <em>hot-reload local development</em> with Docker: you write code in your editor on the host, and the container process (Next.js dev server, nodemon, etc.) picks up the changes immediately without a rebuild.</p>
+
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All CLI commands, Dockerfiles, and Compose YAML in this document are illustrative and have not been executed in the KB build environment. They are syntactically correct and faithful to the lecture. Always verify against your local Docker version.
+</div>
+
+<h3>What You Will Learn</h3>
+<ul>
+  <li>Why containers need mounting at all — the ephemeral filesystem problem.</li>
+  <li>Exactly what a bind mount is and how Docker implements it at the OS level.</li>
+  <li>How bind mounts differ from Docker volumes (and when to use each).</li>
+  <li>How to wire up a hot-reload Next.js (or any Node.js) dev workflow with a bind mount.</li>
+  <li>Every gotcha: absolute paths, permissions, the dreaded <code>node_modules</code> clobber, and OS differences.</li>
+</ul>
+
+<h3>Series Context</h3>
+<p>This is Part 4 of the Docker series. <a href="Docker-Part-2-Knowledge-Base.html">Part 2 (Volumes)</a> introduced Docker-managed volumes for data persistence. Part 3 introduced Docker Compose. In Part 4 we zoom in on bind mounts — the older, simpler, developer-friendly sibling of volumes. The instructor (who used bind mounts at Goldman Sachs circa 2018, before named volumes were common) introduced the concept through a live Next.js containerization demo.</p>
+
+<h3>One-Line Summary per Concept</h3>
+<table>
+  <thead><tr><th>Concept</th><th>One-line takeaway</th></tr></thead>
+  <tbody>
+    <tr><td>Container filesystem</td><td>Ephemeral — dies with the container; must mount to persist or share.</td></tr>
+    <tr><td>Bind mount</td><td>A direct mapping between a host path and a container path — same inodes, live sync.</td></tr>
+    <tr><td>Bind mount vs volume</td><td>Bind = you own the path (great for dev); volume = Docker owns the storage (great for prod).</td></tr>
+    <tr><td>Hot-reload workflow</td><td>Bind-mount your <code>src/</code> into the container so every save reaches the dev server instantly.</td></tr>
+    <tr><td>node_modules gotcha</td><td>Mounting the whole project root overwrites the container's <code>node_modules</code>; use an anonymous volume to protect them.</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>By the end of this knowledge base you should be able to:</p>
+<ol class="flow">
+  <li>Explain what a bind mount is in plain English and describe the two-way live sync it creates between host and container.</li>
+  <li>Write a <code>docker run -v</code> command with an absolute host path and a container target path, and explain every flag.</li>
+  <li>Use the newer <code>--mount type=bind,source=...,target=...</code> syntax and know why it is preferred in scripts over <code>-v</code>.</li>
+  <li>Produce a Docker Compose service definition with a bind mount for hot-reload development of a Node.js / Next.js project.</li>
+  <li>Explain the difference between a bind mount and a named Docker volume in terms of: ownership, portability, use case, and functionality.</li>
+  <li>Identify and fix the five most common bind mount mistakes: relative paths, missing host directory, node_modules clobber, permission mismatch, and using bind mounts in production.</li>
+  <li>Articulate why bind mounts are the right tool for local dev hot-reload and why Docker volumes are the right tool for production databases.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Must know</h4>
+    <ul>
+      <li><strong>Docker basics</strong> — <code>docker build</code>, <code>docker run</code>, <code>docker ps</code>, <code>docker exec</code>. You write Dockerfiles.</li>
+      <li><strong>Container lifecycle</strong> — image vs container, ephemeral filesystem, layers.</li>
+      <li><strong>Docker volumes (Part 2)</strong> — <code>docker volume create</code>, named volumes, <code>-v name:/path</code>. <a href="Docker-Part-2-Knowledge-Base.html">Review Part 2</a> if fuzzy.</li>
+      <li><strong>Docker Compose (Part 3)</strong> — <code>docker-compose.yml</code> basics. <a href="Docker-Part-3-Knowledge-Base.html">Review Part 3</a>.</li>
+      <li><strong>Node.js project layout</strong> — <code>package.json</code>, <code>node_modules</code>, <code>npm install</code>, <code>npm run dev</code>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful but not required</h4>
+    <ul>
+      <li>Next.js or any Node.js framework dev server (nodemon, webpack HMR, Vite).</li>
+      <li>Linux filesystem concepts — inodes, mount namespaces, <code>chown</code>/<code>chmod</code>.</li>
+      <li>Docker Compose v2 syntax (<code>volumes:</code> block under a service).</li>
+      <li>Basic shell: <code>$(pwd)</code>, absolute vs relative paths.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p class="lead">Docker containers are powerful but isolated. Their internal filesystem is <em>ephemeral</em> — it exists only as long as the container runs, and every container starts from a clean image. This isolation is a feature for production deployments, but it creates a friction for developers: code you write on the host never reaches the running container. Mounting solves this by punching a hole through the isolation barrier.</p>
+
+<h3>The Problem Space</h3>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Developer writes code<br/>in VS Code on host"] --> B{"How do changes<br/>reach the container?"}
+  B --> C["Option 1: Rebuild image<br/>(docker build + docker run)"]
+  B --> D["Option 2: docker exec +<br/>edit inside container (vim)"]
+  B --> E["Option 3: Bind mount<br/>host folder ↔ container folder"]
+  C --> F["Slow: minutes per change<br/>Breaks inner dev loop"]
+  D --> G["Tedious: no IDE,<br/>no git, no tools"]
+  E --> H["Instant: every host save<br/>is live in the container"]
+  style H fill:#c8e6c9,color:#1b5e20
+  style F fill:#ffcdd2,color:#b71c1c
+  style G fill:#ffcdd2,color:#b71c1c
+</div>
+<figcaption>Three ways a developer's code edit can reach a running container. Bind mounts win for local development speed.</figcaption>
+</figure>
+
+<h3>Two Mounting Strategies</h3>
+<p>Docker gives you two ways to outlast a container's ephemeral filesystem:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Named Volume</h4>
+    <p>Docker creates and manages a storage area in its own directory (usually <code>/var/lib/docker/volumes/</code>). You refer to it by a name. Docker handles the actual path. Great for production data that must survive container restarts and be portable across machines. See <a href="Docker-Part-2-Knowledge-Base.html">Part 2</a>.</p>
+    <code>-v mydb:/var/lib/postgresql/data</code>
+  </div>
+  <div class="card">
+    <h4>Bind Mount</h4>
+    <p>You specify an <em>exact host path</em>. Docker mounts that directory directly into the container. You, the developer, own the path. Changes are live and bidirectional. Great for development workflows — terrible for production portability.</p>
+    <code>-v /Users/me/myapp:/app</code>
+  </div>
+</div>
+
+<h3>Where Bind Mounts Fit in the Docker Ecosystem</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  subgraph Host["Host Machine"]
+    HS["Source code<br/>/Users/dev/myapp"]
+    HV["Docker volume data<br/>/var/lib/docker/volumes/"]
+    HI["Docker image<br/>(read-only layers)"]
+  end
+  subgraph Container["Running Container"]
+    CA["/app (writable layer)"]
+    CV["/data (named volume)"]
+    CM["/app (bind-mounted)"]
+  end
+  HS -. "bind mount<br/>(live sync)" .-> CM
+  HV -. "volume mount<br/>(Docker-managed)" .-> CV
+  HI --> CA
+  style HS fill:#e3f2fd,color:#0d47a1
+  style CM fill:#e3f2fd,color:#0d47a1
+</div>
+<figcaption>Bind mount (left) wires a host path directly to a container path. Named volume (centre) goes through Docker's internal storage. The writable container layer (right) persists nothing after container removal.</figcaption>
+</figure>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The concepts in this lecture build on each other in a strict order. Understanding each node requires the ones above it.</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Docker image<br/>(immutable snapshot)"] --> B["Container filesystem<br/>(ephemeral writable layer)"]
+  B --> C["Problem: code changes<br/>don't reach container"]
+  C --> D["Solution: mounting"]
+  D --> E["Named volumes<br/>(Docker-managed, Part 2)"]
+  D --> F["Bind mounts<br/>(host-path, this lecture)"]
+  F --> G["Hot-reload dev workflow<br/>(mount src → container /app)"]
+  G --> H["node_modules clobber gotcha"]
+  H --> I["Anonymous volume fix<br/>for node_modules"]
+  F --> J["Bind mount gotchas:<br/>absolute paths, permissions, OS diffs"]
+  E --> K["Bind mount vs volume<br/>comparison &amp; when to use each"]
+  F --> K
+</div>
+<figcaption>Concept dependency graph for Docker Part 4. Start at the top and work down.</figcaption>
+</figure>
+</section>
+
+<section id="why-mounting">
+<h2>Why Persistence / Mounting</h2>
+
+<article class="concept">
+<h3>The Ephemeral Container Filesystem — The Root Problem</h3>
+<p>Every Docker container gets a <em>writable layer</em> on top of the read-only image layers. This layer is temporary: when the container stops and is removed, everything written inside it disappears. This is not a bug — it is by design. Immutable containers are easier to reason about, scale, and replace. But it creates two practical pain points:</p>
+<ol>
+  <li><strong>State loss</strong> — a database container loses its data when recreated. A log writer loses its logs.</li>
+  <li><strong>Code isolation</strong> — a dev server container runs the code it was built with, not the code you are actively editing on the host.</li>
+</ol>
+
+<div class="callout analogy">
+  <strong>Analogy — The hotel minibar:</strong> A container's filesystem is like the minibar in a hotel room. It comes stocked at check-in (from the image). You can add things or consume things during your stay (the writable layer). But when you check out (container is removed), housekeeping resets everything back to the original stock. If you want something to persist — your laptop, your clothes — you keep them <em>outside</em> the minibar, in your own bag.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — A sandcastle:</strong> Building a container is like building a sandcastle right at the tide line. It looks great, it works — but the next wave (container removal) wipes it completely. Mounting is the act of carrying your castle's blueprints and tools on dry land. The tide can wash away the castle, but your tools are always safe on the beach.
+</div>
+</article>
+
+<article class="concept">
+<h3>What Mounting Actually Solves</h3>
+<p>Mounting decouples <em>where data lives</em> from <em>where it is used</em>. Instead of copying data into the container at build time (making it frozen), you connect the container to an external storage point. The container reads and writes to that point as if it were a local path, but the actual bits live somewhere outside the container layer. There are two flavours:</p>
+<ul>
+  <li><strong>Docker volumes (Part 2)</strong> — Docker manages the storage location. You give it a name; Docker handles the rest. Best for databases and production data.</li>
+  <li><strong>Bind mounts (this lecture)</strong> — You specify the exact host path. Docker simply makes that path visible inside the container at a given mount point. Best for development.</li>
+</ul>
+
+<div class="callout story">
+  <strong>Historical context (from the instructor):</strong> Bind mounts have been part of Docker since its earliest days (circa 2013). The instructor used them at Goldman Sachs in 2018, years before Docker named volumes became common. Named volumes were introduced later to address the portability and management shortcomings of bind mounts. Today, both coexist: bind mounts for dev, volumes for prod.
+</div>
+
+<pre class="art">
+CONTAINER WITHOUT MOUNTING          CONTAINER WITH BIND MOUNT
+───────────────────────────         ──────────────────────────────────
+ Image (read-only layers)           Image (read-only layers)
+   └─ node:alpine                     └─ node:alpine
+   └─ COPY . /app    ← frozen        └─ (no COPY of src needed)
+ Writable layer                     Writable layer
+   └─ /app/page.tsx  ← stale          └─ /app/package.json, node_modules
+                                    Bind mount
+HOST: ~/myapp/page.tsx (edited)       └─ /app/page.tsx  ← LIVE from host
+  ↕  NO CONNECTION                        ↑
+  Container has OLD snapshot          ~/myapp/page.tsx (host file, edited)
+</pre>
+</article>
+</section>
+
+<section id="what-is-bind-mount">
+<h2>What Is a Bind Mount</h2>
+
+<article class="concept">
+<h3>Plain-Language Definition</h3>
+<p>A <strong>bind mount</strong> takes a directory (or file) that exists on your host machine and makes it appear inside the container at a path you specify. Both the host and the container are looking at the exact same data. There is no copying — it is the same filesystem location accessed from two different namespaces. A write from the container immediately appears on the host, and a write from the host immediately appears in the container.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Shared Dropbox folder:</strong> Imagine you have a Dropbox folder called <code>myapp/</code> on your laptop. You share it with a colleague (the container). When you edit a file in that folder, your colleague sees the change instantly — no emailing, no downloading. When the colleague edits it, you see the change. The Dropbox folder is the bind mount. The container is the colleague who has a live window into exactly the same data. If the colleague's computer breaks (container removed), the folder on your laptop is untouched.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — Projected map on glass:</strong> A bind mount is like taping a transparent glass panel over your desk drawing (the host directory), and having someone on the other side of the glass work on the drawing too. Every pen stroke either of you makes goes through to the same paper. Neither of you has a copy — there is only one drawing.
+</div>
+</article>
+
+<article class="concept">
+<h3>Under the Hood — How Docker Implements Bind Mounts</h3>
+<p>When you pass <code>-v /host/path:/container/path</code> to <code>docker run</code>, Docker does the following:</p>
+<ol>
+  <li>It instructs the Linux kernel's <strong>mount namespace</strong> (the container's isolated view of the filesystem) to bind-mount <code>/host/path</code> to <code>/container/path</code>.</li>
+  <li>A <em>bind mount</em> in Linux is a native kernel operation: <code>mount --bind /host/path /container/path</code>. The kernel maps the same set of inodes (filesystem data) to two different VFS paths. There is no data duplication.</li>
+  <li>Both the host process and the container process access the same physical files through the kernel's virtual filesystem layer (VFS). Filesystem events (inotify, fsevents on macOS) fire normally, which is how hot-reload dev servers detect changes.</li>
+  <li>On macOS and Windows, Docker Desktop runs a Linux VM internally. The host path is first shared with the VM via a hypervisor filesystem (gRPC FUSE or virtiofs), then bind-mounted inside the VM into the container. This adds a small latency layer but is transparent to the user.</li>
+</ol>
+
+<div class="callout warn">
+  <strong>Important:</strong> Because a bind mount directly exposes your host filesystem into the container, a misbehaving or compromised container process can read or modify your host files at that path. This is fine for dev but is a significant security concern for production.
+</div>
+
+<h3>The Two Syntaxes</h3>
+<p>Docker offers two ways to specify a bind mount on <code>docker run</code>:</p>
+
+<h4>Legacy -v / --volume flag</h4>
+<pre><code># Syntax: -v &lt;host-absolute-path&gt;:&lt;container-path&gt;[:options]
+docker run -v /Users/dev/myapp:/app node:alpine npm run dev
+
+# Using $(pwd) to get the current host directory dynamically
+docker run -v $(pwd):/app -p 3000:3000 myapp:dev</code></pre>
+<details>
+  <summary>Walkthrough</summary>
+  <ol>
+    <li><code>-v</code> is the short flag for volume/bind-mount specification.</li>
+    <li><code>/Users/dev/myapp</code> is the <em>absolute</em> host path. Must exist before the container starts.</li>
+    <li><code>:/app</code> is the container path where the host directory will appear.</li>
+    <li><code>$(pwd)</code> expands to the current working directory in the shell — a convenient shorthand when you are already inside the project folder.</li>
+    <li>The colon separates host:container. A third colon-delimited field can add <code>ro</code> (read-only) or <code>z</code>/<code>Z</code> (SELinux labels).</li>
+  </ol>
+</details>
+
+<h4>Modern --mount flag (preferred for scripts and Compose)</h4>
+<pre><code># --mount type=bind,source=&lt;host-path&gt;,target=&lt;container-path&gt;
+docker run \
+  --mount type=bind,source="$(pwd)",target=/app \
+  -p 3000:3000 \
+  myapp:dev</code></pre>
+<details>
+  <summary>Walkthrough</summary>
+  <ol>
+    <li><code>type=bind</code> explicitly names this as a bind mount (not a volume or tmpfs).</li>
+    <li><code>source=</code> is the host path. Must be absolute.</li>
+    <li><code>target=</code> is the container path.</li>
+    <li>The <code>--mount</code> syntax is verbose but self-documenting and less error-prone than <code>-v</code> (no ambiguous positional fields). Recommended for CI and scripts.</li>
+    <li>You can add <code>,readonly</code> to make it read-only inside the container.</li>
+  </ol>
+</details>
+
+<h4>Comparison: -v vs --mount</h4>
+<table>
+  <thead><tr><th>Aspect</th><th><code>-v</code></th><th><code>--mount</code></th></tr></thead>
+  <tbody>
+    <tr><td>Readability</td><td>Terse, field order matters</td><td>Verbose, self-documenting key=value</td></tr>
+    <tr><td>Auto-create host dir</td><td>Yes (creates dir if missing, dangerous)</td><td>No (errors if host path missing)</td></tr>
+    <tr><td>Named volume support</td><td>Yes</td><td>Yes (<code>type=volume</code>)</td></tr>
+    <tr><td>Bind mount support</td><td>Yes (any colon-separated path)</td><td>Yes (<code>type=bind</code>)</td></tr>
+    <tr><td>Recommended for</td><td>Quick interactive use</td><td>Scripts, Compose, production configs</td></tr>
+  </tbody>
+</table>
+
+<h3>ASCII Diagram — Host ↔ Container Mount</h3>
+<pre class="art">
+  HOST MACHINE
+  ┌─────────────────────────────────────────────┐
+  │  ~/week15-4/                                │
+  │  ├── Dockerfile                             │
+  │  ├── package.json                           │
+  │  ├── node_modules/  ← HOST copy             │
+  │  └── app/           ← BIND MOUNTED          │
+  │       ├── page.tsx  ← you edit this         │
+  │       └── layout.tsx                        │
+  └───────────────┬─────────────────────────────┘
+                  │  bind mount (live)
+                  │  -v $(pwd)/app:/next-app/app
+                  ▼
+  CONTAINER (next-app image)
+  ┌─────────────────────────────────────────────┐
+  │  /next-app/                                 │
+  │  ├── node_modules/  ← installed by npm i    │
+  │  └── app/           ← SAME FILES as host    │
+  │       ├── page.tsx  ← next.js sees changes  │
+  │       └── layout.tsx                        │
+  │  [npm run dev running here]                 │
+  │  detects fs change → hot reloads → browser  │
+  └─────────────────────────────────────────────┘
+</pre>
+</article>
+</section>
+
+<section id="bind-mount-vs-volume">
+<h2>Bind Mounts vs. Volumes</h2>
+
+<article class="concept">
+<h3>The Fundamental Difference — Who Owns the Storage?</h3>
+<p>The single most important distinction: with a <strong>bind mount</strong>, <em>you</em> own the host path and Docker simply exposes it inside the container. With a <strong>named volume</strong>, <em>Docker</em> creates and manages the storage in its own area (<code>/var/lib/docker/volumes/</code> on Linux) and you refer to it by a logical name.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — Bind mount = your USB stick; Volume = Docker's safe-deposit box:</strong> A bind mount is like plugging your own USB stick into the container. You control it, you can browse it with Finder/Explorer, you can swap it out. A Docker volume is like renting a safe-deposit box at Docker's bank. You give it a name (<code>mydb-data</code>), and Docker locks it away in a secure vault. You access it only through the agreed interface (mount it into a container). The bank (Docker) manages backups, location, and portability.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — Bind = rental car with your own GPS; Volume = the car's built-in nav:</strong> A bind mount is bringing your own GPS unit and clipping it to the dashboard. It works, you know where it is, but if the car is returned (container removed) and you want to use it in a different car (different machine), you just clip it again. A Docker volume is the car's built-in nav — it knows all the car's routes, it's perfectly integrated, it survives the car's oil changes (container recreations), but you can't just move it to another make of car without Docker's help.
+</div>
+</article>
+
+<article class="concept">
+<h3>Side-by-Side Comparison</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Dimension</th>
+      <th>Bind Mount</th>
+      <th>Named Volume</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Storage location</td>
+      <td>Exact host path you specify (e.g. <code>/Users/dev/myapp</code>)</td>
+      <td>Docker-managed path (<code>/var/lib/docker/volumes/mydb/_data</code>)</td>
+    </tr>
+    <tr>
+      <td>Host path visibility</td>
+      <td>Fully visible to host OS — open in Finder, edit in VS Code</td>
+      <td>Accessible but not easily browsable without Docker CLI</td>
+    </tr>
+    <tr>
+      <td>Portability</td>
+      <td>Tied to host directory layout — breaks on a different machine with different paths</td>
+      <td>Portable — just re-run on a new machine and Docker recreates the volume</td>
+    </tr>
+    <tr>
+      <td>Creation</td>
+      <td>Host dir must exist before container starts (<code>--mount</code>) or Docker creates an empty dir (<code>-v</code>)</td>
+      <td>Created automatically by Docker if it doesn't exist</td>
+    </tr>
+    <tr>
+      <td>Pre-population</td>
+      <td>Container uses whatever is in the host dir — could be empty, could overwrite container contents</td>
+      <td>If volume is empty and container path has files, Docker <em>copies</em> the container's files into the volume on first run</td>
+    </tr>
+    <tr>
+      <td>Security</td>
+      <td>Container can read/write anything in the bound path — host exposure risk</td>
+      <td>Isolated to Docker's storage — lower host exposure risk</td>
+    </tr>
+    <tr>
+      <td>Performance (macOS/Windows)</td>
+      <td>Slightly lower (FUSE/virtiofs overhead for Docker Desktop)</td>
+      <td>Better (Docker manages data inside its own Linux VM)</td>
+    </tr>
+    <tr>
+      <td>Functionality</td>
+      <td>Limited: no volume drivers, no backup integrations, no Docker-managed lifecycle</td>
+      <td>Full: volume drivers (local, NFS, cloud), backup tools, Docker CLI management</td>
+    </tr>
+    <tr>
+      <td>Best for</td>
+      <td>Local development, hot-reload, sharing source code with container</td>
+      <td>Production databases, persistent app data, CI artifact caches</td>
+    </tr>
+    <tr>
+      <td>Syntax (<code>-v</code>)</td>
+      <td><code>-v /absolute/host/path:/container/path</code></td>
+      <td><code>-v volume-name:/container/path</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <strong>The instructor's point on "limited functionality":</strong> In the lecture, the instructor explicitly notes that "bind mounts have limited functionality compared to volumes." This refers to features like storage drivers (which allow volumes to use NFS, AWS EBS, Azure Files, etc.), built-in Docker backup/restore, and the <code>docker volume</code> subcommand for lifecycle management. Bind mounts are purely a kernel-level filesystem mount — no Docker magic layered on top.
+</div>
+</article>
+
+<article class="concept">
+<h3>Decision Framework — Which One to Use?</h3>
+<figure>
+<div class="mermaid">
+flowchart TD
+  Q1{"Do you need<br/>live host file access?"}
+  Q1 -- "Yes (dev hot-reload,<br/>share source code)" --> BM["Use Bind Mount<br/>-v $(pwd)/src:/app/src"]
+  Q1 -- "No (data persistence<br/>only)" --> Q2{"Is this a<br/>production workload?"}
+  Q2 -- "Yes" --> VOL["Use Named Volume<br/>-v mydb-data:/var/lib/mysql"]
+  Q2 -- "No (dev DB,<br/>scratch data)" --> EITHER["Either works;<br/>named volume preferred<br/>for isolation"]
+  BM --> NOTE1["Combine with anonymous<br/>volume for node_modules"]
+  VOL --> NOTE2["Use docker volume create<br/>or Compose volumes: block"]
+</div>
+<figcaption>Decision tree: bind mount vs named volume. The short answer — bind for dev source code, volume for persistent data.</figcaption>
+</figure>
+
+<details>
+  <summary>PlantUML component diagram — bind mount vs volume architecture</summary>
+  <pre>
+@startuml
+skinparam backgroundColor #1a1b1d
+skinparam componentStyle rectangle
+
+package "Host Machine" {
+  [Source Code\n~/myapp/src] as SRC
+  [Docker Volume Storage\n/var/lib/docker/volumes/] as DVS
+}
+
+package "Container" {
+  [/app/src\n(bind mount)] as CSRC
+  [/var/lib/mysql\n(named volume)] as CDB
+  [/app/node_modules\n(anonymous volume)] as CNPM
+}
+
+SRC ..> CSRC : bind mount\n(live sync)
+DVS ..> CDB : volume mount\n(Docker-managed)
+DVS ..> CNPM : anonymous volume\n(isolated from host)
+@enduml
+  </pre>
+  <p class="muted">This PlantUML diagram shows the three mount types in a typical Node.js dev container: source bind-mounted from host, database data in a named volume, and node_modules protected by an anonymous volume.</p>
+</details>
+</article>
+</section>
+
+<section id="hot-reload-workflow">
+<h2>Hot-Reload Dev Workflow</h2>
+
+<article class="concept">
+<h3>The Problem: Containers Kill the Inner Dev Loop</h3>
+<p>When you containerize a Node.js application for development, the most natural Dockerfile copies your source code into the image at build time:</p>
+
+<pre><code>FROM node:20-alpine
+WORKDIR /next-app
+COPY package*.json ./
+RUN npm install
+COPY . .          # &lt;--- code is FROZEN in the image at this point
+CMD ["npm", "run", "dev"]</code></pre>
+
+<p>This works perfectly for shipping — but it destroys the developer experience. Every time you change a file in VS Code, the change exists only on your host machine. The container is still running the code that was copied at build time. To see the change you must: stop the container → rebuild the image → rerun the container. On a Next.js project with dependencies, that cycle can take 30-120 seconds per code change. Completely unworkable.</p>
+
+<div class="callout danger">
+  <strong>Root cause:</strong> <code>COPY . .</code> in the Dockerfile creates a snapshot. It is a one-time, build-time copy. There is no ongoing synchronisation between the host filesystem and the container's internal copy.
+</div>
+</article>
+
+<article class="concept">
+<h3>The Solution: Bind-Mount Your Source into the Container</h3>
+<p>Instead of copying source code at build time, you <em>mount</em> it at runtime. The Dockerfile only needs to install dependencies and start the dev server. The source arrives via the bind mount:</p>
+
+<pre><code># Dockerfile for hot-reload development
+FROM node:20-alpine
+WORKDIR /next-app
+
+# Install dependencies inside the image (not from host)
+COPY package*.json ./
+RUN npm install
+
+# Do NOT COPY source code -- it will come from the bind mount
+CMD ["npm", "run", "dev"]</code></pre>
+
+<details>
+  <summary>Walkthrough</summary>
+  <ol>
+    <li><code>FROM node:20-alpine</code> — lightweight Node.js base image.</li>
+    <li><code>WORKDIR /next-app</code> — all subsequent paths resolve from here inside the container.</li>
+    <li><code>COPY package*.json ./</code> — copies only the dependency manifests (not source).</li>
+    <li><code>RUN npm install</code> — installs all dependencies into <code>/next-app/node_modules</code> inside the image. This is important: <code>node_modules</code> lives in the image layer, not on the host.</li>
+    <li><code>CMD ["npm", "run", "dev"]</code> — starts the Next.js dev server which watches the filesystem for changes.</li>
+  </ol>
+</details>
+
+<p>Now run the container with a bind mount for the <code>app/</code> source directory:</p>
+
+<pre><code># Run with the app/ folder bind-mounted
+# $(pwd) expands to e.g. /Users/dev/week15-4
+docker run \
+  -p 3000:3000 \
+  -v "$(pwd)/app":/next-app/app \
+  next-app</code></pre>
+
+<details>
+  <summary>Walkthrough</summary>
+  <ol>
+    <li><code>-p 3000:3000</code> — maps host port 3000 to container port 3000 so the browser on the host can reach the dev server.</li>
+    <li><code>-v "$(pwd)/app":/next-app/app</code> — bind-mounts the <code>app/</code> subfolder of the current working directory to <code>/next-app/app</code> inside the container. This is where Next.js page components live.</li>
+    <li>The container's <code>/next-app/node_modules</code> is <em>not</em> mounted — it stays as the version installed by <code>npm install</code> in the image. This avoids the node_modules clobber problem (see Gotchas).</li>
+    <li>When you edit <code>app/page.tsx</code> on the host, the kernel's VFS immediately reflects the change at <code>/next-app/app/page.tsx</code> inside the container. The Next.js dev server (using chokidar/inotify) detects the change and triggers HMR (Hot Module Replacement).</li>
+  </ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>Hot-Reload Data Flow Diagram</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant Dev as "Developer<br/>(VS Code on host)"
+  participant FS as "Host Filesystem<br/>~/myapp/app/"
+  participant BM as "Bind Mount<br/>(kernel VFS)"
+  participant CFS as "Container FS<br/>/next-app/app/"
+  participant NextJS as "Next.js Dev Server<br/>(npm run dev)"
+  participant Browser as "Browser<br/>localhost:3000"
+
+  Dev->>FS: saves page.tsx
+  FS->>BM: inode write event
+  BM->>CFS: same inode — change visible instantly
+  CFS->>NextJS: chokidar detects file change
+  NextJS->>NextJS: recompile changed module
+  NextJS->>Browser: WebSocket push (HMR update)
+  Browser->>Browser: hot-swap module without full reload
+</div>
+<figcaption>The full hot-reload chain. The bind mount (kernel VFS) is the invisible bridge that makes a host save appear as a container file change.</figcaption>
+</figure>
+
+<div class="callout analogy">
+  <strong>Analogy — Live mirror:</strong> A bind mount in a hot-reload workflow is like holding two mirrors face to face. Every movement in one is instantly visible in the other. Your editor is the first mirror; the container's file view is the second. The Next.js dev server is standing behind the second mirror, waiting to react to any flicker.
+</div>
+</article>
+
+<article class="concept">
+<h3>Docker Compose Version (Recommended for Teams)</h3>
+<p>For team projects, codify the bind mount in <code>docker-compose.yml</code> so everyone gets the same setup with a single <code>docker compose up</code>:</p>
+
+<pre><code>version: "3.9"
+services:
+  web:
+    build: .               # uses local Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      # Bind mount: host app/ → container /next-app/app
+      - type: bind
+        source: ./app      # relative to docker-compose.yml location
+        target: /next-app/app
+      # Anonymous volume: protect node_modules from being overwritten
+      - /next-app/node_modules
+    environment:
+      - NODE_ENV=development</code></pre>
+
+<details>
+  <summary>Walkthrough</summary>
+  <ol>
+    <li><code>type: bind</code> — explicitly marks this as a bind mount (equivalent to <code>--mount type=bind</code>).</li>
+    <li><code>source: ./app</code> — path relative to the <code>docker-compose.yml</code> file. Compose resolves it to absolute before passing to Docker.</li>
+    <li><code>target: /next-app/app</code> — where in the container the directory appears.</li>
+    <li><code>- /next-app/node_modules</code> — the bare path syntax creates an <em>anonymous volume</em> at this container path. This overrides the bind mount for this subdirectory, protecting the container's installed <code>node_modules</code> from being shadowed by whatever (possibly empty or different-platform) <code>node_modules</code> exists on the host. This is the canonical fix for the node_modules clobber problem.</li>
+    <li><code>NODE_ENV=development</code> — ensures the dev server (not the production build) is started.</li>
+  </ol>
+</details>
+
+<h3>Mounting Multiple Directories</h3>
+<p>If your project has both an <code>app/</code> directory (Next.js pages/components) and a <code>components/</code> directory at the root, mount both:</p>
+
+<pre><code>volumes:
+  - type: bind
+    source: ./app
+    target: /next-app/app
+  - type: bind
+    source: ./components
+    target: /next-app/components
+  - /next-app/node_modules</code></pre>
+
+<p>You can also mount the entire project root, but you must be careful about the node_modules clobber (handled by the anonymous volume trick above):</p>
+
+<pre><code># Mount the whole project root (convenient but requires anonymous vol for node_modules)
+docker run \
+  -p 3000:3000 \
+  -v "$(pwd)":/next-app \
+  -v /next-app/node_modules \
+  next-app</code></pre>
+
+<div class="callout warn">
+  <strong>Real-world example from the lecture:</strong> The instructor pointed to the <code>cms</code> repository at Code Redux, where the Dockerfile mounts the entire project root to <code>/usr/src/app</code> (the WORKDIR). This is a common pattern for TypeScript/Node.js CMS projects. The working directory in the Dockerfile (<code>WORKDIR /usr/src/app</code>) matches the bind mount target so that relative paths inside the container resolve correctly.
+</div>
+</article>
+</section>
+
+<section id="gotchas">
+<h2>Gotchas &amp; Traps</h2>
+
+<article class="concept">
+<h3>Gotcha 1 — Host Path Must Be Absolute</h3>
+<p>Docker requires the host-side path in a bind mount to be an <em>absolute path</em>. Relative paths in the <code>-v</code> flag behave differently depending on context: in Docker CLI, a relative path is interpreted as a named volume name (not a path), leading to a confusing non-error where a volume is silently created instead of a bind mount. In <code>docker-compose.yml</code>, relative paths <em>are</em> resolved correctly (relative to the compose file location), but this is Compose-specific behaviour, not the Docker engine's.</p>
+
+<pre><code># WRONG — relative path treated as a volume name, not a bind mount
+docker run -v ./app:/next-app/app myimage
+
+# CORRECT — absolute path
+docker run -v /Users/dev/myapp/app:/next-app/app myimage
+
+# CORRECT — use $(pwd) to construct absolute path dynamically
+docker run -v "$(pwd)/app":/next-app/app myimage</code></pre>
+
+<div class="callout danger">
+  <strong>Windows gotcha:</strong> On Windows (PowerShell), the equivalent of <code>$(pwd)</code> is <code>${PWD}</code>. Windows paths use backslashes (<code>C:\Users\dev\myapp</code>), but Docker on Windows requires forward slashes: <code>/c/Users/dev/myapp</code> in Git Bash, or just use the <code>--mount</code> syntax which handles this more reliably.
+</div>
+</article>
+
+<article class="concept">
+<h3>Gotcha 2 — The node_modules Clobber</h3>
+<p>This is the most notorious bind mount gotcha for Node.js developers, and understanding it is essential.</p>
+
+<p><strong>What happens:</strong> Your Dockerfile runs <code>npm install</code> inside the image at build time, creating <code>node_modules</code> in the container's working directory. When you then bind-mount your project root (<code>-v $(pwd):/next-app</code>), the bind mount <em>overlays</em> the container's <code>/next-app</code> directory completely with your host's project directory. If your host's <code>node_modules</code> is missing, incomplete, or was installed on a different OS (e.g. macOS binaries vs Linux binaries), the container's carefully-installed <code>node_modules</code> is now hidden — replaced by what's on your host.</p>
+
+<div class="callout danger">
+  <strong>Analogy — Repainting over furniture:</strong> Imagine the container carefully arranged all the furniture (node_modules) in a room. Then you mount your host directory into the room — and it's like rolling a fresh coat of paint over everything, including that furniture. Now the furniture is hidden under the paint. The room (container process) can't find the chairs (native binaries) because they're buried under the host directory's layer.
+</div>
+
+<p><strong>The fix — anonymous volume for node_modules:</strong></p>
+
+<pre><code># Bind mount the whole root, then use an anonymous volume to protect node_modules
+docker run \
+  -p 3000:3000 \
+  -v "$(pwd)":/next-app \
+  -v /next-app/node_modules \   # &lt;-- anonymous volume "caps" node_modules
+  next-app</code></pre>
+
+<p>The anonymous volume (<code>-v /next-app/node_modules</code> with no host path) tells Docker: "keep this path as a Docker-managed volume, do not let the bind mount above overlay it." Docker processes mount declarations in order, and a more specific path always wins over a less specific one. So the bind mount covers <code>/next-app/</code>, but the anonymous volume re-covers <code>/next-app/node_modules/</code>, restoring the image's installed dependencies.</p>
+
+<details>
+  <summary>Walkthrough of the anonymous volume trick</summary>
+  <ol>
+    <li>Docker processes volume declarations from the container config.</li>
+    <li><code>-v $(pwd):/next-app</code> mounts the host directory over <code>/next-app</code>, including everything in it — this would shadow node_modules.</li>
+    <li><code>-v /next-app/node_modules</code> creates an anonymous Docker volume and mounts it at <code>/next-app/node_modules</code>.</li>
+    <li>Because <code>/next-app/node_modules</code> is a more specific path than <code>/next-app</code>, it takes precedence. The anonymous volume's contents are populated from the image layer (the <code>npm install</code> output) on first run.</li>
+    <li>Result: <code>/next-app/app/</code>, <code>/next-app/package.json</code>, etc. come from the host bind mount; <code>/next-app/node_modules/</code> stays as the image-installed version.</li>
+  </ol>
+</details>
+</article>
+
+<article class="concept">
+<h3>Gotcha 3 — Permission and Ownership Mismatches</h3>
+<p>Docker containers often run as a non-root user (e.g. <code>node</code> in the official Node.js image). The bind-mounted files on your host are owned by your host user (e.g. UID 1000 on Linux, or the macOS user). If the container user's UID does not match the file owner's UID, the container may get permission denied errors when trying to write to the mounted directory.</p>
+
+<pre><code># Check what user the container runs as
+docker run --rm node:20-alpine id
+# Output: uid=0(root) gid=0(root) ...
+# Many base images default to root — not a problem for dev but a bad practice for prod
+
+# Check a specific user in a custom image
+docker run --rm myapp id
+# uid=1001(node) gid=1001(node) ...
+
+# Fix: run container as the same UID as your host user
+docker run -u "$(id -u):$(id -g)" -v "$(pwd)":/app myimage
+
+# Or in Compose:
+# user: "${UID}:${GID}"</code></pre>
+
+<div class="callout warn">
+  <strong>macOS / Docker Desktop note:</strong> On macOS, Docker Desktop handles UID mapping transparently via its file-sharing layer, so permission issues are less common than on Linux. On Linux hosts, UID mismatches are a real and frequent gotcha.
+</div>
+</article>
+
+<article class="concept">
+<h3>Gotcha 4 — OS Path Differences</h3>
+<p>The <code>-v</code> flag syntax and path conventions differ subtly across operating systems:</p>
+<table>
+  <thead><tr><th>OS</th><th>Shell</th><th>Syntax for current dir</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Linux / macOS</td><td>bash/zsh</td><td><code>-v "$(pwd)/app":/app</code></td><td>Standard. Works reliably.</td></tr>
+    <tr><td>Windows</td><td>PowerShell</td><td><code>-v "${PWD}\app:/app"</code></td><td>Use forward slash in the container path; PowerShell expands <code>${PWD}</code>.</td></tr>
+    <tr><td>Windows</td><td>Git Bash</td><td><code>-v "//c/Users/dev/myapp/app:/app"</code></td><td>Git Bash POSIX emulation requires double-slash prefix.</td></tr>
+    <tr><td>Windows</td><td>cmd.exe</td><td><code>-v "%cd%/app:/app"</code></td><td><code>%cd%</code> is cmd's current dir. Forward slash for container path.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout story">
+  <strong>Recommendation:</strong> Use Docker Compose for cross-OS dev environments. Compose resolves <code>./relative</code> paths itself and works the same on all operating systems, shielding your teammates from OS-specific path quoting issues.
+</div>
+</article>
+
+<article class="concept">
+<h3>Gotcha 5 — Bind Mounts in Production</h3>
+<p>Bind mounts are appropriate for development. They are <strong>not</strong> appropriate for production. Reasons:</p>
+<ul>
+  <li><strong>No portability</strong> — depends on the host having exactly the right directory at the right path. In Kubernetes, ECS, or any orchestrated environment, there is no <em>your laptop's</em> <code>/Users/dev/myapp</code>.</li>
+  <li><strong>Security</strong> — exposing a host directory into a container increases the blast radius of a container compromise.</li>
+  <li><strong>No lifecycle management</strong> — you cannot back up, restore, or snapshot a bind mount through Docker tooling.</li>
+  <li><strong>Race conditions</strong> — if the host directory is deleted or moved, the container silently loses its data source.</li>
+</ul>
+<p>In production, use named Docker volumes or cloud-native storage (EBS volumes, NFS mounts, Kubernetes PersistentVolumes).</p>
+</article>
+</section>
+
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+<h3>Mental Model 1 — The Namespace Window</h3>
+<p>A container is a process running in an isolated Linux namespace. Its filesystem namespace gives it a private view of the filesystem. A bind mount is a <em>window cut through that namespace wall</em>. Through that window, the container process can see and touch the host's filesystem at the specified path. Everything inside the window is shared; everything outside the window is still isolated.</p>
+<p>This mental model explains several properties:</p>
+<ul>
+  <li>Changes are instantaneous — there is no copying through the window, just a shared view of the same inodes.</li>
+  <li>You can cut multiple windows (multiple bind mounts to multiple host paths).</li>
+  <li>Closing the container closes the window from the container's side, but the host files remain untouched.</li>
+  <li>Making the window read-only (<code>:ro</code> flag) lets the container see through but not touch the host files.</li>
+</ul>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2 — The Layer Precedence Stack</h3>
+<p>Docker builds a container's filesystem as a stack of layers, resolved from bottom to top. From lowest to highest precedence:</p>
+<ol>
+  <li><strong>Read-only image layers</strong> — the <code>FROM</code>, <code>RUN</code>, <code>COPY</code> layers baked into the image.</li>
+  <li><strong>Writable container layer</strong> — per-container copy-on-write layer for files created at runtime.</li>
+  <li><strong>Bind mounts</strong> — shadow any image layer at the same path.</li>
+  <li><strong>Named/anonymous volumes at specific paths</strong> — shadow bind mounts at the same more-specific path.</li>
+</ol>
+<p>This explains the node_modules fix: the bind mount (layer 3) shadows <code>/next-app</code> including <code>node_modules</code>, but the anonymous volume (layer 4) re-shadows specifically <code>/next-app/node_modules</code>. More specific paths always win.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3 — Dev vs Prod Container Persona</h3>
+<p>Think of a container image as having two personas:</p>
+<ul>
+  <li><strong>Dev persona</strong> — runs <code>npm run dev</code>, mounts live source, values fast feedback loops over isolation, uses bind mounts, exposes debug ports.</li>
+  <li><strong>Prod persona</strong> — runs <code>npm run build &amp;&amp; npm start</code>, has all source baked in, uses named volumes only for truly dynamic data (uploads, DB), no bind mounts, no debug ports.</li>
+</ul>
+<p>Bind mounts belong exclusively to the dev persona. The moment a container needs to run in a cloud environment (CI, staging, prod), all bind mounts must be removed and all dynamic data must move to volumes or object storage.</p>
+<p>This is why Docker Compose defines separate <code>docker-compose.yml</code> and <code>docker-compose.override.yml</code> files: the base file describes the prod/CI service, and the override adds bind mounts and dev-only settings that apply only locally.</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<ol>
+  <li>
+    <article class="concept">
+      <h3>Mistake 1 — Using a Relative Host Path with docker run</h3>
+      <p><strong>Wrong:</strong> <code>docker run -v ./app:/next-app/app myimage</code></p>
+      <p><strong>Why it fails:</strong> The Docker CLI interprets a host-side path without a leading <code>/</code> as a volume name, not a directory path. Docker silently creates a named volume called <code>./app</code> (with a literal dot-slash in the name). The container starts, but your source code is not mounted — you are mounting an empty new volume instead.</p>
+      <p><strong>Fix:</strong> Always use an absolute host path. Use <code>"$(pwd)/app"</code> or <code>/Users/dev/myproject/app</code>.</p>
+      <pre><code># Wrong — creates a volume named "./app"
+docker run -v ./app:/next-app/app myimage
+
+# Correct
+docker run -v "$(pwd)/app":/next-app/app myimage</code></pre>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 2 — Bind-Mounting the Whole Root, Losing node_modules</h3>
+      <p><strong>Wrong:</strong> <code>docker run -v "$(pwd)":/next-app myimage</code> (no protection for node_modules)</p>
+      <p><strong>Why it fails:</strong> The container had <code>npm install</code> run at build time, creating <code>node_modules</code> with Linux-native binaries. When you mount the whole project root from your macOS host, your macOS <code>node_modules</code> (or an empty <code>node_modules</code>) overwrites the container's. The app crashes with <code>Cannot find module</code> or binary incompatibility errors.</p>
+      <p><strong>Fix:</strong> Add an anonymous volume for <code>node_modules</code> to prevent the bind mount from shadowing it.</p>
+      <pre><code># Wrong — overwrites container's node_modules with host's
+docker run -v "$(pwd)":/next-app myimage
+
+# Correct — anonymous volume protects node_modules
+docker run \
+  -v "$(pwd)":/next-app \
+  -v /next-app/node_modules \
+  myimage</code></pre>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 3 — Permission Mismatch Between Host User and Container User</h3>
+      <p><strong>Wrong:</strong> Running a container that uses UID 1001 (the <code>node</code> user) against a bind-mounted directory owned by UID 1000 (your host user) on Linux.</p>
+      <p><strong>Why it fails:</strong> The container process tries to write to the bind-mounted directory but gets <code>EACCES: permission denied</code>. This is especially common when a Dockerfile adds a dedicated non-root user for security, and that user has a different UID from the developer's host user.</p>
+      <p><strong>Fix:</strong> Either match the container UID to the host UID (<code>docker run -u "$(id -u):$(id -g)"</code>), or use <code>chmod</code> to make the host directory world-writable (less secure), or configure the Dockerfile to create a user matching the expected UID.</p>
+      <pre><code># Fix: run the container as the current host user
+docker run \
+  -u "$(id -u):$(id -g)" \
+  -v "$(pwd)/app":/next-app/app \
+  myimage</code></pre>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 4 — Using Bind Mounts in Production or CI</h3>
+      <p><strong>Wrong:</strong> Shipping a <code>docker-compose.yml</code> with bind mounts to a production server or CI pipeline.</p>
+      <p><strong>Why it fails:</strong> Production servers, CI runners (GitHub Actions, Jenkins), and container orchestrators (Kubernetes, ECS) do not have your local source directory at <code>/Users/dev/myapp</code>. The bind mount target is missing, Docker throws an error or mounts an empty directory, and the container fails to start or runs stale code.</p>
+      <p><strong>Fix:</strong> Bake source code into the production image with <code>COPY . .</code>. Use <code>docker-compose.override.yml</code> for dev-only bind mounts so they never reach CI/prod.</p>
+      <pre><code># docker-compose.yml (committed, used in prod/CI)
+services:
+  web:
+    build: .
+    ports: ["3000:3000"]
+
+# docker-compose.override.yml (gitignored or dev-only)
+services:
+  web:
+    volumes:
+      - type: bind
+        source: ./app
+        target: /next-app/app
+      - /next-app/node_modules</code></pre>
+    </article>
+  </li>
+
+  <li>
+    <article class="concept">
+      <h3>Mistake 5 — Forgetting WORKDIR Matches the Mount Target</h3>
+      <p><strong>Wrong:</strong> Setting <code>WORKDIR /app</code> in the Dockerfile but mounting to <code>/next-app/app</code> (a different path).</p>
+      <p><strong>Why it fails:</strong> The application starts from <code>/app</code> (the WORKDIR) and tries to import files like <code>./components/Button</code>. But the bind mount placed those files at <code>/next-app/app</code>. The import resolution fails because the paths do not match.</p>
+      <p><strong>Fix:</strong> Always ensure your WORKDIR inside the Dockerfile is a prefix of (or matches) the mount target in the <code>-v</code> flag. If WORKDIR is <code>/next-app</code>, mount to <code>/next-app</code> or <code>/next-app/app</code> accordingly.</p>
+    </article>
+  </li>
+</ol>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<article class="concept">
+<h3>Confusion 1 — "Isn't a bind mount the same as COPY in the Dockerfile?"</h3>
+<p><strong>The confusion:</strong> Both <code>COPY . /app</code> in a Dockerfile and <code>-v $(pwd):/app</code> in <code>docker run</code> result in the container having access to your source code. So are they equivalent?</p>
+<p><strong>The difference:</strong> <code>COPY</code> is a <em>build-time, one-time snapshot</em>. It photographs your source at the moment <code>docker build</code> runs and bakes those files permanently into the image layer. After that, no matter what changes you make on the host, the image's copy never changes. A bind mount is a <em>runtime, live connection</em>. Every save on the host is instantly visible in the container. If you change the file on the host, the container sees it within milliseconds — no rebuild needed.</p>
+<table>
+  <thead><tr><th>Aspect</th><th>COPY (Dockerfile)</th><th>Bind mount (-v)</th></tr></thead>
+  <tbody>
+    <tr><td>When it happens</td><td>Build time</td><td>Runtime</td></tr>
+    <tr><td>Sync</td><td>One-time snapshot</td><td>Live, bidirectional</td></tr>
+    <tr><td>Source change visible in container?</td><td>No — requires rebuild</td><td>Yes — instantly</td></tr>
+    <tr><td>Use case</td><td>Production image, shipping code</td><td>Development, hot-reload</td></tr>
+  </tbody>
+</table>
+</article>
+
+<article class="concept">
+<h3>Confusion 2 — "Does editing a file via the bind mount change the image?"</h3>
+<p><strong>The confusion:</strong> If I edit <code>page.tsx</code> on the host and the change appears inside the container, have I changed the Docker image?</p>
+<p><strong>The answer:</strong> No. The image is <em>immutable</em>. A bind mount is a runtime overlay. The container process reads from the bind-mounted host path. If you <code>docker commit</code> a running container, the commit snapshot sees the bind-mounted files at that moment — but those files are not part of the image layer; they came from the host. If you <code>docker build</code> fresh and run without the bind mount, the image has no knowledge of those edits. To persist code changes into an image, you must use <code>COPY</code> in the Dockerfile and rebuild.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 3 — "Why does node_modules break when I mount my project?"</h3>
+<p><strong>The confusion:</strong> I mounted my whole project folder so the container can see my code. But now the app crashes with module-not-found errors. I have <code>node_modules</code> on my host!</p>
+<p><strong>The answer:</strong> Two problems may be at play:</p>
+<ol>
+  <li><strong>Platform mismatch</strong> — Your host's <code>node_modules</code> was installed on macOS. Some packages include native compiled binaries (e.g. <code>esbuild</code>, <code>sharp</code>, <code>bcrypt</code>). Those macOS binaries do not run on Linux (the container OS). The container needs Linux-compiled binaries, which were created by the image's <code>RUN npm install</code> step. When the bind mount overwrites <code>node_modules</code> with your macOS version, the Linux binaries disappear.</li>
+  <li><strong>Empty node_modules on host</strong> — If you checked out a fresh repo and did not run <code>npm install</code> locally, your <code>node_modules</code> is absent on the host. The bind mount mounts an empty folder over the container's populated one.</li>
+</ol>
+<p>Fix: use the anonymous volume trick (<code>-v /next-app/node_modules</code>) to prevent the bind mount from shadowing the container's node_modules.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 4 — "What is the difference between a bind mount and a named volume? They both use -v!"</h3>
+<p><strong>The confusion:</strong> Both <code>-v mydata:/app/data</code> and <code>-v /host/path:/app/data</code> use <code>-v</code>. How does Docker know which is which?</p>
+<p><strong>The rule:</strong> Docker distinguishes them by whether the first field (before the colon) looks like a filesystem path or a volume name:</p>
+<ul>
+  <li>If the first field starts with <code>/</code>, <code>./</code>, or <code>../</code> → it is treated as a <strong>host path</strong> → bind mount.</li>
+  <li>If the first field is just a name (no slashes) → it is treated as a <strong>volume name</strong> → named volume.</li>
+</ul>
+<pre><code>-v /Users/dev/myapp:/app       # → bind mount  (absolute path)
+-v ./app:/app                  # → named volume named "./app" ← BUG, use absolute!
+-v mydb-data:/var/lib/mysql    # → named volume named "mydb-data"</code></pre>
+<p>This ambiguity in the <code>-v</code> flag is exactly why the <code>--mount type=bind</code> syntax was introduced — it is explicit and unambiguous.</p>
+</article>
+
+<article class="concept">
+<h3>Confusion 5 — "If I delete the container, do I lose the files I bind-mounted?"</h3>
+<p><strong>The confusion:</strong> I am afraid to <code>docker rm</code> my container because it might delete my source code.</p>
+<p><strong>The answer:</strong> No. The bind-mounted files live on your host machine. The container is just a view into them. Deleting the container (<code>docker rm</code>) only removes the container's writable layer (files created inside the container outside of mounts). The host files at the bind mount source path are completely unaffected. This is one of the key safety properties of bind mounts: the container is disposable, the data is yours.</p>
+</article>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3>Beginner</h3>
+<div class="qa">
+  <p class="q"><span class="tag beg">Beginner</span> What is a Docker bind mount and how is it different from baking files into an image with COPY?</p>
+  <p class="a">A bind mount is a live, runtime connection between a specific directory on the host machine and a path inside the container. Both the host and the container see the same files, and changes from either side are instantly visible to the other. COPY in a Dockerfile is a one-time snapshot at build time — the image gets a frozen copy of the files as they were when <code>docker build</code> ran, and subsequent host edits have no effect on the running container. Bind mounts are for development (live editing); COPY is for production (reproducible builds).</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag beg">Beginner</span> How do you start a container with a bind mount using the docker run command?</p>
+  <p class="a">Use the <code>-v</code> flag with an absolute host path and a container path separated by a colon: <code>docker run -v /absolute/host/path:/container/path image</code>. To dynamically compute the current directory, use <code>-v "$(pwd)/app":/app</code>. The newer preferred syntax is <code>--mount type=bind,source=$(pwd)/app,target=/app</code>, which is more explicit and less error-prone.</p>
+</div>
+
+<h3>Intermediate</h3>
+<div class="qa">
+  <p class="q"><span class="tag tech">Intermediate</span> Explain the node_modules clobber problem and how you fix it.</p>
+  <p class="a">When you bind-mount your project root into a container's working directory, the host's <code>node_modules</code> (possibly missing or built for a different OS) overwrites the container's carefully-installed Linux dependencies. The fix is an anonymous volume: <code>-v /container/node_modules</code> (no host path). Docker gives this path its own isolated volume, populated from the image layer's npm-installed contents. Because it is mounted at a more specific path than the bind mount, it wins and protects the container's node_modules from being overwritten by the host.</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag tech">Intermediate</span> What is the difference between a bind mount and a named Docker volume? When would you choose each?</p>
+  <p class="a">A bind mount links a specific host path to a container path — you control the location. A named volume is Docker-managed storage with a logical name; Docker handles the actual disk location. Choose a bind mount when you need the host to have direct access to the files (local development, hot-reload, using your editor). Choose a named volume when you need portability across machines (CI, production), Docker-managed lifecycle (backup, restore, <code>docker volume</code> commands), and better cross-platform performance (since the volume lives inside Docker's own storage on macOS/Windows).</p>
+</div>
+
+<h3>Advanced</h3>
+<div class="qa">
+  <p class="q"><span class="tag adv">Advanced</span> How does Docker implement bind mounts at the OS level? What kernel mechanism is involved?</p>
+  <p class="a">Docker uses Linux mount namespaces. Each container gets an isolated namespace with its own view of the filesystem. To create a bind mount, Docker calls <code>mount --bind /host/path /container/path</code> within the container's namespace. This is a native Linux kernel operation that maps the same set of inodes (not a copy) to two different VFS paths. Both processes access the same physical blocks. On macOS and Windows, Docker Desktop first shares the host path with its internal Linux VM via a hypervisor filesystem (virtiofs/FUSE), then performs the Linux bind mount inside the VM's container namespace.</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag adv">Advanced</span> Why does inotify-based hot-reload work with bind mounts on Linux but sometimes behave differently on macOS Docker Desktop?</p>
+  <p class="a">On Linux, bind mounts expose the same inodes directly, so inotify events fire normally inside the container when the host writes to those files. On macOS, Docker Desktop uses a virtualization layer (virtiofs or gRPC FUSE) to share host files with the Linux VM. inotify watches are set inside the VM's namespace on the virtual filesystem representation of the host files. Events are generated when the FUSE/virtiofs layer forwards the write notification from the macOS kernel (kqueue/FSEvents) into the VM. This translation can add slight latency. Some older Docker Desktop versions had bugs where inotify events were dropped, requiring polling fallbacks in webpack/chokidar (<code>CHOKIDAR_USEPOLLING=true</code>). Modern Docker Desktop with virtiofs is much more reliable.</p>
+</div>
+
+<h3>System Design</h3>
+<div class="qa">
+  <p class="q"><span class="tag adv">System Design</span> You are designing a local development environment for a team of 10 engineers working on a Next.js monorepo. How would you use bind mounts to give everyone hot-reload without them needing to install Node.js locally?</p>
+  <p class="a">Provide a <code>docker-compose.yml</code> that: (1) builds a dev image with Node.js + all global tools, runs <code>npm install</code> in the image; (2) bind-mounts the <code>apps/</code>, <code>packages/</code>, and <code>libs/</code> directories from the monorepo root into the container at the equivalent paths; (3) uses an anonymous volume for each <code>node_modules</code> directory to avoid platform conflicts; (4) sets <code>NODE_ENV=development</code> and starts the dev server; (5) exposes relevant ports. Engineers clone the repo, run <code>docker compose up</code>, and get hot-reload without any local Node install. For polyrepo setups, consider a <code>docker-compose.override.yml</code> that adds bind mounts so the base compose file remains CI-safe.</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag adv">System Design</span> When would you explicitly avoid bind mounts in your architecture?</p>
+  <p class="a">Avoid bind mounts: (1) In production — no <code>/Users/dev/app</code> exists in ECS/Kubernetes; use volumes or bake code into images. (2) In CI — the CI runner filesystem may not match expected paths; bake code into images. (3) For database data in production — use named volumes or cloud-managed persistent storage (EBS, Azure Disk, GCE PD). (4) When sharing secrets — exposing sensitive host directories creates security risk; use Docker secrets or environment variables. (5) On high-I/O workloads on macOS/Windows — the FUSE/virtiofs overhead adds latency; Linux hosts with native bind mounts are preferable for I/O-intensive containers.</p>
+</div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p class="muted">Questions synthesised from the transcript, cleaned of ASR artefacts and grouped by theme.</p>
+
+<h3>Theme: Understanding What a Bind Mount Does</h3>
+<div class="qa">
+  <p class="q">Q: If the host folder and the container folder are the same thing through a bind mount, does that mean a file created inside the container appears on my Mac?</p>
+  <p class="a">Yes, exactly. The bind mount is fully bidirectional. Any file written by a process inside the container to the mounted path will appear on the host immediately, and vice versa. This is why bind mounts are so useful — and also why you need to be careful about what host directory you expose. A <code>docker rm</code> of the container does not remove the host files.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What does "mounted" mean in this context? Is it a copy?</p>
+  <p class="a">Not a copy — it is the same data viewed from two different namespaces. The kernel maps the host path's inodes to the container path. There is only one set of files on disk, seen from two places. No bytes are duplicated. It is similar to a symbolic link, but operating at the mount layer, not the filesystem layer.</p>
+</div>
+
+<h3>Theme: Why Hot-Reload Stops Working After Containerisation</h3>
+<div class="qa">
+  <p class="q">Q: After containerising my Next.js app, hot-reload stopped working. Why? It works fine when I run it locally.</p>
+  <p class="a">When you containerise with <code>COPY . .</code>, the container gets a one-time snapshot of your source files at build time. Subsequent edits in VS Code exist only on the host — the container still runs its frozen copy. The Next.js dev server inside the container has no knowledge of your host file changes because there is no connection between them. The fix is to bind-mount your source directory (<code>app/</code> etc.) so that every host save is immediately reflected inside the container, and the dev server's file watcher can pick it up.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Does hot-reload work if I edit files inside the container with vim/nano instead of VS Code on the host?</p>
+  <p class="a">Yes — if you <code>docker exec -it &lt;id&gt; sh</code> and edit files inside the container, the Next.js dev server sees those changes and hot-reloads. The instructor demonstrated this in the lecture. But it is impractical for real development — you lose your IDE, code completion, git, and all your tools. Bind mounts solve this by letting you keep VS Code on the host while the container sees the same files.</p>
+</div>
+
+<h3>Theme: Bind Mount vs Volume Distinction</h3>
+<div class="qa">
+  <p class="q">Q: We already covered volumes in Part 2. Why do we need bind mounts? Can't we just use a volume?</p>
+  <p class="a">Named volumes (Part 2) are Docker-managed. Docker decides where the data lives on disk, and you refer to it by a logical name. You cannot easily open the volume in Finder or your IDE. For local development, you want your editor on the host to point at the same files the container is running — which requires a host-path bind mount. Volumes are better for production data (databases, uploads) where you need portability and Docker's lifecycle management. Bind mounts are the right tool specifically because you need direct host access to the files.</p>
+</div>
+
+<h3>Theme: Practical Usage &amp; Commands</h3>
+<div class="qa">
+  <p class="q">Q: The instructor mounted only the <code>app/</code> folder. Should I mount my whole project root instead?</p>
+  <p class="a">Mounting the <code>app/</code> folder is a safe and targeted approach — you bind only what the dev server watches (page components). Mounting the whole root is more convenient (you also capture public assets, config changes, etc.) but requires the anonymous volume trick for <code>node_modules</code>. Start with mounting the directories your dev server cares about, then expand as needed. For most Next.js projects, mounting <code>app/</code> and <code>components/</code> covers 90% of daily development.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: In the docker-compose.yml from the CMS repo the instructor showed, the bind mount target was <code>/usr/src/app</code>. Why is that different from <code>/next-app</code> in the demo?</p>
+  <p class="a">The mount target must match the <code>WORKDIR</code> declared in that project's Dockerfile. The CMS repo uses <code>WORKDIR /usr/src/app</code> as its convention, so the bind mount target is <code>/usr/src/app</code>. The demo used <code>WORKDIR /next-app</code>. Both are valid — just different naming conventions. The key rule is that the mount target must be consistent with where the Dockerfile puts the application code.</p>
+</div>
+</section>
+
+<section id="commands-tools">
+<h2>Commands &amp; Tools</h2>
+
+<article class="concept">
+<h3>docker run — Bind Mount Flags</h3>
+<table>
+  <thead><tr><th>Name</th><th>Purpose</th><th>Syntax</th><th>Example</th><th>Common Errors</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>-v / --volume</code></td>
+      <td>Mount a host path or volume into the container</td>
+      <td><code>-v &lt;host-abs-path&gt;:&lt;container-path&gt;[:ro]</code></td>
+      <td><code>-v "$(pwd)/app":/next-app/app</code></td>
+      <td>Relative path creates a named volume instead of bind mount; missing host dir with <code>--mount</code> throws an error</td>
+    </tr>
+    <tr>
+      <td><code>--mount</code></td>
+      <td>Explicit mount specification (preferred)</td>
+      <td><code>--mount type=bind,source=&lt;abs-path&gt;,target=&lt;path&gt;</code></td>
+      <td><code>--mount type=bind,source="$(pwd)",target=/app</code></td>
+      <td>Source must exist; no auto-creation like <code>-v</code></td>
+    </tr>
+    <tr>
+      <td>Anonymous volume</td>
+      <td>Protect a container path from bind mount shadowing</td>
+      <td><code>-v &lt;container-path-only&gt;</code></td>
+      <td><code>-v /next-app/node_modules</code></td>
+      <td>Only works when a broader bind mount already covers the parent directory</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Full docker run Example with Annotations</h3>
+<pre><code>docker run \
+  -p 3000:3000 \                     # port mapping: host:container
+  -v "$(pwd)/app":/next-app/app \    # bind mount: host app/ → container /next-app/app
+  -v /next-app/node_modules \        # anonymous vol: protect node_modules
+  --name my-nextjs-dev \             # container name for easier reference
+  next-app                           # image name (built with: docker build -t next-app .)</code></pre>
+
+<h3>docker compose — Bind Mount in YAML</h3>
+<pre><code>version: "3.9"
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - type: bind           # explicit bind mount declaration
+        source: ./app        # relative to docker-compose.yml (Compose resolves to abs path)
+        target: /next-app/app
+        read_only: false     # default; set true to make container read-only
+      - type: volume         # anonymous volume protecting node_modules
+        target: /next-app/node_modules
+    environment:
+      - NODE_ENV=development
+      - CHOKIDAR_USEPOLLING=true   # fallback if inotify events are missed (older Docker Desktop)</code></pre>
+
+<h3>Inspecting Mounts on a Running Container</h3>
+<pre><code># See all mounts for a container (shows type, source, destination)
+docker inspect --format='{{json .Mounts}}' &lt;container-id&gt; | python3 -m json.tool
+
+# Or use docker inspect and grep:
+docker inspect &lt;container-id&gt; | grep -A 20 '"Mounts"'</code></pre>
+
+<h3>Listing and Managing Volumes</h3>
+<pre><code># List all named/anonymous volumes (bind mounts do NOT appear here)
+docker volume ls
+
+# Remove dangling anonymous volumes (safe cleanup)
+docker volume prune
+
+# Inspect a named volume's actual path on disk
+docker volume inspect mydb-data</code></pre>
+
+<h3>Read-Only Bind Mount (for config files / secrets)</h3>
+<pre><code># Make the bind mount read-only so the container cannot modify host files
+docker run \
+  -v "$(pwd)/config":/app/config:ro \
+  myimage
+
+# --mount equivalent:
+docker run \
+  --mount type=bind,source="$(pwd)/config",target=/app/config,readonly \
+  myimage</code></pre>
+</article>
+</section>
+
+<section id="action-items">
+<h2>Action Items</h2>
+<p>Concrete exercises to build muscle memory for bind mounts.</p>
+
+<ol class="flow">
+  <li>
+    <strong>Lab 1 — Containerise Next.js with hot-reload</strong><br/>
+    Create a new Next.js app (<code>npx create-next-app@latest my-bind-test</code>). Write a Dockerfile that installs dependencies but does NOT copy source. Run the container with <code>-v "$(pwd)/app":/next-app/app -v /next-app/node_modules</code>. Open <code>localhost:3000</code> in the browser. Edit <code>app/page.tsx</code> in VS Code and confirm hot-reload fires without rebuilding the container. Then intentionally omit the anonymous volume and observe the node_modules breakage.
+  </li>
+  <li>
+    <strong>Lab 2 — Convert to Docker Compose</strong><br/>
+    Take the <code>docker run</code> command from Lab 1 and write an equivalent <code>docker-compose.yml</code> using the <code>type: bind</code> long syntax. Use <code>docker compose up --build</code> to start it. Confirm hot-reload still works. Then add a <code>docker-compose.override.yml</code> for the bind mounts so the base <code>docker-compose.yml</code> has no host-path dependencies (as you'd want for CI).
+  </li>
+  <li>
+    <strong>Lab 3 — Mount multiple directories</strong><br/>
+    Extend Lab 2 to also bind-mount a <code>components/</code> directory. Create <code>components/MyButton.tsx</code>, import it from <code>app/page.tsx</code>, and confirm changes to the component hot-reload in the browser.
+  </li>
+  <li>
+    <strong>Lab 4 — Read-only bind mount for config</strong><br/>
+    Create a <code>config/</code> directory with a <code>settings.json</code> file. Mount it read-only into the container (<code>:ro</code>). From inside the container (<code>docker exec</code>), try to write to that file and confirm the write is denied. Confirm the container can read it normally.
+  </li>
+  <li>
+    <strong>Lab 5 — Understand the ephemeral layer</strong><br/>
+    Without any bind mount, start a container and create a file at a path that is NOT mounted (e.g. <code>docker exec mycontainer touch /tmp/proof.txt</code>). Stop and remove the container. Start a fresh container from the same image. Confirm <code>/tmp/proof.txt</code> is gone. Then start with a bind mount, create a file in the mounted path, stop/remove the container, and confirm the file is still on the host.
+  </li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>Revision Notes</h2>
+<p>Quick-recall bullets for spaced repetition sessions. Cover the answers before reading them.</p>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Core Definitions</h4>
+    <ul>
+      <li><strong>Bind mount</strong> = host-path directly mounted into container; live bidirectional sync.</li>
+      <li><strong>Named volume</strong> = Docker-managed storage, referred to by logical name, no specific host path.</li>
+      <li><strong>Anonymous volume</strong> = unnamed Docker-managed volume, often used to protect a container path from being overwritten by a broader bind mount.</li>
+      <li><strong>Hot-reload</strong> = dev server automatically recompiles and pushes changes to the browser when a source file changes.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Key Commands (raw, memorise these)</h4>
+    <ul>
+      <li><code>-v "$(pwd)/app":/app</code> — bind mount app dir</li>
+      <li><code>-v /app/node_modules</code> — anonymous volume to protect node_modules</li>
+      <li><code>--mount type=bind,source=...,target=...</code> — explicit form</li>
+      <li><code>docker inspect --format='{{json .Mounts}}'</code> — inspect mounts</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Bind Mount vs Volume (5 words each)</h4>
+    <ul>
+      <li>Bind: you own the path.</li>
+      <li>Volume: Docker owns the path.</li>
+      <li>Bind: dev, hot-reload, visible in IDE.</li>
+      <li>Volume: prod, portable, Docker-managed.</li>
+      <li>Bind: limited functionality. Volume: full lifecycle.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>The 3 Gotcha Triggers</h4>
+    <ul>
+      <li>Relative path → silent volume instead of bind mount.</li>
+      <li>Root mount without anon vol → node_modules clobber.</li>
+      <li>Wrong UID → permission denied on writes.</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Engineering Insights</h3>
+<ul>
+  <li><strong>Bind mounts are a dev-only tool</strong> — they tie you to a specific host layout. The moment you deploy anywhere other than your laptop, they must be replaced with volumes or baked images.</li>
+  <li><strong>Performance on macOS</strong> — Docker Desktop uses a virtualization layer (virtiofs) between macOS and the Linux container. For most Next.js apps this is fine, but for very I/O-intensive tasks (e.g. building large Rust projects) the FUSE overhead can be noticeable. Linux hosts have native bind mounts with no overhead.</li>
+  <li><strong>Security principle</strong> — bind mounts violate the principle of least privilege for containers. Only bind-mount what the container actually needs, and consider making it read-only (<code>:ro</code>) if the container does not need to write back.</li>
+  <li><strong>The anonymous volume pattern is broadly applicable</strong> — any time a bind mount would shadow something the image installed (not just node_modules — also Python virtualenvs, Ruby gems, Go vendor), the anonymous volume trick works the same way.</li>
+  <li><strong>Docker Compose is the right way to manage this</strong> — juggling multiple <code>-v</code> flags on <code>docker run</code> is error-prone. Compose YAML is version-controlled, self-documenting, and portable across the team.</li>
+</ul>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Part 1 — Key Concepts</h4>
+    <ul>
+      <li>Container filesystem is ephemeral — dies on <code>docker rm</code>.</li>
+      <li>Bind mount = live, bidirectional link between host path and container path.</li>
+      <li>Named volume = Docker-managed, no specific host path, portable.</li>
+      <li>Anonymous volume = unnamed Docker vol, used to protect a path from bind mount shadowing.</li>
+      <li>Bind mounts have limited functionality vs volumes (no drivers, no docker volume subcommands).</li>
+      <li>Bind mounts belong in dev; volumes belong in prod.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Part 2 — Key Commands</h4>
+    <pre><code># Bind mount with -v (host must be absolute)
+docker run -v "$(pwd)/app":/app image
+
+# Bind mount with --mount (explicit, preferred)
+docker run \
+  --mount type=bind,source="$(pwd)",target=/app \
+  image
+
+# Protect node_modules with anon volume
+docker run \
+  -v "$(pwd)":/app \
+  -v /app/node_modules \
+  image
+
+# Read-only bind mount
+docker run -v "$(pwd)/cfg":/app/cfg:ro image
+
+# Inspect mounts
+docker inspect --format='{{json .Mounts}}' ID</code></pre>
+  </div>
+  <div class="card">
+    <h4>Part 3 — Key Diagrams (ASCII)</h4>
+    <pre class="art">
+  HOST ~/myapp/app/
+        │ bind mount (live)
+        ▼
+  CONTAINER /next-app/app/
+        │ same inodes
+        ▼
+  next dev server
+        │ HMR websocket
+        ▼
+  Browser (hot reload)
+
+  Layer precedence (wins on top):
+  ┌─────────────────────────────┐
+  │ Anonymous vol /app/node_mod │ ← wins
+  │ Bind mount /app/            │
+  │ Writable container layer    │
+  │ Image read-only layers      │ ← lowest
+  └─────────────────────────────┘
+    </pre>
+  </div>
+  <div class="card">
+    <h4>Part 4 — Key Definitions</h4>
+    <dl>
+      <dt>Bind mount</dt>
+      <dd>A host directory exposed inside a container at a specified path. Same files, live sync.</dd>
+      <dt>Named volume</dt>
+      <dd>Docker-managed persistent storage identified by a logical name, not a host path.</dd>
+      <dt>Anonymous volume</dt>
+      <dd>A nameless Docker volume used to prevent a bind mount from clobbering a specific container path (commonly <code>node_modules</code>).</dd>
+      <dt>Hot Module Replacement (HMR)</dt>
+      <dd>Dev-server feature that pushes code changes to the browser without a full page reload. Requires the dev server to detect filesystem changes — made possible by bind mounting live source.</dd>
+      <dt>node_modules clobber</dt>
+      <dd>The problem where bind-mounting a project root overwrites the container's Linux-native npm dependencies with the host's (possibly macOS) copies.</dd>
+      <dt>WORKDIR</dt>
+      <dd>The working directory inside the container (set in the Dockerfile). The bind mount target should be consistent with or inside this path.</dd>
+    </dl>
+  </div>
+</div>
+</section>
+
+<section id="8020">
+<h2>80/20 Priorities</h2>
+<p class="lead">These are the 20% of concepts that unlock 80% of practical bind-mount competence. Master these first.</p>
+
+<ol>
+  <li>
+    <article class="concept">
+      <p><span class="rank">#1</span> <strong>The one-liner for hot-reload development</strong></p>
+      <p>Know this command by heart: <code>docker run -v "$(pwd)/app":/next-app/app -v /next-app/node_modules -p 3000:3000 myimage</code>. This is 90% of your bind-mount usage in day-to-day dev work. The two <code>-v</code> flags — bind mount for source, anonymous volume for node_modules — are the complete pattern.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+      <p><span class="rank">#2</span> <strong>The node_modules clobber fix</strong></p>
+      <p>The anonymous volume pattern (<code>-v /container/node_modules</code> after a broader bind mount) is the single most-asked-about Docker dev trick. You will encounter it in every Node.js project. Understand <em>why</em> it works (layer precedence: more specific path wins) and you can apply it to any installed-packages directory in any language ecosystem.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+      <p><span class="rank">#3</span> <strong>Bind mount = dev tool; volume = prod tool</strong></p>
+      <p>The core architectural decision. When you see a bind mount in a Compose file and wonder if it's appropriate, ask: "Is this running on a developer's laptop or in a deployed environment?" Bind mounts on developer laptops = correct. Bind mounts in production/CI = architectural mistake.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+      <p><span class="rank">#4</span> <strong>COPY is a snapshot; bind mount is a live feed</strong></p>
+      <p>Understanding this distinction immediately explains why hot-reload stops working after containerisation (COPY freezes code) and how bind mounts restore it (live feed from host). This is the conceptual key to the entire lecture.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+      <p><span class="rank">#5</span> <strong>Host paths must be absolute in docker run</strong></p>
+      <p>The most common beginner error. Relative paths silently create named volumes instead of bind mounts. Use <code>"$(pwd)/relative/path"</code> to construct absolute paths dynamically. In Docker Compose, relative paths are fine (Compose resolves them) — this is a <code>docker run</code>-only gotcha.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+      <p><span class="rank">#6</span> <strong>Docker Compose <code>type: bind</code> syntax for team environments</strong></p>
+      <p>Never make teammates remember a 5-flag <code>docker run</code> command. Encode the bind mount in a <code>docker-compose.yml</code>. Use <code>docker-compose.override.yml</code> to keep bind mounts out of CI/prod configurations. This is the professional way to share a dev environment.</p>
+    </article>
+  </li>
+  <li>
+    <article class="concept">
+      <p><span class="rank">#7</span> <strong>The WORKDIR ↔ mount target relationship</strong></p>
+      <p>The WORKDIR in your Dockerfile sets the base for relative imports inside the container. The bind mount target must be consistent with this path. If WORKDIR is <code>/next-app</code> and you mount to <code>/app</code>, nothing will resolve. Always align mount targets with your Dockerfile WORKDIR.</p>
+    </article>
+  </li>
+</ol>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Docker Part 4 &mdash; Bind Mounts Knowledge Base &middot; Generated 2026-06-24 &middot; <a href="Docker-Part-2-Knowledge-Base.html">Part 2: Volumes</a> &middot; <a href="Docker-Part-3-Knowledge-Base.html">Part 3</a></p>
+  <p class="muted">Note: Code examples are illustrative and have not been runtime-verified in this KB build. Always test CLI commands against your local Docker version.</p>
+</footer>
+
+</body>
+</html>

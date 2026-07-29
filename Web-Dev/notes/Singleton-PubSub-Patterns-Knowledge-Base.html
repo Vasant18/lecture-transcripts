@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Singleton &amp; Pub/Sub Design Patterns — Knowledge Base</title>
+<meta name="description" content="Graphite (neutral grey) knowledge base: Singleton design pattern and Pub/Sub (Publisher/Subscriber) pattern, including building a PubSubManager as a Singleton. TypeScript code, UML class diagrams, sequence diagrams, mental models, common mistakes, interview questions, and real-world Redis tie-in." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 Arial,Helvetica,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(124,92,255,.22),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+  footer{text-align:center;padding:32px 16px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="eyebrow">Design Patterns · Week 21</div>
+  <h1>Singleton &amp; Pub/Sub Design Patterns</h1>
+  <p class="sub">One-instance guarantee meets event-driven decoupling. Build a thread-safe <code>PubSubManager</code> as a Singleton. Includes TypeScript code, UML class diagrams, sequence diagrams, mental models, common mistakes, and a Redis real-world tie-in.</p>
+  <div class="badges">
+    <span class="badge">TypeScript / JavaScript</span>
+    <span class="badge">Design Patterns</span>
+    <span class="badge">Singleton</span>
+    <span class="badge">Pub/Sub</span>
+    <span class="badge">UML Class Diagrams</span>
+    <span class="badge">Event-Driven Architecture</span>
+  </div>
+  <p style="color:var(--warn);font-size:.82rem;margin-top:14px">Note: code blocks are illustrative and not runtime-verified. Verify in your own environment before production use.</p>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#design-patterns-intro">What Are Design Patterns</a>
+  <a href="#singleton">Singleton Pattern</a>
+  <a href="#pubsub-pattern">Pub/Sub Pattern</a>
+  <a href="#pubsub-manager">Building the PubSubManager</a>
+  <a href="#real-world">Real-World Tie-In: Redis</a>
+
+  <h2>Deep Dives</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="exec-summary">
+<h2>📋 Executive Summary</h2>
+<p>This knowledge base covers two foundational software design patterns taught in Week 21: the <strong>Singleton pattern</strong> and the <strong>Publisher/Subscriber (Pub/Sub) pattern</strong>. The lecture culminates in combining them to build a <code>PubSubManager</code> class — a single shared event broker that multiple parts of an application use to subscribe to and publish on named topics. The real-world payoff is a direct mapping to how Redis pub/sub works at scale across multiple servers.</p>
+<div class="callout">
+  <strong>What you will be able to do after this KB:</strong> explain what a design pattern is and why patterns matter; implement a Singleton in TypeScript with lazy initialisation; build a full Pub/Sub broker from scratch; combine Singleton + Pub/Sub into a production-grade <code>PubSubManager</code>; recognise when <em>not</em> to use a Singleton; and map the pattern to Redis pub/sub in a distributed system.
+</div>
+<p><em>Note: all code is illustrative and has not been runtime-verified. Confirm behaviour in your own TypeScript/Node.js environment.</em></p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="objectives">
+<h2>🎯 Learning Objectives</h2>
+<ul>
+  <li>Define a design pattern and classify it (creational / structural / behavioural).</li>
+  <li>Implement the Singleton pattern: private constructor, static field, lazy <code>getInstance()</code>.</li>
+  <li>Explain Pub/Sub: publisher, subscriber, broker, topic, callback fan-out.</li>
+  <li>Distinguish Pub/Sub from the Observer pattern.</li>
+  <li>Build a <code>PubSubManager</code> that is itself a Singleton.</li>
+  <li>Identify four common mistakes and four beginner confusions around these patterns.</li>
+  <li>Map the <code>PubSubManager</code> to Redis pub/sub at scale.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="prerequisites">
+<h2>🔑 Prerequisites</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Must Know</h4>
+    <ul>
+      <li>TypeScript classes, access modifiers (<code>private</code>, <code>static</code>)</li>
+      <li>Functions as first-class values; callbacks</li>
+      <li>JavaScript <code>Map</code> and array methods</li>
+      <li>Basic OOP: encapsulation, single responsibility</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Helpful Context</h4>
+    <ul>
+      <li>Event emitters in Node.js (<code>EventEmitter</code>)</li>
+      <li>Database connection pools</li>
+      <li>Redis at a high level (see <a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub KB</a>)</li>
+      <li>UML class diagram notation</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="big-picture">
+<h2>🗺️ Big Picture</h2>
+<p>Design patterns exist because the same structural problems recur across codebases. Rather than re-inventing solutions, patterns give teams a <em>shared vocabulary</em> and a <em>proven template</em>. The Singleton answers "how do I guarantee there is exactly one shared object?" The Pub/Sub pattern answers "how do I let components communicate without coupling them directly?"</p>
+<p>The lecture ties these together: the <code>PubSubManager</code> needs to be unique (Singleton) so that all parts of the app share the same subscription table. If two instances existed, a subscriber registered on instance A would never receive events published on instance B — a subtle, hard-to-debug split-brain bug.</p>
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["App Module A"] -->|"getInstance()"| S["PubSubManager<br/>(Singleton)"]
+  B["App Module B"] -->|"getInstance()"| S
+  C["App Module C"] -->|"getInstance()"| S
+  S -->|"publish(topic, data)"| D["Subscriber 1<br/>callback"]
+  S -->|"publish(topic, data)"| E["Subscriber 2<br/>callback"]
+  S -->|"publish(topic, data)"| F["Subscriber 3<br/>callback"]
+</div>
+<figcaption>All modules reach the same PubSubManager instance; publishing fans out to all registered subscribers.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="dep-graph">
+<h2>🔗 Dependency Graph</h2>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Design Patterns (concept)"] --> B["Singleton Pattern"]
+  A --> C["Pub/Sub Pattern"]
+  B --> D["PubSubManager as Singleton"]
+  C --> D
+  D --> E["Redis Pub/Sub (scale-out)"]
+  B --> F["Observer Pattern (contrast)"]
+  C --> F
+</div>
+<figcaption>Concept dependency — understand each node before its dependents.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="design-patterns-intro">
+<h2>🧩 What Are Design Patterns</h2>
+<p>A <strong>design pattern</strong> is a named, reusable solution template to a problem that recurs across many different codebases. They are not libraries you can import or code you paste in directly — they are <em>structural blueprints</em> that tell you how to organise your classes, objects, and interactions to solve a specific category of problem cleanly and maintainably.</p>
+<p>Design patterns were popularised by the famous 1994 "Gang of Four" book (<em>Design Patterns: Elements of Reusable Object-Oriented Software</em>) which catalogued 23 patterns. They are grouped into three families:</p>
+<table>
+  <thead><tr><th>Family</th><th>Concern</th><th>Examples</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Creational</strong></td><td>How objects are created / instantiated</td><td>Singleton, Factory, Builder, Prototype</td></tr>
+    <tr><td><strong>Structural</strong></td><td>How classes and objects are composed</td><td>Adapter, Decorator, Facade, Proxy</td></tr>
+    <tr><td><strong>Behavioural</strong></td><td>How objects communicate and distribute responsibility</td><td>Observer, Strategy, Pub/Sub, Command</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy">
+  <strong>Analogy — Building Blueprints:</strong> A design pattern is like a standard architectural blueprint used across many buildings (e.g. "put the structural pillars here, load-bearing walls here"). The specific building materials differ, but the structural idea is reused. You do not ship the blueprint — you implement it. Patterns give teams a <em>shared vocabulary</em>: saying "make this a Singleton" or "use Pub/Sub here" immediately communicates the intent without explaining the whole mechanism.
+</div>
+<h3>Why Patterns Matter in the Lecture Context</h3>
+<p>The bootcamp has been building stateless HTTP backends, which are elegant precisely because they store no data in the Node.js process memory. But some real-world scenarios — chess game rooms, stock tickers, live collaboration — require the backend to hold state. As soon as you introduce in-process state (even temporarily), you need patterns to manage it safely:</p>
+<ul>
+  <li><strong>Singleton</strong> — ensures that a stateful object (the game manager, the DB connection pool, the pub/sub broker) is only created once, so all parts of the app share the same state, not accidentally diverging copies.</li>
+  <li><strong>Pub/Sub</strong> — allows different parts of the system (or even different servers) to exchange events without knowing about each other, keeping the code decoupled and testable.</li>
+</ul>
+<div class="callout">
+  <strong>The lecture covered two patterns in depth:</strong> Singleton (creational) and Pub/Sub (behavioural). A third — Strategy pattern (swap payment providers or video call providers at runtime) — was mentioned briefly. This KB focuses on the first two, which are by far the most used in the bootcamp codebases.
+</div>
+<h3>Patterns Used Across the Bootcamp Codebases</h3>
+<p>The instructor pointed to live production code to illustrate singletons in the wild:</p>
+<ul>
+  <li><code>cache.ts</code> in the CMS repository — a <code>Cache</code> class with <code>private static instance</code> and <code>private constructor</code>.</li>
+  <li><code>socketManager.ts</code> in the chess repository — a <code>SocketManager</code> singleton that broadcasts moves.</li>
+  <li>The Prisma client setup in any Next.js project — guards against creating duplicate DB connection pools on hot-reloads.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="singleton">
+<h2>🔒 Singleton Pattern</h2>
+<article class="concept">
+  <h3>Beginner Definition</h3>
+  <p>The <strong>Singleton pattern</strong> is a <em>creational</em> design pattern that ensures a class has <strong>exactly one instance</strong> throughout the lifetime of the program, and provides a single global access point to that instance. No matter how many times you ask for the instance, you always get the same object back.</p>
+</article>
+
+<h3>The Problem It Solves — Before Singleton</h3>
+<p>Imagine you are building a chess server. You create a <code>GameManager</code> class that tracks all active games. Without any protection:</p>
+<pre><code>// Without Singleton — dangerous
+import { GameManager } from './GameManager';
+
+// moduleA.ts
+const gm1 = new GameManager();
+gm1.addGame(game1);
+
+// moduleB.ts — different developer, forgets gm1 exists
+const gm2 = new GameManager();   // a fresh, empty instance!
+gm2.addGame(game2);
+
+// gm1 and gm2 are TWO separate objects.
+// game2 is invisible to gm1, and game1 is invisible to gm2.
+// The state is split — and the bug is silent.</code></pre>
+<p>Two developers independently instantiate the class, or the same developer calls <code>new GameManager()</code> in two different files. The result is two separate in-memory game tables that never see each other's state. The Singleton pattern makes this physically impossible by making the constructor private.</p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — There Is Only One Sun:</strong> Our solar system has exactly one Sun. All planets, asteroids, and satellites orbit the same Sun — there is no second one you could accidentally create. The Singleton constructor is the cosmic rule that prevents a second Sun from existing. <code>getInstance()</code> is like pointing at the sky and asking "where is the Sun?" — you always get the same star back.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — The Government Treasury:</strong> A country has one central treasury. Every government department that needs funds goes to the same treasury — they do not each have their own vault. If two departments had separate independent treasuries, the books would never balance. <code>getInstance()</code> is the reception desk that directs everyone to the single vault.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 3 — The Print Spooler:</strong> An OS has exactly one print spooler process. Every application that wants to print sends its job to the same spooler, which queues them in order. If each app launched its own spooler, print jobs would conflict and chaos would ensue. The Singleton is the OS rule that says "there shall be only one."
+</div>
+
+<h3>How It Works — The Three-Part Recipe</h3>
+<ol>
+  <li><strong>Private constructor</strong> — prevents any code <em>outside the class</em> from calling <code>new ClassName()</code>.</li>
+  <li><strong>Private static instance field</strong> — a class-level variable (not belonging to any object) that caches the single created instance.</li>
+  <li><strong>Public static <code>getInstance()</code> method</strong> — the only door into the class. Lazily creates the instance the first time it is called, then returns the cached one on every subsequent call.</li>
+</ol>
+<div class="callout">
+  <strong>The Doorman Mental Model:</strong> <code>getInstance()</code> is a doorman who holds exactly one master key. The first time someone asks for a key, the doorman mints one and keeps a copy. Every subsequent visitor gets handed the same copy. No one can go around the doorman (constructor is private). No one can create a second key.
+</div>
+
+<h3>TypeScript Implementation — GameManager Singleton</h3>
+<pre><code>// GameManager.ts — canonical Singleton implementation
+
+interface Game {
+  id: string;
+  players: string[];
+  moves: string[];
+}
+
+export class GameManager {
+  // 1. Private static field — the cached instance lives on the class, not on any object.
+  //    Type is GameManager (the same class). Initially undefined.
+  private static instance: GameManager;
+
+  // 2. Private constructor — calling `new GameManager()` from outside this class
+  //    is a compile-time TypeScript error. Only getInstance() (inside the class) may call it.
+  private constructor() {
+    this.games = [];
+    console.log('[GameManager] Single instance created.');
+  }
+
+  // Instance data — belongs to the one object
+  private games: Game[] = [];
+
+  // 3. Public static getInstance() — the only way to obtain the GameManager.
+  //    Lazy initialisation: instance is created on the first call, not at import time.
+  public static getInstance(): GameManager {
+    if (!GameManager.instance) {
+      // No instance exists yet — create it (allowed because we're inside the class)
+      GameManager.instance = new GameManager();
+    }
+    // Return the cached instance (same object every time)
+    return GameManager.instance;
+  }
+
+  // --- Normal instance methods below ---
+
+  addGame(game: Game): void {
+    this.games.push(game);
+  }
+
+  getGames(): Game[] {
+    return this.games;
+  }
+
+  removeGame(id: string): void {
+    this.games = this.games.filter(g =&gt; g.id !== id);
+  }
+}
+
+// Usage (in any module — does NOT matter how many modules call this)
+const gm = GameManager.getInstance();
+gm.addGame({ id: 'abc', players: ['Alice', 'Bob'], moves: [] });
+
+// In a completely different file:
+const gm2 = GameManager.getInstance();
+console.log(gm2.getGames()); // ✓ sees Alice and Bob's game — same object!
+
+// This line would be a TypeScript compile error:
+// const bad = new GameManager();  // Error: Constructor is private</code></pre>
+
+<details>
+<summary>Walkthrough — line by line</summary>
+<ol>
+  <li><strong><code>private static instance: GameManager</code></strong> — a field that belongs to the <em>class</em> (static), not to any particular object. It holds the single GameManager object once created. Before the first call to <code>getInstance()</code> it is <code>undefined</code>.</li>
+  <li><strong><code>private constructor()</code></strong> — TypeScript now refuses <code>new GameManager()</code> from any file except GameManager.ts itself. Enforces the "no second instance" rule at compile time.</li>
+  <li><strong><code>getInstance()</code></strong> — declared <code>static</code> so it can be called as <code>GameManager.getInstance()</code> without needing an existing object. Inside, <code>!GameManager.instance</code> checks whether the cached instance is falsy (undefined). If so, it creates one via <code>new GameManager()</code> (legal because we are inside the class) and stores it. Either way, it returns <code>GameManager.instance</code>.</li>
+  <li><strong>Lazy initialisation</strong> — the object is created on the <em>first call</em>, not at module import time. This is usually desirable: if the module is imported but <code>getInstance()</code> never called, no object is created.</li>
+  <li><strong>Multiple callers</strong> — no matter how many modules call <code>getInstance()</code>, they all receive the same reference. Modifying the games array via <code>gm</code> is visible to <code>gm2</code>, because they point to the same heap object.</li>
+</ol>
+</details>
+
+<h3>UML Class Diagram — Singleton</h3>
+<figure>
+<div class="mermaid">
+classDiagram
+  class GameManager {
+    -instance: GameManager$
+    -games: Game[]
+    -GameManager()
+    +getInstance(): GameManager$
+    +addGame(game: Game): void
+    +getGames(): Game[]
+    +removeGame(id: string): void
+  }
+  GameManager --> GameManager : "creates and caches (self-reference)"
+</div>
+<figcaption>UML class diagram for the GameManager Singleton. The $ suffix on <code>instance</code> and <code>getInstance()</code> denotes static (class-level) members.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML formal diagram (paste into PlantUML renderer)</summary>
+<pre>
+@startuml
+skinparam classAttributeIconSize 0
+class GameManager {
+  - {static} instance : GameManager
+  - games : Game[]
+  - GameManager()
+  + {static} getInstance() : GameManager
+  + addGame(game : Game) : void
+  + getGames() : Game[]
+  + removeGame(id : String) : void
+}
+GameManager --> GameManager : creates/returns
+@enduml
+</pre>
+</details>
+
+<h3>Real-World Use Cases from the Lecture</h3>
+<table>
+  <thead><tr><th>Use Case</th><th>Why Singleton?</th><th>Codebase Example</th></tr></thead>
+  <tbody>
+    <tr><td>Database connection pool (Prisma)</td><td>Each <code>new PrismaClient()</code> opens new DB connections. Hot-reloads in Next.js would exhaust the pool without a singleton guard.</td><td><code>db/index.ts</code> in the CMS repo</td></tr>
+    <tr><td>WebSocket session manager</td><td>All incoming socket events must be routed through the same registry. Two instances = invisible subscriptions.</td><td><code>socketManager.ts</code> in chess repo</td></tr>
+    <tr><td>In-memory cache</td><td>One shared LRU cache; multiple instances would each have partial data and miss each other's entries.</td><td><code>cache.ts</code> in CMS repo</td></tr>
+    <tr><td>Pub/Sub manager</td><td>The subscriber table must be shared by all routes and modules. See the dedicated section below.</td><td><code>PubSubManager.ts</code> (built in lecture)</td></tr>
+    <tr><td>Logger</td><td>All modules should write to the same log sink, not separate uncoordinated log buffers.</td><td>Any production Node.js app</td></tr>
+  </tbody>
+</table>
+
+<h3>Advantages, Limitations, and Tradeoffs</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Advantages</h4>
+    <ul>
+      <li>Guarantees a single shared object — no accidental duplicates.</li>
+      <li>Lazy initialisation — object created only when first needed, not at startup.</li>
+      <li>Enforced by the type system (TypeScript private constructor = compile error if misused).</li>
+      <li>Provides a clean global access point without polluting the global namespace.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Limitations / Tradeoffs</h4>
+    <ul>
+      <li><strong>Global mutable state</strong> — the same concerns as global variables: any code anywhere can modify it.</li>
+      <li><strong>Testing difficulty</strong> — singletons carry state between tests unless explicitly reset. Use dependency injection or a reset method in test environments.</li>
+      <li><strong>Concurrency in multi-threaded languages</strong> — in Java/Go, <code>getInstance()</code> needs double-checked locking. JavaScript is single-threaded so this is not an issue in Node.js.</li>
+      <li><strong>"Dumping ground" anti-pattern</strong> — teams sometimes add every utility method onto the singleton, bloating it into a god object.</li>
+      <li><strong>Not horizontally scalable</strong> — a singleton exists within a single process. Once you scale to multiple Node.js processes, each has its own singleton — which is why you need something like Redis pub/sub to synchronise them.</li>
+    </ul>
+  </div>
+</div>
+<div class="callout warn">
+  <strong>When NOT to Use Singleton:</strong> If the "shared state" it holds can reasonably live in a database or Redis, prefer that. A singleton is appropriate for process-local coordination (one event broker, one DB connection pool). It is NOT appropriate as a cache for end-user data (inconsistent across server instances) or as a general key-value store (use Redis).
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="pubsub-pattern">
+<h2>📡 Pub/Sub Pattern</h2>
+<article class="concept">
+  <h3>Beginner Definition</h3>
+  <p>The <strong>Publisher/Subscriber (Pub/Sub) pattern</strong> is a <em>messaging pattern</em> that decouples the senders of events (<em>publishers</em>) from the receivers (<em>subscribers</em>). Publishers emit events on named <em>topics</em>. Subscribers register to receive events on topics they care about. A central <em>broker</em> (sometimes called the event bus or message broker) sits in the middle, tracking subscriptions and delivering events to matching subscribers. Publishers and subscribers do not know about each other at all.</p>
+</article>
+
+<h3>The Problem It Solves — Before Pub/Sub</h3>
+<p>Imagine a stock ticker application. The New York Stock Exchange (NYSE) feed server receives a price update for Apple stock. It needs to notify every connected user who subscribed to Apple stock — potentially scattered across multiple WebSocket servers.</p>
+<p>Naive approach: the NYSE server sends an HTTP request to each WebSocket server that has an Apple subscriber. If there are 100 servers, that is 100 HTTP requests, tightly coupling the NYSE server to every WebSocket server's address, and creating a maintenance nightmare whenever servers are added or removed.</p>
+<p>With Pub/Sub: the NYSE server publishes one message to the Apple topic on the broker. Each WebSocket server that has Apple subscribers is subscribed to that topic and receives the message automatically. Adding a new server just means it subscribes to the broker — the NYSE feed server is untouched.</p>
+
+<div class="callout analogy">
+  <strong>Analogy 1 — The Newsletter:</strong> A newsletter publisher sends one issue per week to all subscribers. The publisher does not know who is subscribed — they just send the newsletter to the distribution list. A subscriber reads it whenever it arrives. New subscribers join the list; lapsed subscribers unsubscribe. The publisher never changes. This is exactly Pub/Sub: one publish reaches all subscribers on the topic.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 2 — A Radio Broadcast:</strong> A radio station broadcasts on 91.1 FM (a topic). Anyone with a radio tuned to 91.1 FM (subscribed) hears it. Listeners join and leave without the station knowing. The station does not send separate signals to each listener — one broadcast fans out to millions. The Pub/Sub broker is the radio tower.
+</div>
+<div class="callout analogy">
+  <strong>Analogy 3 — A Stock Ticker at the Exchange:</strong> The NYSE ticker board shows live prices. Anyone in the room (subscribed to the room feed) sees the update simultaneously. A trader who leaves the room (unsubscribes) stops seeing updates. The board does not know who is in the room — it just posts prices.
+</div>
+
+<h3>Core Components</h3>
+<table>
+  <thead><tr><th>Component</th><th>Role</th><th>Example in Lecture</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Publisher</strong></td><td>Emits events on a topic with associated data. Does not know who (if anyone) is subscribed.</td><td>The NYSE feed pushing Apple price updates</td></tr>
+    <tr><td><strong>Topic / Channel</strong></td><td>A named stream of events (a string identifier). Events are always associated with a topic.</td><td><code>"AAPL"</code>, <code>"GOOG"</code>, <code>"room-1"</code></td></tr>
+    <tr><td><strong>Broker / Manager</strong></td><td>Stores the subscriber list per topic. Routes incoming publishes to all matching subscribers.</td><td>Redis pub/sub engine; or our custom <code>PubSubManager</code></td></tr>
+    <tr><td><strong>Subscriber</strong></td><td>Registers a callback on a topic. The callback is invoked when the broker receives a publish on that topic.</td><td>A WebSocket server that has users interested in AAPL</td></tr>
+  </tbody>
+</table>
+
+<h3>Pub/Sub vs the Observer Pattern</h3>
+<p>These two are commonly confused because they both involve notifying interested parties when something changes. The difference is coupling:</p>
+<table>
+  <thead><tr><th>Aspect</th><th>Observer</th><th>Pub/Sub</th></tr></thead>
+  <tbody>
+    <tr><td>Coupling</td><td>Subject (observable) knows about observers — holds references to them</td><td>Publisher and subscriber are completely decoupled — only the broker knows both</td></tr>
+    <tr><td>Mediation</td><td>Direct: subject calls observer methods</td><td>Indirect: messages pass through a broker</td></tr>
+    <tr><td>Synchronous?</td><td>Usually synchronous (call stack unwinds through observers)</td><td>Can be async, queued, or cross-process</td></tr>
+    <tr><td>Scope</td><td>Usually within a single process or module</td><td>Often cross-process (Redis, Kafka) or cross-server</td></tr>
+    <tr><td>Use case</td><td>UI updates, reactive state (e.g. React state changes)</td><td>Microservice communication, WebSocket fan-out, distributed events</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <strong>Common Confusion:</strong> In many textbooks "Observer" and "Pub/Sub" are used interchangeably. The practical distinction: if the "subject" directly iterates over its list of observers and calls them, that is the Observer pattern. If there is a dedicated third-party broker routing events between publishers and subscribers who do not hold references to each other, that is Pub/Sub.
+</div>
+
+<h3>Pub/Sub Fan-Out Diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  NYSE["NYSE Feed Server<br/>(Publisher)"]
+  Broker["Pub/Sub Broker<br/>(e.g. Redis or PubSubManager)"]
+  S1["WebSocket Server 1<br/>(Subscriber: AAPL)"]
+  S2["WebSocket Server 2<br/>(Subscriber: AAPL)"]
+  S3["WebSocket Server 3<br/>(Subscriber: GOOG only)"]
+  NYSE -->|"publish(AAPL, 200.2)"| Broker
+  Broker -->|"fan-out"| S1
+  Broker -->|"fan-out"| S2
+  Broker -. "GOOG subscriber –<br/>no AAPL delivery" .-> S3
+</div>
+<figcaption>NYSE publishes one AAPL update; the broker fans it out only to AAPL subscribers. GOOG-only subscriber receives nothing.</figcaption>
+</figure>
+
+<h3>Redis Pub/Sub — Live Terminal Demo</h3>
+<p>The instructor demonstrated Pub/Sub interactively using two Redis CLI terminals:</p>
+<pre><code># Terminal 1 — subscribe to AAPL stock topic
+redis-cli
+127.0.0.1:6379&gt; SUBSCRIBE AAPL
+# Waiting for messages on topic "AAPL"...
+
+# Terminal 2 — publish an Apple price update
+redis-cli
+127.0.0.1:6379&gt; PUBLISH AAPL "200.2"
+# Returns: (integer) 1  (1 subscriber received it)
+
+# Terminal 1 immediately shows:
+# 1) "message"
+# 2) "AAPL"
+# 3) "200.2"</code></pre>
+<p>When a third terminal also subscribes to AAPL and the publish is repeated, both Terminal 1 and Terminal 3 receive the message — one publish, two deliveries. This is fan-out.</p>
+<p>Start Redis locally with Docker:</p>
+<pre><code># Pull and run Redis on default port 6379 in detached mode
+docker run -d -p 6379:6379 redis
+
+# Verify it is running
+docker ps
+
+# Connect a CLI session
+docker exec -it &lt;container-id&gt; redis-cli</code></pre>
+
+<h3>Sequence Diagram — Subscribe Then Receive</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant WS as "WebSocket Server"
+  participant Broker as "Pub/Sub Broker"
+  participant Feed as "NYSE Feed"
+  participant User as "End User"
+
+  WS->>Broker: subscribe("AAPL", callback)
+  Note over Broker: Stores WS callback under "AAPL"
+  Feed->>Broker: publish("AAPL", "200.2")
+  Broker->>WS: callback("AAPL", "200.2")
+  WS->>User: socket.send({ stock: "AAPL", price: "200.2" })
+  WS->>Broker: unsubscribe("AAPL")
+  Note over Broker: Removes WS callback from "AAPL"
+</div>
+<figcaption>Full subscribe → publish → notify → unsubscribe sequence between WebSocket server and broker.</figcaption>
+</figure>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="pubsub-manager">
+<h2>⚙️ Building the PubSubManager (Singleton + Pub/Sub)</h2>
+<p>This is the centrepiece of the lecture: combining both patterns to build a production-grade <code>PubSubManager</code> class that is a <strong>Singleton</strong> (exactly one shared instance per process) and implements the <strong>Pub/Sub broker logic</strong> (subscribe, publish, unsubscribe, handle message fan-out).</p>
+
+<h3>Why It Must Be a Singleton</h3>
+<p>The <code>PubSubManager</code> maintains a table of which users are subscribed to which stock ticker. If two instances existed in the same Node.js process:</p>
+<ul>
+  <li>Instance A might track User 1 subscribed to AAPL.</li>
+  <li>Instance B might track User 2 subscribed to AAPL.</li>
+  <li>When an AAPL price arrives at instance A, User 2 never gets notified — they are in instance B's table.</li>
+</ul>
+<div class="callout danger">
+  <strong>The Split-Brain Bug:</strong> Two PubSubManager instances with separate subscription tables is the classic split-brain bug. User 2 subscribed, everything seemed fine, but they silently never receive events. This is discovered in production, not development — because in development you usually test a single path. Making it a Singleton eliminates this class of bug entirely.
+</div>
+
+<h3>Design Requirements</h3>
+<ul>
+  <li>Track which user IDs are subscribed to each stock ticker on this server.</li>
+  <li>When the first user subscribes to a ticker, tell the Redis broker to subscribe to that topic.</li>
+  <li>When an event arrives from Redis for a ticker, fan it out to all interested users on this server.</li>
+  <li>When a user unsubscribes (or disconnects), remove them from the table; if no users remain for a ticker, tell Redis to unsubscribe.</li>
+</ul>
+
+<h3>Complete TypeScript Implementation</h3>
+<pre><code>// PubSubManager.ts — Singleton Pub/Sub manager wrapping Redis
+
+import { createClient, RedisClientType } from 'redis';
+
+// Type alias for subscriber callbacks
+type Callback = (message: string) => void;
+
+export class PubSubManager {
+
+  // ── Singleton machinery ──────────────────────────────────────────────────
+  private static instance: PubSubManager;          // class-level cache
+  private constructor() {                            // no external new()
+    this.redisClient = createClient();
+    this.redisClient.connect();
+    this.subscriptions = new Map&lt;string, string[]&gt;();   // topic → userId[]
+    this.callbacks = new Map&lt;string, Callback[]&gt;();      // topic → callback[]
+  }
+  public static getInstance(): PubSubManager {
+    if (!PubSubManager.instance) {
+      PubSubManager.instance = new PubSubManager();
+    }
+    return PubSubManager.instance;
+  }
+
+  // ── Internal state ───────────────────────────────────────────────────────
+  private redisClient: RedisClientType;
+  // subscriptions: maps each stock ticker to the list of userId strings on this server
+  private subscriptions: Map&lt;string, string[]&gt;;
+  // callbacks: maps each stock ticker to the list of callbacks to invoke on message
+  private callbacks: Map&lt;string, Callback[]&gt;;
+
+  // ── Public API ───────────────────────────────────────────────────────────
+
+  /**
+   * Subscribe a user to a stock ticker.
+   * If this is the first user for this ticker on this server, also
+   * subscribe the Redis client to the topic so events flow in from the broker.
+   */
+  public subscribe(userId: string, stockTicker: string, callback: Callback): void {
+    // Add userId to the subscription list for this ticker
+    const userList = this.subscriptions.get(stockTicker) ?? [];
+    userList.push(userId);
+    this.subscriptions.set(stockTicker, userList);
+
+    // Register the callback
+    const cbList = this.callbacks.get(stockTicker) ?? [];
+    cbList.push(callback);
+    this.callbacks.set(stockTicker, cbList);
+
+    // If this was the FIRST subscriber, subscribe the Redis client to the channel
+    if (userList.length === 1) {
+      console.log(`[PubSubManager] First subscriber for ${stockTicker} — subscribing to Redis.`);
+      this.redisClient.subscribe(stockTicker, (message) =&gt; {
+        this.handleMessage(stockTicker, message);
+      });
+    }
+  }
+
+  /**
+   * Unsubscribe a user from a stock ticker.
+   * If no users remain for this ticker on this server, also
+   * unsubscribe the Redis client to stop receiving unused events.
+   */
+  public unsubscribe(userId: string, stockTicker: string): void {
+    // Remove the userId
+    const userList = this.subscriptions.get(stockTicker) ?? [];
+    const updated = userList.filter(id =&gt; id !== userId);
+
+    if (updated.length === 0) {
+      // No more subscribers — clean up both maps and tell Redis
+      this.subscriptions.delete(stockTicker);
+      this.callbacks.delete(stockTicker);
+      console.log(`[PubSubManager] No subscribers left for ${stockTicker} — unsubscribing from Redis.`);
+      this.redisClient.unsubscribe(stockTicker);
+    } else {
+      this.subscriptions.set(stockTicker, updated);
+      // Remove the callback registered at the same index as the userId
+      // (In a production system you would use a Map keyed by userId instead)
+      const cbList = this.callbacks.get(stockTicker) ?? [];
+      const idx = userList.indexOf(userId);
+      if (idx !== -1) cbList.splice(idx, 1);
+      this.callbacks.set(stockTicker, cbList);
+    }
+  }
+
+  /**
+   * Remove a user from ALL stock subscriptions they may have.
+   * Useful when a WebSocket connection closes.
+   */
+  public removeUser(userId: string): void {
+    for (const ticker of this.subscriptions.keys()) {
+      this.unsubscribe(userId, ticker);
+    }
+  }
+
+  /**
+   * Publish a message to a stock ticker topic (direct Redis publish).
+   * Typically called by the server receiving the NYSE feed.
+   */
+  public async publish(stockTicker: string, data: string): Promise&lt;void&gt; {
+    await this.redisClient.publish(stockTicker, data);
+  }
+
+  // ── Private helpers ──────────────────────────────────────────────────────
+
+  /**
+   * Called by the Redis subscriber callback when a message arrives on a topic.
+   * Fans out to all registered callbacks for that topic.
+   */
+  private handleMessage(stockTicker: string, message: string): void {
+    const cbList = this.callbacks.get(stockTicker) ?? [];
+    console.log(`[PubSubManager] Received update for ${stockTicker}: ${message} — notifying ${cbList.length} subscriber(s)`);
+    for (const cb of cbList) {
+      cb(message);   // invoke each registered callback
+    }
+  }
+}</code></pre>
+
+<details>
+<summary>Walkthrough — key decisions explained</summary>
+<ol>
+  <li><strong>Singleton machinery</strong> — the top three lines mirror the GameManager recipe. <code>private constructor()</code> blocks external instantiation. <code>private static instance</code> caches the single object. <code>getInstance()</code> is the guarded factory.</li>
+  <li><strong>Two <code>Map</code> structures</strong> — <code>subscriptions: Map&lt;string, string[]&gt;</code> maps each ticker symbol to a list of userIds on this server. <code>callbacks: Map&lt;string, Callback[]&gt;</code> maps each ticker to the notification functions to call. They are kept in sync by <code>subscribe()</code> and <code>unsubscribe()</code>.</li>
+  <li><strong>First-subscriber gate</strong> — <code>if (userList.length === 1)</code> after pushing: once the list has exactly one entry, this is the first subscriber for this ticker. Only then do we call <code>this.redisClient.subscribe(stockTicker, ...)</code>. Without this gate, every call to <code>subscribe()</code> would register a duplicate Redis subscription and events would be delivered multiple times.</li>
+  <li><strong>Zero-subscriber cleanup</strong> — when <code>unsubscribe()</code> empties the list for a ticker, it calls <code>this.redisClient.unsubscribe(stockTicker)</code>. This is critical for performance and correctness: without it the server continues to receive and process Redis events for tickers nobody cares about (wasted CPU and network).</li>
+  <li><strong><code>handleMessage()</code></strong> — the internal fan-out function. Redis fires it whenever a message arrives on a subscribed channel. It iterates all registered callbacks for that ticker and calls each one. Each callback typically sends the update via the user's WebSocket connection.</li>
+  <li><strong><code>removeUser()</code></strong> — a convenience method for WebSocket disconnection events. It iterates all tickers and removes the user from each, triggering Redis unsubscription where needed.</li>
+  <li><strong><code>publish()</code></strong> — the inbound path: the server that receives the NYSE feed calls this to push updates into Redis, which then broadcasts to all subscribed servers.</li>
+</ol>
+</details>
+
+<h3>Usage Example — Simulating a Stock Ticker</h3>
+<pre><code>// index.ts — simulating subscribe, publish, and unsubscribe
+
+import { PubSubManager } from './PubSubManager';
+
+// Always retrieve the singleton — never `new PubSubManager()`
+const manager = PubSubManager.getInstance();
+
+// User "user-1" subscribes to Apple stock
+manager.subscribe('user-1', 'AAPL', (msg) =&gt; {
+  console.log(`[user-1] Apple update: ${msg}`);
+});
+
+// User "user-2" also subscribes to Apple stock
+manager.subscribe('user-2', 'AAPL', (msg) =&gt; {
+  console.log(`[user-2] Apple update: ${msg}`);
+});
+
+// User "user-3" subscribes to Google stock
+manager.subscribe('user-3', 'GOOG', (msg) =&gt; {
+  console.log(`[user-3] Google update: ${msg}`);
+});
+
+// Publish an AAPL price from the NYSE feed server
+// Both user-1 and user-2 will receive it; user-3 will not
+await manager.publish('AAPL', '202.50');
+
+// User-1 leaves the page (unsubscribes from AAPL)
+manager.unsubscribe('user-1', 'AAPL');
+// user-2 is still subscribed — Redis subscription to AAPL remains active
+
+// User-2 also disconnects
+manager.removeUser('user-2');
+// No AAPL subscribers left — Redis unsubscribes from AAPL</code></pre>
+
+<h3>UML Class Diagram — PubSubManager</h3>
+<figure>
+<div class="mermaid">
+classDiagram
+  class PubSubManager {
+    -instance: PubSubManager$
+    -redisClient: RedisClientType
+    -subscriptions: Map
+    -callbacks: Map
+    -PubSubManager()
+    +getInstance(): PubSubManager$
+    +subscribe(userId, ticker, cb): void
+    +unsubscribe(userId, ticker): void
+    +removeUser(userId): void
+    +publish(ticker, data): Promise
+    -handleMessage(ticker, msg): void
+  }
+  class RedisClient {
+    +connect(): Promise
+    +subscribe(channel, cb): void
+    +unsubscribe(channel): void
+    +publish(channel, msg): Promise
+  }
+  PubSubManager --> RedisClient : "wraps"
+  PubSubManager --> PubSubManager : "singleton self-ref"
+</div>
+<figcaption>UML class diagram for the PubSubManager Singleton. It wraps a Redis client and maintains two internal Maps for subscriptions and callbacks.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML formal diagram</summary>
+<pre>
+@startuml
+skinparam classAttributeIconSize 0
+class PubSubManager {
+  - {static} instance : PubSubManager
+  - redisClient : RedisClientType
+  - subscriptions : Map&lt;string, string[]&gt;
+  - callbacks : Map&lt;string, Callback[]&gt;
+  - PubSubManager()
+  + {static} getInstance() : PubSubManager
+  + subscribe(userId : string, ticker : string, cb : Callback) : void
+  + unsubscribe(userId : string, ticker : string) : void
+  + removeUser(userId : string) : void
+  + publish(ticker : string, data : string) : Promise&lt;void&gt;
+  - handleMessage(ticker : string, msg : string) : void
+}
+class RedisClient {
+  + connect() : Promise&lt;void&gt;
+  + subscribe(channel : string, cb : Function) : void
+  + unsubscribe(channel : string) : void
+  + publish(channel : string, msg : string) : Promise&lt;integer&gt;
+}
+PubSubManager --> RedisClient : wraps
+PubSubManager --> PubSubManager : getInstance()
+@enduml
+</pre>
+</details>
+
+<h3>Sequence Diagram — Multi-User Subscribe and Publish</h3>
+<figure>
+<div class="mermaid">
+sequenceDiagram
+  participant U1 as "User 1 (WS)"
+  participant U2 as "User 2 (WS)"
+  participant MGR as "PubSubManager"
+  participant Redis as "Redis Broker"
+  participant NYSE as "NYSE Feed"
+
+  U1->>MGR: subscribe("user-1", "AAPL", cb1)
+  MGR->>Redis: SUBSCRIBE AAPL
+  Note over MGR: subscriptions["AAPL"] = ["user-1"]
+
+  U2->>MGR: subscribe("user-2", "AAPL", cb2)
+  Note over MGR: subscriptions["AAPL"] = ["user-1","user-2"]
+  Note over MGR: Already subscribed to Redis — no duplicate SUBSCRIBE
+
+  NYSE->>Redis: PUBLISH AAPL "202.50"
+  Redis->>MGR: handleMessage("AAPL", "202.50")
+  MGR->>U1: cb1("202.50")
+  MGR->>U2: cb2("202.50")
+
+  U1->>MGR: unsubscribe("user-1", "AAPL")
+  Note over MGR: subscriptions["AAPL"] = ["user-2"] – still active
+
+  U2->>MGR: removeUser("user-2")
+  Note over MGR: subscriptions["AAPL"] = [] – empty!
+  MGR->>Redis: UNSUBSCRIBE AAPL
+</div>
+<figcaption>Full lifecycle: two users subscribe, NYSE publishes, both receive update, both unsubscribe, Redis subscription cleaned up.</figcaption>
+</figure>
+
+<h3>Engineering Insights</h3>
+<h4>Thread Safety / Concurrency</h4>
+<p>JavaScript (Node.js) is single-threaded with an event loop. There is no true parallel execution of JavaScript code, so the <code>if (!PubSubManager.instance)</code> check in <code>getInstance()</code> is race-condition-free. In multi-threaded languages (Java, Go, C++), the naive singleton is NOT thread-safe: two threads could both evaluate <code>if (!instance)</code> as true before either creates the object, resulting in two instances. The fix is double-checked locking or a static initialiser block.</p>
+<h4>Multiple Node.js Processes</h4>
+<p>A Singleton is process-local. If you scale horizontally to four Node.js workers (e.g. with PM2 cluster mode), each worker has its own singleton with its own subscription table. This is intentional and correct: each process is independently subscribed to Redis for the topics its connected users care about. Redis is the cross-process coordinator.</p>
+<h4>Memory Leak — The Biggest Operational Concern</h4>
+<p>If <code>unsubscribe()</code> is never called (e.g. when a WebSocket connection closes abruptly), the user ID and callback remain in the Maps forever. Over time this grows unbounded, consumes memory, and sends messages to closed sockets. Always hook <code>removeUser()</code> to the WebSocket <code>close</code> event.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="real-world">
+<h2>🌐 Real-World Tie-In: Redis Pub/Sub</h2>
+<p>The in-process <code>PubSubManager</code> works perfectly for a single server. But once you scale the WebSocket tier to multiple servers (which you must, for any non-trivial load), you need a <em>cross-process</em> broker. That is Redis pub/sub — and the <code>PubSubManager</code> simply wraps it.</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  NYSE["NYSE Feed Server"]
+  Redis["Redis Pub/Sub Broker<br/>(shared, external)"]
+  WS1["WebSocket Server 1<br/>PubSubManager (Singleton)"]
+  WS2["WebSocket Server 2<br/>PubSubManager (Singleton)"]
+  WS3["WebSocket Server 3<br/>PubSubManager (Singleton)"]
+  U1["Users subscribed<br/>to AAPL on WS1"]
+  U2["Users subscribed<br/>to AAPL on WS2"]
+  U3["Users on WS3<br/>(not subscribed to AAPL)"]
+
+  NYSE -->|"PUBLISH AAPL 200.2"| Redis
+  Redis -->|"fan-out to AAPL subscribers"| WS1
+  Redis -->|"fan-out to AAPL subscribers"| WS2
+  Redis -. "no AAPL subscription –<br/>no delivery" .-> WS3
+  WS1 -->|"handleMessage → callbacks"| U1
+  WS2 -->|"handleMessage → callbacks"| U2
+</div>
+<figcaption>At scale: each WebSocket server hosts a PubSubManager Singleton that subscribes/unsubscribes from Redis based on its local users. Redis fans out one publish to all subscribed servers.</figcaption>
+</figure>
+
+<h3>The Full Picture: How Redis Connects It All</h3>
+<p>Here is the flow for a user subscribing to Apple stock on a multi-server deployment:</p>
+<ol class="flow">
+  <li><strong>User connects via WebSocket</strong> to a random WebSocket server (say WS2). The user sends a message: <code>"subscribe AAPL"</code>.</li>
+  <li><strong>WS2 calls <code>PubSubManager.getInstance().subscribe(userId, "AAPL", cb)</code></strong>. If this is the first AAPL subscriber on WS2, the manager calls <code>redisClient.subscribe("AAPL", ...)</code>.</li>
+  <li><strong>NYSE publishes</strong> a new Apple price to Redis: <code>PUBLISH AAPL "202.50"</code>. Redis knows WS1 and WS2 are subscribed to AAPL.</li>
+  <li><strong>Redis delivers</strong> the message to both WS1 and WS2. Each server's Redis client fires its callback, which calls <code>handleMessage()</code>.</li>
+  <li><strong><code>handleMessage()</code></strong> on WS2 fans out to all registered callbacks for AAPL. Each callback pushes the price update over the user's WebSocket.</li>
+  <li><strong>User disconnects.</strong> WS2 calls <code>removeUser(userId)</code>. If AAPL now has zero subscribers on WS2, WS2 unsubscribes from Redis: <code>UNSUBSCRIBE AAPL</code>. Redis stops forwarding AAPL messages to WS2.</li>
+</ol>
+
+<h3>Why Not Just HTTP Between Servers?</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Naive HTTP Fan-Out (Bad)</h4>
+    <ul>
+      <li>NYSE server needs to know the address of every WS server</li>
+      <li>Each new WS server = config change on NYSE server</li>
+      <li>N servers = N HTTP requests per price update</li>
+      <li>No retry / persistence if a WS server is temporarily down</li>
+      <li>Tight coupling: NYSE server cannot be restarted without updating WS configs</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Pub/Sub via Redis (Good)</h4>
+    <ul>
+      <li>NYSE server publishes to one Redis topic — done</li>
+      <li>WS servers dynamically subscribe/unsubscribe</li>
+      <li>Adding a WS server = it subscribes to Redis; NYSE is untouched</li>
+      <li>One publish reaches all subscribers in one network hop through Redis</li>
+      <li>Redis handles retries, persistence (with streams), and backpressure</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Security Note</h3>
+<p>As the instructor noted: the Redis server is not publicly accessible. Only the servers you own (NYSE feed connector, WS servers) have credentials to connect. A random external client cannot publish fake stock prices or eavesdrop on subscriptions. This is enforced at the Redis AUTH / network-firewall level, not in the application code.</p>
+
+<h3>Connection to the Redis Pub/Sub Knowledge Base</h3>
+<p>For a deeper dive into Redis pub/sub commands, persistence options (Streams vs. pub/sub), consumer groups, and production deployment patterns, see the dedicated <a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub &amp; Queues Knowledge Base</a>. The <code>PubSubManager</code> built here is the Node.js application layer that sits on top of the Redis primitives explained there.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mental-models">
+<h2>🧠 Mental Models</h2>
+
+<h3>Mental Model 1 — The Lazy Doorman (Singleton)</h3>
+<p>Picture a hotel front desk with exactly one master key for the entire building. The doorman does not mint the key at the moment the hotel is built — he mints it the first time a guest says "I need the master key." Every subsequent guest asking for the master key gets the same key handed back. The doorman physically cannot make a second key. This is lazy initialisation in the Singleton: the instance is created on first demand, cached, and re-handed on every subsequent <code>getInstance()</code> call. The private constructor is the physical impossibility of the doorman making a second key.</p>
+
+<h3>Mental Model 2 — The Radio Station Tower (Pub/Sub)</h3>
+<p>A radio station broadcasts on a specific frequency (topic). The broadcast tower does not know who is tuned in. Listeners can tune in or out at any time. When the station broadcasts breaking news (publishes), every radio receiver tuned to that frequency (subscribed) receives the audio simultaneously. No "connection" exists between the station and each listener — they are decoupled through the shared channel. The Pub/Sub broker is the tower and the airwaves; the <code>subscribe()</code> call is turning on your radio; <code>unsubscribe()</code> is turning it off; <code>publish()</code> is the DJ pressing "broadcast".</p>
+
+<h3>Mental Model 3 — The Circuit Breaker (Unsubscribe on Empty)</h3>
+<p>An electrical circuit breaker trips when a circuit is no longer needed to prevent current from flowing through a dead wire (wasted energy, potential hazard). The <code>unsubscribe()</code> logic in <code>PubSubManager</code> plays the same role: when the last user leaves a topic, the manager "trips the breaker" — it tells Redis to stop forwarding that topic's events. Without this, the server keeps receiving and processing events for topics no one cares about, wasting CPU, memory, and Redis network bandwidth. The circuit breaker mental model reminds you: always clean up subscriptions when the last subscriber leaves.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="mistakes">
+<h2>⚠️ Common Mistakes</h2>
+
+<h4>Mistake 1 — Bypassing getInstance() and Calling new Directly</h4>
+<div class="callout danger">
+  <strong>Wrong:</strong> <code>const mgr = new PubSubManager();</code><br/>
+  <strong>Why it fails:</strong> If the constructor is correctly private, this is a TypeScript compile error. If the constructor is not yet private (incomplete implementation), it silently creates a second instance with an empty subscription table. Events published to the first instance never reach subscribers on the second.<br/>
+  <strong>Fix:</strong> Make the constructor <code>private</code> as the first step of implementing any Singleton. Every consumer must use <code>PubSubManager.getInstance()</code>.
+</div>
+
+<h4>Mistake 2 — Using the Singleton as a Dumping Ground for Global State</h4>
+<div class="callout warn">
+  <strong>Wrong:</strong> Adding unrelated utilities to the PubSubManager — user authentication logic, HTTP helpers, config loading — because "it's already a global singleton".<br/>
+  <strong>Why it fails:</strong> Violates Single Responsibility Principle. The class grows into a god object. Testing any one concern requires mocking/stubbing the entire monolith. Changes to one feature break unrelated ones.<br/>
+  <strong>Fix:</strong> Keep each Singleton tightly scoped. One Singleton for DB connections, one for the pub/sub broker, one for the cache — they are small, focused, and independently testable.
+</div>
+
+<h4>Mistake 3 — Memory Leak from Never Calling unsubscribe()</h4>
+<div class="callout danger">
+  <strong>Wrong:</strong> Subscribing users on WebSocket connect but never calling <code>unsubscribe()</code> or <code>removeUser()</code> when the WebSocket closes.<br/>
+  <strong>Why it fails:</strong> The subscription Map grows without bound. The closed socket's callback is still in the callbacks array. When events arrive, the manager tries to invoke the callback, which writes to a closed socket (silently fails or throws). Over time this is a memory leak and spurious error source.<br/>
+  <strong>Fix:</strong> Always hook cleanup to the <code>ws.on('close', ...)</code> event:
+  <pre style="margin:8px 0"><code>ws.on('close', () =&gt; {
+  PubSubManager.getInstance().removeUser(userId);
+});</code></pre>
+</div>
+
+<h4>Mistake 4 — Publishing to a Topic with No Subscribers (Forgetting to Handle Zero Receivers)</h4>
+<div class="callout warn">
+  <strong>Wrong:</strong> Calling <code>manager.publish("AAPL", price)</code> without checking whether anyone is subscribed, then being confused when nothing happens.<br/>
+  <strong>Why it fails (conceptually):</strong> Redis pub/sub delivers to zero subscribers silently — <code>PUBLISH</code> returns an integer receiver count. If it returns 0, no one received the event. The app may appear to be working (no errors) while users get no updates.<br/>
+  <strong>Fix:</strong> For debugging, log the receiver count returned by <code>redisClient.publish()</code>. For production, treat zero receivers as a normal case (users may have all unsubscribed); do not treat it as an error unless the business logic requires at least one receiver.
+</div>
+
+<h4>Mistake 5 — Registering Duplicate Redis Subscriptions</h4>
+<div class="callout warn">
+  <strong>Wrong:</strong> Calling <code>redisClient.subscribe(ticker, cb)</code> inside <code>subscribe()</code> unconditionally, without the first-subscriber guard.<br/>
+  <strong>Why it fails:</strong> Each call registers a new Redis subscription handler. For a ticker with 100 users, you call <code>SUBSCRIBE AAPL</code> 100 times, creating 100 event listeners. Every incoming AAPL message fires 100 callbacks instead of one, and each callback tries to notify all 100 users — resulting in each user receiving the event 100 times.<br/>
+  <strong>Fix:</strong> The <code>if (userList.length === 1)</code> first-subscriber guard shown in the implementation ensures Redis is subscribed exactly once per topic, regardless of how many users subscribe.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="confusions">
+<h2>❓ Beginner Confusions</h2>
+
+<h4>Confusion 1 — "Is a JavaScript module already a Singleton?"</h4>
+<div class="callout">
+  <strong>Short answer: Yes and No.</strong> Node.js caches module exports after the first <code>require()</code> / <code>import</code>, so if you do <code>export const manager = new PubSubManager()</code> at module level, every importer gets the same object. This is an <em>implicit module-level singleton</em>. However it has weaknesses: a developer can bypass it by calling <code>new PubSubManager()</code> directly if the constructor is public; it is harder to apply lazy initialisation; and test environments often need to reset state between tests, which is cleaner with an explicit <code>reset()</code> method on a formal Singleton. The formal Singleton pattern (private constructor + <code>getInstance()</code>) enforces the constraint at the type level and is more self-documenting.
+</div>
+
+<h4>Confusion 2 — "Singleton vs Static Class — What's the Difference?"</h4>
+<div class="callout">
+  A <strong>static class</strong> (a class where every method and field is <code>static</code>) is callable directly on the class without ever creating an instance. A <strong>Singleton</strong> creates <em>one real instance</em> of the class and gives global access to it. Key practical differences:
+  <ul>
+    <li>A Singleton instance can implement interfaces, be passed as a dependency, and be swapped for a mock in tests. A static class cannot.</li>
+    <li>A Singleton can have non-static inherited behaviour. A static class cannot extend another class and be injected polymorphically.</li>
+    <li>Singletons support lazy initialisation. Static class initialisation is eager (runs at class-loading time).</li>
+  </ul>
+  For production Node.js, prefer the Singleton pattern when the "global object" needs to implement an interface, be tested with a mock, or carry initialisation logic.
+</div>
+
+<h4>Confusion 3 — "Pub/Sub vs Observer — Aren't They The Same Thing?"</h4>
+<div class="callout">
+  Both patterns notify interested parties when something changes, but the coupling is fundamentally different. In Observer, the <em>subject</em> (observable) holds direct references to its observers and calls them. Subject and observers know about each other. In Pub/Sub, the publisher and subscriber never hold references to each other — they communicate solely through a broker. This makes Pub/Sub inherently cross-process (publisher can be a Redis CLI in a different container; subscriber is a Node.js process). Observer is always intra-process. Observer is synchronous by default; Pub/Sub is commonly asynchronous. Node.js <code>EventEmitter</code> is closer to Observer (the emitter holds listener references); Redis pub/sub is proper Pub/Sub.
+</div>
+
+<h4>Confusion 4 — "Does Pub/Sub guarantee message delivery?"</h4>
+<div class="callout warn">
+  <strong>Basic Redis pub/sub does NOT guarantee delivery.</strong> It is fire-and-forget: if a subscriber is offline when a message is published, the message is lost. This is fine for stock price tickers (missing one tick is acceptable — the next tick will arrive shortly). For events that must not be lost (chess moves, financial transactions, orders), use <strong>Redis Streams</strong> or <strong>Kafka</strong> which persist messages and support consumer acknowledgements and replay. This is a key design decision: choose the messaging primitive based on your delivery-guarantee requirements.
+</div>
+
+<h4>Confusion 5 — "When should a backend be stateful vs stateless?"</h4>
+<div class="callout">
+  The default answer is: <strong>stateless as much as possible</strong>. Stateless backends can be scaled up or down freely, restarted at will, and don't risk data loss. State should live in a database (Postgres for persistent data) or a fast external cache (Redis for temporary/session data). A backend becomes intentionally stateful only when low-latency in-process state is truly required — for example, the WebSocket server that maintains active socket connections and routes real-time events. Even then, the cross-server coordination state (which servers have which subscribers) is externalised to Redis, keeping each server's local state minimal and ephemeral.
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="interview">
+<h2>🎤 Interview Questions</h2>
+
+<h3>Beginner</h3>
+<div class="qa">
+  <p class="q"><span class="tag beg">Beginner</span> What is the Singleton design pattern and why would you use it?</p>
+  <p class="a">The Singleton pattern ensures a class has exactly one instance throughout the program's lifetime. You use it when you need one shared object that is too expensive or incorrect to duplicate — for example, a database connection pool, a logger, or an event broker. It works by making the constructor private and exposing a static <code>getInstance()</code> method that lazily creates and caches the instance.</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag beg">Beginner</span> What is Pub/Sub? How does it differ from a direct function call?</p>
+  <p class="a">Pub/Sub (Publisher/Subscriber) is a messaging pattern where publishers emit events on named topics and subscribers receive them via a central broker. Unlike a direct function call (where caller and callee know about each other and execution is synchronous), Pub/Sub is asynchronous and decoupled — the publisher does not know who subscribed, and the subscriber does not know who published. You can add or remove subscribers without changing the publisher.</p>
+</div>
+
+<h3>Intermediate</h3>
+<div class="qa">
+  <p class="q"><span class="tag tech">Intermediate</span> Why is the <code>instance</code> field <em>static</em> in the Singleton pattern?</p>
+  <p class="a">Static fields belong to the class itself, not to any particular object. The Singleton's <code>instance</code> field must be accessible before any object exists (since the very first call to <code>getInstance()</code> is what creates the object). Making it static means it can be read and written inside the static <code>getInstance()</code> method. If it were an instance field, you would need an object to access it — circular dependency.</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag tech">Intermediate</span> In the PubSubManager, why do we subscribe to Redis only when the first user subscribes to a topic, and unsubscribe only when the last user leaves?</p>
+  <p class="a">This is the "subscriber count gate" pattern. Subscribing to Redis means the process receives all events on that topic. If we subscribed once per user, we would have N duplicate Redis subscriptions for N users, and each incoming message would fire N callbacks instead of one, delivering events N² times. By subscribing on the first user and unsubscribing on the last, we maintain exactly one Redis subscription per active topic regardless of user count. This is efficient and correct.</p>
+</div>
+
+<h3>Advanced</h3>
+<div class="qa">
+  <p class="q"><span class="tag adv">Advanced</span> The Singleton pattern is often called an anti-pattern in modern software. When is it genuinely appropriate and when should you avoid it?</p>
+  <p class="a">Appropriate: when the object represents a genuinely unique resource (one DB connection pool, one event broker, one logger) and the uniqueness must be enforced structurally, not by convention. Avoid it: when the "shared" state could instead live in a database or Redis (which is horizontally scalable and not process-local); when you are using it as a glorified global variable to avoid passing dependencies explicitly (this hides coupling and makes testing hard); when the class has too many responsibilities (a Singleton should be small and focused). Prefer dependency injection — pass the singleton reference explicitly rather than calling <code>getInstance()</code> inside every consumer. This makes the dependency visible and mockable in tests.</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag adv">Advanced</span> How would you make the <code>PubSubManager</code> thread-safe if this were a multi-threaded language (e.g. Java)?</p>
+  <p class="a">The naive lazy singleton is not thread-safe in Java: two threads can both evaluate <code>if (instance == null)</code> as true before either creates the object. Solutions in order of preference: (1) <em>Eager initialisation</em> — initialise the static field at declaration time: <code>private static final PubSubManager INSTANCE = new PubSubManager();</code>. Simple and safe, but loses lazy init. (2) <em>Synchronised method</em> — put <code>synchronized</code> on <code>getInstance()</code>. Safe but slow (acquires lock on every call). (3) <em>Double-checked locking</em> with <code>volatile</code> — check null once unsynchronised, then again inside a <code>synchronized</code> block, only acquiring the lock during creation. Fast and thread-safe in modern JVMs. JavaScript/Node.js is single-threaded so none of these are needed there.</p>
+</div>
+
+<h3>System Design</h3>
+<div class="qa">
+  <p class="q"><span class="tag adv">System Design</span> Design the backend architecture for a real-time stock ticker application that serves 1 million concurrent users. How do you use Singleton and Pub/Sub in this design?</p>
+  <p class="a"><strong>Architecture:</strong> (1) A NYSE feed service connects to the exchange API and publishes price updates to Redis on per-ticker channels (AAPL, GOOG, etc.). (2) A horizontally-scaled WebSocket tier (say 50 servers behind a sticky load balancer or any load balancer with WS support) accepts user connections. Each server runs one <code>PubSubManager</code> Singleton. (3) When a user subscribes to AAPL, their WebSocket server calls <code>PubSubManager.getInstance().subscribe(userId, "AAPL", cb)</code>. If it is the first AAPL subscriber on that server, the manager subscribes to Redis. (4) When NYSE publishes to AAPL on Redis, all 50 servers that have at least one AAPL subscriber receive the message. Each server fans out to its local subscribers. (5) User disconnects are handled by <code>removeUser()</code>, which cleans up the local table and unsubscribes from Redis when the topic's user count drops to zero. <strong>Scaling note:</strong> Redis pub/sub is not persistent. For guaranteed delivery, replace Redis pub/sub with Redis Streams or Kafka with consumer groups. For sticky routing at scale, add a service discovery layer so users on different servers can still be in the same "game room" or "ticker subscription".</p>
+</div>
+<div class="qa">
+  <p class="q"><span class="tag adv">System Design</span> How would you scale a chess application using Pub/Sub to handle players connected to different WebSocket servers?</p>
+  <p class="a">Create a Redis pub/sub channel per game room (e.g. <code>"room-abc123"</code>). When player 1 connects to server A and joins the game, server A subscribes to <code>"room-abc123"</code>. When player 2 connects to server B and joins the same game, server B subscribes to <code>"room-abc123"</code>. When player 1 makes a move (E4), server A validates it, then publishes the move to <code>"room-abc123"</code>. Redis delivers the event to server B (subscribed). Server B's <code>PubSubManager</code> handles the message and sends it over player 2's WebSocket. When the game ends, both servers unsubscribe from the room's channel. This is the Pub/Sub pattern the lecture described, and it is why the chess repository needs a Pub/Sub layer to scale beyond sticky WebSocket sessions.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="qna">
+<h2>💬 Live Q&amp;A</h2>
+<p>Questions asked by students during the lecture, cleaned and grouped by theme.</p>
+
+<h3>Theme: Stateless vs Stateful Backends</h3>
+<div class="qa">
+  <p class="q">Q: Why do we say stateless applications act as a redundancy since we're communicating with the database eventually anyway?</p>
+  <p class="a">A: The benefit of stateful storage (e.g. an in-memory queue or Redis) is latency, not just reliability. A stateless backend must round-trip to the database synchronously for every request. A stateful server can accept data into a fast in-memory or Redis queue immediately, acknowledge the request, and let a background worker flush to the database in batches. The database write is deferred, so the user-facing latency is much lower. The instructor noted this is how the chess game handles move persistence — moves are queued (fast) and flushed to Postgres later.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Are singletons only used in stateful applications?</p>
+  <p class="a">A: No. The Prisma client is a singleton in a stateless Next.js backend. The reason is not to hold application state — it is to control the number of database connections. Hot-reloads in Next.js re-evaluate modules; without a singleton guard each hot-reload creates a new <code>PrismaClient</code> connection pool, quickly exhausting the 10–20 connections your database allows. The singleton ensures that regardless of how many times the module is re-evaluated, one connection pool is reused.</p>
+</div>
+
+<h3>Theme: Singletons in Production Code</h3>
+<div class="qa">
+  <p class="q">Q: Why not just export a single object from a module instead of using the full singleton pattern?</p>
+  <p class="a">A: Module-level exports do behave like singletons in Node.js (modules are cached). The formal Singleton pattern adds an extra safety net: with a private constructor, even if a developer imports the class and calls <code>new ClassName()</code>, TypeScript will refuse it at compile time. This is valuable in large teams where not everyone knows the "export one instance" convention. It also makes the intent explicit and self-documenting.</p>
+</div>
+
+<h3>Theme: Pub/Sub Architecture</h3>
+<div class="qa">
+  <p class="q">Q: In a stock ticker app like Zerodha showing 100 stocks, does the client send 100 separate subscribe requests?</p>
+  <p class="a">A: Probably not. A well-designed client sends one bulk subscription message (e.g. <code>{ subscribe: ["AAPL","GOOG","NVDA",...] }</code>) over one WebSocket. The server then subscribes its <code>PubSubManager</code> to each of the 100 tickers. This minimises round-trips. When the user navigates to a different page, a bulk unsubscribe + re-subscribe message handles the transition.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: When is <code>unsubscribe()</code> called in the PubSubManager — what triggers it?</p>
+  <p class="a">A: Two triggers. (1) <em>User-initiated:</em> the client explicitly sends an "unsubscribe AAPL" message (e.g. when navigating away from the Apple stock page). The WebSocket handler calls <code>manager.unsubscribe(userId, "AAPL")</code>. (2) <em>Connection close:</em> when the WebSocket disconnects (user closes the browser tab, goes offline), the server's <code>ws.on('close')</code> event fires and calls <code>manager.removeUser(userId)</code>, which unsubscribes the user from all tickers. If that was the last subscriber for a topic, the server also unsubscribes from Redis.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Is Apache Kafka also a Pub/Sub system?</p>
+  <p class="a">A: Kafka shares the Pub/Sub vocabulary (topics, producers, consumers) but is fundamentally different from Redis pub/sub in two ways. First, Kafka <em>persists</em> messages on disk — you can replay past events from any point in time, which Redis pub/sub cannot do. Second, Kafka supports <em>consumer groups</em>: multiple consumers in the same group each receive a partition of events (load balancing), while consumers in different groups each receive a full copy (fan-out). Redis pub/sub always fans out to every subscriber. Kafka is the right choice for audit trails, event sourcing, or any scenario where message replay is needed.</p>
+</div>
+
+<h3>Theme: Architecture Beyond the Lecture</h3>
+<div class="qa">
+  <p class="q">Q: For the chess game with a million users, how does the router service maintain state — in memory or database?</p>
+  <p class="a">A: Not in memory — you typically have multiple router/load-balancer instances, and in-memory state on one is invisible to others. Use Redis (fast key-value, ideal for session-to-server mapping) or a database for durability. The common pattern: when a player joins a game room, write <code>{ userId: "u123", serverId: "ws-2" }</code> to Redis. The router reads this to decide where to forward messages. If a server dies, the record can be cleaned up and the player reconnected to a different server.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="code-reference">
+<h2>📚 Code Reference</h2>
+<p>Quick-reference for all patterns and classes covered in this KB.</p>
+
+<h3>1. Minimal Singleton Template</h3>
+<pre><code>// Generic Singleton template — replace "MyService" with your class name
+export class MyService {
+  private static instance: MyService;
+  private constructor() { /* init */ }
+  public static getInstance(): MyService {
+    if (!MyService.instance) {
+      MyService.instance = new MyService();
+    }
+    return MyService.instance;
+  }
+  // ... instance methods
+}</code></pre>
+
+<h3>2. Prisma Singleton (Next.js Hot-Reload Guard)</h3>
+<pre><code>// db/index.ts — prevents connection pool exhaustion on hot-reloads
+import { PrismaClient } from '@prisma/client';
+
+const globalForPrisma = globalThis as unknown as { prisma: PrismaClient | undefined };
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient();
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = prisma;
+}</code></pre>
+
+<h3>3. PubSubManager (Complete — Singleton + Pub/Sub)</h3>
+<pre><code>// PubSubManager.ts — production-grade implementation
+import { createClient, RedisClientType } from 'redis';
+
+type Callback = (message: string) =&gt; void;
+
+export class PubSubManager {
+  private static instance: PubSubManager;
+  private redisClient: RedisClientType;
+  private subscriptions: Map&lt;string, string[]&gt;;
+  private callbacks: Map&lt;string, Callback[]&gt;;
+
+  private constructor() {
+    this.redisClient = createClient();
+    this.redisClient.connect();
+    this.subscriptions = new Map&lt;string, string[]&gt;();
+    this.callbacks = new Map&lt;string, Callback[]&gt;();
+  }
+
+  public static getInstance(): PubSubManager {
+    if (!PubSubManager.instance) {
+      PubSubManager.instance = new PubSubManager();
+    }
+    return PubSubManager.instance;
+  }
+
+  public subscribe(userId: string, ticker: string, callback: Callback): void {
+    const users = this.subscriptions.get(ticker) ?? [];
+    users.push(userId);
+    this.subscriptions.set(ticker, users);
+
+    const cbs = this.callbacks.get(ticker) ?? [];
+    cbs.push(callback);
+    this.callbacks.set(ticker, cbs);
+
+    if (users.length === 1) {
+      this.redisClient.subscribe(ticker, (msg) =&gt; this.handleMessage(ticker, msg));
+    }
+  }
+
+  public unsubscribe(userId: string, ticker: string): void {
+    const users = this.subscriptions.get(ticker) ?? [];
+    const idx = users.indexOf(userId);
+    if (idx === -1) return;
+
+    users.splice(idx, 1);
+    const cbs = this.callbacks.get(ticker) ?? [];
+    cbs.splice(idx, 1);
+
+    if (users.length === 0) {
+      this.subscriptions.delete(ticker);
+      this.callbacks.delete(ticker);
+      this.redisClient.unsubscribe(ticker);
+    } else {
+      this.subscriptions.set(ticker, users);
+      this.callbacks.set(ticker, cbs);
+    }
+  }
+
+  public removeUser(userId: string): void {
+    for (const ticker of [...this.subscriptions.keys()]) {
+      this.unsubscribe(userId, ticker);
+    }
+  }
+
+  public async publish(ticker: string, data: string): Promise&lt;void&gt; {
+    await this.redisClient.publish(ticker, data);
+  }
+
+  private handleMessage(ticker: string, message: string): void {
+    const cbs = this.callbacks.get(ticker) ?? [];
+    for (const cb of cbs) cb(message);
+  }
+}</code></pre>
+
+<h3>4. Usage in a WebSocket Handler</h3>
+<pre><code>// websocketHandler.ts — wiring PubSubManager to WebSocket events
+import { WebSocket } from 'ws';
+import { PubSubManager } from './PubSubManager';
+
+export function handleConnection(ws: WebSocket, userId: string): void {
+  const mgr = PubSubManager.getInstance();
+
+  ws.on('message', (raw: string) =&gt; {
+    const msg = JSON.parse(raw);
+    if (msg.type === 'subscribe') {
+      mgr.subscribe(userId, msg.ticker, (price) =&gt; {
+        ws.send(JSON.stringify({ ticker: msg.ticker, price }));
+      });
+    }
+    if (msg.type === 'unsubscribe') {
+      mgr.unsubscribe(userId, msg.ticker);
+    }
+  });
+
+  ws.on('close', () =&gt; {
+    // Critical: clean up all subscriptions when socket closes
+    mgr.removeUser(userId);
+  });
+}</code></pre>
+
+<h3>Redis Commands Quick Reference</h3>
+<table>
+  <thead><tr><th>Command</th><th>Purpose</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><code>SUBSCRIBE channel</code></td><td>Subscribe to a pub/sub channel</td><td><code>SUBSCRIBE AAPL</code></td></tr>
+    <tr><td><code>UNSUBSCRIBE channel</code></td><td>Unsubscribe from a channel</td><td><code>UNSUBSCRIBE AAPL</code></td></tr>
+    <tr><td><code>PUBLISH channel msg</code></td><td>Publish a message to all subscribers</td><td><code>PUBLISH AAPL "202.50"</code></td></tr>
+    <tr><td><code>PUBSUB CHANNELS</code></td><td>List all active pub/sub channels</td><td><code>PUBSUB CHANNELS *AAPL*</code></td></tr>
+    <tr><td><code>PUBSUB NUMSUB [ch...]</code></td><td>Count subscribers per channel</td><td><code>PUBSUB NUMSUB AAPL GOOG</code></td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="action-items">
+<h2>✅ Action Items</h2>
+<h3>Lab: Implement a Working Stock Ticker</h3>
+<ol class="flow">
+  <li><strong>Set up Redis locally</strong> — run <code>docker run -d -p 6379:6379 redis</code> and verify with <code>docker ps</code>. Install the Node.js client: <code>npm install redis</code>.</li>
+  <li><strong>Implement the Singleton skeleton</strong> — create <code>PubSubManager.ts</code> with private constructor, static instance field, and <code>getInstance()</code>. Call <code>getInstance()</code> twice and <code>console.log(mgr1 === mgr2)</code> to confirm they are the same object.</li>
+  <li><strong>Add subscribe/unsubscribe logic</strong> — implement the two Maps and the subscriber-count gate. Log when Redis subscribe/unsubscribe is called. Simulate two users subscribing to AAPL and verify Redis subscribe fires only once.</li>
+  <li><strong>Implement handleMessage fan-out</strong> — verify that publishing to AAPL via <code>redis-cli PUBLISH AAPL "200.2"</code> causes both user callbacks to fire in your Node.js process.</li>
+  <li><strong>Test unsubscribe cleanup</strong> — unsubscribe both users and verify that the Redis subscription is removed (monitor with <code>PUBSUB NUMSUB AAPL</code>).</li>
+  <li><strong>Wire to a WebSocket server</strong> — add <code>ws</code> (<code>npm install ws</code>) and expose a WebSocket endpoint. Connect with a browser WebSocket or <code>wscat</code>. Send JSON subscribe/unsubscribe messages and observe the callbacks.</li>
+  <li><strong>Stretch goal — multi-process test</strong> — run two Node.js instances on different ports. User 1 connects to process 1, User 2 to process 2, both subscribed to AAPL. Publish AAPL from a third terminal. Both users should receive the update, demonstrating the Redis fan-out across processes.</li>
+</ol>
+
+<h3>Checklist</h3>
+<ul>
+  <li>Can you explain why the constructor is <code>private</code> and what happens if someone calls <code>new PubSubManager()</code>?</li>
+  <li>Can you explain what the first-subscriber gate does and why it matters?</li>
+  <li>Can you draw the sequence diagram from user subscribe to receiving a price update?</li>
+  <li>Can you explain the difference between basic Redis pub/sub (fire-and-forget) and Kafka (persistent, replayable)?</li>
+  <li>Have you hooked <code>removeUser()</code> to the WebSocket close event?</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="revision">
+<h2>🔄 Revision Notes</h2>
+<h3>30-Second Recall Test — Singleton</h3>
+<p>Without looking: What are the three components of a Singleton? What happens on the first call to <code>getInstance()</code>? What happens on the second call? Why is the constructor private? What is the difference between a static field and an instance field?</p>
+
+<h3>30-Second Recall Test — Pub/Sub</h3>
+<p>Without looking: Name the three roles in Pub/Sub. What is a topic? What does the broker do? What is the difference between Pub/Sub and Observer? Why does basic Redis pub/sub not guarantee message delivery?</p>
+
+<h3>Key Formulae</h3>
+<ul>
+  <li><strong>Singleton instance check:</strong> <code>if (!ClassName.instance) { ClassName.instance = new ClassName(); } return ClassName.instance;</code></li>
+  <li><strong>First-subscriber gate:</strong> <code>if (userList.length === 1) { redisClient.subscribe(topic, cb); }</code></li>
+  <li><strong>Last-subscriber cleanup:</strong> <code>if (users.length === 0) { redisClient.unsubscribe(topic); }</code></li>
+</ul>
+
+<h3>Connections to Other Topics</h3>
+<ul>
+  <li><strong>Redis:</strong> The PubSubManager wraps Redis pub/sub. See <a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub KB</a> for deeper Redis coverage.</li>
+  <li><strong>Kafka:</strong> For guaranteed delivery and event replay, replace Redis with Kafka topics + consumer groups.</li>
+  <li><strong>WebSockets:</strong> Pub/Sub is the essential enabler for horizontal WebSocket scaling — without it, users on different servers cannot communicate.</li>
+  <li><strong>Stateful vs Stateless Backends:</strong> The PubSubManager is process-local state; Redis is the external store that makes this stateful pattern work across multiple processes.</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="cheatsheet">
+<h2>📄 Cheat Sheet</h2>
+<div class="grid2">
+<div class="card">
+  <h4>Part 1 — Key Concepts</h4>
+  <ul>
+    <li><strong>Design Pattern</strong> — named, reusable structural solution to a recurring problem</li>
+    <li><strong>Singleton</strong> — one instance, private constructor, static <code>getInstance()</code></li>
+    <li><strong>Pub/Sub</strong> — publisher emits on topic; broker routes; subscribers receive via callbacks</li>
+    <li><strong>PubSubManager</strong> — Singleton wrapping a Redis client; manages per-topic subscriber counts</li>
+    <li><strong>Lazy init</strong> — instance created on first <code>getInstance()</code> call, not at import time</li>
+    <li><strong>First-subscriber gate</strong> — subscribe Redis only when user count goes 0→1</li>
+    <li><strong>Last-subscriber cleanup</strong> — unsubscribe Redis when count goes 1→0</li>
+  </ul>
+</div>
+<div class="card">
+  <h4>Part 2 — Key Code Patterns</h4>
+  <pre style="font-size:.78rem;margin:0"><code>// Singleton
+private static instance: T;
+private constructor() { ... }
+static getInstance(): T {
+  if (!T.instance) T.instance = new T();
+  return T.instance;
+}
+
+// Subscribe with gate
+const users = map.get(topic) ?? [];
+users.push(userId);
+map.set(topic, users);
+if (users.length === 1) redis.subscribe(topic,cb);
+
+// Unsubscribe with cleanup
+if (users.length === 0) redis.unsubscribe(topic);</code></pre>
+</div>
+</div>
+<div class="grid2" style="margin-top:16px">
+<div class="card">
+  <h4>Part 3 — Key Diagrams</h4>
+  <ul>
+    <li><strong>Singleton UML:</strong> Class with <code>-instance:T</code> (static), <code>-ctor()</code> private, <code>+getInstance():T</code> static</li>
+    <li><strong>Pub/Sub fan-out:</strong> Publisher → Broker → [Sub1, Sub2, Sub3]</li>
+    <li><strong>PubSubManager UML:</strong> Wraps RedisClient; holds two Maps; exposes subscribe/publish/unsubscribe</li>
+    <li><strong>Sequence:</strong> user subscribe → mgr → Redis SUBSCRIBE → NYSE publish → Redis → mgr.handleMessage → user callbacks</li>
+  </ul>
+</div>
+<div class="card">
+  <h4>Part 4 — Key Definitions</h4>
+  <ul>
+    <li><strong>Static field/method</strong> — belongs to class, not object; callable without an instance</li>
+    <li><strong>Lazy initialisation</strong> — defer object creation until first needed</li>
+    <li><strong>Topic/Channel</strong> — named event stream (e.g. <code>"AAPL"</code>)</li>
+    <li><strong>Fan-out</strong> — one published event delivered to N subscribers</li>
+    <li><strong>Fire-and-forget</strong> — Redis pub/sub has no delivery guarantee; message is lost if no subscriber</li>
+    <li><strong>Consumer group (Kafka)</strong> — competing consumers share load; each message goes to one consumer per group</li>
+  </ul>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="8020">
+<h2>⚡ 80/20 Priorities</h2>
+<p>If you only have 30 minutes to review before an interview or while building, focus here first:</p>
+<table>
+  <thead><tr><th>Priority</th><th>Topic</th><th>What You Need to Be Able to Do</th></tr></thead>
+  <tbody>
+    <tr><td><strong>1 (Critical)</strong></td><td>Singleton — three-part recipe</td><td>Write a Singleton from memory: private constructor, private static instance, static getInstance() with lazy init guard.</td></tr>
+    <tr><td><strong>2 (Critical)</strong></td><td>PubSubManager subscribe/unsubscribe</td><td>Explain and write the subscriber-count gate: subscribe Redis on 0→1, unsubscribe on 1→0.</td></tr>
+    <tr><td><strong>3 (High)</strong></td><td>Pub/Sub vs Observer</td><td>Articulate the coupling difference: Observer = direct reference; Pub/Sub = broker-mediated, cross-process capable.</td></tr>
+    <tr><td><strong>4 (High)</strong></td><td>When NOT to use Singleton</td><td>State that should live in Redis/DB should not be in a Singleton; Singletons are process-local; explain the split-brain risk in multi-process deployments.</td></tr>
+    <tr><td><strong>5 (Medium)</strong></td><td>Memory leak prevention</td><td>Hook removeUser() to WebSocket close event; explain what happens without it.</td></tr>
+    <tr><td><strong>6 (Medium)</strong></td><td>Redis pub/sub scale-out</td><td>Explain how the PubSubManager pattern scales across multiple servers via Redis fan-out.</td></tr>
+    <tr><td><strong>7 (Low)</strong></td><td>Strategy pattern (mentioned)</td><td>Know it exists for runtime provider switching (payment gateways, video call SDKs) — one <code>switchStrategy()</code> call changes the underlying implementation.</td></tr>
+    <tr><td><strong>8 (Low)</strong></td><td>Kafka vs Redis pub/sub</td><td>Redis = no persistence, fire-and-forget, simple; Kafka = persistent, replayable, consumer groups, higher complexity. Choose based on delivery-guarantee requirements.</td></tr>
+  </tbody>
+</table>
+<div class="callout">
+  <strong>The 80/20 Rule Applied:</strong> The Singleton three-part recipe and the PubSubManager subscriber-count gate cover 80% of what interviewers ask and 80% of what you will implement. Master those two, and the rest is context that flows naturally.
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Singleton &amp; Pub/Sub Design Patterns Knowledge Base · Week 21 · Built with the graphite KB recipe.</p>
+  <p>Related: <a href="Redis-PubSub-Queues-Knowledge-Base.html">Redis Pub/Sub &amp; Queues KB</a></p>
+</footer>
+</body>
+</html>

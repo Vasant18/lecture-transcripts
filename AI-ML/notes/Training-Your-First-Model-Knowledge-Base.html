@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Training Your First Model — Knowledge Base</title>
+<meta name="description" content="End-to-end PyTorch training: dataset, model, loss, optimizer, the training loop, loss curves, epochs/batches/learning rate, generating from a trained model, and evaluation." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 7 &middot; PyTorch Training</div>
+  <h1>Training Your First Model</h1>
+  <p class="sub">End-to-end PyTorch training from scratch: dataset, model, loss function, optimizer, the training loop, loss curves, epochs and batches, learning rate intuition, generating from a trained model, and evaluation. Lecture: 28 Feb 2026.</p>
+  <div class="badges">
+    <span class="badge">Framework: PyTorch</span>
+    <span class="badge">Language: Python</span>
+    <span class="badge">Topic: Supervised / Self-Supervised Training</span>
+    <span class="badge">Date: 28 Feb 2026</span>
+    <span class="badge">Reading time: ~55 min</span>
+    <span class="badge">NOTE: code is illustrative — not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Content</h2>
+  <a href="#recap">Recap &amp; Framing</a>
+  <a href="#training-ingredients">Training Ingredients</a>
+  <a href="#the-training-loop">The Training Loop</a>
+  <a href="#loss-curve">Loss Going Down</a>
+  <a href="#epochs-batches-lr">Epochs, Batches &amp; LR</a>
+  <a href="#generating-output">Generating from the Model</a>
+  <a href="#evaluating">Evaluating the Model</a>
+
+  <h2>Deep Dives</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers the complete end-to-end journey of <strong>training a neural language model in PyTorch</strong> — from raw text to a model that generates Shakespeare-style prose. The lecture is a live coding session: the instructor builds a small transformer-based character-level language model (~3 million parameters), trains it for 3,000 steps on the Tiny Shakespeare dataset, plots the training and validation loss curves, and then runs inference at four temperature settings.</p>
+
+<div class="callout analogy">
+  <strong>One-sentence framing:</strong> Training a model is like teaching a student to predict the next word in a sentence — you show them examples, measure how wrong they are, and nudge them in the right direction, thousands of times, until they get good at it.
+</div>
+
+<p>The five training ingredients are a <strong>dataset</strong>, a <strong>model</strong> (with parameters), a <strong>loss function</strong>, an <strong>optimizer</strong>, and a <strong>learning rate</strong>. These feed into a five-step loop repeated for every batch: forward pass → compute loss → <code>loss.backward()</code> → <code>optimizer.step()</code> → <code>optimizer.zero_grad()</code>. Understanding this loop deeply is the primary goal of this KB.</p>
+
+<p>After training, the model is used for <strong>inference / generation</strong>: given a prompt, it samples the next token repeatedly to produce text. The lecture demonstrates this with the prompt "Romeo" at four temperatures (0.5, 0.8, 1.0, 1.2) showing the trade-off between deterministic and creative outputs.</p>
+
+<div class="callout warn">
+  <strong>Note on code snippets:</strong> All Python/PyTorch code in this knowledge base is <em>illustrative</em> and has not been runtime-executed. It reflects correct, idiomatic PyTorch as derived from the lecture and standard practice. Always verify in your own environment.
+</div>
+
+<h3>Key Takeaways</h3>
+<ul>
+  <li>The training loop is a <strong>universal pattern</strong> — it works for any neural network, not just LLMs.</li>
+  <li><strong>Loss going down</strong> is the primary signal that training is working; watching train vs. validation loss tells you whether you are overfitting.</li>
+  <li>The <strong>learning rate</strong> is the single most important hyperparameter to tune first.</li>
+  <li><strong>Inference mode</strong> (<code>model.eval()</code> + <code>torch.no_grad()</code>) is different from training mode and must be set explicitly.</li>
+  <li>Temperature controls the <strong>creativity vs. determinism</strong> trade-off during generation.</li>
+</ul>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>By the end of this knowledge base you will be able to:</p>
+<ol>
+  <li>Name and define the <strong>five training ingredients</strong> (dataset, model, loss function, optimizer, learning rate) and explain the role of each.</li>
+  <li>Write a <strong>complete PyTorch training loop</strong> from scratch, including all five steps in the correct order.</li>
+  <li>Explain why <code>optimizer.zero_grad()</code> must be called before <code>loss.backward()</code>, and what happens if you forget it.</li>
+  <li>Read a <strong>training loss curve</strong> and identify whether a model is underfitting, fitting well, or overfitting.</li>
+  <li>Distinguish between an <strong>epoch</strong>, a <strong>step</strong>, and a <strong>batch</strong>.</li>
+  <li>Explain the effect of a <strong>too-large or too-small learning rate</strong> on training.</li>
+  <li>Write <strong>inference code</strong> that samples from a trained model using temperature scaling.</li>
+  <li>Describe the difference between <strong>training mode</strong> and <strong>evaluation mode</strong> in PyTorch and when to switch.</li>
+  <li>Explain what <strong>overfitting</strong> is, how the validation loss reveals it, and how dropout and train/val splits help prevent it.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<p>This lecture is Week 7 in the series. The following concepts are assumed known and are only briefly recapped here. Follow the cross-links for full deep-dives.</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Neural Networks</h4>
+    <p>Layers, weights, biases, the forward pass, activation functions, the concept of a parameter. See <a href="Neural-Networks-from-Scratch-Knowledge-Base.html">Neural Networks from Scratch KB</a>.</p>
+  </div>
+  <div class="card">
+    <h4>Tensors &amp; PyTorch</h4>
+    <p>Tensor creation, shapes (<code>.shape</code>), <code>.view()</code>/<code>.reshape()</code>, GPU placement (<code>.to(device)</code>), autograd and <code>.backward()</code>. See <a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch KB</a>.</p>
+  </div>
+  <div class="card">
+    <h4>Transformers Architecture</h4>
+    <p>Attention mechanism, multi-head attention, feed-forward layers, residual connections, RMS norm, RoPE positional embeddings. See <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1 KB</a>.</p>
+  </div>
+  <div class="card">
+    <h4>Python Basics</h4>
+    <p>Classes, <code>__init__</code>, <code>self</code>, <code>torch.nn.Module</code>, Python list comprehensions, <code>torch.nn.functional</code> as <code>F</code>.</p>
+  </div>
+</div>
+<p>You do <em>not</em> need to have watched the previous lectures to follow this KB — all concepts are defined here. However you will get more from the cross-links if you have.</p>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>Machine learning is, at its core, an optimization problem. You have a model — a function with millions of adjustable knobs called <strong>parameters</strong> or <strong>weights</strong>. You want those weights to be set so that the model does something useful (predict the next word, classify an image, etc.). The problem is: you do not know what the right weight values are. <strong>Training is the process of finding those values.</strong></p>
+
+<div class="callout analogy">
+  <strong>The chef analogy:</strong> Imagine learning to cook by trial and error. You make a dish (forward pass), someone tastes it and scores how bad it is (loss), you learn which ingredient was the culprit (gradient), and you adjust the recipe slightly (optimizer step). You do this thousands of times. Training a neural network is exactly this cycle.
+</div>
+
+<h3>What happens during training?</h3>
+<p>At each step the model makes a prediction. We compare the prediction to the correct answer using a <strong>loss function</strong> — a number that is large when the model is wrong and small when it is right. The goal of training is to minimize this number. To do that, we use <strong>calculus</strong>: we compute the gradient of the loss with respect to every weight (which direction and how much to change each weight to reduce the loss), and then take a small step in that direction. This is called <strong>gradient descent</strong>.</p>
+
+<div class="formula">
+w ← w − η · ∂L/∂w
+</div>
+
+<p>Read aloud: "the new weight equals the old weight minus the learning rate times the gradient of the loss with respect to that weight." That one line is the heart of all deep learning training.</p>
+
+<h3>The big picture flow</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Raw Text<br/>Dataset"] --> B["Tokenize<br/>&amp; Encode"]
+  B --> C["Batches<br/>(X, Y)"]
+  C --> D["Forward Pass<br/>(Model Predicts)"]
+  D --> E["Loss Function<br/>(How Wrong?)"]
+  E --> F["loss.backward()<br/>(Compute Gradients)"]
+  F --> G["optimizer.step()<br/>(Update Weights)"]
+  G --> H["optimizer.zero_grad()<br/>(Reset Gradients)"]
+  H --> C
+</div>
+<figcaption>The training loop: data flows right through prediction and loss; gradients flow left back through the network to update the weights. This cycle repeats for thousands of steps.</figcaption>
+</figure>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The concepts in this KB build on each other in this order:</p>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Tensors &amp; Autograd"] --> B["Neural Network<br/>(Forward Pass)"]
+  B --> C["Loss Function"]
+  C --> D["Gradients via<br/>loss.backward()"]
+  D --> E["Optimizer Step<br/>(weight update)"]
+  E --> F["Zero Gradients"]
+  F --> G["Training Loop<br/>(repeat steps)"]
+  G --> H["Epochs &amp; Batches"]
+  G --> I["Learning Rate"]
+  H --> J["Loss Curve &amp;<br/>Overfitting"]
+  I --> J
+  J --> K["Evaluation:<br/>Train vs Val Loss"]
+  K --> L["Inference &amp;<br/>Generation"]
+</div>
+<figcaption>Concept dependency graph — each node builds on those above it. Start from the top if any concept is unclear.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML — Training Pipeline Component Diagram</summary>
+<pre>
+@startuml
+skinparam backgroundColor #1a1b1d
+skinparam defaultTextColor #e9eaec
+skinparam componentBackgroundColor #2c2e31
+skinparam componentBorderColor #3a3c40
+skinparam arrowColor #b9bdc2
+
+package "Data Pipeline" {
+  [Raw Text] --> [Tokenizer]
+  [Tokenizer] --> [Vocabulary\n(65 chars)]
+  [Vocabulary] --> [Encoder/Decoder]
+  [Encoder/Decoder] --> [Train Split 90%]
+  [Encoder/Decoder] --> [Val Split 10%]
+}
+
+package "Model" {
+  [Token Embeddings] --> [Transformer Block x4]
+  [Transformer Block x4] --> [RMS Norm]
+  [RMS Norm] --> [Linear Head\n(Logits)]
+}
+
+package "Training Loop" {
+  [get_batch()] --> [Forward Pass]
+  [Forward Pass] --> [Cross-Entropy Loss]
+  [Cross-Entropy Loss] --> [loss.backward()]
+  [loss.backward()] --> [optimizer.step()]
+  [optimizer.step()] --> [optimizer.zero_grad()]
+}
+
+package "Evaluation" {
+  [Train Loss] --> [Loss Curve Plot]
+  [Val Loss] --> [Loss Curve Plot]
+  [Loss Curve Plot] --> [Overfit Detection]
+}
+
+[Train Split 90%] --> [get_batch()]
+[Val Split 10%] --> [estimate_loss()]
+[Linear Head\n(Logits)] --> [Cross-Entropy Loss]
+@enduml
+</pre>
+</details>
+</section>
+<section id="recap">
+<h2>Recap &amp; Framing</h2>
+<p>Before we train anything, let's situate this lecture in the series. In previous weeks we covered:</p>
+<ul>
+  <li><strong>Tensors &amp; Autograd</strong> — the data structure that powers PyTorch computations, with automatic gradient tracking (<a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch KB</a>).</li>
+  <li><strong>Neural Networks from Scratch</strong> — how layers, weights, and the forward pass work (<a href="Neural-Networks-from-Scratch-Knowledge-Base.html">Neural Networks KB</a>).</li>
+  <li><strong>Transformers</strong> — attention, multi-head attention, RoPE positional embeddings, RMSNorm, GQA, SwiGLU (<a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1 KB</a>).</li>
+</ul>
+
+<p>Today we <em>close the loop</em>: we take all of those building blocks, assemble them into a real model, and actually train it. The lecture does a <strong>live training run</strong> on the Tiny Shakespeare dataset (~1 million characters), watching the loss fall from about 4.2 down toward 1.5 over 3,000 steps (~11 minutes on a T4 GPU), then generates text from the trained model.</p>
+
+<div class="callout story">
+  <strong>Why character-level?</strong> The simplest possible tokenization — every character (A, B, …, z, punctuation, space) is one token. The vocabulary size is just 65 tokens. This is not how production models work (they use Byte-Pair Encoding which gives vocabularies of ~50,000 tokens), but character-level is perfect for learning: the code is minimal, the intuition is clear, and you can see the model learning to produce recognizable text within minutes.
+</div>
+
+<h3>The model we are training</h3>
+<p>A small transformer language model with:</p>
+<table>
+  <thead><tr><th>Config</th><th>Value</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Vocab size</td><td>65</td><td>65 unique characters in Shakespeare text</td></tr>
+    <tr><td>Model dimension</td><td>256</td><td>Size of each token embedding</td></tr>
+    <tr><td>Transformer layers</td><td>4</td><td>Number of attention + FFN blocks stacked</td></tr>
+    <tr><td>Attention heads (Q)</td><td>8</td><td>Multi-head attention heads for queries</td></tr>
+    <tr><td>KV heads</td><td>2</td><td>Group Query Attention — 4:1 ratio</td></tr>
+    <tr><td>FFN dimension</td><td>680</td><td>Hidden size inside SwiGLU feed-forward</td></tr>
+    <tr><td>Sequence length</td><td>256</td><td>Context window in tokens</td></tr>
+    <tr><td>Total parameters</td><td>~3 million</td><td>~11 MB in float32</td></tr>
+  </tbody>
+</table>
+<p>For reference, GPT-2 small is 117 million parameters. GPT-4 is estimated at ~1 trillion. Our 3M-parameter model is a toy — but it runs the same code as the big ones.</p>
+</section>
+<section id="training-ingredients">
+<h2>The Five Training Ingredients</h2>
+<p>Every supervised training run — from a tiny toy model to GPT-4 — requires exactly five ingredients. Get any one wrong and training fails silently or loudly.</p>
+
+<article class="concept">
+<h3>1. The Dataset</h3>
+<p><strong>Definition:</strong> The corpus of examples the model learns from. For a language model it is a large body of text. For the lecture: the <em>Tiny Shakespeare</em> dataset (~1 million characters of Shakespeare's plays).</p>
+
+<div class="callout analogy">
+  <strong>Analogy:</strong> The dataset is the textbook the student studies from. A bigger, better-quality textbook means a smarter student — as long as they study it correctly.
+</div>
+
+<p><strong>How it is prepared for a language model:</strong></p>
+<ol>
+  <li><strong>Tokenize</strong> — convert text to a sequence of integers. Here: character-level, so <code>'H' → 32</code>, <code>'e' → 18</code>, etc.</li>
+  <li><strong>Build vocabulary</strong> — the full set of unique tokens (65 characters here).</li>
+  <li><strong>Create (X, Y) pairs</strong> — for next-token prediction, the input X is a chunk of tokens, and the target Y is the same chunk shifted one position to the right. If X = [T, h, e, y], then Y = [h, e, y, ' ']. The model learns: "given T, predict h; given h, predict e; …"</li>
+  <li><strong>Split into train and validation</strong> — 90% training, 10% validation. The model never sees the validation set during weight updates.</li>
+</ol>
+
+<details>
+<summary>Code — tokenization and data preparation</summary>
+<pre><code>import torch
+
+# ---------- 1. Load raw text ----------
+with open('shakespeare.txt', 'r') as f:
+    text = f.read()
+print(f"Total characters: {len(text):,}")   # ~1,000,000
+
+# ---------- 2. Build vocabulary ----------
+chars = sorted(set(text))          # all unique characters
+vocab_size = len(chars)            # 65
+stoi = {ch: i for i, ch in enumerate(chars)}   # char → int
+itos = {i: ch for i, ch in enumerate(chars)}   # int → char
+
+# ---------- 3. Encode / decode helpers ----------
+encode = lambda s: [stoi[c] for c in s]
+decode = lambda l: ''.join([itos[i] for i in l])
+
+# ---------- 4. Encode the full dataset ----------
+data = torch.tensor(encode(text), dtype=torch.long)
+
+# ---------- 5. Train / validation split ----------
+n = int(0.9 * len(data))
+train_data = data[:n]   # 90% = ~900K tokens
+val_data   = data[n:]   # 10% = ~100K tokens</code></pre>
+<details><summary>Walkthrough</summary><ol>
+  <li><code>set(text)</code> extracts unique characters; <code>sorted()</code> gives a deterministic ordering so the mapping is reproducible.</li>
+  <li><code>stoi</code> maps each character to an integer index (its token ID).</li>
+  <li><code>itos</code> is the reverse — decode takes a list of ints back to text.</li>
+  <li><code>torch.tensor(..., dtype=torch.long)</code> creates a 1D tensor of token IDs. <code>long</code> = int64, required for embedding lookups.</li>
+  <li>The 90/10 split is done by index slicing. No shuffling — the order of the text matters for language modeling.</li>
+</ol></details>
+</details>
+
+<h4>Why shift Y by 1?</h4>
+<p>The task is <em>next-token prediction</em>: given the tokens seen so far, predict the next one. So if the sequence is <code>T-h-e-y- -E-N-G</code>, then for input position 0 (<code>T</code>), the target is position 1 (<code>h</code>); for input position 1 (<code>h</code>), the target is position 2 (<code>e</code>), and so on. Y = X shifted left by one position.</p>
+</article>
+
+<article class="concept">
+<h3>2. The Model</h3>
+<p><strong>Definition:</strong> A function with learnable parameters — the weights and biases of all layers. Given input tokens (X), it produces <em>logits</em>: a vector of size vocab_size representing the un-normalized probability of each possible next token.</p>
+
+<div class="callout analogy">
+  <strong>Analogy:</strong> The model is a student's brain — at the start it is initialized with random knowledge (random weights). Training is the process of updating those weights to encode useful patterns.
+</div>
+
+<p>In the lecture, the model is a small transformer: token embeddings → 4 × (RMSNorm → GQA attention + RMSNorm → SwiGLU FFN + residual) → RMSNorm → linear head → logits. All of this is wrapped in a <code>torch.nn.Module</code> subclass. The key PyTorch line that places the model on the GPU is:</p>
+<pre><code>device = 'cuda' if torch.cuda.is_available() else 'cpu'
+# on MacBook: device = 'mps' if torch.backends.mps.is_available() else 'cpu'
+model = MiniLLM(config).to(device)</code></pre>
+</article>
+
+<article class="concept">
+<h3>3. The Loss Function</h3>
+<p><strong>Definition:</strong> A function that takes the model's predictions (logits) and the ground-truth targets (Y), and outputs a single scalar number measuring how wrong the model is. Small loss = good predictions. Large loss = bad predictions.</p>
+
+<div class="callout analogy">
+  <strong>Golf analogy:</strong> The loss is your golf score — lower is better. You cannot always sink the hole in one, but you know exactly how many strokes you took, and you want to reduce that number every round.
+</div>
+
+<p>For language models the standard loss is <strong>cross-entropy</strong>, which is — informally — "how surprised was the model by the correct token?" If the model assigned 90% probability to the right next character, the loss contribution for that step is small. If it assigned 1% probability to the right character, the loss is large.</p>
+
+<div class="formula">
+Cross-Entropy Loss = − (1/N) · Σᵢ log P(correct tokenᵢ)
+</div>
+
+<p>In PyTorch: <code>F.cross_entropy(logits, targets)</code>. This function expects <code>logits</code> of shape <code>[B*T, vocab_size]</code> and <code>targets</code> of shape <code>[B*T]</code> (where B = batch size, T = sequence length).</p>
+
+<p><strong>Worked example — loss on a single step:</strong></p>
+<pre class="art">
+Vocabulary = {a: 0, b: 1, c: 2}   (toy, vocab_size = 3)
+Model logits for next token:   [2.0,  0.5, -1.0]   (raw, un-normalized)
+After softmax:                 [0.72, 0.23,  0.05]  (probabilities)
+Correct next token: 'a' (index 0)
+Loss = -log(0.72) ≈ 0.33   ← small, model got it right
+
+If model had said:             [0.1,  2.0,  1.0]
+After softmax:                 [0.07, 0.70, 0.23]
+Loss = -log(0.07) ≈ 2.66   ← large, model was wrong
+</pre>
+<p>At the start of training with random weights, the model assigns roughly equal probability to all 65 tokens, so cross-entropy ≈ log(65) ≈ 4.17. The lecture confirms: training starts at loss ~4.2.</p>
+</article>
+
+<article class="concept">
+<h3>4. The Optimizer</h3>
+<p><strong>Definition:</strong> An algorithm that uses the gradients (computed by <code>loss.backward()</code>) to update the model's weights. The optimizer decides <em>how</em> to move the weights, not just in which direction.</p>
+
+<div class="callout analogy">
+  <strong>Hiking analogy (gradient descent):</strong> You are lost in a foggy mountain range and want to reach the valley (minimum loss). You cannot see far, but you can feel the slope underfoot. At each step you shuffle your feet to find the steepest downhill direction, then take one step that way. The learning rate is how big a step you take.
+</div>
+
+<h4>SGD vs Adam</h4>
+<table>
+  <thead><tr><th>Optimizer</th><th>Idea</th><th>When to use</th><th>PyTorch</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>SGD</strong> (Stochastic Gradient Descent)</td>
+      <td>w ← w − η·∂L/∂w. Pure gradient step, no memory.</td>
+      <td>Simple problems; CV with carefully tuned LR schedule</td>
+      <td><code>torch.optim.SGD(model.parameters(), lr=1e-3)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Adam</strong></td>
+      <td>Maintains a running average of gradients (momentum) AND squared gradients (adaptive scale). Essentially a per-parameter learning rate.</td>
+      <td>Almost everything in NLP/LLMs. Default choice.</td>
+      <td><code>torch.optim.Adam(model.parameters(), lr=3e-4)</code></td>
+    </tr>
+    <tr>
+      <td><strong>AdamW</strong></td>
+      <td>Adam + decoupled weight decay. Industry standard for transformers.</td>
+      <td>Transformers, BERT, GPT-style models</td>
+      <td><code>torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.1)</code></td>
+    </tr>
+  </tbody>
+</table>
+<p>The lecture uses <code>Adam</code> with learning rate <code>3e-4</code>. In practice AdamW is preferred for transformers, but for a small demonstration either works.</p>
+</article>
+
+<article class="concept">
+<h3>5. The Learning Rate (η)</h3>
+<p><strong>Definition:</strong> A scalar hyperparameter that controls how large each parameter update step is. It multiplies the gradient before subtracting it from the weight.</p>
+
+<div class="callout analogy">
+  <strong>Step-size analogy:</strong> Imagine descending a hill in the fog. Too large a step and you might leap right over the valley to the other side, and even higher ground. Too small a step and you will take forever to reach the bottom, and may get stuck on a small plateau. The learning rate is the size of each step.
+</div>
+
+<table>
+  <thead><tr><th>LR value</th><th>Effect</th><th>Symptom</th></tr></thead>
+  <tbody>
+    <tr><td>Too high (e.g., 1.0)</td><td>Steps overshoot the minimum</td><td>Loss oscillates wildly or becomes NaN</td></tr>
+    <tr><td>Just right (e.g., 3e-4)</td><td>Smooth, steady decrease</td><td>Loss goes down steadily, eventually plateaus</td></tr>
+    <tr><td>Too low (e.g., 1e-9)</td><td>Steps are microscopic</td><td>Loss barely moves even after many steps</td></tr>
+  </tbody>
+</table>
+
+<p>In the lecture, <code>lr = 3e-4</code> (0.0003) is used. This is a common starting point for Adam on transformer models. The hyperparameters used in the lecture's training run:</p>
+<pre><code>max_steps = 3000       # total gradient update steps
+batch_size = 32        # sequences processed in parallel
+seq_len    = 256       # tokens per sequence
+lr         = 3e-4      # learning rate for Adam
+eval_interval = 250    # how often to log train/val loss</code></pre>
+</article>
+</section>
+<section id="the-training-loop">
+<h2>The Training Loop</h2>
+<p>The training loop is the heartbeat of all machine learning. Every gradient-based model — linear regression, CNNs, transformers — is trained by some version of these five steps, repeated thousands of times.</p>
+
+<div class="callout analogy">
+  <strong>Practicing a skill analogy:</strong> Think of training like learning to shoot free-throws. You attempt a shot (forward pass). You see how far off you were (compute loss). You mentally figure out what adjustment to make — wrist angle, force (gradients). You adjust your form slightly (optimizer step). You reset your stance (zero_grad). Then you attempt the next shot.
+</div>
+
+<h3>The Five Steps</h3>
+<ol class="flow">
+  <li><strong>Forward Pass</strong> — Run the input batch through the model. Get logits (predictions) and compute cross-entropy loss against the target Y.</li>
+  <li><strong>Compute Loss</strong> — The loss function returns a scalar: how wrong the model was on average across the batch.</li>
+  <li><code>loss.backward()</code> — <strong>Backpropagation</strong>. PyTorch's autograd computes ∂L/∂w for every parameter w in the model using the chain rule. After this call, each parameter's <code>.grad</code> attribute holds its gradient.</li>
+  <li><code>optimizer.step()</code> — The optimizer reads each parameter's <code>.grad</code> and updates the parameter value. For Adam this is a sophisticated per-parameter adaptive update.</li>
+  <li><code>optimizer.zero_grad()</code> — Clear all <code>.grad</code> values to zero, ready for the next iteration. <em>Without this, gradients from previous steps accumulate, giving wrong updates.</em></li>
+</ol>
+
+<h3>Complete PyTorch Training Loop</h3>
+<details>
+<summary>Full training loop code with all five steps annotated</summary>
+<pre><code>import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+# --- Setup ---
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+model = MiniLLM(config).to(device)
+optimizer = torch.optim.Adam(model.parameters(), lr=3e-4)
+
+# --- Hyperparameters ---
+max_steps     = 3000
+batch_size    = 32
+seq_len       = 256
+eval_interval = 250
+
+train_losses = []
+val_losses   = []
+
+# ================================================================
+# TRAINING LOOP
+# ================================================================
+model.train()   # set model to TRAINING mode (enables dropout, etc.)
+
+for step in range(max_steps):
+
+    # ---- Logging: every eval_interval steps, estimate losses ----
+    if step % eval_interval == 0:
+        losses = estimate_loss(model, train_data, val_data,
+                               batch_size, seq_len, device)
+        print(f"step {step:4d} | train loss: {losses['train']:.4f} "
+              f"| val loss: {losses['val']:.4f}")
+        train_losses.append(losses['train'])
+        val_losses.append(losses['val'])
+
+    # ============================================================
+    # STEP 1: Get a random batch of (X, Y) from the training data
+    # ============================================================
+    X, Y = get_batch('train', train_data, batch_size, seq_len, device)
+    # X shape: [batch_size, seq_len]
+    # Y shape: [batch_size, seq_len]  (X shifted right by 1)
+
+    # ============================================================
+    # STEP 2: Forward pass — model predicts logits, computes loss
+    # ============================================================
+    logits, loss = model(X, Y)
+    # logits shape: [batch_size, seq_len, vocab_size]
+    # loss:         scalar (cross-entropy averaged over B*T predictions)
+
+    # ============================================================
+    # STEP 3: Zero gradients BEFORE backward pass
+    #         Must do this each step or gradients accumulate!
+    # ============================================================
+    optimizer.zero_grad()
+
+    # ============================================================
+    # STEP 4: Backward pass — compute gradients via autograd
+    # ============================================================
+    loss.backward()
+    # After this, every parameter p has p.grad filled in
+
+    # ============================================================
+    # STEP 5: Optimizer step — update all parameters
+    # ============================================================
+    optimizer.step()
+    # w = w - lr * grad  (Adam: more sophisticated per-param update)
+
+# ================================================================
+# After training: generate from the model
+# ================================================================
+model.eval()   # switch to EVAL mode (disables dropout)</code></pre>
+<details><summary>Walkthrough</summary><ol>
+  <li><code>model.train()</code> sets the model to training mode. This is important — it enables dropout layers (which randomly zero neurons during training for regularization) and batch norm layers. Forgetting this can cause unexpected behavior.</li>
+  <li><code>get_batch('train', ...)</code> randomly samples a batch of (input, target) sequences from the training data. The target is always the input shifted left by one position (next-token prediction).</li>
+  <li><code>model(X, Y)</code> runs the full forward pass through all transformer layers and computes cross-entropy loss internally. The loss is a scalar — <em>it must be a scalar for</em> <code>backward()</code> <em>to work.</em></li>
+  <li><code>optimizer.zero_grad()</code> — clearing gradients first ensures we compute fresh gradients for this batch only. Many beginners place this at the end of the loop, which also works. Placing it before <code>backward()</code> is idiomatic and less error-prone.</li>
+  <li><code>loss.backward()</code> triggers backpropagation. PyTorch traverses the computation graph built during the forward pass and computes ∂loss/∂w for every learnable parameter. This is the chain rule applied recursively through all layers.</li>
+  <li><code>optimizer.step()</code> uses the gradients to update every parameter. For Adam, this involves per-parameter momentum and adaptive learning rate scaling — but conceptually it is just moving each weight a little bit downhill.</li>
+  <li>The loop runs 3,000 times. Each iteration processes one mini-batch of 32 sequences of length 256 = 8,192 tokens per step. Total tokens processed: 3,000 × 8,192 ≈ 24.5 million tokens (out of ~900K training tokens — meaning each token is seen ~27 times on average).</li>
+</ol></details>
+</details>
+
+<h3>The get_batch function</h3>
+<details>
+<summary>get_batch — how a training batch is sampled</summary>
+<pre><code>def get_batch(split, train_data, val_data, batch_size, seq_len, device):
+    """
+    Randomly sample a batch of (input, target) sequences.
+    Each input is a consecutive sequence of 'seq_len' tokens.
+    Each target is the same sequence shifted right by 1 position.
+    """
+    data = train_data if split == 'train' else val_data
+
+    # Random starting positions for each sequence in the batch
+    ix = torch.randint(len(data) - seq_len, (batch_size,))
+
+    # Stack sequences into a batch tensor
+    x = torch.stack([data[i      : i + seq_len    ] for i in ix])
+    y = torch.stack([data[i + 1  : i + seq_len + 1] for i in ix])
+
+    x, y = x.to(device), y.to(device)
+    return x, y</code></pre>
+<details><summary>Walkthrough</summary><ol>
+  <li><code>torch.randint(len(data) - seq_len, (batch_size,))</code> picks <code>batch_size</code> random starting positions — ensuring we never go out of bounds by stopping <code>seq_len</code> before the end.</li>
+  <li><code>data[i : i+seq_len]</code> is the input chunk of 256 tokens starting at position i.</li>
+  <li><code>data[i+1 : i+seq_len+1]</code> is the target — the same window shifted one step to the right. For position j in the input, the correct prediction is position j+1.</li>
+  <li><code>torch.stack()</code> combines the list of 1D tensors into a 2D batch tensor of shape <code>[batch_size, seq_len]</code>.</li>
+  <li><code>.to(device)</code> moves the tensors to GPU (or CPU). <em>Both the model and the data must be on the same device</em> — a common source of errors.</li>
+</ol></details>
+</details>
+
+<h3>Training Loop Cycle Diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["get_batch()<br/>Sample (X, Y)"] --> B["Forward Pass<br/>logits, loss = model(X, Y)"]
+  B --> C["optimizer.zero_grad()<br/>Clear old gradients"]
+  C --> D["loss.backward()<br/>Compute ∂L/∂w for all w"]
+  D --> E["optimizer.step()<br/>w ← w − η·grad"]
+  E --> F{{"step &lt; max_steps?"}}
+  F -- Yes --> A
+  F -- No --> G["Training Complete<br/>Weights are learned"]
+</div>
+<figcaption>The five-step training loop. Each pass through this cycle is called a "step" or "iteration". Three thousand steps at batch_size=32 takes ~11 minutes on a T4 GPU for our 3M-parameter model.</figcaption>
+</figure>
+
+<h3>What the model returns — logits and loss</h3>
+<p>In the lecture's implementation, the model's <code>forward()</code> method takes both X (input) and Y (optional target). When Y is provided, it also computes and returns the cross-entropy loss internally. When Y is not provided (inference mode), it just returns the logits.</p>
+<pre><code>def forward(self, idx, targets=None):
+    B, T = idx.shape
+    # Token embeddings: [B, T, d_model]
+    x = self.token_embedding(idx)
+
+    # Pre-compute RoPE frequencies for this sequence length
+    freqs_cos, freqs_sin = precompute_rope_freqs(
+        self.config.head_dim, T, device=idx.device)
+
+    # Pass through N transformer blocks
+    for block in self.blocks:
+        x = block(x, freqs_cos, freqs_sin)
+
+    x = self.norm(x)                           # Final RMSNorm
+    logits = self.head(x)                      # [B, T, vocab_size]
+
+    loss = None
+    if targets is not None:
+        # Reshape for cross_entropy: [B*T, vocab_size] vs [B*T]
+        loss = F.cross_entropy(
+            logits.view(-1, self.config.vocab_size),
+            targets.view(-1)
+        )
+    return logits, loss</code></pre>
+</section>
+<section id="loss-curve">
+<h2>Loss Going Down</h2>
+<p>The most important thing to watch during training is the <strong>loss curve</strong> — a plot of the loss value at each step. If training is working, the loss should fall over time. Watching the loss is how you know whether your model is learning.</p>
+
+<div class="callout analogy">
+  <strong>Learning to drive analogy:</strong> Your first driving lesson you make many mistakes (high loss). After 10 hours you make fewer (loss falling). After 100 hours you are smooth (loss low and stable). If you stop improving after 30 hours, you have plateaued — that is what a flat loss curve looks like.
+</div>
+
+<h3>What the lecture's loss curve looks like</h3>
+<pre class="art">
+Training Loss vs Steps (3M-param transformer, Tiny Shakespeare, 3000 steps)
+
+  4.2 |*
+  4.0 | *
+  3.8 |  **
+  3.6 |    **
+  3.4 |      ***
+  3.2 |         ***
+  3.0 |            ****
+  2.8 |                *****
+  2.6 |                     ******
+  2.4 |                           *******
+  2.2 |                                  *******
+  2.0 |                                         ********
+  1.8 |                                                 ******
+  1.6 |                                                       *****
+  1.5 |                                                           *** (plateau)
+      +------+------+------+------+------+------
+      0     500   1000   1500   2000   2500   3000  (steps)
+
+  Validation loss: follows train loss closely → no overfitting ✓
+</pre>
+
+<p>The lecture observes: "Our loss started from 4.2 and is continuously going down." At step 0, loss ≈ 4.2 matches our theoretical expectation (log(65) ≈ 4.17). As the model learns, loss drops toward ~1.5 by 3,000 steps.</p>
+
+<h3>Reading a loss curve — what patterns mean</h3>
+<table>
+  <thead><tr><th>Pattern</th><th>Meaning</th><th>Action</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Train loss falls, val loss also falls at same rate</td>
+      <td>Healthy training — model is generalizing</td>
+      <td>Keep training; maybe train longer</td>
+    </tr>
+    <tr>
+      <td>Train loss falls, val loss levels off or rises</td>
+      <td><strong>Overfitting</strong> — model memorizing training data</td>
+      <td>Add dropout; reduce model size; more data; early stopping</td>
+    </tr>
+    <tr>
+      <td>Train loss barely moves</td>
+      <td><strong>Underfitting</strong> — model not learning</td>
+      <td>Bigger model; higher LR; more steps; check code</td>
+    </tr>
+    <tr>
+      <td>Loss spikes then falls</td>
+      <td>Normal — occasional noisy batch</td>
+      <td>Nothing; smooth out with a longer log interval</td>
+    </tr>
+    <tr>
+      <td>Loss goes to NaN or explodes</td>
+      <td>Learning rate too high; numerical instability</td>
+      <td>Reduce LR; add gradient clipping; check for zeros/infs in data</td>
+    </tr>
+    <tr>
+      <td>Both losses plateau early and stay high</td>
+      <td>Model too small; data mismatch; LR too low</td>
+      <td>Debug data pipeline; increase model capacity</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>Engineering insight — log the eval loss, not the batch loss:</strong> The per-step loss on a single batch is noisy. The lecture logs loss every 250 steps by averaging over multiple batches — this gives a cleaner curve. Use <code>torch.no_grad()</code> during loss estimation to avoid building a gradient graph.
+</div>
+
+<h3>The estimate_loss function</h3>
+<details>
+<summary>estimate_loss — averaging over multiple batches for a smoother reading</summary>
+<pre><code>@torch.no_grad()   # do NOT build a computation graph here
+def estimate_loss(model, train_data, val_data,
+                  batch_size, seq_len, device, eval_iters=50):
+    """
+    Estimate train and validation loss by averaging over
+    eval_iters batches from each split.
+    Uses torch.no_grad() to save memory and speed up evaluation.
+    """
+    out = {}
+    model.eval()   # switch to eval mode (disables dropout)
+
+    for split in ['train', 'val']:
+        data = train_data if split == 'train' else val_data
+        losses = torch.zeros(eval_iters)
+        for k in range(eval_iters):
+            X, Y = get_batch(split, train_data, val_data,
+                             batch_size, seq_len, device)
+            _, loss = model(X, Y)
+            losses[k] = loss.item()
+        out[split] = losses.mean().item()
+
+    model.train()  # switch back to training mode!
+    return out</code></pre>
+<details><summary>Walkthrough</summary><ol>
+  <li><code>@torch.no_grad()</code> is a decorator that disables gradient computation for the entire function body. This is essential during evaluation — you do not need gradients here and building the graph wastes memory and time.</li>
+  <li><code>model.eval()</code> sets evaluation mode. Dropout layers stop dropping neurons (you want full activations at inference time). Batch norm layers use running statistics instead of batch statistics.</li>
+  <li>We sample <code>eval_iters=50</code> random batches and average their losses. This reduces noise compared to a single batch.</li>
+  <li><code>loss.item()</code> extracts the Python float from the scalar tensor — needed to store in a plain numpy/Python list.</li>
+  <li><strong>Critical:</strong> <code>model.train()</code> at the end switches back to training mode. Forgetting this means dropout is disabled for subsequent training steps — the model will overfit more easily.</li>
+</ol></details>
+</details>
+
+<h3>What "loss = 4.2 at start" means</h3>
+<p>With 65-token vocabulary and random weights, the model assigns roughly equal probability to each token: P(any token) ≈ 1/65. Cross-entropy for a uniform distribution over 65 classes is −log(1/65) = log(65) ≈ 4.17. This is the theoretical ceiling for a random-guessing model — and the lecture confirms starting loss is ≈4.2, which is an excellent sanity-check that the training setup is correct.</p>
+
+<div class="callout analogy">
+  <strong>Initial loss sanity check:</strong> Always check that your initial loss matches the theoretical random-chance loss. For classification over C classes, random loss = log(C). If your initial loss is far from this, your loss function or data setup is likely wrong.
+</div>
+</section>
+<section id="epochs-batches-lr">
+<h2>Epochs, Batches &amp; Learning Rate</h2>
+
+<article class="concept">
+<h3>Epochs</h3>
+<p><strong>Definition:</strong> One epoch is one complete pass through the entire training dataset — every training example has been seen exactly once.</p>
+
+<div class="callout analogy">
+  <strong>Revision analogy:</strong> An epoch is like one full revision pass of your study notes. After one pass you know the material roughly. After five passes you know it well. After twenty passes you start memorizing specific phrasings rather than understanding (overfitting).
+</div>
+
+<p><strong>Important nuance for language models:</strong> For large text datasets, the concept of "epoch" gets fuzzy. With ~900K training tokens and a sequence length of 256, one epoch would be 900,000 / 256 ≈ 3,500 sequences. At batch_size=32 that is ~110 steps per epoch, so 3,000 training steps ≈ 27 epochs. However, in practice language model training is often measured in "tokens seen" rather than epochs, because the dataset might be so large that even one epoch takes weeks.</p>
+
+<p>In the lecture, the 3,000-step training run processes:</p>
+<pre class="art">
+3,000 steps × 32 sequences/step × 256 tokens/sequence
+= 24,576,000 tokens processed total
+
+Training set size ≈ 900,000 tokens
+⇒ Each token seen on average ~27 times (≈27 epochs)
+</pre>
+</article>
+
+<article class="concept">
+<h3>Batches (Mini-batches)</h3>
+<p><strong>Definition:</strong> A batch is a fixed-size subset of the training data processed together in a single forward+backward pass. The batch_size is the number of sequences in each batch.</p>
+
+<div class="callout analogy">
+  <strong>Exam grading analogy:</strong> Imagine a teacher who must grade 1,000 papers and wants feedback on their teaching after each batch. Grading all 1,000 at once gives perfect feedback but takes forever. Grading one at a time gives noisy feedback but updates teaching every minute. Grading 32 at a time (a mini-batch) balances accuracy and speed.
+</div>
+
+<h4>Why mini-batches?</h4>
+<table>
+  <thead><tr><th>Batch strategy</th><th>Pros</th><th>Cons</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Full batch</strong> (all data at once)</td>
+      <td>Accurate gradient estimate; deterministic</td>
+      <td>Too slow; does not fit in GPU memory for large datasets</td>
+    </tr>
+    <tr>
+      <td><strong>Mini-batch</strong> (e.g., 32)</td>
+      <td>GPU efficiency (parallelism); noisy gradients help escape local minima</td>
+      <td>Noisier gradient estimate; hyperparameter to tune</td>
+    </tr>
+    <tr>
+      <td><strong>Stochastic</strong> (batch_size=1)</td>
+      <td>Fastest updates; maximum noise</td>
+      <td>Very noisy; no GPU parallelism benefit</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Modern deep learning almost exclusively uses mini-batches. The GPU is designed to compute many matrix multiplications in parallel — batch_size=32 processes 32 sequences simultaneously in the same amount of time as batch_size=1 (up to GPU memory limits).</p>
+</article>
+
+<article class="concept">
+<h3>Learning Rate — Deep Dive</h3>
+<p>The learning rate η is the most important hyperparameter to tune. It controls the size of the parameter update at each step.</p>
+
+<div class="formula">
+w_new = w_old − η × ∂L/∂w
+</div>
+
+<p><strong>Worked numeric example:</strong></p>
+<pre class="art">
+Say a single weight w = 2.5, its gradient ∂L/∂w = 0.8
+
+With η = 0.3:   w_new = 2.5 − 0.3 × 0.8 = 2.5 − 0.24 = 2.26  ✓ good step
+With η = 3.0:   w_new = 2.5 − 3.0 × 0.8 = 2.5 − 2.4  = 0.1   ← might overshoot
+With η = 0.001: w_new = 2.5 − 0.001 × 0.8 = 2.5 − 0.0008 ≈ 2.499  ← tiny step
+</pre>
+
+<h4>Learning Rate Schedules</h4>
+<p>Using a constant learning rate throughout training is simple but suboptimal. Better practice is to:</p>
+<ul>
+  <li><strong>Warm up:</strong> Start with a small LR and ramp up to the target over the first few hundred steps. This prevents large, destructive updates early when gradients are chaotic.</li>
+  <li><strong>Decay:</strong> Reduce LR as training progresses (cosine decay, step decay, or linear decay). Finer adjustments near convergence.</li>
+</ul>
+<pre><code># Cosine LR schedule (standard in transformer training)
+import math
+
+def get_lr(step, warmup_steps=100, max_steps=3000, max_lr=3e-4, min_lr=3e-5):
+    # Linear warmup
+    if step &lt; warmup_steps:
+        return max_lr * step / warmup_steps
+    # Cosine decay
+    progress = (step - warmup_steps) / (max_steps - warmup_steps)
+    return min_lr + 0.5 * (max_lr - min_lr) * (1 + math.cos(math.pi * progress))
+
+# Usage inside the training loop:
+for step in range(max_steps):
+    lr = get_lr(step)
+    for param_group in optimizer.param_groups:
+        param_group['lr'] = lr
+    # ... rest of training step ...</code></pre>
+
+<h4>Gradient Clipping</h4>
+<p>The lecture code includes <code>torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</code> just before <code>optimizer.step()</code>. This caps the magnitude of the gradient vector — if the gradient norm exceeds 1.0, all gradients are scaled down proportionally. This prevents catastrophic parameter updates caused by very large gradients (a problem especially early in training for transformers).</p>
+<pre><code># Gradient clipping — call between backward() and optimizer.step()
+torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</code></pre>
+
+<h4>GPU: why it matters for training</h4>
+<p>Training even a 3M-parameter model on CPU takes much longer than on GPU. The reason: matrix multiplications (the core computation in attention and FFN layers) are embarrassingly parallel. A GPU has thousands of cores that can all multiply simultaneously, while a CPU has tens of cores.</p>
+<ul>
+  <li>NVIDIA GPU: <code>device = 'cuda'</code></li>
+  <li>Apple Silicon (MacBook M-series): <code>device = 'mps'</code></li>
+  <li>CPU only: <code>device = 'cpu'</code> (works but slow for anything beyond toy models)</li>
+</ul>
+<pre><code># Device selection
+if torch.cuda.is_available():
+    device = 'cuda'
+elif torch.backends.mps.is_available():   # Apple Silicon
+    device = 'mps'
+else:
+    device = 'cpu'
+
+print(f"Training on: {device}")</code></pre>
+</article>
+</section>
+<section id="generating-output">
+<h2>Generating from the Trained Model</h2>
+<p>Once training is complete, the model's weights encode everything it learned from the training data. To use the model, we run <strong>inference</strong> (also called <strong>generation</strong> for language models): we give it a starting prompt and ask it to predict the next token, append that, predict the next, and repeat.</p>
+
+<div class="callout analogy">
+  <strong>Autocomplete on steroids:</strong> Think of generation like your phone's predictive text — it suggests the next word based on what you have typed. The difference is that an LLM has seen vastly more text and has a much larger context window, so it produces coherent paragraphs rather than one-word suggestions.
+</div>
+
+<h3>How generation works step by step</h3>
+<ol>
+  <li>Encode the prompt into token IDs: <code>"Romeo" → [46, 50, 51, 43, 53]</code></li>
+  <li>Run a forward pass through the model to get logits for the last position.</li>
+  <li>Apply temperature scaling: divide logits by temperature T.</li>
+  <li>Apply softmax to get a probability distribution.</li>
+  <li>Sample one token from this distribution (multinomial sampling).</li>
+  <li>Append that token to the sequence and go back to step 2.</li>
+  <li>Repeat until max_new_tokens is reached.</li>
+</ol>
+
+<h3>The generate function</h3>
+<details>
+<summary>Full generate() function with temperature sampling</summary>
+<pre><code>@torch.no_grad()
+def generate(model, prompt_ids, max_new_tokens=300,
+             temperature=1.0, device='cuda'):
+    """
+    Auto-regressively generate tokens from a trained model.
+
+    Args:
+        model:          Trained MiniLLM model
+        prompt_ids:     Tensor of shape [1, T] — encoded prompt
+        max_new_tokens: Number of tokens to generate
+        temperature:    Controls randomness.
+                        0.0 = deterministic (always pick highest prob)
+                        1.0 = standard sampling
+                        &gt;1  = more creative (boosts lower-probability tokens)
+    Returns:
+        Tensor of shape [1, T + max_new_tokens]
+    """
+    model.eval()   # IMPORTANT: disable dropout during generation
+    idx = prompt_ids.to(device)   # [1, T]
+
+    for _ in range(max_new_tokens):
+        # Crop context to model's sequence length limit
+        idx_cond = idx[:, -model.config.seq_len:]   # [1, T_cropped]
+
+        # Forward pass — only need logits, no loss
+        logits, _ = model(idx_cond)          # [1, T, vocab_size]
+
+        # Take logits at the LAST position (predict next token)
+        logits = logits[:, -1, :]            # [1, vocab_size]
+
+        # Apply temperature scaling
+        if temperature == 0.0:
+            # Greedy decoding: always pick the most probable token
+            next_token = logits.argmax(dim=-1, keepdim=True)
+        else:
+            logits = logits / temperature          # scale
+            probs  = F.softmax(logits, dim=-1)     # normalize to probabilities
+            # Sample from the probability distribution
+            next_token = torch.multinomial(probs, num_samples=1)  # [1, 1]
+
+        # Append the new token to the sequence
+        idx = torch.cat([idx, next_token], dim=1)  # [1, T+1]
+
+    return idx
+
+
+# --- Usage ---
+prompt = "Romeo"
+prompt_ids = torch.tensor([encode(prompt)], dtype=torch.long)
+
+for temp in [0.5, 0.8, 1.0, 1.2]:
+    output = generate(model, prompt_ids, max_new_tokens=300, temperature=temp)
+    generated_text = decode(output[0].tolist())
+    print(f"\n--- temperature={temp} ---")
+    print(generated_text)</code></pre>
+<details><summary>Walkthrough</summary><ol>
+  <li><code>@torch.no_grad()</code> disables gradient tracking — crucial for inference. Generation does not need gradients, and disabling them saves significant memory and speeds up inference.</li>
+  <li><code>model.eval()</code> disables dropout. During generation you want the full model activations, not randomly dropped ones.</li>
+  <li><code>idx[:, -model.config.seq_len:]</code> crops the growing sequence to the model's max context window. If you generate more tokens than the context length, you must slide the window.</li>
+  <li><code>logits[:, -1, :]</code> takes only the final position's logits — that is the model's prediction for the <em>next</em> token after everything it has seen.</li>
+  <li><code>logits / temperature</code> — dividing by a small temperature (e.g., 0.5) makes the distribution sharper (high-probability tokens dominate). Dividing by a large temperature (e.g., 1.5) flattens the distribution (low-probability tokens get a chance).</li>
+  <li><code>torch.multinomial(probs, num_samples=1)</code> samples one token index from the probability distribution — this is the stochastic element that makes each generation different.</li>
+  <li><code>torch.cat([idx, next_token], dim=1)</code> appends the new token to the running sequence. The shape grows from <code>[1, T]</code> to <code>[1, T+1]</code> each step.</li>
+</ol></details>
+</details>
+
+<h3>Temperature: creativity vs. determinism</h3>
+<p>Temperature is the key parameter that controls how "creative" the generation is:</p>
+
+<pre class="art">
+Example vocabulary: {a, b, c}   Raw logits: [3.0, 1.0, 0.5]
+
+Temperature = 0.5 (low, conservative):
+  scaled logits:  [6.0, 2.0, 1.0]
+  after softmax:  [0.982, 0.013, 0.005]   ← nearly always picks 'a'
+
+Temperature = 1.0 (standard):
+  scaled logits:  [3.0, 1.0, 0.5]
+  after softmax:  [0.843, 0.114, 0.044]   ← usually 'a', sometimes 'b'
+
+Temperature = 2.0 (high, creative):
+  scaled logits:  [1.5, 0.5, 0.25]
+  after softmax:  [0.632, 0.232, 0.136]   ← 'a' but 'b' and 'c' get a real chance
+</pre>
+
+<table>
+  <thead><tr><th>Temperature</th><th>Behavior</th><th>Best for</th></tr></thead>
+  <tbody>
+    <tr><td>0.0</td><td>Greedy / deterministic — always picks argmax</td><td>Same output every time; debugging</td></tr>
+    <tr><td>0.3–0.5</td><td>Conservative — follows high-probability paths</td><td>Code generation, factual Q&amp;A</td></tr>
+    <tr><td>0.7–1.0</td><td>Balanced — standard sampling</td><td>General chat, stories</td></tr>
+    <tr><td>1.2–1.5</td><td>Creative — boosts unlikely tokens</td><td>Poetry, brainstorming</td></tr>
+    <tr><td>&gt;2.0</td><td>Chaotic — near-random output</td><td>Rarely useful</td></tr>
+  </tbody>
+</table>
+
+<p>The lecture generated text at temperatures 0.5, 0.8, 1.0, and 1.2. At 0.5, the output was recognizably Shakespeare-like in structure: speakers, dialogue, iambic rhythm. At 1.2 the output became increasingly incoherent but still showed learned patterns (capitalized names, colon-separated speech).</p>
+
+<div class="callout">
+  <strong>What does "the model learned"?</strong> A 3M-parameter model trained on Shakespeare for ~11 minutes learned: character-level letter patterns, word-level structure, paragraph-level dialogue format (NAME: "speech"), and some thematic vocabulary. It did not learn meaning or reasoning — it learned statistical patterns. Scaling to billions of parameters and trillions of tokens is what produces emergent reasoning.
+</div>
+</section>
+<section id="evaluating">
+<h2>Evaluating the Model</h2>
+<p>Evaluation answers the question: <em>"Is the model actually learning something useful, or is it just memorizing the training data?"</em></p>
+
+<h3>Train loss vs. Validation loss</h3>
+<p>The fundamental evaluation strategy is to hold out a portion of the data (the <strong>validation set</strong>) that the model never trains on. We periodically measure loss on both the training set and the validation set:</p>
+
+<ul>
+  <li><strong>Train loss</strong>: loss on data the model HAS seen. Will always improve with more training.</li>
+  <li><strong>Val loss</strong>: loss on data the model has NOT seen. Measures generalization ability.</li>
+</ul>
+
+<div class="callout analogy">
+  <strong>The exam analogy:</strong> Training loss is how well a student performs on practice problems they have already done. Validation loss is how well they perform on the actual exam with new questions. A student who memorized the answer key (not the concepts) will ace practice problems but fail the exam — that is overfitting.
+</div>
+
+<h3>Overfitting, Underfitting, Good Fit</h3>
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Both losses high<br/>and barely moving"] --> B["Underfitting:<br/>model too small<br/>or training too short"]
+  C["Train loss low<br/>Val loss high<br/>(gap growing)"] --> D["Overfitting:<br/>memorizing train data<br/>not generalizing"]
+  E["Both losses decrease<br/>together, small gap"] --> F["Good Fit:<br/>model is learning<br/>and generalizing"]
+</div>
+<figcaption>Three regimes of training. The goal is the rightmost: both losses falling with a small gap between them.</figcaption>
+</figure>
+
+<h3>What the lecture sees</h3>
+<p>The instructor comments: "Training and validation loss looks good. If the validation loss was, you know, going down and then came up, then that means we've overfitted, and then we have to remove some parameters, remove some layers, add dropout and all of that." In the lecture's run, both curves descend together — a healthy training signal.</p>
+
+<h3>How to fix overfitting</h3>
+<table>
+  <thead><tr><th>Technique</th><th>How it helps</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Dropout</strong></td><td>Randomly zeros neurons → forces model not to rely on any single feature</td><td><code>nn.Dropout(0.2)</code> in each layer</td></tr>
+    <tr><td><strong>More data</strong></td><td>Harder to memorize a larger dataset</td><td>Use 10x more text</td></tr>
+    <tr><td><strong>Early stopping</strong></td><td>Stop training when val loss starts rising</td><td>Monitor val loss and stop at minimum</td></tr>
+    <tr><td><strong>Smaller model</strong></td><td>Fewer parameters = less capacity to memorize</td><td>Reduce n_layers, d_model</td></tr>
+    <tr><td><strong>Weight decay</strong></td><td>Penalizes large weights → keeps model simple</td><td><code>AdamW(..., weight_decay=0.1)</code></td></tr>
+    <tr><td><strong>Data augmentation</strong></td><td>Creates variation in training data</td><td>Random cropping, paraphrasing</td></tr>
+  </tbody>
+</table>
+
+<h3>Dropout — deep dive</h3>
+<p>Dropout is the most important regularization technique in deep learning. During training, each neuron in a dropout layer is independently zeroed out with probability p (the dropout rate). A typical value is p=0.2 (20%).</p>
+
+<div class="callout analogy">
+  <strong>Team redundancy analogy:</strong> Imagine training a team of 10 employees, but randomly two of them call in sick each day. The remaining 8 must cover the work. Over time, each employee becomes capable of doing any job — the team cannot afford to depend on any single person. This is what dropout does to neurons: it forces each to be useful on its own, not just in combination with specific other neurons.
+</div>
+
+<pre><code>import torch.nn as nn
+
+class MyLayer(nn.Module):
+    def __init__(self, dim, dropout_rate=0.2):
+        super().__init__()
+        self.linear = nn.Linear(dim, dim)
+        self.dropout = nn.Dropout(p=dropout_rate)
+
+    def forward(self, x):
+        x = self.linear(x)
+        x = self.dropout(x)   # zeros 20% of values DURING TRAINING only
+        return x
+
+# During training (model.train()):
+#   dropout is ACTIVE — 20% of neurons zeroed randomly each forward pass
+# During evaluation (model.eval()):
+#   dropout is DISABLED — all neurons active, no randomness</code></pre>
+
+<p><strong>Key facts about dropout:</strong></p>
+<ul>
+  <li>Dropout is <em>only active during training</em>. <code>model.eval()</code> automatically disables it.</li>
+  <li>At inference time, to compensate for not dropping, PyTorch <em>scales</em> activations by (1-p) during training (inverted dropout), so the expected value is unchanged at inference.</li>
+  <li>Typical values: 0.1–0.2 for transformers, 0.5 for older fully-connected networks.</li>
+</ul>
+
+<h3>Train/Val split</h3>
+<p>In the lecture: 90% training, 10% validation. This is a reasonable default for a 1M-character dataset. Common splits:</p>
+<table>
+  <thead><tr><th>Dataset size</th><th>Typical split</th><th>Reasoning</th></tr></thead>
+  <tbody>
+    <tr><td>Small (&lt;10K samples)</td><td>70/15/15 (train/val/test)</td><td>Need enough val/test examples to be statistically reliable</td></tr>
+    <tr><td>Medium (10K–1M)</td><td>80/10/10 or 90/5/5</td><td>Large enough val set; more data for training</td></tr>
+    <tr><td>Large (&gt;1M)</td><td>99/0.5/0.5</td><td>1% of 1 billion = 10M examples for val — plenty</td></tr>
+  </tbody>
+</table>
+</section>
+<section id="mental-models">
+<h2>Mental Models</h2>
+<p>Three named mental models for thinking about training — use these to reason through problems quickly.</p>
+
+<article class="concept">
+<h3>Mental Model 1: The "Descending in Fog" Model (Gradient Descent)</h3>
+<p>Picture yourself in a dense fog on a hilly terrain, trying to reach the lowest valley. You cannot see the whole landscape — only the slope directly beneath your feet. At each step:</p>
+<ul>
+  <li>You feel the gradient — which direction is downhill from where you stand.</li>
+  <li>You take a step in that direction (gradient descent).</li>
+  <li>The learning rate is how large a step you take.</li>
+  <li>Too large: you leap over the valley and end up on the other side, possibly higher than before.</li>
+  <li>Too small: you inch forward and may get stuck in a tiny dip (local minimum) before finding the true valley.</li>
+  <li>The loss function is your altitude — you want to minimize it.</li>
+</ul>
+<div class="callout analogy">
+  <strong>Why does this matter?</strong> This mental model explains why learning rate tuning is so important, why gradient clipping helps (it prevents runaway steps in very steep regions), and why training is stochastic (each batch gives a slightly different gradient estimate, so you are never walking in a perfectly straight line downhill — but the average direction is downhill).
+</div>
+</article>
+
+<article class="concept">
+<h3>Mental Model 2: The "Practice-Feedback Loop" Model (Training Loop)</h3>
+<p>Every iteration of the training loop is a unit of practice:</p>
+<ol>
+  <li><strong>Attempt</strong> (forward pass): the model makes its best guess.</li>
+  <li><strong>Score</strong> (loss): a number that says how wrong it was.</li>
+  <li><strong>Diagnose</strong> (<code>loss.backward()</code>): figure out which parts of the model contributed most to the error, and in which direction to fix them.</li>
+  <li><strong>Adjust</strong> (<code>optimizer.step()</code>): make a small improvement.</li>
+  <li><strong>Reset</strong> (<code>optimizer.zero_grad()</code>): clear the scratchpad and start the next attempt fresh.</li>
+</ol>
+<div class="callout analogy">
+  A student who practices 3,000 times with immediate, precise feedback will learn faster than one who practices once and waits a week for feedback. That is why we do many small update steps rather than one large one.
+</div>
+<p><strong>The key insight:</strong> The gradients tell you not just <em>that</em> you were wrong, but <em>how</em> to fix each individual parameter. That directional signal is what makes gradient descent so powerful compared to random search.</p>
+</article>
+
+<article class="concept">
+<h3>Mental Model 3: The "Parameter Space" Model (What Training Does)</h3>
+<p>The model's parameters are just a very long list of floating-point numbers — the weights matrix of every layer concatenated together. For our 3M-parameter model, this is a 3,000,000-dimensional vector. Training is navigation in this 3-million-dimensional space:</p>
+<ul>
+  <li>The <strong>loss landscape</strong> is a surface in this space: each point in parameter space has a height equal to the loss at those parameter values.</li>
+  <li>Training starts at a random point (random initialization).</li>
+  <li>Each step moves the point a little in the direction that reduces loss.</li>
+  <li>After 3,000 steps, you are at a point in parameter space where the loss is much lower — the model produces better predictions.</li>
+  <li><strong>Overfitting</strong> means you have found a deep but narrow valley that only works for your training examples — the loss is low on your training data but the valley does not represent the true underlying pattern.</li>
+</ul>
+<div class="callout">
+  <strong>Engineering implication:</strong> Weight initialization matters. If all weights start at zero, all neurons compute the same value, all gradients are the same, and nothing learns. Random initialization breaks symmetry so different neurons learn different features. PyTorch initializes linear layers with Kaiming uniform by default — a carefully chosen distribution for good gradient flow.
+</div>
+</article>
+</section>
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+<p>These are the most common bugs in training code — many of which fail silently (no error, just worse training).</p>
+
+<ol>
+  <li>
+    <h4>Forgetting <code>optimizer.zero_grad()</code></h4>
+    <p><strong>Wrong:</strong> Calling <code>loss.backward()</code> without zeroing gradients first (or at the end of the previous loop iteration).</p>
+    <p><strong>Why it fails:</strong> PyTorch <em>accumulates</em> gradients in <code>p.grad</code> by default. Without zeroing, each backward pass <em>adds</em> to the previous gradients. After 10 steps, the gradient used for the update is the sum of 10 batches' gradients — completely wrong. The model will appear to train but will converge to a bad solution, or the gradients will blow up.</p>
+    <p><strong>Fix:</strong> Always call <code>optimizer.zero_grad()</code> once per training step, before <code>loss.backward()</code>.</p>
+    <pre><code># Wrong — gradients accumulate:
+for step in range(max_steps):
+    X, Y = get_batch(...)
+    logits, loss = model(X, Y)
+    loss.backward()           # BUG: adds to previous step's grads!
+    optimizer.step()
+
+# Correct:
+for step in range(max_steps):
+    X, Y = get_batch(...)
+    logits, loss = model(X, Y)
+    optimizer.zero_grad()     # clear BEFORE backward
+    loss.backward()
+    optimizer.step()</code></pre>
+  </li>
+
+  <li>
+    <h4>Learning Rate Too High (Loss Explodes or NaN)</h4>
+    <p><strong>Wrong:</strong> Setting <code>lr = 1.0</code> or similar large value without checking.</p>
+    <p><strong>Why it fails:</strong> Large gradients × large LR = enormous weight updates. Weights shoot to extreme values, activations overflow to NaN (Not a Number), and the loss becomes NaN or infinity. The loss curve looks like: [4.2, 3.9, NaN, NaN, NaN, ...].</p>
+    <p><strong>Fix:</strong> Start with <code>lr = 3e-4</code> for Adam on transformers. If loss explodes, reduce by 10×. Add gradient clipping: <code>torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)</code>.</p>
+  </li>
+
+  <li>
+    <h4>Training on the Test / Validation Set (Data Leakage)</h4>
+    <p><strong>Wrong:</strong> Accidentally including validation data in the training set, or evaluating on training data and reporting it as validation performance.</p>
+    <p><strong>Why it fails:</strong> You get falsely optimistic evaluation metrics. The model appears to generalize but you have not actually tested on unseen data. In production, the model will perform much worse.</p>
+    <p><strong>Fix:</strong> Strictly separate train/val/test splits. Never shuffle the combined dataset and then split — split first, then process each split independently. In the lecture: the first 90% of the text is training, the last 10% is validation — no overlap.</p>
+  </li>
+
+  <li>
+    <h4>Model and Data on Different Devices</h4>
+    <p><strong>Wrong:</strong> Moving the model to GPU but forgetting to move the input tensors.</p>
+    <p><strong>Why it fails:</strong> Runtime error: <code>RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!</code></p>
+    <p><strong>Fix:</strong> Always call <code>.to(device)</code> on both the model and the input tensors.</p>
+    <pre><code>model = model.to(device)        # model on GPU
+
+# In get_batch():
+x = x.to(device)               # inputs must also be on GPU
+y = y.to(device)</code></pre>
+  </li>
+
+  <li>
+    <h4>Calling <code>loss.backward()</code> on a Non-Scalar</h4>
+    <p><strong>Wrong:</strong> Trying to call <code>backward()</code> on a tensor with more than one element.</p>
+    <p><strong>Why it fails:</strong> <code>backward()</code> requires the tensor to be a scalar (shape <code>[]</code> or <code>[1]</code>). If you forget to mean/sum your loss across the batch, you get: <code>RuntimeError: grad can be implicitly created only for scalar outputs</code>.</p>
+    <p><strong>Fix:</strong> Use <code>F.cross_entropy(logits.view(-1, vocab_size), targets.view(-1))</code> — cross_entropy already averages over all positions, returning a scalar.</p>
+  </li>
+
+  <li>
+    <h4>Forgetting <code>model.eval()</code> During Inference</h4>
+    <p><strong>Wrong:</strong> Generating/evaluating with the model still in training mode.</p>
+    <p><strong>Why it fails:</strong> Dropout is still active — neurons are randomly zeroed. Each forward pass gives a different output, and performance is degraded compared to using the full model. The results are also non-reproducible.</p>
+    <p><strong>Fix:</strong> Always call <code>model.eval()</code> before running inference or evaluation. Pair with <code>torch.no_grad()</code> to also save memory.</p>
+  </li>
+</ol>
+</section>
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<article class="concept">
+<h3>1. Epoch vs. Step vs. Batch — what is the difference?</h3>
+<table>
+  <thead><tr><th>Term</th><th>Definition</th><th>Example (our lecture)</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Batch</strong></td>
+      <td>A subset of the training data processed in one forward pass. Batch size = number of sequences per pass.</td>
+      <td>batch_size = 32 sequences</td>
+    </tr>
+    <tr>
+      <td><strong>Step / Iteration</strong></td>
+      <td>One forward + backward + optimizer.step() cycle. Processes exactly one batch.</td>
+      <td>3,000 steps total</td>
+    </tr>
+    <tr>
+      <td><strong>Epoch</strong></td>
+      <td>One complete pass through the entire training dataset. epoch = (total training examples) / batch_size steps.</td>
+      <td>~110 steps/epoch, so 3,000 steps ≈ 27 epochs</td>
+    </tr>
+  </tbody>
+</table>
+<p>Confusion often arises because some tutorials measure progress in epochs while others (especially LLM training) measure in steps or tokens processed. The underlying unit of learning is always <em>one gradient update = one step</em>.</p>
+</article>
+
+<article class="concept">
+<h3>2. Loss vs. Accuracy — when to use which?</h3>
+<p><strong>Loss</strong> (e.g., cross-entropy) is the function the optimizer minimizes. It is a continuous, differentiable number that the model can compute gradients through. Lower is better.</p>
+<p><strong>Accuracy</strong> is a human-interpretable metric: "what fraction of predictions were correct?" For next-token prediction over a 65-character vocabulary, a typical well-trained small model might achieve ~40-50% next-character accuracy — not very high by classification standards, but the task is genuinely hard (many characters are plausible next tokens).</p>
+<ul>
+  <li>Use <strong>loss</strong> to train and monitor training progress (it is what the optimizer sees).</li>
+  <li>Use <strong>accuracy / perplexity</strong> to report results to humans in interpretable terms.</li>
+  <li>For language models, <strong>perplexity</strong> = exp(cross-entropy loss) is the standard evaluation metric. If loss = 1.5, perplexity = e^1.5 ≈ 4.5 — meaning the model is, on average, as confused as if it were choosing uniformly between 4.5 options.</li>
+</ul>
+</article>
+
+<article class="concept">
+<h3>3. Training Mode vs. Evaluation (Inference) Mode</h3>
+<p>PyTorch layers can behave differently during training vs. inference. The two modes:</p>
+<table>
+  <thead><tr><th>Aspect</th><th><code>model.train()</code></th><th><code>model.eval()</code></th></tr></thead>
+  <tbody>
+    <tr><td>Dropout</td><td>Active — randomly drops neurons</td><td>Disabled — full activations</td></tr>
+    <tr><td>BatchNorm</td><td>Uses batch statistics</td><td>Uses running mean/var statistics</td></tr>
+    <tr><td>Gradient computation</td><td>Built by default</td><td>Still built unless <code>torch.no_grad()</code> used</td></tr>
+    <tr><td>Randomness</td><td>Stochastic</td><td>Deterministic (if seeded)</td></tr>
+  </tbody>
+</table>
+<p><strong>Common mistake:</strong> assuming <code>model.eval()</code> disables gradient computation. It does not! You still need <code>torch.no_grad()</code> or <code>@torch.no_grad()</code> separately to skip building the computation graph during evaluation.</p>
+<pre><code># Correct evaluation pattern:
+model.eval()
+with torch.no_grad():
+    logits, loss = model(X, Y)   # no grad graph built, no dropout</code></pre>
+</article>
+
+<article class="concept">
+<h3>4. SGD vs. Adam — why does it matter?</h3>
+<p>Both update weights using gradients, but they differ in <em>how</em> they use them:</p>
+<ul>
+  <li><strong>SGD:</strong> Pure gradient step. Every parameter gets the same learning rate. Simple but sensitive to gradient scale differences between layers.</li>
+  <li><strong>Adam:</strong> Maintains a running estimate of the first moment (mean gradient) and second moment (mean squared gradient) for each parameter. Divides the update by the square root of the second moment — this normalizes the step size per parameter, making it less sensitive to the scale of gradients in different layers. Adam almost always converges faster in practice for deep learning.</li>
+  <li><strong>AdamW:</strong> Adam with weight decay applied to the parameters directly (not via L2 regularization), which is more correct for regularization in transformers.</li>
+</ul>
+<p>For the purposes of this course: use Adam or AdamW with learning rate 1e-3 to 3e-4 for transformer models and do not think too hard about it until you have a working baseline.</p>
+</article>
+
+<article class="concept">
+<h3>5. What does <code>torch.no_grad()</code> actually do?</h3>
+<p>During the forward pass, PyTorch tracks every operation on tensors to build a <em>computation graph</em> — a record of what operations were applied so that <code>.backward()</code> can later traverse it in reverse to compute gradients. This tracking has memory and time overhead.</p>
+<p><code>torch.no_grad()</code> tells PyTorch: "do not build the computation graph for operations in this block." This means:</p>
+<ul>
+  <li>No memory is used to store intermediate activations for the backward pass.</li>
+  <li>Inference is significantly faster and uses less memory.</li>
+  <li>Calling <code>.backward()</code> inside a <code>no_grad()</code> context raises an error (or silently does nothing), which is the correct behavior — you should not be backpropagating during evaluation.</li>
+</ul>
+<p>The lecture uses it in two places: the <code>estimate_loss()</code> function and the <code>generate()</code> function — both are inference-only contexts where gradients are neither needed nor wanted.</p>
+</article>
+</section>
+<section id="interview">
+<h2>Interview Questions</h2>
+<p>These are real ML interview questions at various difficulty levels. For each, a model answer is provided.</p>
+
+<h3>Beginner</h3>
+<div class="qa">
+  <p class="q">Q1: Walk me through the steps of a training loop.</p>
+  <p class="a">A: For each training step: (1) sample a mini-batch of (input, target) pairs from the training data; (2) run a forward pass through the model to get predictions and compute the loss; (3) call <code>optimizer.zero_grad()</code> to clear old gradients; (4) call <code>loss.backward()</code> to compute gradients via backpropagation; (5) call <code>optimizer.step()</code> to update the weights. Repeat for the desired number of steps.</p>
+</div>
+<div class="qa">
+  <p class="q">Q2: What is a loss function? Why do we need it?</p>
+  <p class="a">A: A loss function measures how wrong the model's predictions are. It takes the model's output and the ground-truth labels and returns a scalar number — large when predictions are bad, small when they are good. We need it because training is an optimization problem: we minimize the loss by adjusting the model's weights. Without a loss function, there is no signal about whether the model is improving. For language models, we typically use cross-entropy loss, which measures how surprised the model was by the correct next token.</p>
+</div>
+<div class="qa">
+  <p class="q">Q3: What is overfitting and how do you detect it?</p>
+  <p class="a">A: Overfitting is when the model memorizes the training data instead of learning the underlying patterns — it performs well on training data but poorly on unseen data. You detect it by comparing training loss and validation loss over time. If training loss keeps falling but validation loss plateaus or rises, the model is overfitting. The gap between training and validation loss is the overfit gap. Solutions include dropout, more data, early stopping, or a smaller model.</p>
+</div>
+
+<h3>Intermediate</h3>
+<div class="qa">
+  <p class="q">Q4: Why must you call <code>optimizer.zero_grad()</code> before <code>loss.backward()</code>? What happens if you forget?</p>
+  <p class="a">A: PyTorch accumulates gradients in each parameter's <code>.grad</code> attribute — it adds to whatever is already there. Without zeroing, each <code>loss.backward()</code> call adds the new gradients to the previous step's gradients. After k steps without zeroing, the gradient used in <code>optimizer.step()</code> is the sum of k batches' gradients, not the gradient for the current batch. The model will still train (it won't crash), but convergence will be unpredictable and often worse. This is intentional for gradient accumulation, but for standard training it is a bug.</p>
+</div>
+<div class="qa">
+  <p class="q">Q5: What is the effect of learning rate on training? How do you choose a good one?</p>
+  <p class="a">A: The learning rate controls the step size in gradient descent. Too high: updates overshoot the minimum, loss oscillates or diverges to NaN. Too low: training is extremely slow, the model barely learns per step. A good starting point for Adam on transformers is 3e-4. Common strategies: (1) use a learning rate finder (slowly ramp LR and watch the loss); (2) use cosine annealing with warmup — start low, ramp up for the first ~1% of training, then cosine-decay to a small value; (3) check published papers for the model architecture you are using. Gradient clipping (<code>clip_grad_norm_(..., 1.0)</code>) is a good safety net that prevents very large gradient steps.</p>
+</div>
+<div class="qa">
+  <p class="q">Q6: What is the difference between <code>model.train()</code> and <code>model.eval()</code>?</p>
+  <p class="a">A: <code>model.train()</code> sets the model to training mode where dropout layers are active (randomly zeroing neurons to prevent overfitting) and batch normalization uses per-batch statistics. <code>model.eval()</code> sets evaluation mode: dropout is disabled (full model activations), batch norm uses running statistics accumulated during training. Neither mode affects gradient computation — for that you need <code>torch.no_grad()</code>.</p>
+</div>
+
+<h3>Advanced</h3>
+<div class="qa">
+  <p class="q">Q7: What is gradient clipping and why do transformers often need it?</p>
+  <p class="a">A: Gradient clipping caps the norm of the gradient vector before the optimizer step. If the global gradient norm exceeds a threshold (e.g., 1.0), all gradients are scaled down proportionally so the norm equals the threshold. Transformers are particularly susceptible to exploding gradients in early training because: (1) deep residual stacks can amplify gradients; (2) attention weights are computed with softmax, which can create very concentrated distributions whose gradients have high magnitude; (3) random initialization creates large variance in early steps. Clipping prevents a single bad batch from causing catastrophic weight updates that destroy accumulated learning.</p>
+</div>
+<div class="qa">
+  <p class="q">Q8: How does the initial loss for a language model let you verify your training setup?</p>
+  <p class="a">A: For a model with vocabulary size V and random initialization, each token is predicted with probability approximately 1/V. The cross-entropy loss for a uniform distribution is −log(1/V) = log(V). For V=65 (our Shakespeare model), this is log(65) ≈ 4.17. If the initial training loss is far from this value — e.g., 0.5 (suspiciously low) or 10.0 (suspiciously high) — there is likely a bug: data leakage, incorrect loss computation, wrong weight initialization, or loss computed on the wrong slice of logits.</p>
+</div>
+
+<h3>System Design</h3>
+<div class="qa">
+  <p class="q">Q9: You are training a 7B-parameter language model and the validation loss is diverging from training loss after 5,000 steps. How do you diagnose and fix this?</p>
+  <p class="a">A: First, confirm by plotting both curves — is the gap growing continuously (overfitting) or did it spike once (data issue)? If consistent overfitting: (1) check for data leakage between train and val sets; (2) increase regularization — add or increase dropout, weight decay; (3) reduce model capacity if the dataset is too small for 7B parameters; (4) implement early stopping and checkpoint at the minimum val loss; (5) add more data or apply data augmentation. If the spike is sudden: check for a corrupted batch in the training data, NaN-check activations, verify the learning rate schedule did not spike.</p>
+</div>
+<div class="qa">
+  <p class="q">Q10: What engineering steps would you take to train a model faster without changing the architecture?</p>
+  <p class="a">A: (1) Use mixed-precision training (float16 or bfloat16 for forward/backward, float32 for optimizer state) — roughly 2× speedup and halves memory. (2) Use gradient accumulation to simulate a larger effective batch size without extra memory. (3) Compile the model with <code>torch.compile()</code> (PyTorch 2.0+) for kernel fusion. (4) Use a larger batch size — better GPU utilization up to memory limit. (5) Use flash attention for the attention layers — reduces memory from O(T²) to O(T) and is much faster. (6) Profile with <code>torch.profiler</code> to identify bottlenecks — often data loading is the bottleneck, fixed by using <code>DataLoader</code> with <code>num_workers &gt; 0</code>.</p>
+</div>
+</section>
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p>Questions asked by students during the live lecture, grouped by theme. Cleaned from ASR transcript.</p>
+
+<h3>Theme 1: Data &amp; Tokenization</h3>
+<div class="qa">
+  <p class="q">Q: Why use character-level tokenization instead of Byte-Pair Encoding (BPE)?</p>
+  <p class="a">A (instructor): We use character-level for simplicity in this demo — it keeps the vocabulary to just 65 tokens and the code is minimal. BPE is what real models use (vocab ~50K) and is assigned as homework: implement it yourself and see how it changes training.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What is the set() operation doing when building the vocabulary?</p>
+  <p class="a">A: <code>set(text)</code> extracts all unique characters in the text, removing duplicates. Then <code>sorted()</code> gives them a deterministic, reproducible ordering so the character-to-ID mapping is the same every time. Vocabulary size = number of unique characters = 65 for the Shakespeare dataset.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Why use a 90/10 train/val split and not 80/20?</p>
+  <p class="a">A: It depends on dataset size. With 1 million characters, even 10% gives 100K validation tokens — more than enough for reliable evaluation. A larger training set is preferred when data is plentiful. 80/20 is also reasonable; 90/10 simply gives slightly more training data.</p>
+</div>
+
+<h3>Theme 2: Training Loop &amp; Optimizer</h3>
+<div class="qa">
+  <p class="q">Q: What does <code>torch.no_grad()</code> do exactly?</p>
+  <p class="a">A: It tells PyTorch not to build a computation graph for gradient computation during the forward pass. This is used in the <code>estimate_loss()</code> function because we are just measuring performance — we do not need to backpropagate. It saves memory and speeds up the computation.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: Can I run this on a MacBook?</p>
+  <p class="a">A: Yes. Instead of <code>'cuda'</code> (NVIDIA GPU), use <code>'mps'</code> (Apple Silicon GPU via Metal Performance Shaders). CPU will also work but will be much slower. For the 3M-parameter model, CPU training takes maybe 1–2 hours instead of 11 minutes.</p>
+</div>
+
+<h3>Theme 3: Model Architecture &amp; Parameters</h3>
+<div class="qa">
+  <p class="q">Q: Why do we apply RoPE (Rotary Position Embeddings) to Q and K only, not V?</p>
+  <p class="a">A: Q and K are used to compute attention scores — the dot product that determines which tokens attend to which. Position information affects who attends to whom (a word at position 5 should attend differently to position 1 vs. position 4). Value V contains the actual content — the information that gets aggregated. Position does not change the content of a token, so we do not rotate V.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What does <code>.to(device)</code> do?</p>
+  <p class="a">A: It moves a tensor or model to the specified device (CPU, CUDA GPU, or MPS). The model and all input tensors must be on the same device for operations to work. When you call <code>model.to(device)</code>, PyTorch moves all the model's parameters and buffers to that device in-place.</p>
+</div>
+
+<h3>Theme 4: Generation &amp; Temperature</h3>
+<div class="qa">
+  <p class="q">Q: What is temperature in generation? What is the best temperature for coding tasks?</p>
+  <p class="a">A: Temperature scales the logits before softmax. Low temperature (e.g., 0.3–0.5) makes the distribution sharper — the highest-probability token wins almost always, giving deterministic, conservative output. High temperature (e.g., 1.2) flattens the distribution — lower-probability tokens get a chance, giving more varied and "creative" output. For coding, 0.3–0.5 is best: you want consistent, reproducible output, not random variations.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: This model is a next-token predictor — how does it answer questions like ChatGPT?</p>
+  <p class="a">A: The base model (pre-training) is purely a next-token predictor — it continues whatever input you give it. To make it a chat assistant, companies do fine-tuning on a dataset formatted as (user: "question", assistant: "answer") pairs. This teaches the model the format of an assistant responding to a user. RLHF (Reinforcement Learning from Human Feedback) then further aligns it to be helpful and harmless.</p>
+</div>
+
+<h3>Theme 5: Training Scale &amp; Practical Questions</h3>
+<div class="qa">
+  <p class="q">Q: How does a next-token predictor learn all the other capabilities (reasoning, knowledge, etc.)?</p>
+  <p class="a">A: Scale. A model trained on the entire internet (trillions of tokens) must compress all patterns in that data into its weights. To predict text well across billions of web pages, it must implicitly learn facts, logical patterns, code syntax, language structure, and more. Reasoning emerges from this statistical compression at sufficient scale — the model learns that reasoning patterns (premise → conclusion) appear in text and learns to continue them.</p>
+</div>
+<div class="qa">
+  <p class="q">Q: What happens to loss if I set temperature very high (e.g., 10)?</p>
+  <p class="a">A: Temperature in generation does not affect training loss — it is only used at inference. But to reason about it: dividing logits by a very large temperature flattens the distribution toward uniform. At temperature=∞, softmax output is [1/V, 1/V, ...] for all tokens. The model becomes indistinguishable from random character sampling. You can see in the code: <code>logits / temperature</code> — as temperature → ∞, all logits → 0, and softmax of all-zeros is uniform.</p>
+</div>
+</section>
+<section id="code-reference">
+<h2>Code Reference</h2>
+<p>Complete, self-contained illustrative PyTorch code for the full training and inference pipeline. Not runtime-verified — treat as a reference template.</p>
+
+<h3>Full Training Pipeline</h3>
+<details>
+<summary>Complete training script (skeleton with all key components)</summary>
+<pre><code>"""
+Training Your First Language Model — Complete PyTorch Template
+Character-level language model on Tiny Shakespeare.
+All code is ILLUSTRATIVE — not runtime-verified.
+"""
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import math
+
+# ================================================================
+# 0. DEVICE SETUP
+# ================================================================
+if torch.cuda.is_available():
+    device = 'cuda'
+elif torch.backends.mps.is_available():  # Apple Silicon
+    device = 'mps'
+else:
+    device = 'cpu'
+print(f"Training on: {device}")
+
+# ================================================================
+# 1. DATA PREPARATION
+# ================================================================
+with open('shakespeare.txt', 'r', encoding='utf-8') as f:
+    text = f.read()
+
+# Build vocabulary (character-level)
+chars     = sorted(set(text))
+vocab_size = len(chars)               # 65
+stoi      = {ch: i for i, ch in enumerate(chars)}
+itos      = {i: ch for i, ch in enumerate(chars)}
+encode    = lambda s: [stoi[c] for c in s]
+decode    = lambda l: ''.join([itos[i] for i in l])
+
+# Encode full dataset and split
+data    = torch.tensor(encode(text), dtype=torch.long)
+n       = int(0.9 * len(data))
+train_data = data[:n]
+val_data   = data[n:]
+
+# ================================================================
+# 2. BATCH SAMPLING
+# ================================================================
+def get_batch(split, batch_size=32, seq_len=256):
+    d  = train_data if split == 'train' else val_data
+    ix = torch.randint(len(d) - seq_len, (batch_size,))
+    x  = torch.stack([d[i     : i + seq_len    ] for i in ix])
+    y  = torch.stack([d[i + 1 : i + seq_len + 1] for i in ix])
+    return x.to(device), y.to(device)
+
+# ================================================================
+# 3. MINIMAL TRANSFORMER MODEL (simplified for clarity)
+# ================================================================
+class Head(nn.Module):
+    """Single self-attention head."""
+    def __init__(self, d_model, head_size, seq_len, dropout=0.2):
+        super().__init__()
+        self.key   = nn.Linear(d_model, head_size, bias=False)
+        self.query = nn.Linear(d_model, head_size, bias=False)
+        self.value = nn.Linear(d_model, head_size, bias=False)
+        self.register_buffer(
+            'tril', torch.tril(torch.ones(seq_len, seq_len)))
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        B, T, C = x.shape
+        k = self.key(x)    # [B, T, head_size]
+        q = self.query(x)  # [B, T, head_size]
+        v = self.value(x)  # [B, T, head_size]
+        head_size = k.shape[-1]
+        # Attention scores with causal mask
+        wei = q @ k.transpose(-2, -1) / math.sqrt(head_size)  # [B, T, T]
+        wei = wei.masked_fill(
+            self.tril[:T, :T] == 0, float('-inf'))
+        wei = F.softmax(wei, dim=-1)
+        wei = self.dropout(wei)
+        return wei @ v   # [B, T, head_size]
+
+
+class MultiHeadAttention(nn.Module):
+    def __init__(self, d_model, n_heads, seq_len, dropout=0.2):
+        super().__init__()
+        head_size = d_model // n_heads
+        self.heads = nn.ModuleList([
+            Head(d_model, head_size, seq_len, dropout)
+            for _ in range(n_heads)])
+        self.proj    = nn.Linear(d_model, d_model)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        out = torch.cat([h(x) for h in self.heads], dim=-1)
+        return self.dropout(self.proj(out))
+
+
+class FeedForward(nn.Module):
+    def __init__(self, d_model, dropout=0.2):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(d_model, 4 * d_model),
+            nn.ReLU(),
+            nn.Linear(4 * d_model, d_model),
+            nn.Dropout(dropout))
+
+    def forward(self, x):
+        return self.net(x)
+
+
+class TransformerBlock(nn.Module):
+    def __init__(self, d_model, n_heads, seq_len, dropout=0.2):
+        super().__init__()
+        self.attn = MultiHeadAttention(d_model, n_heads, seq_len, dropout)
+        self.ffn  = FeedForward(d_model, dropout)
+        self.ln1  = nn.LayerNorm(d_model)
+        self.ln2  = nn.LayerNorm(d_model)
+
+    def forward(self, x):
+        x = x + self.attn(self.ln1(x))   # pre-norm + residual
+        x = x + self.ffn(self.ln2(x))    # pre-norm + residual
+        return x
+
+
+class MiniLLM(nn.Module):
+    def __init__(self, vocab_size, d_model=256, n_layers=4,
+                 n_heads=8, seq_len=256, dropout=0.2):
+        super().__init__()
+        self.seq_len       = seq_len
+        self.token_emb     = nn.Embedding(vocab_size, d_model)
+        self.pos_emb       = nn.Embedding(seq_len, d_model)
+        self.blocks        = nn.Sequential(*[
+            TransformerBlock(d_model, n_heads, seq_len, dropout)
+            for _ in range(n_layers)])
+        self.norm          = nn.LayerNorm(d_model)
+        self.head          = nn.Linear(d_model, vocab_size, bias=False)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+        tok  = self.token_emb(idx)                    # [B, T, d_model]
+        pos  = self.pos_emb(torch.arange(T, device=idx.device))  # [T, d_model]
+        x    = tok + pos
+        x    = self.blocks(x)
+        x    = self.norm(x)
+        logits = self.head(x)                         # [B, T, vocab_size]
+        loss   = None
+        if targets is not None:
+            loss = F.cross_entropy(
+                logits.view(-1, logits.size(-1)),
+                targets.view(-1))
+        return logits, loss
+
+
+# ================================================================
+# 4. TRAINING SETUP
+# ================================================================
+model     = MiniLLM(vocab_size).to(device)
+optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.1)
+max_steps = 3000
+
+@torch.no_grad()
+def estimate_loss(eval_iters=50):
+    out = {}
+    model.eval()
+    for split in ('train', 'val'):
+        losses = torch.zeros(eval_iters)
+        for k in range(eval_iters):
+            X, Y     = get_batch(split)
+            _, loss  = model(X, Y)
+            losses[k] = loss.item()
+        out[split] = losses.mean().item()
+    model.train()
+    return out
+
+# ================================================================
+# 5. THE TRAINING LOOP
+# ================================================================
+model.train()
+
+for step in range(max_steps):
+    # Log every 250 steps
+    if step % 250 == 0:
+        losses = estimate_loss()
+        print(f"step {step:4d} | train {losses['train']:.4f} "
+              f"| val {losses['val']:.4f}")
+
+    # Sample batch
+    X, Y = get_batch('train')
+
+    # Forward pass + loss
+    logits, loss = model(X, Y)
+
+    # Gradient update (5 steps)
+    optimizer.zero_grad()                                        # 1. zero grads
+    loss.backward()                                              # 2. backprop
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)     # 3. clip grads
+    optimizer.step()                                             # 4. update weights
+    # Note: zero_grad already done above                         # 5. (done)
+
+print("Training complete!")</code></pre>
+</details>
+
+<h3>Inference / Generation</h3>
+<details>
+<summary>Generate text from the trained model</summary>
+<pre><code>@torch.no_grad()
+def generate(prompt_str, max_new_tokens=300, temperature=1.0):
+    """Sample text from the trained model given a string prompt."""
+    model.eval()
+    # Encode prompt
+    prompt_ids = torch.tensor([encode(prompt_str)],
+                               dtype=torch.long, device=device)  # [1, T]
+    idx = prompt_ids
+
+    for _ in range(max_new_tokens):
+        # Crop to context window
+        idx_cond = idx[:, -model.seq_len:]     # [1, T_crop]
+
+        # Forward pass — get logits for next position
+        logits, _ = model(idx_cond)            # [1, T, vocab_size]
+        logits = logits[:, -1, :]              # [1, vocab_size] — last position
+
+        # Temperature sampling
+        if temperature &lt;= 0:
+            next_tok = logits.argmax(dim=-1, keepdim=True)   # greedy
+        else:
+            logits = logits / temperature
+            probs  = F.softmax(logits, dim=-1)
+            next_tok = torch.multinomial(probs, num_samples=1)  # [1, 1]
+
+        idx = torch.cat([idx, next_tok], dim=1)  # [1, T+1]
+
+    return decode(idx[0].tolist())
+
+
+# --- Demo ---
+for temp in [0.5, 0.8, 1.0, 1.2]:
+    print(f"\n=== temperature={temp} ===")
+    print(generate("Romeo", temperature=temp))</code></pre>
+</details>
+
+<h3>Plotting the Loss Curve</h3>
+<details>
+<summary>Matplotlib code to plot train and validation loss</summary>
+<pre><code>import matplotlib.pyplot as plt
+
+# Assuming train_history and val_history are lists
+# collected during training at eval_interval steps
+steps = list(range(0, max_steps, 250))
+
+fig, ax = plt.subplots(figsize=(10, 5))
+ax.plot(steps, train_history, label='Train Loss', color='#7c5cff')
+ax.plot(steps, val_history,   label='Val Loss',   color='#22d3a6', linestyle='--')
+ax.set_xlabel('Training Step')
+ax.set_ylabel('Cross-Entropy Loss')
+ax.set_title('Training Curve — MiniLLM on Tiny Shakespeare')
+ax.legend()
+ax.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.savefig('loss_curve.png', dpi=150)
+plt.show()</code></pre>
+</details>
+
+<h3>Key PyTorch APIs Reference</h3>
+<table>
+  <thead><tr><th>API</th><th>Purpose</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><code>model.train()</code></td><td>Set training mode (enables dropout)</td><td>Call before training loop</td></tr>
+    <tr><td><code>model.eval()</code></td><td>Set eval mode (disables dropout)</td><td>Call before inference/evaluation</td></tr>
+    <tr><td><code>torch.no_grad()</code></td><td>Disable gradient computation</td><td>Use for inference, saves memory</td></tr>
+    <tr><td><code>optimizer.zero_grad()</code></td><td>Clear accumulated gradients</td><td>Must call before backward()</td></tr>
+    <tr><td><code>loss.backward()</code></td><td>Compute gradients via backprop</td><td>loss must be a scalar</td></tr>
+    <tr><td><code>optimizer.step()</code></td><td>Update parameters using gradients</td><td>Call after backward()</td></tr>
+    <tr><td><code>tensor.to(device)</code></td><td>Move tensor to device (cpu/cuda/mps)</td><td>Model and data must be on same device</td></tr>
+    <tr><td><code>F.cross_entropy(logits, targets)</code></td><td>Cross-entropy loss for classification</td><td>Expects logits [N, C], targets [N]</td></tr>
+    <tr><td><code>torch.multinomial(probs, 1)</code></td><td>Sample one token from distribution</td><td>Used in generation</td></tr>
+    <tr><td><code>nn.utils.clip_grad_norm_(params, 1.0)</code></td><td>Clip gradient norm</td><td>Prevents exploding gradients</td></tr>
+  </tbody>
+</table>
+</section>
+<section id="action-items">
+<h2>Action Items</h2>
+<p>Concrete experiments to do after this lecture. These are the assignments the instructor assigned in the live class:</p>
+
+<ol class="flow">
+  <li>
+    <strong>Train the reference model</strong> — open the shared Colab notebook, connect to a T4 GPU, and run the training loop for 3,000 steps. Watch the loss go from ~4.2 to ~1.5. Generate text at temperatures 0.5, 0.8, 1.0, 1.2.
+  </li>
+  <li>
+    <strong>Plot the loss curve</strong> — save <code>train_losses</code> and <code>val_losses</code> at every 250 steps and plot them using matplotlib. Identify when the curves diverge (if at all). This is what the instructor showed at the end of the lecture.
+  </li>
+  <li>
+    <strong>Experiment with overfitting</strong> — remove all dropout layers, retrain, and observe the training vs. validation loss gap widening. Then add dropout back and watch it improve.
+  </li>
+  <li>
+    <strong>Train on different data</strong> — find your favorite YouTube creator, scrape their last 20–30 video transcripts, clean them, save as a .txt file, and train the model on that data. Generate text and see if the model "sounds like" that creator.
+  </li>
+  <li>
+    <strong>Scale up training</strong> — increase <code>max_steps</code> to 10,000 or 30,000, or increase <code>d_model</code> to 512. Does the loss go lower? Does generation improve?
+  </li>
+  <li>
+    <strong>Implement BPE tokenization</strong> — (advanced) replace character-level tokenization with a simple BPE implementation. How does vocab_size=500 BPE tokens compare to 65 characters for training speed and quality?
+  </li>
+  <li>
+    <strong>Implement early stopping</strong> — add logic that saves a model checkpoint whenever validation loss hits a new minimum, and stops training if validation loss has not improved for N consecutive eval intervals.
+  </li>
+</ol>
+
+<div class="callout analogy">
+  <strong>The instructor's exact words:</strong> "You have trained your first model, guys. That is how simple it is to train a model. And that is what all these big companies are doing — just a very big scale."
+</div>
+</section>
+
+<section id="revision">
+<h2>Revision Notes</h2>
+<h3>Key facts to memorize</h3>
+<ul>
+  <li>Training loop steps in order: forward → zero_grad → backward → step</li>
+  <li>Initial loss for random model = log(vocab_size). For vocab=65: log(65) ≈ 4.17</li>
+  <li>Cross-entropy loss formula: −(1/N) Σ log P(correct token)</li>
+  <li>Weight update formula: w ← w − η · ∂L/∂w</li>
+  <li>Overfitting: train loss keeps falling, val loss rises or plateaus</li>
+  <li>Dropout is active during training, disabled during eval</li>
+  <li><code>model.eval()</code> ≠ <code>torch.no_grad()</code> — they do different things</li>
+  <li>Both model AND input tensors must be on the same device</li>
+  <li>Temperature 0 = greedy; Temperature 1 = standard; Temperature &gt;1 = creative</li>
+  <li>Adam is preferred over SGD for transformer training</li>
+</ul>
+
+<h3>The 5-step loop in one line each</h3>
+<pre class="art">
+1. forward pass:        logits, loss = model(X, Y)
+2. zero gradients:      optimizer.zero_grad()
+3. backpropagation:     loss.backward()
+4. gradient clipping:   clip_grad_norm_(params, 1.0)   [optional but recommended]
+5. weight update:       optimizer.step()
+</pre>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<h3>Part 1: Key Concepts</h3>
+<table>
+  <thead><tr><th>Concept</th><th>One-line definition</th></tr></thead>
+  <tbody>
+    <tr><td>Training loop</td><td>Repeatedly: forward → loss → backward → update weights</td></tr>
+    <tr><td>Loss function</td><td>Measures model error as a scalar; goal is to minimize it</td></tr>
+    <tr><td>Gradient descent</td><td>Move weights in the direction that reduces loss</td></tr>
+    <tr><td>Backpropagation</td><td>Chain rule to compute gradient of loss w.r.t. every weight</td></tr>
+    <tr><td>Optimizer</td><td>Algorithm that uses gradients to update weights (SGD, Adam)</td></tr>
+    <tr><td>Learning rate</td><td>Step size for weight updates; too big diverges, too small crawls</td></tr>
+    <tr><td>Epoch</td><td>One complete pass over the training dataset</td></tr>
+    <tr><td>Batch</td><td>A subset of training data processed in one step</td></tr>
+    <tr><td>Dropout</td><td>Randomly zero neurons during training to prevent overfitting</td></tr>
+    <tr><td>Overfitting</td><td>Model memorizes training data, fails to generalize</td></tr>
+    <tr><td>Temperature</td><td>Controls randomness in generation; low=conservative, high=creative</td></tr>
+    <tr><td>Inference</td><td>Running a trained model to get predictions (no weight updates)</td></tr>
+  </tbody>
+</table>
+
+<h3>Part 2: Key Formulas</h3>
+<table>
+  <thead><tr><th>Formula</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>w ← w − η · ∂L/∂w</td><td>Gradient descent weight update</td></tr>
+    <tr><td>L = −(1/N) Σ log P(yᵢ)</td><td>Cross-entropy loss</td></tr>
+    <tr><td>P(token) = softmax(logits / T)</td><td>Temperature-scaled sampling</td></tr>
+    <tr><td>Perplexity = exp(L)</td><td>Human-readable version of cross-entropy loss</td></tr>
+    <tr><td>Initial loss ≈ log(V)</td><td>Expected loss at random initialization, vocab size V</td></tr>
+  </tbody>
+</table>
+
+<h3>Part 3: Key Code Patterns</h3>
+<table>
+  <thead><tr><th>Task</th><th>Code</th></tr></thead>
+  <tbody>
+    <tr><td>Training loop</td><td><code>zero_grad() → forward → loss.backward() → step()</code></td></tr>
+    <tr><td>Set training mode</td><td><code>model.train()</code></td></tr>
+    <tr><td>Set eval mode</td><td><code>model.eval()</code></td></tr>
+    <tr><td>Disable gradients</td><td><code>with torch.no_grad(): ...</code></td></tr>
+    <tr><td>Move to GPU</td><td><code>model.to(device)</code>, <code>x.to(device)</code></td></tr>
+    <tr><td>Clip gradients</td><td><code>clip_grad_norm_(model.parameters(), 1.0)</code></td></tr>
+    <tr><td>Adam optimizer</td><td><code>torch.optim.AdamW(model.parameters(), lr=3e-4)</code></td></tr>
+    <tr><td>Sample from logits</td><td><code>torch.multinomial(softmax(logits/T), 1)</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Part 4: Key Definitions</h3>
+<div class="grid2">
+  <div class="card">
+    <strong>Cross-entropy loss:</strong> For classification — how surprised the model was by the correct class. Lower = better predictions. Standard loss for language models.
+  </div>
+  <div class="card">
+    <strong>Perplexity:</strong> exp(cross-entropy). If perplexity = 5, the model is as confused as if choosing uniformly between 5 options on average.
+  </div>
+  <div class="card">
+    <strong>Adam:</strong> Adaptive Moment Estimation. Maintains per-parameter running averages of gradients and squared gradients to adaptively scale the learning rate.
+  </div>
+  <div class="card">
+    <strong>Gradient accumulation:</strong> Not zeroing gradients for N steps, then stepping once. Effectively simulates a larger batch size without extra memory.
+  </div>
+</div>
+</section>
+
+<section id="8020">
+<h2>80/20 Ranked</h2>
+<p>If you only have time to learn a few things from this lecture, learn these in order. The top items give you 80% of the value with 20% of the study time.</p>
+
+<ol>
+  <li><span class="rank">#1</span> <strong>The 5-step training loop</strong> — forward, zero_grad, backward, clip, step. This is the skeleton of every training script you will ever write. Memorize it. Know what each line does.</li>
+  <li><span class="rank">#2</span> <strong>The gradient descent update rule</strong> — w ← w − η · ∂L/∂w. This one equation is all of deep learning training. Understand each symbol.</li>
+  <li><span class="rank">#3</span> <strong>Loss curve interpretation</strong> — train vs. val loss tells you whether you are underfitting, overfitting, or training well. This is the primary debugging tool.</li>
+  <li><span class="rank">#4</span> <strong><code>model.train()</code> vs. <code>model.eval()</code></strong> — switch modes correctly. Forgetting this causes silent bugs where dropout affects inference or the model behaves inconsistently.</li>
+  <li><span class="rank">#5</span> <strong>Learning rate sensitivity</strong> — the most important hyperparameter. Start with 3e-4 for Adam/transformer, add gradient clipping, add a warmup schedule for production.</li>
+  <li><span class="rank">#6</span> <strong>Overfitting vs. generalization</strong> — dropout, train/val split, and validation monitoring are the three tools to diagnose and fix overfitting.</li>
+  <li><span class="rank">#7</span> <strong>Temperature in generation</strong> — understand what it does to the probability distribution. Low = conservative, high = creative. Know what temperature=0 (greedy) means.</li>
+  <li><span class="rank">#8</span> <strong><code>torch.no_grad()</code></strong> — always use this for inference. Saves memory, speeds up evaluation, prevents accidental gradient accumulation.</li>
+  <li><span class="rank">#9</span> <strong>Device placement</strong> — model and data must be on the same device. Get in the habit of <code>.to(device)</code> everywhere.</li>
+  <li><span class="rank">#10</span> <strong>Initial loss sanity check</strong> — verify initial loss ≈ log(vocab_size). If not, something is wrong in the setup. This check takes 30 seconds and saves hours of debugging.</li>
+</ol>
+
+<h3>Engineering Insights (Beyond the Lecture)</h3>
+<ul>
+  <li><strong>LR scheduling:</strong> In production, always use a learning rate schedule. Cosine annealing with warmup is standard for transformers. The warmup prevents large destructive updates in the first steps when gradients are unreliable.</li>
+  <li><strong>Checkpointing:</strong> Save model weights (<code>torch.save(model.state_dict(), 'ckpt.pt')</code>) at regular intervals and at the best validation loss. Saves you from losing hours of training if a run crashes.</li>
+  <li><strong>Early stopping:</strong> Monitor validation loss; stop if it has not improved for N eval intervals. Load the checkpoint at the best validation loss point.</li>
+  <li><strong>Mixed precision:</strong> Using float16 or bfloat16 for most operations roughly doubles training speed and halves memory. PyTorch: <code>torch.autocast(device_type='cuda', dtype=torch.bfloat16)</code>.</li>
+  <li><strong>Gradient accumulation:</strong> If you cannot fit a large batch in memory, accumulate gradients over multiple smaller batches before stepping. Effective batch size = batch_size × accumulation_steps.</li>
+</ul>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Training Your First Model — Knowledge Base &bull; AI/ML Lecture Series &bull; Week 7 &bull; 28 Feb 2026</p>
+  <p>Cross-links: <a href="Neural-Networks-from-Scratch-Knowledge-Base.html">Neural Networks from Scratch</a> &bull; <a href="Tensors-PyTorch-Knowledge-Base.html">Tensors &amp; PyTorch</a> &bull; <a href="Transformers-Part-1-Knowledge-Base.html">Transformers Part 1</a></p>
+  <p class="muted">Code blocks are illustrative — not runtime-verified. Always test in your own environment.</p>
+</footer>
+</body>
+</html>

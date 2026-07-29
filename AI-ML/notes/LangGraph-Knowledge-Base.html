@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LangGraph — Graph-Based Agent Orchestration — Knowledge Base</title>
+<meta name="description" content="LangGraph knowledge base: graph-based agent orchestration, state machines, nodes, edges, conditional edges, persistence, human-in-the-loop, multi-agent graphs, and when to use LangGraph vs a bare loop." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">AI/ML Knowledge Base &middot; Week 21 &middot; LangGraph</div>
+  <h1>LangGraph &mdash; Graph-Based Agent Orchestration</h1>
+  <p class="sub">How LangGraph models an agent as a state graph: nodes, edges, conditional edges, shared state, persistence, human-in-the-loop, and multi-agent orchestration &mdash; and exactly when to reach for it instead of a bare while-loop.</p>
+  <div class="badges">
+    <span class="badge">Framework: LangGraph</span>
+    <span class="badge">Language: Python (illustrative)</span>
+    <span class="badge">Pattern: State Graph / Agent Loop</span>
+    <span class="badge">Lecture date: 6 Jun 2026</span>
+    <span class="badge">Reading time: ~55 min</span>
+    <span class="badge">Note: code is illustrative, not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Orientation</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#recap-agent-loop">Recap: The Bare Agent Loop</a>
+  <a href="#why-a-framework">Why a Framework?</a>
+  <a href="#the-graph-model">The Graph Model</a>
+  <a href="#state">State</a>
+  <a href="#building-a-graph">Building a Graph</a>
+  <a href="#what-langgraph-gives">What LangGraph Gives You</a>
+
+  <h2>Study Aids</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+
+  <h2>Reference</h2>
+  <a href="#code-reference">Code Reference</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Cues</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Ranked</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════ -->
+<section id="exec-summary">
+  <h2>Executive Summary</h2>
+  <p class="lead">This knowledge base covers <strong>LangGraph</strong>, a Python framework from LangChain Inc. that models an AI agent as a typed <em>state graph</em> — nodes that do work, edges that route between them, and a shared state object that every node reads and updates. The central thesis of the lecture is: a hand-rolled <code>while</code>-loop agent works fine for simple, linear tasks, but LangGraph becomes indispensable the moment your agent needs branching logic, persistence, human-in-the-loop interrupts, multi-agent orchestration, or time-travel debugging.</p>
+
+  <div class="callout warn">
+    <strong>Note on code snippets:</strong> All Python code in this document is <em>illustrative</em>. It reflects correct LangGraph idioms and is sanity-checked by eye, but it has not been executed on a live Python/LangGraph environment. Treat it as a learning reference, not copy-paste-and-run production code.
+  </div>
+
+  <h3>What you will learn</h3>
+  <ul>
+    <li>Why a bare <code>while</code>-loop agent has fundamental limits (state in RAM, no persistence, no interruption).</li>
+    <li>LangGraph's three primitives: <strong>State</strong>, <strong>Nodes</strong>, and <strong>Edges</strong> (fixed and conditional).</li>
+    <li>How to define a <code>TypedDict</code> state, write node functions, wire them with edges, and compile the graph.</li>
+    <li>A complete tool-calling agent expressed as a LangGraph state graph.</li>
+    <li>What LangGraph buys you beyond the loop: persistence/checkpointing, human-in-the-loop, time travel, streaming, and multi-agent subgraphs.</li>
+    <li>The honest engineering take: <em>when</em> to reach for LangGraph versus keeping it simple.</li>
+  </ul>
+
+  <h3>How this fits the series</h3>
+  <p>This lecture is Week 21 of an AI/ML series. It builds directly on the agent loop introduced in <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> and the more complex agent patterns from <a href="Modern-AI-Agents-Part-2-Knowledge-Base.html">Modern AI Agents Part 2</a>. Harness/eval patterns are covered in <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals</a>. Cross-session agent memory is in <a href="Agent-Memory-Knowledge-Base.html">Agent Memory</a>.</p>
+</section>
+
+<section id="objectives">
+  <h2>Learning Objectives</h2>
+  <p>After working through this knowledge base you should be able to:</p>
+  <ol>
+    <li>Articulate the specific limits of a bare <code>while</code>-loop agent and explain which limit each LangGraph feature addresses.</li>
+    <li>Define LangGraph's three primitives (State, Node, Edge) and give a concrete example of each.</li>
+    <li>Write a minimal LangGraph graph: define a <code>TypedDict</code> state, write two node functions, add fixed and conditional edges, compile, and invoke.</li>
+    <li>Implement a full tool-calling agent loop as a LangGraph state graph (agent node → conditional edge → tool node → back to agent).</li>
+    <li>Explain what checkpointing is, why it enables persistence/memory/human-in-the-loop/time-travel, and the side-effect trap of interrupt replay.</li>
+    <li>Decide, for a given agent design, whether to use LangGraph or a simple loop.</li>
+    <li>Describe the multi-agent subgraph pattern (nodes that are themselves agents).</li>
+  </ol>
+</section>
+
+<section id="prerequisites">
+  <h2>Prerequisites</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Required background</h4>
+      <ul>
+        <li><strong>Python fluency</strong> — functions, decorators, dicts, type hints.</li>
+        <li><strong>The agent loop</strong> — you understand reason→act→observe and the <code>while</code>-loop implementation. See <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a>.</li>
+        <li><strong>Tool calling</strong> — LLMs returning structured JSON to invoke functions. Covered in <a href="Modern-AI-Agents-Part-2-Knowledge-Base.html">Modern AI Agents Part 2</a>.</li>
+        <li><strong>Basic graph theory</strong> — you know what nodes and edges are (no algorithms required).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Helpful but not required</h4>
+      <ul>
+        <li>LangChain (LangGraph is its own package; prior LangChain experience helps but is not needed).</li>
+        <li>TypedDict / dataclasses in Python.</li>
+        <li>Any relational or in-memory database (SQLite, Postgres) — useful for understanding checkpoint backends.</li>
+        <li>Experience with async Python — streaming uses async generators.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout analogy">
+    <strong>Quick self-check:</strong> If you can write a bare agent loop that calls an LLM, checks for tool calls, executes them, and feeds results back — you are ready. LangGraph is that loop, structured and extended.
+  </div>
+</section>
+
+<section id="big-picture">
+  <h2>Big Picture</h2>
+  <p>An agent is an LLM in a loop — it reasons, acts (calls tools), observes the results, and repeats until the task is done. The simplest expression of this is a <code>while True</code> loop in Python: a few dozen lines that work perfectly for a single-step or linear task.</p>
+
+  <p>LangGraph asks: <em>what happens when the loop isn't simple anymore?</em> What if the flow branches? What if you need to pause and ask a human? What if the process crashes halfway and you need to resume? What if two agents need to collaborate? The bare loop has no good answers — its state lives in ephemeral variables, its control flow is implicit <code>if</code>/<code>break</code>, and it offers no extension points.</p>
+
+  <p>LangGraph's answer is to model the agent as a <strong>state graph</strong>: a directed (possibly cyclic) graph where nodes are units of work, edges are routes between them, and a single <strong>state object</strong> — a typed dict — is passed through every node, updated at each step, and persisted between steps. Because the state is explicit and serialisable, everything else becomes possible: snapshots (checkpoints), interruptions, resumption, time-travel, streaming, and multi-agent fan-out.</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart LR
+  A["Bare while-loop agent"] --> B["State in local RAM"]
+  B --> C["Control flow: if / break"]
+  C --> D["No persistence, no interruptibility"]
+  E["LangGraph agent"] --> F["State: typed dict (whiteboard)"]
+  F --> G["Control flow: nodes + edges"]
+  G --> H["Persistence, checkpoints, HITL, multi-agent"]
+    </div>
+    <figcaption>The conceptual shift from a bare loop to LangGraph: explicit state and explicit control flow unlock a whole tier of production capabilities.</figcaption>
+  </figure>
+
+  <h3>The three-primitive mental model</h3>
+  <p>Every LangGraph program reduces to three primitives:</p>
+  <table>
+    <thead><tr><th>Primitive</th><th>What it is</th><th>Analogy</th></tr></thead>
+    <tbody>
+      <tr><td><strong>State</strong></td><td>A typed dict (the "whiteboard") shared by all nodes; nodes read it and return partial updates to it.</td><td>A shared whiteboard in a room — everyone reads it and writes their contribution; nobody erases what others wrote.</td></tr>
+      <tr><td><strong>Node</strong></td><td>A Python function that receives the current state and returns a partial update (a dict of only the keys it changed).</td><td>A worker who reads the whiteboard, does their job, and writes only their output — not the whole board.</td></tr>
+      <tr><td><strong>Edge</strong></td><td>A directed connection between two nodes. Fixed edges always fire; conditional edges branch based on the current state.</td><td>A railway switch: fixed = straight track, conditional = switch that routes the train based on a signal.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="dep-graph">
+  <h2>Concept Dependency Graph</h2>
+  <p>This diagram shows which concepts build on which. Read it top-to-bottom: master the top before the bottom.</p>
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  A["LLM + tool calling<br/>(prerequisite)"] --> B["Bare agent loop<br/>(while / reason-act-observe)"]
+  B --> C["Why a framework?<br/>(limits of the bare loop)"]
+  C --> D["State (typed dict / whiteboard)"]
+  C --> E["Nodes (unit of work)"]
+  C --> F["Edges: fixed &amp; conditional"]
+  D --> G["Building a graph<br/>(add_node, add_edge, compile)"]
+  E --> G
+  F --> G
+  G --> H["Persistence &amp; checkpointing"]
+  G --> I["Human-in-the-loop (interrupt)"]
+  G --> J["Multi-agent subgraphs"]
+  H --> K["Time travel (replay &amp; fork)"]
+  H --> I
+    </div>
+    <figcaption>Concept dependency graph for LangGraph. Concepts at the top are prerequisites for those below. Master State, Node, and Edge before attempting persistence or HITL.</figcaption>
+  </figure>
+</section>
+
+<section id="recap-agent-loop">
+  <h2>Recap: The Bare Agent Loop</h2>
+
+  <div class="callout analogy">
+    <strong>Analogy — The lone road:</strong> A bare agent loop is like a single straight road. You can drive from A to B just fine. But you cannot take a detour, stop to ask for directions and then resume, or split into two roads that merge later. LangGraph is the road network — roundabouts, junctions, on-ramps, and all.
+  </div>
+
+  <p>The simplest possible AI agent is an LLM in a <code>while</code> loop. Every agent framework — LangGraph, AutoGen, CrewAI, plain OpenAI SDK — is ultimately this loop with different amounts of scaffolding on top. Here is what the bare loop looks like:</p>
+
+  <article class="concept">
+    <h3>The reason→act→observe loop</h3>
+    <ol class="flow">
+      <li><strong>Reason</strong> — send the conversation history + available tools to the LLM; get back either a final answer or a tool-call request.</li>
+      <li><strong>Act</strong> — if the LLM requested a tool call, execute the tool and collect the result.</li>
+      <li><strong>Observe</strong> — append the tool result to the conversation history so the LLM sees what happened.</li>
+      <li><strong>Repeat</strong> — loop back to step 1 until the LLM produces a final answer (no tool call).</li>
+    </ol>
+  </article>
+
+  <details>
+    <summary>Bare loop in Python (illustrative)</summary>
+<pre><code>from openai import OpenAI
+
+client = OpenAI()
+tools = [get_weather_tool_schema]          # list of tool schemas
+messages = [{"role": "user", "content": "What is the weather in Paris?"}]
+
+while True:
+    response = client.chat.completions.create(
+        model="gpt-4o", messages=messages, tools=tools
+    )
+    msg = response.choices[0].message
+
+    # If the model is done, return the answer
+    if not msg.tool_calls:
+        print(msg.content)
+        break                              # &lt;-- control flow lives here
+
+    # Otherwise execute every requested tool
+    messages.append(msg)                   # keep the assistant message
+    for tc in msg.tool_calls:
+        result = execute_tool(tc)          # dispatch to local function
+        messages.append({
+            "role": "tool",
+            "tool_call_id": tc.id,
+            "content": str(result)
+        })
+    # state lives entirely in `messages` (local RAM)
+</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>messages</code> is the state — a plain Python list in RAM.</li>
+        <li>The <code>while True</code> loop is the agent loop.</li>
+        <li>The <code>if not msg.tool_calls: break</code> is the termination condition — it lives inside the loop as an ordinary Python <code>if</code>.</li>
+        <li>Tool dispatch (<code>execute_tool</code>) is just a function call.</li>
+        <li>There is no persistence — if this process crashes between iterations, all state is gone.</li>
+        <li>There is no interruptibility — you cannot pause the loop and resume it after a human approves something.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>What the bare loop IS good at</h3>
+  <p>The bare loop is not bad — it is <em>appropriate</em> for simple, linear flows:</p>
+  <ul>
+    <li>A single-step Q&amp;A agent (no loop needed at all).</li>
+    <li>A chain where each step always leads to the next (LangChain's LCEL does this well).</li>
+    <li>A short tool-calling loop where failure is acceptable and no persistence is needed.</li>
+  </ul>
+  <div class="callout">
+    <strong>Instructor's honest take (from the lecture):</strong> "If there's a linear flow in your agent, why use something nonlinear? The graph is the program — but only when the program is a graph."
+  </div>
+
+  <h3>LangGraph's framing</h3>
+  <p>LangGraph frames the bare loop as "state lived in local variable, control flow lived in <code>if</code> and <code>break</code>." This is a precise diagnosis: both the data (state) and the logic (control flow) are implicit, hidden inside imperative code with no structure that can be inspected, persisted, or extended. LangGraph makes both <em>explicit</em>.</p>
+</section>
+
+<section id="why-a-framework">
+  <h2>Why a Framework? The Limits of the Bare Loop</h2>
+
+  <div class="callout analogy">
+    <strong>Analogy — The paper notebook vs the whiteboard:</strong> The bare loop keeps state in a Python list that only the running process can see — like jotting notes on a scrap of paper that gets thrown away when the meeting ends. LangGraph keeps state on a whiteboard visible to everyone, photographed after every step, so anyone can read it, and you can always go back to an earlier photo.
+  </div>
+
+  <p>The bare loop breaks down in five ways. Each breakdown maps directly to a LangGraph feature:</p>
+
+  <table>
+    <thead>
+      <tr><th>Bare loop limitation</th><th>What goes wrong</th><th>LangGraph solution</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>State in local RAM</td>
+        <td>Process crash = all history gone. No resumption.</td>
+        <td><strong>Checkpointing / Persistence</strong> — state snapshotted at every step, storable in SQLite or Postgres.</td>
+      </tr>
+      <tr>
+        <td>No interruptibility</td>
+        <td>Cannot pause mid-run to ask a human to approve a tool call.</td>
+        <td><strong>Human-in-the-loop (interrupt)</strong> — <code>interrupt()</code> pauses execution and waits for human input.</td>
+      </tr>
+      <tr>
+        <td>No transparency between steps</td>
+        <td>Cannot inspect what happened at step 3 without special logging.</td>
+        <td><strong>Observable state</strong> — every checkpoint is a full snapshot of the state at that step.</td>
+      </tr>
+      <tr>
+        <td>Hard to add branching</td>
+        <td>Complex multi-path logic becomes spaghetti <code>if/elif/else</code>.</td>
+        <td><strong>Conditional edges</strong> — branch logic is declared in the graph, not buried in code.</td>
+      </tr>
+      <tr>
+        <td>Multi-agent coordination</td>
+        <td>Multiple agents need shared state and routing; impossible in one loop.</td>
+        <td><strong>Multi-agent subgraphs</strong> — nodes can be entire agents; a supervisor routes work between them.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout analogy">
+    <strong>Analogy — Saving your game:</strong> A bare loop agent is like playing a video game with no save points. If you quit (process crash, machine restart), you start from zero. LangGraph's checkpointing is the save-game feature — you can quit and resume from exactly where you were, inspect your saved state, or even load an earlier save to explore a different path.
+  </div>
+
+  <h3>Complexity threshold</h3>
+  <p>LangGraph has overhead: you must define a state type, wire up nodes and edges, compile the graph. This overhead pays off when:</p>
+  <ul>
+    <li>The flow <strong>branches</strong> — different paths based on what the LLM said.</li>
+    <li>You need <strong>persistence</strong> across sessions or process restarts.</li>
+    <li>A <strong>human must approve</strong> a step before the agent continues.</li>
+    <li>Multiple <strong>agents collaborate</strong> on a task.</li>
+    <li>You need <strong>observability</strong> — to see exactly what happened at each step for debugging or audit.</li>
+  </ul>
+  <p>It does <em>not</em> pay off for a simple linear pipeline. The lecture is explicit: "for a linear flow, a bare loop is fine." The framework is a power tool — reach for it when you need the power.</p>
+
+  <div class="callout warn">
+    <strong>Common pitfall:</strong> Engineers who learn LangGraph often reach for it reflexively for every agent. Resist this. If your agent always goes A → B → C with no branches, no persistence, no HITL, a simple loop or LangChain LCEL chain is cleaner and faster to build.
+  </div>
+</section>
+
+<section id="the-graph-model">
+  <h2>The Graph Model</h2>
+
+  <div class="callout analogy">
+    <strong>Analogy — The railway map:</strong> LangGraph is like a railway network. Stations (nodes) are places where work happens — a train arrives, cargo is processed, and a new manifest is written. Tracks (edges) connect stations. At a junction (conditional edge), the switch routes the train to a different track based on what the manifest says. The train (state) carries cargo that is updated at each station and is always visible to anyone on the network.
+  </div>
+
+  <p>A LangGraph program is a <strong>StateGraph</strong>: a directed graph where cycles are explicitly allowed (because the agent loop is a cycle). The graph has four building blocks:</p>
+
+  <article class="concept">
+    <h3>1. Nodes — the work</h3>
+    <p>Every node is a Python function. It receives the current state and returns a <em>partial update</em> — a dict containing only the keys it changed, not the entire state. LangGraph merges the partial update into the shared state.</p>
+    <div class="callout analogy">
+      <strong>Analogy:</strong> A node is like a specialist in an open-plan office. The whiteboard shows the project status. The specialist reads what is relevant to them, does their work, and writes only their result on the board — they don't erase everyone else's contributions.
+    </div>
+    <p>Examples of nodes in an agent:</p>
+    <ul>
+      <li><code>agent</code> node: call the LLM with the current messages; append the LLM's response to messages.</li>
+      <li><code>tools</code> node: execute the tool calls the LLM requested; append results to messages.</li>
+      <li><code>validate</code> node: run a sanity check on the agent's plan; update a <code>validation_status</code> key.</li>
+      <li><code>summarise</code> node: compress a long conversation; overwrite the messages with a summary.</li>
+    </ul>
+  </article>
+
+  <article class="concept">
+    <h3>2. Edges — the routes</h3>
+    <p>An edge connects two nodes and tells the graph "after node A runs, go to node B." There are two kinds:</p>
+
+    <div class="grid2">
+      <div class="card">
+        <h4>Fixed edge</h4>
+        <p>Always goes from A to B, unconditionally. Used when one step always leads to the next: e.g., tool results always go back to the agent.</p>
+        <pre><code>graph.add_edge("tools", "agent")
+# after tools always go back to agent</code></pre>
+      </div>
+      <div class="card">
+        <h4>Conditional edge</h4>
+        <p>Takes a <em>router function</em> that inspects the current state and returns the name of the next node (or <code>END</code>). This is where the <code>if/elif/else</code> logic lives — pulled out of imperative code and into the graph's structure.</p>
+        <pre><code>graph.add_conditional_edges(
+    "agent",
+    route_after_agent,  # router function
+    {"tools": "tools", "end": END}
+)</code></pre>
+      </div>
+    </div>
+    <div class="callout analogy">
+      <strong>Analogy:</strong> A fixed edge is a one-way street — you always go that way. A conditional edge is a traffic light: green goes straight, red turns you around, amber sends you to a side street. The traffic-light logic is declared in one place, not scattered through the streets.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>3. Special nodes: START and END</h3>
+    <p>LangGraph provides two pseudo-nodes imported as <code>START</code> and <code>END</code> (or <code>"__start__"</code> / <code>"__end__"</code>). <code>START</code> marks the entry point of the graph (the first node to run when you <code>invoke</code>). <code>END</code> marks a terminal node — when the graph routes to <code>END</code>, execution stops.</p>
+    <p>You can have multiple edges leading to <code>END</code> (different exit conditions). You can also have parallel fan-out edges from a single node leading to multiple next nodes simultaneously.</p>
+  </article>
+
+  <h3>Visualising a complete agent graph</h3>
+  <p>Here is the canonical LangGraph tool-calling agent as a state graph:</p>
+
+  <figure>
+    <div class="mermaid">
+flowchart TD
+  S["START"] --> A["agent node<br/>(calls LLM with tools bound)"]
+  A -->|"conditional edge:<br/>tool call requested?"| CE{{"router()"}}
+  CE -->|"yes: tool_calls present"| T["tools node<br/>(executes tool, appends result)"]
+  CE -->|"no: final answer"| E["END"]
+  T -->|"fixed edge"| A
+    </div>
+    <figcaption>The canonical LangGraph agent: the agent node reasons, the conditional edge checks for tool calls, the tools node executes them and returns to the agent. This cycle repeats until the agent produces a final answer (no tool calls).</figcaption>
+  </figure>
+
+  <pre class="art">
+  ┌─────────┐          ┌───────────────────────────┐
+  │  START  │─────────▶│  agent  (LLM + tools)     │
+  └─────────┘          └──────────┬────────────────┘
+                                  │
+                          router() inspects
+                          last message in state
+                          ┌───────┴───────┐
+                    tool_calls?         no tool_calls
+                          │                    │
+                    ┌─────▼──────┐       ┌────▼───┐
+                    │  tools     │       │  END   │
+                    │  (execute) │       └────────┘
+                    └─────┬──────┘
+                          │  (fixed edge)
+                          └─────────────▶ agent
+  </pre>
+
+  <details>
+    <summary>PlantUML sequence diagram — agent graph execution</summary>
+<pre><code>@startuml
+actor User
+participant "LangGraph\nruntime" as LG
+participant "agent node\n(LLM)" as Agent
+participant "tools node\n(executor)" as Tools
+
+User -&gt; LG : invoke({"messages": [HumanMessage("What is the weather in Paris?")]})
+LG -&gt; Agent : state (messages)
+Agent -&gt; Agent : LLM reasons, requests get_weather("Paris")
+Agent --&gt; LG : partial update {messages: [AIMessage(tool_calls=[...])]}
+LG -&gt; LG : router() → "tools"
+LG -&gt; Tools : state (updated messages)
+Tools -&gt; Tools : execute get_weather("Paris") → "80°C, clear"
+Tools --&gt; LG : partial update {messages: [ToolMessage("80°C, clear")]}
+LG -&gt; LG : fixed edge → "agent"
+LG -&gt; Agent : state (updated messages)
+Agent -&gt; Agent : LLM sees tool result, produces final answer
+Agent --&gt; LG : partial update {messages: [AIMessage("The weather in Paris is 80°C and clear.")]}
+LG -&gt; LG : router() → END
+LG --&gt; User : final state
+@enduml</code></pre>
+
+    <div class="mermaid">
+sequenceDiagram
+  actor User
+  participant LG as "LangGraph runtime"
+  participant Agent as "agent node (LLM)"
+  participant Tools as "tools node (executor)"
+  User->>LG: invoke(messages=[HumanMessage])
+  LG->>Agent: state
+  Agent-->>LG: AIMessage(tool_calls=[get_weather])
+  LG->>LG: router → "tools"
+  LG->>Tools: state
+  Tools-->>LG: ToolMessage("80°C clear")
+  LG->>LG: fixed edge → "agent"
+  LG->>Agent: state (with tool result)
+  Agent-->>LG: AIMessage (final answer, no tool calls)
+  LG->>LG: router → END
+  LG-->>User: final state
+    </div>
+    <figcaption>PlantUML + Mermaid sequence view of a single tool-call cycle inside LangGraph.</figcaption>
+  </details>
+
+  <h3>Cycles are first-class citizens</h3>
+  <p>Unlike a DAG (directed acyclic graph), LangGraph <em>allows cycles</em> — the edge from <code>tools</code> back to <code>agent</code> is a cycle. This is intentional: the agent loop is intrinsically cyclic (it repeats until done). LangGraph just makes the cycle explicit and safe by checking termination conditions through the conditional edge.</p>
+
+  <div class="callout warn">
+    <strong>Important:</strong> A cycle without a proper termination condition will run forever (or until a token/iteration limit). The conditional edge to <code>END</code> is the exit condition — never omit it.
+  </div>
+</section>
+
+<section id="state">
+  <h2>State — The Shared Whiteboard</h2>
+
+  <div class="callout analogy">
+    <strong>The whiteboard metaphor (from the lecture):</strong> Imagine a room with a whiteboard. Different people (nodes) enter the room, do their work, and write their contribution on the board. Nobody erases what others wrote — each person only adds what they produced. Anyone can walk in, read the board, and understand the full history of what has happened. In code: the whiteboard is a typed Python dict, contributions are partial-update dicts returned from node functions, and the graph's runtime merges them.
+  </div>
+
+  <p>State is the <em>single most important concept</em> in LangGraph. Everything else — persistence, human-in-the-loop, time travel, multi-agent coordination — is only possible because the state is explicit, typed, and serialisable.</p>
+
+  <h3>Defining state: TypedDict</h3>
+  <p>In Python, a LangGraph state is typically a <code>TypedDict</code> — a dict whose keys and value types are declared at class definition time.</p>
+
+  <details>
+    <summary>Minimal state definition</summary>
+<pre><code>from typing import TypedDict, Annotated
+from langchain_core.messages import BaseMessage
+import operator
+
+# Option 1: bare TypedDict
+class AgentState(TypedDict):
+    messages: list[BaseMessage]      # conversation history
+    step_count: int                  # how many reasoning steps taken
+    final_answer: str | None         # None until the agent is done
+
+# Option 2: use Annotated + operator.add as the reducer
+# so messages are *appended* instead of overwritten
+class AgentStateWithReducer(TypedDict):
+    messages: Annotated[list[BaseMessage], operator.add]
+    # operator.add on a list means: new value = old + new (append)
+</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>TypedDict</code> gives type hints for each key in the state dict.</li>
+        <li>Without <code>Annotated</code>, the default reducer is <em>overwrite</em>: if a node returns <code>{"messages": [new_msg]}</code>, it replaces the entire messages list.</li>
+        <li>With <code>Annotated[list[BaseMessage], operator.add]</code>, the reducer is <em>append</em>: the node's <code>messages</code> list is concatenated to the existing list.</li>
+        <li>For a conversation history you almost always want <code>operator.add</code> — each node appends its message, rather than replacing the whole history.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Reducers — overwrite vs. append</h3>
+  <p>When a node returns a partial update, LangGraph needs to know how to merge it into the existing state. This is handled by <strong>reducers</strong>:</p>
+
+  <table>
+    <thead><tr><th>Reducer</th><th>Behaviour</th><th>Use case</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>default (overwrite)</code></td>
+        <td>New value replaces old value entirely.</td>
+        <td>Single-value keys: <code>step_count</code>, <code>final_answer</code>, <code>status</code>.</td>
+      </tr>
+      <tr>
+        <td><code>operator.add</code></td>
+        <td>For lists: concatenate. For ints: sum.</td>
+        <td>Message history (append each new message), error counts.</td>
+      </tr>
+      <tr>
+        <td>Custom function</td>
+        <td>Any <code>def merge(old, new): ...</code> logic.</td>
+        <td>De-duplicate messages, cap list length, merge dicts.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <strong>Classic bug:</strong> Forgetting to use <code>operator.add</code> on <code>messages</code> means every node call replaces the entire conversation history with only its own output. The LLM then loses context after the first tool call.
+  </div>
+
+  <h3>MessageState — the built-in shortcut</h3>
+  <p>LangGraph ships a ready-made state class called <code>MessagesState</code> (or you build it from <code>MessageGraph</code>) that already has a <code>messages</code> key with the append reducer configured:</p>
+
+<pre><code>from langgraph.graph import StateGraph, MessagesState
+
+# MessagesState is equivalent to:
+# class MessagesState(TypedDict):
+#     messages: Annotated[list[BaseMessage], operator.add]
+
+graph = StateGraph(MessagesState)   # use as your whiteboard
+</code></pre>
+
+  <p>This is the standard starting point for most LangGraph agents. The lecture calls it "something predefined that LangGraph gives us."</p>
+
+  <h3>How state flows through the graph</h3>
+  <pre class="art">
+  invoke({"messages": [HumanMessage("hi")]})
+          │
+          ▼
+  ┌──────────────────────────────────────────────────┐
+  │  State (whiteboard)                              │
+  │  messages: [HumanMessage("hi")]                  │
+  └────────────────────┬─────────────────────────────┘
+                       │ passed to agent node
+                       ▼
+  agent node reads state, calls LLM,
+  returns {"messages": [AIMessage("tool_call: get_weather")]}
+                       │ LangGraph merges (append)
+                       ▼
+  ┌──────────────────────────────────────────────────┐
+  │  State (whiteboard)                              │
+  │  messages: [HumanMessage("hi"),                  │
+  │             AIMessage("tool_call: get_weather")]  │
+  └────────────────────┬─────────────────────────────┘
+                       │ conditional edge → tools node
+                       ▼
+  tools node reads state, executes get_weather,
+  returns {"messages": [ToolMessage("80°C, clear")]}
+                       │ LangGraph merges (append)
+                       ▼
+  ┌──────────────────────────────────────────────────┐
+  │  State (whiteboard)                              │
+  │  messages: [HumanMessage, AIMessage, ToolMessage]│
+  └────────────────────┬─────────────────────────────┘
+                       │ fixed edge → agent node (again)
+                       ▼
+  ...final answer, conditional edge → END
+  </pre>
+
+  <h3>State scope: thread vs. store</h3>
+  <p>LangGraph distinguishes two scopes of state persistence:</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>Thread (checkpointer)</h4>
+      <p>State within a single conversation or execution run, identified by a <code>thread_id</code>. A checkpointer saves snapshots to memory, SQLite, or Postgres. Useful for: resume after crash, HITL, time travel within one conversation.</p>
+    </div>
+    <div class="card">
+      <h4>Store</h4>
+      <p>Persistent memory across multiple threads/conversations. Useful for: long-term user preferences, cross-session memory (see <a href="Agent-Memory-Knowledge-Base.html">Agent Memory</a>). LangGraph's <code>BaseStore</code> abstraction supports pluggable backends.</p>
+    </div>
+  </div>
+</section>
+
+<section id="building-a-graph">
+  <h2>Building a Graph — The Full API</h2>
+
+  <p>Building a LangGraph graph follows a consistent six-step pattern. The API surface is small — the lecture notes that "in six lines you've seen how to add nodes, connect edges, and compile your graph."</p>
+
+  <ol class="flow">
+    <li><strong>Create a StateGraph</strong> — pass your state type as the template parameter.</li>
+    <li><strong>Add nodes</strong> — <code>graph.add_node(name, fn)</code> for each function that does work.</li>
+    <li><strong>Add edges</strong> — <code>add_edge(from, to)</code> for fixed routes; <code>add_conditional_edges(from, router_fn, mapping)</code> for branches.</li>
+    <li><strong>Set entry point</strong> — <code>add_edge(START, first_node)</code> (or <code>set_entry_point(name)</code>).</li>
+    <li><strong>Compile</strong> — <code>app = graph.compile(checkpointer=...)</code> — validates structure and attaches a checkpointer.</li>
+    <li><strong>Invoke or stream</strong> — <code>app.invoke(initial_state, config)</code> or <code>app.stream(initial_state, config)</code>.</li>
+  </ol>
+
+  <h3>Hello World — minimal two-node graph</h3>
+  <details>
+    <summary>Code: echo agent (hello world)</summary>
+<pre><code>from langgraph.graph import StateGraph, MessagesState, START, END
+from langchain_core.messages import AIMessage
+
+def echo(state: MessagesState):
+    """Node: reads last user message, returns a greeting."""
+    last_msg = state["messages"][-1].content
+    return {"messages": [AIMessage(content=f"Hello! You said: {last_msg}")]}
+    # returns partial update — only the new message
+
+# Step 1: create graph with MessagesState as the whiteboard
+graph = StateGraph(MessagesState)
+
+# Step 2: add the echo node
+graph.add_node("echo", echo)
+
+# Steps 3 &amp; 4: add edges (start → echo → end)
+graph.add_edge(START, "echo")
+graph.add_edge("echo", END)
+
+# Step 5: compile — validates structure
+app = graph.compile()
+
+# Step 6: invoke
+result = app.invoke({"messages": [{"role": "user", "content": "hi"}]})
+print(result["messages"][-1].content)
+# → "Hello! You said: hi"
+</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><code>StateGraph(MessagesState)</code> creates a graph whose shared state is a dict with a <code>messages</code> list (append reducer built in).</li>
+        <li><code>add_node("echo", echo)</code> registers the function <code>echo</code> as a node named <code>"echo"</code>.</li>
+        <li><code>add_edge(START, "echo")</code> says: when the graph starts, run the <code>echo</code> node first.</li>
+        <li><code>add_edge("echo", END)</code> says: after <code>echo</code> runs, the graph is done.</li>
+        <li><code>graph.compile()</code> validates the graph and returns an executable object (<code>app</code>).</li>
+        <li><code>app.invoke({"messages": [...]}) </code> runs the graph to completion and returns the final state.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Complete tool-calling agent — the centrepiece</h3>
+  <p>This is the full LangGraph expression of the agent loop. It is the Hello World of LangGraph agents — study it until every line is obvious.</p>
+
+  <details>
+    <summary>Code: full tool-calling agent</summary>
+<pre><code>from langgraph.graph import StateGraph, MessagesState, START, END
+from langgraph.prebuilt import ToolNode
+from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI          # or any LangChain chat model
+
+# ── 1. Define tools ────────────────────────────────────────────────
+@tool
+def get_weather(city: str) -&gt; str:
+    """Return current weather for a city (stub)."""
+    data = {"Paris": "80°C, clear", "Tokyo": "24°C, clear"}
+    return data.get(city, "unknown")
+
+tools = [get_weather]
+
+# ── 2. Bind tools to the LLM ───────────────────────────────────────
+llm = ChatOpenAI(model="gpt-4o")
+llm_with_tools = llm.bind_tools(tools)
+# bind_tools tells the LLM which tools are available;
+# it will return tool_call objects instead of text when it wants a tool
+
+# ── 3. Define node functions ───────────────────────────────────────
+def agent(state: MessagesState):
+    """Agent node: calls the LLM, returns the response as a partial update."""
+    response = llm_with_tools.invoke(state["messages"])
+    return {"messages": [response]}              # append to messages
+
+def route_after_agent(state: MessagesState) -&gt; str:
+    """Router (conditional edge): decide next node based on last message."""
+    last_msg = state["messages"][-1]
+    if hasattr(last_msg, "tool_calls") and last_msg.tool_calls:
+        return "tools"                           # tool call requested → execute
+    return END                                   # no tool call → we're done
+
+# ── 4. Build the graph ─────────────────────────────────────────────
+graph = StateGraph(MessagesState)
+
+graph.add_node("agent", agent)
+graph.add_node("tools", ToolNode(tools))         # ToolNode: built-in executor
+
+graph.add_edge(START, "agent")                   # entry: always start at agent
+
+graph.add_conditional_edges(
+    "agent",                                     # from this node...
+    route_after_agent,                           # ...call this router function
+    {"tools": "tools", END: END},                # ...map its return value to nodes
+)
+
+graph.add_edge("tools", "agent")                 # fixed: after tools, always back to agent
+
+# ── 5. Compile ─────────────────────────────────────────────────────
+app = graph.compile()
+
+# ── 6. Run ─────────────────────────────────────────────────────────
+from langchain_core.messages import HumanMessage
+
+result = app.invoke({
+    "messages": [HumanMessage(content="What is the weather in Paris and Tokyo?")]
+})
+
+for msg in result["messages"]:
+    print(msg.type, ":", msg.content or msg.tool_calls)
+</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li>The <code>@tool</code> decorator registers <code>get_weather</code> as a LangChain tool with a JSON schema the LLM understands.</li>
+        <li><code>llm.bind_tools(tools)</code> creates a new LLM object that, when invoked, knows about these tools and can return tool-call objects.</li>
+        <li>The <code>agent</code> node calls <code>llm_with_tools.invoke(state["messages"])</code> — it passes the full conversation history. The LLM either returns a final text answer or an <code>AIMessage</code> with <code>tool_calls</code>.</li>
+        <li><code>route_after_agent</code> is the router for the conditional edge. It inspects the last message: if it has <code>tool_calls</code>, route to <code>"tools"</code>; otherwise route to <code>END</code>.</li>
+        <li><code>ToolNode(tools)</code> is LangGraph's built-in tool executor. It reads the <code>tool_calls</code> from the last <code>AIMessage</code>, executes each tool, and returns <code>ToolMessage</code> objects.</li>
+        <li>The fixed edge <code>"tools" → "agent"</code> creates the loop: after executing tools, we always go back to the agent for the next reasoning step.</li>
+        <li>The conditional edge has <code>END</code> as one branch — this is the only way out of the cycle.</li>
+        <li><code>graph.compile()</code> must be called before <code>invoke</code>. Calling <code>invoke</code> on an uncompiled graph raises an error.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Adding a checkpointer (persistence)</h3>
+<pre><code>from langgraph.checkpoint.memory import MemorySaver
+# or: from langgraph.checkpoint.sqlite import SqliteSaver
+
+checkpointer = MemorySaver()                     # in-process memory
+app = graph.compile(checkpointer=checkpointer)
+
+# thread_id identifies this conversation session
+config = {"configurable": {"thread_id": "conv-42"}}
+
+result = app.invoke(
+    {"messages": [HumanMessage("What is the weather in Paris?")]},
+    config=config
+)
+
+# resume the same conversation later:
+result2 = app.invoke(
+    {"messages": [HumanMessage("What about Tokyo?")]},
+    config=config                                # same thread_id = same history
+)
+</code></pre>
+
+  <h3>Streaming responses</h3>
+<pre><code># stream() yields intermediate state updates as they happen
+for chunk in app.stream(
+    {"messages": [HumanMessage("What is the weather?")]},
+    config=config
+):
+    # chunk is {node_name: partial_state_update}
+    for node, state_update in chunk.items():
+        print(f"[{node}]", state_update)
+</code></pre>
+
+  <h3>Visualising the compiled graph</h3>
+<pre><code># Requires: pip install pygraphviz
+from IPython.display import display, Image
+display(Image(app.get_graph().draw_mermaid_png()))
+</code></pre>
+  <p>LangGraph can render the graph as a Mermaid diagram or PNG, which is very useful for debugging complex agents.</p>
+</section>
+
+<section id="what-langgraph-gives">
+  <h2>What LangGraph Gives You</h2>
+
+  <p>The lecture summarises LangGraph's value proposition as: "durable state, pausing, resuming, inspecting, rewind — basically Git, but for an agent with a very nice little whiteboard." Let's unpack each capability concretely.</p>
+
+  <h3>1. Persistence and Checkpointing</h3>
+
+  <div class="callout analogy">
+    <strong>Analogy — Photography:</strong> The state is a whiteboard. Checkpointing is taking a photo of the whiteboard after every node runs. Each photo is stamped with a thread ID (the conversation) and a step number. You can look at any photo to see what the state was at that moment. You can reload any photo to resume from that point.
+  </div>
+
+  <p>When you compile a graph with a <code>checkpointer</code>, LangGraph automatically saves a snapshot of the state after every node execution. Snapshots are keyed by <code>thread_id</code> and a sequence number. Backends:</p>
+
+  <table>
+    <thead><tr><th>Backend</th><th>Import</th><th>Use case</th></tr></thead>
+    <tbody>
+      <tr><td>In-memory</td><td><code>MemorySaver</code></td><td>Development, testing, notebooks.</td></tr>
+      <tr><td>SQLite</td><td><code>SqliteSaver</code></td><td>Local / single-process production.</td></tr>
+      <tr><td>Postgres</td><td><code>PostgresSaver</code></td><td>Multi-process, production systems.</td></tr>
+      <tr><td>Custom</td><td>Subclass <code>BaseCheckpointSaver</code></td><td>Any other storage (DynamoDB, Redis, etc.).</td></tr>
+    </tbody>
+  </table>
+
+  <p>Checkpointing enables four downstream capabilities:</p>
+  <ul>
+    <li><strong>Fault tolerance</strong> — if the process crashes mid-run, you resume from the last checkpoint rather than starting over.</li>
+    <li><strong>Conversational memory</strong> — by using the same <code>thread_id</code> across calls, the agent remembers the entire conversation history automatically.</li>
+    <li><strong>Human-in-the-loop</strong> — the agent can pause at a checkpoint and wait (hours, days) for a human response; the checkpoint holds the state indefinitely.</li>
+    <li><strong>Time travel</strong> — you can inspect any past checkpoint and replay or fork from it.</li>
+  </ul>
+
+  <h3>2. Human-in-the-Loop (HITL) with <code>interrupt()</code></h3>
+
+  <div class="callout analogy">
+    <strong>Analogy — The approval workflow:</strong> Imagine an expense-reporting agent that automatically submits reimbursements. You add a human-in-the-loop step: the agent pauses just before submitting and asks "Approve this $1,200 hotel stay?" A finance manager can review it at their convenience — tomorrow morning, next week — and then click Approve. The agent resumes from where it was, armed with the human's answer.
+  </div>
+
+  <p>The <code>interrupt()</code> function in a node pauses execution and surfaces the current state to a human. The graph then waits — indefinitely — for a response via <code>app.invoke(Command(resume=human_answer), config)</code>.</p>
+
+<pre><code>from langgraph.types import interrupt, Command
+
+def human_approval_node(state: MessagesState):
+    """Node: pause and ask a human to approve the next tool call."""
+    last_msg = state["messages"][-1]
+    # interrupt() pauses graph execution here
+    decision = interrupt({"tool_call": last_msg.tool_calls, "question": "Approve?"})
+    if decision == "yes":
+        return {"messages": []}   # nothing to add; proceed to tools node
+    else:
+        return {"messages": [AIMessage(content="Tool call cancelled by human.")]}
+</code></pre>
+
+  <h4>The interrupt replay mechanism (important!)</h4>
+  <p>LangGraph's interrupt does <em>not</em> pause-and-resume a Python coroutine. Instead:</p>
+  <ol>
+    <li>The graph runs until it hits <code>interrupt()</code>. Execution stops; the function returns an interrupt signal.</li>
+    <li>LangGraph saves a checkpoint at that point.</li>
+    <li>When the human responds via <code>Command(resume=answer)</code>, LangGraph <strong>restarts from the last checkpoint</strong> with the human's answer stored in the state.</li>
+    <li>When the graph re-runs the interrupt node, <code>interrupt()</code> this time finds the stored answer and returns it immediately (no pause).</li>
+    <li>Execution continues from there.</li>
+  </ol>
+
+  <div class="callout warn">
+    <strong>Side-effect trap:</strong> Because the code <em>before</em> the interrupt re-runs on resume, any side effects (sending an email, charging a credit card, writing to a database) will be executed <strong>twice</strong>. Best practice: place side-effectful operations <em>after</em> the interrupt, not before it. Design nodes before the interrupt to be idempotent, or use a "guard" state flag to skip re-execution.
+  </div>
+
+  <h3>3. Time Travel — Replay and Fork</h3>
+
+  <div class="callout analogy">
+    <strong>Analogy — Git branches:</strong> LangGraph's time-travel is exactly like Git. <code>replay</code> is like <code>git checkout &lt;commit&gt;</code> — you go back to a previous snapshot and re-run from there (perhaps to reproduce a bug or audit a decision). <code>fork</code> is like <code>git checkout -b new-branch &lt;commit&gt;</code> — you create a new conversation thread branching off from a past checkpoint, to try a different path.
+  </div>
+
+<pre><code># Get all checkpoints for a thread
+history = list(app.get_state_history({"configurable": {"thread_id": "conv-42"}}))
+
+# history[i].config identifies the checkpoint
+# Replay from checkpoint 3
+replay_result = app.invoke(None, config=history[3].config)
+
+# Fork: start a new thread from checkpoint 3
+fork_config = {"configurable": {"thread_id": "conv-42-fork", ...}}
+fork_result = app.invoke(
+    {"messages": [HumanMessage("Try a different approach")]},
+    config=fork_config
+)
+</code></pre>
+
+  <h3>4. Multi-Agent Subgraphs</h3>
+
+  <div class="callout analogy">
+    <strong>Analogy — The consulting firm:</strong> A supervisor agent is like a project manager who receives a client request, decomposes it into sub-tasks, and delegates to specialist agents (researcher, coder, reviewer). Each specialist is a full agent in their own right (with their own nodes, edges, tools). The supervisor's node graph routes work between specialists; each specialist's node function is itself a compiled LangGraph app.
+  </div>
+
+  <p>In LangGraph, a <strong>node can be any callable</strong> — including a compiled LangGraph app. This enables multi-agent architectures:</p>
+
+<pre><code># sub-agent: a complete LangGraph app
+weather_agent = build_weather_agent()   # returns a compiled app
+math_agent = build_math_agent()
+
+def weather_node(state):
+    return weather_agent.invoke(state)  # entire agent as one node
+
+def math_node(state):
+    return math_agent.invoke(state)
+
+# supervisor graph
+supervisor = StateGraph(SupervisorState)
+supervisor.add_node("weather", weather_node)
+supervisor.add_node("math", math_node)
+supervisor.add_node("supervisor_llm", supervisor_llm_node)
+# ... add edges routing the supervisor LLM's decision to the right sub-agent
+</code></pre>
+
+  <h3>5. Observability with LangSmith</h3>
+  <p>LangGraph integrates with <a href="https://smith.langchain.com/">LangSmith</a>, LangChain Inc.'s observability platform. When enabled, every graph execution is traced: which node ran when, what the state was, how long it took, what the LLM received and returned. This is invaluable for debugging complex multi-step agents.</p>
+  <p>Enable by setting environment variables: <code>LANGCHAIN_TRACING_V2=true</code>, <code>LANGCHAIN_API_KEY=&lt;key&gt;</code>.</p>
+
+  <h3>6. LangGraph Platform and Studio</h3>
+  <p>LangGraph also ships a deployment platform (LangGraph Cloud / self-hosted agent server) that handles:</p>
+  <ul>
+    <li>Checkpointing and store at scale (managed Postgres).</li>
+    <li>An API server wrapping your graph (REST + WebSocket streaming).</li>
+    <li>LangGraph Studio: a visual debugger that lets you inspect the graph structure, step through executions, edit state, and replay from any checkpoint — all from a GUI.</li>
+  </ul>
+
+  <h3>When to use LangGraph vs. a bare loop</h3>
+  <table>
+    <thead>
+      <tr><th>Scenario</th><th>Recommendation</th><th>Reasoning</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Single-step Q&amp;A (no loop)</td><td>Direct LLM call</td><td>No loop needed at all.</td></tr>
+      <tr><td>Linear pipeline (A → B → C always)</td><td>LangChain LCEL or bare loop</td><td>No branching; graph overhead is not justified.</td></tr>
+      <tr><td>Tool-calling loop, no persistence needed</td><td>Bare loop (or LangGraph if you want observability)</td><td>Simple; loop is fine.</td></tr>
+      <tr><td>Tool-calling loop + human approval</td><td><strong>LangGraph</strong></td><td>HITL requires checkpointing.</td></tr>
+      <tr><td>Multi-path flow (branching)</td><td><strong>LangGraph</strong></td><td>Conditional edges keep branching explicit.</td></tr>
+      <tr><td>Resumable / fault-tolerant agent</td><td><strong>LangGraph</strong></td><td>Persistence requires checkpointing.</td></tr>
+      <tr><td>Multi-agent system</td><td><strong>LangGraph</strong></td><td>Subgraph support + shared state management.</td></tr>
+      <tr><td>Production agent needing observability/debugging</td><td><strong>LangGraph + LangSmith</strong></td><td>Time travel + tracing are irreplaceable in prod.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="mental-models">
+  <h2>Named Mental Models</h2>
+
+  <article class="concept">
+    <h3>Mental Model 1 — "The Graph IS the Program"</h3>
+    <p>In a bare loop, the program logic is hidden inside imperative code — <code>if</code>s, <code>break</code>s, nested function calls. If you want to understand what the agent does, you must read and mentally execute the code. In LangGraph, the graph structure <em>is</em> the program's control flow made visible. Every branch is an edge. Every decision point is a conditional edge. The graph diagram is not documentation added after the fact — it <em>is</em> the control flow.</p>
+    <p>This has a profound implication: when you change how the agent should behave (add a new branch, reroute after an error), you change the graph — not a tangle of conditionals buried in a function. The graph is inspectable, visualisable, and auditable.</p>
+    <div class="callout analogy">
+      <strong>Analogy:</strong> In assembly language, the program is a flat list of instructions — you must trace the jumps mentally. In a high-level language, the program is structured — loops, functions, classes. LangGraph is to the agent loop what structured programming was to assembly: it makes the structure of the program explicit and readable.
+    </div>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 2 — "The Whiteboard in the Room"</h3>
+    <p>(Directly from the lecture.) The state is a whiteboard in a room. All nodes share the same room. When a node runs, it reads whatever is on the whiteboard, does its work, and writes only its own contribution — it never erases what others wrote. The graph runtime (the "room manager") merges each node's contribution onto the master whiteboard using reducers.</p>
+    <p>This model explains several things at once:</p>
+    <ul>
+      <li>Why nodes return <em>partial</em> updates (not the full state): they write only their part.</li>
+      <li>Why reducers exist: the room manager needs rules for how to merge multiple contributions (overwrite? append?).</li>
+      <li>Why checkpointing is just "taking a photo of the whiteboard."</li>
+      <li>Why time travel works: you have a photo album of every state the whiteboard was ever in.</li>
+    </ul>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 3 — "LangGraph Is Git for Your Agent"</h3>
+    <p>Git tracks the history of a codebase as a series of commits (snapshots). LangGraph tracks the history of an agent's execution as a series of checkpoints (state snapshots). The parallels are precise:</p>
+    <table>
+      <thead><tr><th>Git concept</th><th>LangGraph equivalent</th></tr></thead>
+      <tbody>
+        <tr><td>Repository</td><td>A compiled graph with a checkpointer</td></tr>
+        <tr><td>Commit</td><td>A checkpoint (state snapshot after a node runs)</td></tr>
+        <tr><td>Commit hash</td><td>Thread ID + step number</td></tr>
+        <tr><td><code>git log</code></td><td><code>app.get_state_history(config)</code></td></tr>
+        <tr><td><code>git checkout &lt;hash&gt;</code></td><td>Replay from a checkpoint</td></tr>
+        <tr><td><code>git checkout -b branch &lt;hash&gt;</code></td><td>Fork from a checkpoint (new <code>thread_id</code>)</td></tr>
+        <tr><td>Branch</td><td>A separate <code>thread_id</code></td></tr>
+      </tbody>
+    </table>
+    <p>This analogy is powerful because developers already have strong intuitions about Git. Checkpointing stops feeling like magic once you map it to commits you already understand.</p>
+  </article>
+
+  <article class="concept">
+    <h3>Mental Model 4 — "Nodes are Specialists, State is the Project Tracker"</h3>
+    <p>Imagine a project managed on a shared Jira board (the state). Different specialists (nodes) pick up tasks, complete them, and update the board — they don't rewrite other people's tickets. A project manager (conditional edges) routes the next task to the right specialist based on the board's current status. If the project is blocked on a decision (interrupt), it waits until the decision-maker (human-in-the-loop) responds, then continues.</p>
+    <p>This model maps particularly well to multi-agent graphs: the "supervisor" agent reads the board and decides which specialist to invoke next. Each specialist updates only their relevant fields. The board accumulates the full project history.</p>
+  </article>
+</section>
+
+<section id="mistakes">
+  <h2>Common Mistakes</h2>
+
+  <ol>
+    <li>
+      <article class="concept">
+        <h3>Mistake 1 — Using LangGraph for a trivial linear flow (overkill)</h3>
+        <span class="tag beg">Common</span>
+        <p><strong>Wrong:</strong> Building a simple RAG pipeline (retrieve → generate → return) as a LangGraph agent with a state, two nodes, and a graph compile.</p>
+        <p><strong>Why it's wrong:</strong> This adds complexity without benefit. No branching, no persistence, no HITL — the graph structure doesn't simplify anything; it just adds boilerplate. A LangChain LCEL chain or a bare three-line function is cleaner.</p>
+        <p><strong>Fix:</strong> Apply LangGraph when the flow has branching, persistence, or interruptions. The lecture's heuristic: "if there's a linear flow in your agent, why use something nonlinear?"</p>
+      </article>
+    </li>
+    <li>
+      <article class="concept">
+        <h3>Mistake 2 — No termination condition → infinite cycle</h3>
+        <span class="tag adv">Dangerous</span>
+        <p><strong>Wrong:</strong> Building the agent→tools→agent cycle without a conditional edge that routes to <code>END</code> when the agent has no more tool calls.</p>
+        <p><strong>Why it's wrong:</strong> The graph loops forever (or until a hard timeout/token limit). This is expensive and typically crashes or produces garbage output.</p>
+        <p><strong>Fix:</strong> Always include a conditional edge from the agent node that routes to <code>END</code> when there are no tool calls in the last message. Test with an input that requires zero tool calls to verify the exit path works.</p>
+      </article>
+    </li>
+    <li>
+      <article class="concept">
+        <h3>Mistake 3 — Not using reducers; overwriting messages</h3>
+        <span class="tag beg">Very Common</span>
+        <p><strong>Wrong:</strong> Defining <code>messages: list[BaseMessage]</code> in your state (without <code>Annotated[..., operator.add]</code>), then returning <code>{"messages": [new_msg]}</code> from a node.</p>
+        <p><strong>Why it's wrong:</strong> The default reducer is overwrite. The node replaces the entire message history with only the single new message. On the next turn, the LLM sees only one message — it has lost all context.</p>
+        <p><strong>Fix:</strong> Use <code>messages: Annotated[list[BaseMessage], operator.add]</code>, or use <code>MessagesState</code> (which does this for you). Alternatively, return the full updated list, but the append reducer is cleaner.</p>
+      </article>
+    </li>
+    <li>
+      <article class="concept">
+        <h3>Mistake 4 — Placing side-effectful operations before interrupt</h3>
+        <span class="tag adv">Subtle &amp; Dangerous</span>
+        <p><strong>Wrong:</strong> An agent node that sends an email, charges a card, or writes to a database — and then calls <code>interrupt()</code> to ask for human approval.</p>
+        <p><strong>Why it's wrong:</strong> LangGraph replays from the last checkpoint on resume. The code before the interrupt runs again. The email is sent twice, the card is charged twice.</p>
+        <p><strong>Fix:</strong> Place irreversible side effects <em>after</em> the interrupt node (in a separate subsequent node), not before it. Or use a state flag (<code>email_sent: bool</code>) checked at the start of the node to skip the action on replay.</p>
+      </article>
+    </li>
+    <li>
+      <article class="concept">
+        <h3>Mistake 5 — Forgetting to compile the graph</h3>
+        <span class="tag beg">Beginner</span>
+        <p><strong>Wrong:</strong> Calling <code>graph.invoke(...)</code> directly on the <code>StateGraph</code> object.</p>
+        <p><strong>Why it's wrong:</strong> <code>StateGraph</code> is a builder — it has no <code>invoke</code> method. You must call <code>app = graph.compile()</code> and then use <code>app.invoke()</code>.</p>
+        <p><strong>Fix:</strong> Always separate the build and run steps: build with <code>StateGraph</code>, compile to get the executable <code>app</code>, invoke on <code>app</code>.</p>
+      </article>
+    </li>
+    <li>
+      <article class="concept">
+        <h3>Mistake 6 — Node returning the full state instead of a partial update</h3>
+        <span class="tag tech">Intermediate</span>
+        <p><strong>Wrong:</strong> A node that reads all fields from the state and returns a new dict containing every field, including the ones it didn't change.</p>
+        <p><strong>Why it's wrong:</strong> With overwrite reducers, this effectively clears any updates made by concurrent nodes or previous steps. It is also semantically misleading.</p>
+        <p><strong>Fix:</strong> Return only the keys the node actually changed: <code>return {"messages": [new_msg]}</code>, not <code>return {**state, "messages": [new_msg]}</code>.</p>
+      </article>
+    </li>
+  </ol>
+</section>
+
+<section id="confusions">
+  <h2>Beginner Confusions</h2>
+
+  <div class="qa">
+    <p class="q">1. "Is LangGraph the same as LangChain?"</p>
+    <p class="a"><strong>No.</strong> LangChain is a broad framework for building LLM applications: it provides abstractions for chains (LCEL), retrievers, prompt templates, and tool calling. LangGraph is a separate package (<code>pip install langgraph</code>) from the same company (LangChain Inc.) that specifically handles <em>stateful, cyclic agent orchestration</em>. They work well together (LangGraph uses LangChain's message types and tool schemas), but you can use either without the other. Think of LangChain as the LEGO bricks and LangGraph as the specific instruction set for building a robot with branching behaviour.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">2. "What is the difference between a node, an edge, and the state?"</p>
+    <p class="a"><strong>Node</strong> = a Python function that does work. It reads the state and returns a partial update. It is the "what happens." <strong>Edge</strong> = a connection between two nodes. It is the "what happens next." A fixed edge always goes to the same next node. A conditional edge calls a router function and branches based on the return value. <strong>State</strong> = the shared dict (whiteboard) that every node reads and updates. It is the "what the agent knows." None of these is the others: the state carries data, nodes process data, edges route between nodes.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">3. "What is the difference between a conditional edge and a fixed edge?"</p>
+    <p class="a">A <strong>fixed edge</strong> always routes from node A to node B, no matter what state the agent is in. A <strong>conditional edge</strong> calls a router function with the current state, and the router decides which node to go to next (or END). The conditional edge is where all the branching logic lives. In the tool-calling agent, the edge from <code>tools</code> → <code>agent</code> is fixed (we always go back to the agent after executing tools), but the edge from <code>agent</code> → (tools or END) is conditional (we only go to tools if the LLM actually requested a tool call).</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">4. "Do I always need a StateGraph? What is MessageGraph?"</p>
+    <p class="a"><code>StateGraph</code> is the general-purpose builder — your state can be any <code>TypedDict</code>. <code>MessageGraph</code> (deprecated in recent LangGraph versions, replaced by <code>StateGraph(MessagesState)</code>) was a convenience wrapper that assumed the state was just a list of messages. Today, the recommended approach is always <code>StateGraph(MessagesState)</code> for message-centric agents and <code>StateGraph(YourCustomState)</code> for agents with richer state. Start with <code>MessagesState</code> and extend it when you need extra fields.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">5. "Why does interrupt() restart from a checkpoint instead of just continuing?"</p>
+    <p class="a">Because Python functions have no native "pause and resume" mechanism (unlike Python generators). When <code>interrupt()</code> is called, the function has already returned with an interrupt signal — it is done. LangGraph cannot inject an answer into the middle of a completed function call. So instead, when the human responds, LangGraph <em>replays</em> from the last checkpoint. On the second run, when the code reaches <code>interrupt()</code> again, the human's answer is already stored in the state, so <code>interrupt()</code> returns it immediately without pausing. This is why code before the interrupt runs twice.</p>
+  </div>
+
+  <div class="qa">
+    <p class="q">6. "What is LangGraph Studio / LangGraph Cloud?"</p>
+    <p class="a">LangGraph Studio is a visual debugger (desktop app or web) that connects to a running LangGraph agent server and lets you inspect the graph structure, step through executions node by node, edit the state at any checkpoint, and replay from any point. LangGraph Cloud is the managed cloud version of the LangGraph agent server (handles persistence, scaling, and the REST API). Both are optional — you can run LangGraph agents entirely locally without them.</p>
+  </div>
+</section>
+
+<section id="interview">
+  <h2>Interview Questions</h2>
+
+  <h3>Beginner</h3>
+  <div class="qa">
+    <p class="q">B1. What is LangGraph and what problem does it solve?</p>
+    <p class="a">LangGraph is a Python framework for building stateful, cyclic agent workflows as a state graph. It solves the problem that a hand-rolled while-loop agent has no persistence, no interruptibility, and no explicit structure for branching logic. LangGraph gives the agent a typed shared state, explicit control flow via nodes and edges, and persistence via checkpointers.</p>
+  </div>
+  <div class="qa">
+    <p class="q">B2. What are the three primitives in LangGraph?</p>
+    <p class="a"><strong>State</strong> — a typed dict shared by all nodes, updated by partial updates with reducers. <strong>Node</strong> — a Python function that reads the state, does work, and returns a partial update. <strong>Edge</strong> — a connection between two nodes; fixed edges always route the same way, conditional edges branch based on a router function applied to the current state.</p>
+  </div>
+  <div class="qa">
+    <p class="q">B3. What does <code>graph.compile()</code> do?</p>
+    <p class="a">It validates the graph structure (checks all node references in edges are defined, that there is an entry point, etc.), attaches the checkpointer if provided, and returns an executable <code>CompiledGraph</code> object that you can <code>invoke</code> or <code>stream</code>.</p>
+  </div>
+
+  <h3>Intermediate</h3>
+  <div class="qa">
+    <p class="q">I1. What does LangGraph add over a while loop that justifies using it?</p>
+    <p class="a">Five things: (1) Explicit control flow — branching via conditional edges instead of buried if/else. (2) Persistence — checkpoints saved to SQLite/Postgres survive process crashes. (3) Human-in-the-loop — interrupt() pauses execution indefinitely awaiting human input. (4) Time travel — replay or fork from any past checkpoint (like git checkout). (5) Multi-agent — nodes can themselves be compiled LangGraph agents (subgraphs). For a simple linear flow none of these matter and the loop is better.</p>
+  </div>
+  <div class="qa">
+    <p class="q">I2. Explain reducers in LangGraph state. Give an example of when you need <code>operator.add</code> vs the default.</p>
+    <p class="a">A reducer defines how a node's partial update is merged into the existing state for a given key. The default reducer is overwrite: <code>state["key"] = new_value</code>. <code>operator.add</code> as a reducer concatenates lists (or sums numbers): <code>state["key"] = old_value + new_value</code>. For a <code>messages</code> list you almost always want <code>operator.add</code>: each node appends its new message to the conversation history. Without it, the first node to return a messages list would wipe out all earlier messages.</p>
+  </div>
+  <div class="qa">
+    <p class="q">I3. What is the interrupt replay mechanism and what side-effect trap does it create?</p>
+    <p class="a">When <code>interrupt()</code> is called, LangGraph saves a checkpoint and stops. When the human responds via <code>Command(resume=answer)</code>, LangGraph <em>replays from the checkpoint</em> — it re-runs all the code from that node's start, and on reaching <code>interrupt()</code> again, sees the stored answer and returns it immediately. The trap: any side effect (email, database write, API call) that runs <em>before</em> the interrupt will be executed twice. Fix: put side effects in a node that runs <em>after</em> the interrupt node, or guard them with a state flag.</p>
+  </div>
+  <div class="qa">
+    <p class="q">I4. What is the difference between a checkpointer and a store in LangGraph?</p>
+    <p class="a">A checkpointer saves state <em>within</em> a single thread (conversation). It enables resume, HITL, and time-travel within one session, identified by <code>thread_id</code>. A store is persistent memory <em>across</em> threads — e.g., user preferences or long-term facts that should be accessible in any conversation. Checkpointer is per-run; store is cross-run.</p>
+  </div>
+
+  <h3>Advanced</h3>
+  <div class="qa">
+    <p class="q">A1. How would you implement human-in-the-loop approval for a tool call in LangGraph? Walk through the full flow.</p>
+    <p class="a">Add a node between the agent node and the tools node. In this node, call <code>interrupt({"tool_calls": last_msg.tool_calls, "question": "Approve?"})</code>. Add a conditional edge from this node: if the interrupt returns "yes", route to the tools node; if "no", route to END (or a cancellation node). Compile with a checkpointer. On the client side: invoke the graph; when it hits the interrupt, the invoke returns an interrupt event; send <code>app.invoke(Command(resume="yes"), config=config)</code> to continue. Because of replay, ensure nothing irreversible happens in the approval node itself.</p>
+  </div>
+  <div class="qa">
+    <p class="q">A2. Describe the fan-out pattern in LangGraph. When is it useful?</p>
+    <p class="a">Fan-out is when a single node has edges to multiple next nodes that run in parallel. LangGraph executes parallel branches concurrently (with <code>async</code> support) and then merges their state updates using the configured reducers before proceeding. This is useful when multiple independent sub-tasks can be done simultaneously — e.g., a research agent that spawns parallel web searches, or a supervisor that dispatches to a weather agent and a math agent at the same time and then aggregates their results.</p>
+  </div>
+
+  <h3>System Design</h3>
+  <div class="qa">
+    <p class="q">SD1. Design a multi-step code-review agent with branching using LangGraph. What nodes, edges, and state would you use?</p>
+    <p class="a">State: <code>{"messages": [...], "code": str, "issues": list[str], "approved": bool}</code>. Nodes: (1) <code>fetch_code</code> — retrieve the PR diff. (2) <code>llm_review</code> — LLM analyses the code and returns a list of issues. (3) <code>human_approve</code> — interrupt() presents issues to a human reviewer. (4) <code>auto_fix</code> — for each issue, invoke a fix-generation LLM. (5) <code>final_report</code> — compile the report. Edges: START → fetch_code (fixed) → llm_review (fixed) → human_approve (conditional, based on whether issues were found: if no issues, skip to final_report) → auto_fix (fixed) → llm_review (loop back, conditional: if new issues found, loop; otherwise go to final_report) → END. Compile with a Postgres checkpointer for production durability. LangSmith for observability.</p>
+  </div>
+  <div class="qa">
+    <p class="q">SD2. How would you build a multi-agent system where a supervisor routes between a researcher and a coder agent using LangGraph?</p>
+    <p class="a">Define three compiled LangGraph apps: <code>researcher_agent</code>, <code>coder_agent</code>, and a supervisor graph. Supervisor state includes a <code>task</code> field and <code>messages</code>. Supervisor nodes: (1) <code>supervisor_llm</code> — an LLM that reads the task and decides which specialist to call next, returning a <code>next_agent</code> field. (2) <code>researcher</code> — invokes the researcher agent as a function. (3) <code>coder</code> — invokes the coder agent. Conditional edge from <code>supervisor_llm</code>: routes to "researcher", "coder", or END based on <code>next_agent</code>. Fixed edges: researcher → supervisor_llm, coder → supervisor_llm (so the supervisor reviews each specialist's output and decides the next step). Compile the supervisor with a checkpointer. The supervisor sees the full conversation history and the specialists' outputs, so it can make informed routing decisions.</p>
+  </div>
+</section>
+
+<section id="qna">
+  <h2>Live Q&amp;A — Cleaned from the Lecture</h2>
+  <p>These are real questions asked during the lecture, grouped by theme and cleaned of transcript noise.</p>
+
+  <h3>Theme 1: Workflow definition</h3>
+  <div class="qa">
+    <p class="q">Q: Do we always need a predefined workflow for LangGraph?</p>
+    <p class="a">You need an idea of what your agent should do before you build the graph — but "predefined" in the sense of "rigid and static" is too strong. The graph defines the possible paths your agent can take; the actual path taken at runtime depends on the state (the LLM's decisions). You cannot build an agent for "something or anything" — you need at minimum: what are the tools, what are the possible outcomes, when does it stop? That shapes the graph. The graph is not a flowchart written for humans — it is the executable control flow.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Is LangGraph dynamic — can it handle flows where the number of steps is not predefined?</p>
+    <p class="a">Yes. The cycle in the agent graph (agent → tools → agent) can run an arbitrary number of times — the number of tool-call/observe iterations is not fixed in the graph; it depends on the LLM's decisions at runtime. For fan-out: one LLM call can fan out to N parallel tasks (though N is determined at runtime by the LLM's output). LangGraph's fixed structure is the <em>topology</em> (which nodes exist and how they connect), not the number of times each cycle runs.</p>
+  </div>
+
+  <h3>Theme 2: Human-in-the-loop</h3>
+  <div class="qa">
+    <p class="q">Q: For a React frontend where a human reviewer can accept, edit, or reject an LLM output — does it make sense to use LangGraph?</p>
+    <p class="a">Yes, this is exactly what <code>interrupt()</code> is for. The agent runs, hits the interrupt node, and waits. The backend API returns the interrupt payload (the LLM output to review) to the frontend. The human reviews it and submits their decision. The frontend sends the decision back as a <code>Command(resume=decision)</code>. LangGraph resumes from the last checkpoint with the human's answer. This works even if the human takes hours to respond — the checkpoint holds the state indefinitely. LangGraph is a significantly better choice here than reimplementing this logic yourself with a bare loop.</p>
+  </div>
+  <div class="qa">
+    <p class="q">Q: Why does LangGraph restart from a checkpoint on interrupt instead of just continuing?</p>
+    <p class="a">Because Python functions cannot be paused mid-execution and resumed (unlike Python generators). When <code>interrupt()</code> is called, the function has already returned — there is no live call stack to resume. LangGraph's solution: save a checkpoint at that point, and when the human responds, re-run the graph from the checkpoint. On the second run, <code>interrupt()</code> finds the stored human answer and returns it immediately without blocking. This is transparent to the node's code — it just calls <code>interrupt()</code> and uses the return value.</p>
+  </div>
+
+  <h3>Theme 3: Multi-agent and tools</h3>
+  <div class="qa">
+    <p class="q">Q: Can we have multiple tools in one agent? Can we use multiple LLMs for different nodes?</p>
+    <p class="a">Yes to both. <code>llm.bind_tools([tool1, tool2, tool3])</code> makes all three tools available to that LLM. Different nodes can use completely different LLMs — a cheap fast model for routing, a powerful model for generation, a code-specialised model for tool-use. This is one of LangGraph's strengths: because nodes are ordinary Python functions, there is no constraint on what model each one uses.</p>
+  </div>
+
+  <h3>Theme 4: Persistence and time travel</h3>
+  <div class="qa">
+    <p class="q">Q: Where are checkpoints stored? Can we use Postgres?</p>
+    <p class="a">By default, <code>MemorySaver</code> stores them in process memory (lost on restart). <code>SqliteSaver</code> stores them in a local SQLite file. <code>PostgresSaver</code> stores them in Postgres — fully supported and the recommended backend for production systems. You can also write a custom backend by subclassing <code>BaseCheckpointSaver</code> and implementing the read/write methods. LangGraph Cloud (the managed service) handles Postgres checkpointing for you.</p>
+  </div>
+</section>
+
+<section id="code-reference">
+  <h2>Code Reference — Complete LangGraph Tool-Calling Agent</h2>
+
+  <p>This is a self-contained, illustrative LangGraph agent with a tool-calling loop, checkpointing, and human-in-the-loop interrupt. It uses LangGraph + LangChain's OpenAI integration. All code is Python; all <code>&lt;</code> and <code>&gt;</code> inside code blocks are HTML-escaped.</p>
+
+  <details open>
+    <summary>Full agent — tool calling + memory + HITL</summary>
+<pre><code>"""
+LangGraph tool-calling agent — illustrative reference
+pip install langgraph langchain-openai
+"""
+import os
+from typing import Annotated
+import operator
+
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
+from langgraph.graph import StateGraph, START, END
+from langgraph.graph.message import add_messages   # append reducer for messages
+from langgraph.prebuilt import ToolNode
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.types import interrupt, Command
+from typing import TypedDict
+
+# ═══════════════════════════════════════════════════
+# 1. STATE DEFINITION
+# ═══════════════════════════════════════════════════
+
+class AgentState(TypedDict):
+    # add_messages is equivalent to Annotated[list[BaseMessage], operator.add]
+    # it appends each node's messages to the list rather than overwriting
+    messages: Annotated[list[BaseMessage], add_messages]
+
+
+# ═══════════════════════════════════════════════════
+# 2. TOOLS
+# ═══════════════════════════════════════════════════
+
+@tool
+def get_weather(city: str) -&gt; str:
+    """Get the current weather for a city."""
+    # stub: in production this would call a weather API
+    mock_data = {
+        "Paris": "80 degrees Celsius, clear skies",
+        "Tokyo": "24 degrees Celsius, light rain",
+    }
+    return mock_data.get(city, f"No weather data for {city}")
+
+@tool
+def get_score(team_a: str, team_b: str, date: str) -&gt; str:
+    """Get the sports score between two teams on a date."""
+    return f"Mock score for {team_a} vs {team_b} on {date}: 3-2"
+
+tools = [get_weather, get_score]
+
+
+# ═══════════════════════════════════════════════════
+# 3. LLM — bind tools so the LLM can request them
+# ═══════════════════════════════════════════════════
+
+llm = ChatOpenAI(model="gpt-4o", api_key=os.getenv("OPENAI_API_KEY"))
+llm_with_tools = llm.bind_tools(tools)
+# bind_tools attaches the tool schemas; the LLM can now return
+# tool_call objects in its AIMessage
+
+
+# ═══════════════════════════════════════════════════
+# 4. NODE FUNCTIONS
+# ═══════════════════════════════════════════════════
+
+def agent_node(state: AgentState) -&gt; dict:
+    """
+    Reason: call the LLM with the full conversation history.
+    Returns the LLM's response (which may contain tool_calls).
+    """
+    response = llm_with_tools.invoke(state["messages"])
+    return {"messages": [response]}             # partial update: append one message
+
+
+def human_approval_node(state: AgentState) -&gt; dict:
+    """
+    Human-in-the-loop: pause and ask the human to approve the pending tool call.
+    interrupt() returns the human's decision when they respond.
+    IMPORTANT: nothing irreversible should happen before this node — it will
+    be replayed on resume.
+    """
+    last_msg = state["messages"][-1]
+    tool_calls_summary = [tc.get("name", "") for tc in last_msg.tool_calls]
+
+    # pause execution — the graph will wait here until Command(resume=answer)
+    decision = interrupt({
+        "pending_tool_calls": tool_calls_summary,
+        "question": "Approve these tool calls? (yes/no)"
+    })
+
+    if decision == "yes":
+        return {}                               # no update; proceed to tools node
+    else:
+        return {"messages": [AIMessage(content="Tool calls cancelled by human.")]}
+
+
+def route_after_agent(state: AgentState) -&gt; str:
+    """
+    Conditional edge router: decide next node after the agent node.
+    Returns the name of the next node (or END).
+    """
+    last_msg = state["messages"][-1]
+    if hasattr(last_msg, "tool_calls") and last_msg.tool_calls:
+        return "human_approval"                 # ask human before executing
+    return END                                  # no tool calls → done
+
+
+def route_after_approval(state: AgentState) -&gt; str:
+    """
+    Conditional edge router: after human approval, either run tools or end.
+    """
+    last_msg = state["messages"][-1]
+    # if human_approval_node returned a cancellation message, end
+    if isinstance(last_msg, AIMessage) and "cancelled" in last_msg.content.lower():
+        return END
+    return "tools"
+
+
+# ═══════════════════════════════════════════════════
+# 5. BUILD THE GRAPH
+# ═══════════════════════════════════════════════════
+
+graph = StateGraph(AgentState)
+
+# register nodes
+graph.add_node("agent", agent_node)
+graph.add_node("human_approval", human_approval_node)
+graph.add_node("tools", ToolNode(tools))        # built-in executor for tool calls
+
+# edges
+graph.add_edge(START, "agent")                  # entry point
+
+graph.add_conditional_edges(
+    "agent",
+    route_after_agent,
+    {"human_approval": "human_approval", END: END},
+)
+
+graph.add_conditional_edges(
+    "human_approval",
+    route_after_approval,
+    {"tools": "tools", END: END},
+)
+
+graph.add_edge("tools", "agent")                # after tool execution, reason again
+
+
+# ═══════════════════════════════════════════════════
+# 6. COMPILE — attach checkpointer for persistence
+# ═══════════════════════════════════════════════════
+
+checkpointer = MemorySaver()                    # swap for SqliteSaver / PostgresSaver in prod
+app = graph.compile(checkpointer=checkpointer)
+
+
+# ═══════════════════════════════════════════════════
+# 7. INVOKE
+# ═══════════════════════════════════════════════════
+
+config = {"configurable": {"thread_id": "session-001"}}
+
+# First call — agent runs until it hits the interrupt
+events = list(app.stream(
+    {"messages": [HumanMessage("What is the weather in Paris and Tokyo?")]},
+    config=config
+))
+
+# The last event will contain the interrupt payload
+# (in a real app: surface this to a human via API/UI)
+print("Interrupt received — human review needed.")
+
+# Human responds: approve
+final_result = app.invoke(Command(resume="yes"), config=config)
+print(final_result["messages"][-1].content)
+
+# ═══════════════════════════════════════════════════
+# 8. TIME TRAVEL — inspect and replay
+# ═══════════════════════════════════════════════════
+
+# list all checkpoints for this thread
+history = list(app.get_state_history(config))
+print(f"Total checkpoints: {len(history)}")
+
+# replay from the third checkpoint
+if len(history) &gt;= 3:
+    replay_config = history[-3].config
+    replay_result = app.invoke(None, config=replay_config)
+</code></pre>
+    <details>
+      <summary>Walkthrough</summary>
+      <ol>
+        <li><strong>AgentState</strong>: uses <code>add_messages</code> as the reducer so every node's returned messages are appended, not overwriting the history.</li>
+        <li><strong>Tools</strong>: decorated with <code>@tool</code>; LangChain extracts the docstring as the tool description sent to the LLM.</li>
+        <li><strong>llm_with_tools</strong>: <code>bind_tools</code> injects the tool schemas into every call to the LLM. The LLM can return <code>tool_calls</code> instead of plain text.</li>
+        <li><strong>agent_node</strong>: calls <code>llm_with_tools.invoke(state["messages"])</code> — passes the full conversation history. Returns the response as a partial update.</li>
+        <li><strong>human_approval_node</strong>: calls <code>interrupt(payload)</code> — pauses execution. On resume, returns the human's decision as the function's return value.</li>
+        <li><strong>route_after_agent</strong>: the conditional edge router — checks for tool calls in the last message. Returning <code>END</code> from a router is equivalent to <code>"__end__"</code>.</li>
+        <li><strong>ToolNode(tools)</strong>: built-in node that reads <code>tool_calls</code> from the last <code>AIMessage</code> and executes each tool, appending <code>ToolMessage</code>s to the state.</li>
+        <li><strong>graph.compile(checkpointer=...)</strong>: must be called before invoke. With a checkpointer, every node execution creates a saved snapshot.</li>
+        <li><strong>Command(resume="yes")</strong>: sent by the human-side code to provide the human's answer and continue the graph from the last checkpoint.</li>
+        <li><strong>get_state_history</strong>: returns all checkpoints for the given <code>thread_id</code>, newest first. Pass a checkpoint's config to invoke for time travel.</li>
+      </ol>
+    </details>
+  </details>
+
+  <h3>Quick API reference table</h3>
+  <table>
+    <thead><tr><th>API</th><th>What it does</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>StateGraph(StateType)</code></td><td>Create a new graph builder</td><td>Pass your TypedDict subclass</td></tr>
+      <tr><td><code>graph.add_node(name, fn)</code></td><td>Register a node function</td><td>name must be unique</td></tr>
+      <tr><td><code>graph.add_edge(a, b)</code></td><td>Fixed edge from node a to node b</td><td>Use <code>START</code> / <code>END</code> constants</td></tr>
+      <tr><td><code>graph.add_conditional_edges(a, router, mapping)</code></td><td>Branch based on router(state)</td><td>mapping: {router_return_value: node_name}</td></tr>
+      <tr><td><code>graph.compile(checkpointer=...)</code></td><td>Validate and build the executable graph</td><td>Required before invoke</td></tr>
+      <tr><td><code>app.invoke(state, config)</code></td><td>Run graph to completion, return final state</td><td>config must have thread_id if using checkpointer</td></tr>
+      <tr><td><code>app.stream(state, config)</code></td><td>Run graph, yield state updates from each node</td><td>Good for real-time UI updates</td></tr>
+      <tr><td><code>app.get_state(config)</code></td><td>Get current state for a thread</td><td>Returns <code>StateSnapshot</code></td></tr>
+      <tr><td><code>app.get_state_history(config)</code></td><td>Get all checkpoints for a thread</td><td>Returns iterable of <code>StateSnapshot</code></td></tr>
+      <tr><td><code>interrupt(payload)</code></td><td>Pause execution; returns human input on resume</td><td>Requires checkpointer</td></tr>
+      <tr><td><code>Command(resume=value)</code></td><td>Provide human input and resume from last checkpoint</td><td>Pass as the input to invoke/stream</td></tr>
+      <tr><td><code>ToolNode(tools)</code></td><td>Pre-built node that executes tool calls</td><td>Reads tool_calls from last AIMessage</td></tr>
+      <tr><td><code>MessagesState</code></td><td>Pre-built state with messages + add_messages</td><td>Shortcut for simple agents</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="action-items">
+  <h2>Action Items</h2>
+
+  <p>Concrete exercises to build LangGraph intuition. Do them in order — each builds on the last.</p>
+
+  <ol class="flow">
+    <li>
+      <strong>Hello World graph</strong> — Build a two-node graph: a <code>greet</code> node that appends "Hello, [name]!" and a <code>farewell</code> node that appends "Goodbye!". State: <code>MessagesState</code>. Edges: START → greet (fixed), greet → farewell (fixed), farewell → END. Invoke with a name. Print all messages from the final state. Goal: internalise the build → compile → invoke cycle.
+    </li>
+    <li>
+      <strong>Conditional branch</strong> — Add a conditional edge after the <code>greet</code> node that checks if the message contains "weather" and routes to a <code>weather_check</code> node if so, otherwise going straight to <code>farewell</code>. The <code>weather_check</code> node appends a mock weather string. Invoke twice: once with "weather" in the message, once without. Verify both branches work. Goal: understand conditional edges and router functions.
+    </li>
+    <li>
+      <strong>Real tool-calling agent</strong> — Implement the tool-calling agent from the Code Reference section. Replace <code>get_weather</code> with a real API call (e.g. Open-Meteo, which is free and needs no API key). Compile without a checkpointer first, then add <code>MemorySaver</code> and send two follow-up messages in the same thread to verify memory works. Goal: see the full state graph in action.
+    </li>
+    <li>
+      <strong>Human-in-the-loop</strong> — Add an <code>interrupt()</code> node before the tools node in your agent. In a notebook, use <code>app.stream()</code> to detect the interrupt event, print the pending tool calls, then manually call <code>app.invoke(Command(resume="yes"), config)</code> to continue. Try both "yes" and "no" to verify both branches. Goal: understand checkpoint + replay mechanics.
+    </li>
+    <li>
+      <strong>Time travel</strong> — After running your agent through several turns, call <code>app.get_state_history(config)</code> and print all checkpoints with their step numbers. Pick a checkpoint from step 2 and invoke with <code>config = history[step2].config</code> to replay from that point. Goal: see that checkpoints let you reproduce any past execution.
+    </li>
+    <li>
+      <strong>Explore open-source LangGraph agents</strong> — The lecture specifically recommends studying <a href="https://github.com/langchain-ai/swe-agent" target="_blank">OpenSWE-Agent</a> (LangChain's open-source software engineering agent). Read its graph definition and identify: what are the nodes? what are the conditional edges? what does the state contain? Compare to the simple agent you built. This is the recommended first project to attempt to replicate.
+    </li>
+  </ol>
+</section>
+
+<section id="revision">
+  <h2>Revision Cues</h2>
+
+  <p>Use these as flashcard prompts. Cover the answer and try to recall it.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>Core primitives</h4>
+      <ul>
+        <li>Three primitives of LangGraph → <em>State, Node, Edge</em></li>
+        <li>What is state in one word → <em>Whiteboard</em></li>
+        <li>What does a node return → <em>Partial update (not full state)</em></li>
+        <li>Two types of edges → <em>Fixed and conditional</em></li>
+        <li>What does compile() do → <em>Validate + attach checkpointer + return executable</em></li>
+        <li>Default reducer behaviour → <em>Overwrite</em></li>
+        <li>Reducer for message history → <em>operator.add / add_messages (append)</em></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Persistence and HITL</h4>
+      <ul>
+        <li>What enables HITL → <em>checkpointer + interrupt()</em></li>
+        <li>Where does interrupt() "pause" → <em>It doesn't — the function returns; graph replays on resume</em></li>
+        <li>interrupt() side-effect trap → <em>Code before interrupt runs twice on resume</em></li>
+        <li>Thread vs. store → <em>Thread = one conversation; store = cross-thread memory</em></li>
+        <li>Time travel replay → <em>Re-run from a past checkpoint (git checkout)</em></li>
+        <li>Time travel fork → <em>New thread branching from a past checkpoint (git branch)</em></li>
+        <li>checkpointer backends → <em>MemorySaver, SqliteSaver, PostgresSaver</em></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>When to use LangGraph</h4>
+      <ul>
+        <li>Linear flow → <em>Bare loop or LCEL chain</em></li>
+        <li>Branching flow → <em>LangGraph</em></li>
+        <li>Need persistence → <em>LangGraph</em></li>
+        <li>Human approval needed → <em>LangGraph + interrupt()</em></li>
+        <li>Multi-agent system → <em>LangGraph subgraphs</em></li>
+        <li>"The graph is the program" means → <em>Control flow is explicit in graph topology</em></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Common mistakes</h4>
+      <ul>
+        <li>Missing termination condition → <em>Infinite cycle</em></li>
+        <li>No reducer on messages → <em>History wiped each step</em></li>
+        <li>Side effect before interrupt → <em>Runs twice on resume</em></li>
+        <li>Forget compile() → <em>StateGraph has no invoke()</em></li>
+        <li>LangGraph for linear flow → <em>Overkill / unnecessary complexity</em></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="cheatsheet">
+  <h2>One-Page Cheat Sheet</h2>
+
+  <h3>Part 1 — Key Concepts</h3>
+  <table>
+    <thead><tr><th>Concept</th><th>One-sentence definition</th><th>Analogy</th></tr></thead>
+    <tbody>
+      <tr><td>StateGraph</td><td>A directed graph (cycles allowed) where each node is a Python function and every step updates a shared typed-dict state.</td><td>A railway map where trains carry cargo (state) updated at each station (node).</td></tr>
+      <tr><td>State</td><td>A TypedDict shared by all nodes; nodes return partial updates merged by reducers.</td><td>A whiteboard in a room that everyone writes on but no one erases.</td></tr>
+      <tr><td>Node</td><td>A Python function: receives state, does work, returns partial update dict.</td><td>A specialist who reads the whiteboard, does their job, writes only their result.</td></tr>
+      <tr><td>Fixed edge</td><td>Always routes from node A to node B.</td><td>A one-way street.</td></tr>
+      <tr><td>Conditional edge</td><td>Calls a router(state) and routes to whichever node the router returns.</td><td>A traffic light / railway switch.</td></tr>
+      <tr><td>Reducer</td><td>Merge rule for a state key: overwrite (default) or append (operator.add).</td><td>Office rules: "always write on an empty slot" vs "always add to the list."</td></tr>
+      <tr><td>Checkpointer</td><td>Saves a snapshot of state after every node run, keyed by thread_id + step.</td><td>Saving your game after every room.</td></tr>
+      <tr><td>interrupt()</td><td>Pauses execution; when human responds via Command(resume=x), graph replays from last checkpoint with x stored.</td><td>An approval workflow: clerk stops, sends email, waits for manager's reply.</td></tr>
+      <tr><td>Time travel</td><td>Replay (re-run from checkpoint) or Fork (new thread_id from checkpoint).</td><td>git checkout (replay) and git branch (fork).</td></tr>
+      <tr><td>Subgraph</td><td>A compiled LangGraph app used as a node inside a larger graph.</td><td>A specialist team (sub-agent) hired by the project manager (supervisor).</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 2 — Graph API</h3>
+  <table>
+    <thead><tr><th>Method</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>StateGraph(StateType)</code></td><td>Create builder</td></tr>
+      <tr><td><code>.add_node(name, fn)</code></td><td>Register a node function</td></tr>
+      <tr><td><code>.add_edge(a, b)</code></td><td>Fixed edge a → b</td></tr>
+      <tr><td><code>.add_conditional_edges(a, router, {rv: node})</code></td><td>Branch based on router return value</td></tr>
+      <tr><td><code>.compile(checkpointer=...)</code></td><td>Build executable; attach persistence</td></tr>
+      <tr><td><code>app.invoke(state, config)</code></td><td>Run to completion</td></tr>
+      <tr><td><code>app.stream(state, config)</code></td><td>Yield per-node updates</td></tr>
+      <tr><td><code>app.get_state(config)</code></td><td>Current state snapshot</td></tr>
+      <tr><td><code>app.get_state_history(config)</code></td><td>All checkpoints for thread</td></tr>
+      <tr><td><code>interrupt(payload)</code></td><td>HITL pause inside a node</td></tr>
+      <tr><td><code>Command(resume=value)</code></td><td>Human response input</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Part 3 — Minimal Code Template</h3>
+<pre><code>from langgraph.graph import StateGraph, START, END
+from langgraph.graph.message import add_messages
+from typing import Annotated, TypedDict
+from langchain_core.messages import BaseMessage
+
+class State(TypedDict):
+    messages: Annotated[list[BaseMessage], add_messages]
+
+def my_node(state: State) -&gt; dict:
+    # do work with state["messages"]
+    return {"messages": [AIMessage(content="result")]}
+
+def router(state: State) -&gt; str:
+    # inspect state and return next node name or END
+    return "next_node" if condition(state) else END
+
+g = StateGraph(State)
+g.add_node("my_node", my_node)
+g.add_edge(START, "my_node")
+g.add_conditional_edges("my_node", router, {"next_node": "next_node", END: END})
+app = g.compile()
+result = app.invoke({"messages": [HumanMessage("hello")]})
+</code></pre>
+
+  <h3>Part 4 — Key Definitions</h3>
+  <table>
+    <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+    <tbody>
+      <tr><td><strong>START / END</strong></td><td>Special pseudo-nodes imported from langgraph.graph marking the entry and exit of a graph.</td></tr>
+      <tr><td><strong>MessagesState</strong></td><td>Pre-built TypedDict with a single <code>messages</code> key using the <code>add_messages</code> reducer. Use as a default state for message-centric agents.</td></tr>
+      <tr><td><strong>ToolNode</strong></td><td>Pre-built node that reads <code>tool_calls</code> from the last AIMessage, executes each tool, and returns ToolMessages.</td></tr>
+      <tr><td><strong>MemorySaver / SqliteSaver / PostgresSaver</strong></td><td>Checkpointer backends. Memory: in-process only. SQLite: local file. Postgres: distributed production.</td></tr>
+      <tr><td><strong>thread_id</strong></td><td>A string key identifying a single conversation or session. All checkpoints for the same thread_id form that session's history.</td></tr>
+      <tr><td><strong>store</strong></td><td>Cross-thread persistent memory (e.g., user preferences). Distinct from the per-thread checkpointer.</td></tr>
+      <tr><td><strong>LangSmith</strong></td><td>LangChain Inc.'s observability platform. Traces every LangGraph execution: nodes, states, LLM calls, timings.</td></tr>
+      <tr><td><strong>bind_tools</strong></td><td>LangChain method that attaches tool schemas to an LLM, enabling it to return tool_call objects.</td></tr>
+      <tr><td><strong>Command(resume=x)</strong></td><td>Object passed to app.invoke/stream to provide a human's answer to a pending interrupt.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="8020">
+  <h2>80/20 Analysis — Ranked by Leverage</h2>
+
+  <p>These are the 20% of concepts that explain 80% of what LangGraph is and does. Master these first.</p>
+
+  <ol class="flow">
+    <li>
+      <span class="rank">1</span>
+      <strong>State is the whiteboard</strong> — Understanding that state is a shared, typed, explicitly-managed dict that all nodes read and write (via partial updates + reducers) is the foundation. Everything else in LangGraph is built on top of this. Without it, checkpointing, HITL, and multi-agent make no sense.
+    </li>
+    <li>
+      <span class="rank">2</span>
+      <strong>The agent graph topology: agent → conditional → tools → agent</strong> — The canonical two-node graph (agent + tools with a conditional exit to END and a fixed loop back to agent) is the 90% case. Build it until you can reproduce it from memory without consulting docs.
+    </li>
+    <li>
+      <span class="rank">3</span>
+      <strong>Conditional edges + router functions</strong> — This is where all branching lives. The ability to express "if the LLM requested a tool, go to tools; otherwise end" as a declared edge (not buried if/else) is the core value of the graph model over a bare loop.
+    </li>
+    <li>
+      <span class="rank">4</span>
+      <strong>Reducers, especially operator.add for messages</strong> — Forgetting this is the most common bug for beginners. Once you understand that the default reducer overwrites and that message history needs operator.add, you will never lose conversation context again.
+    </li>
+    <li>
+      <span class="rank">5</span>
+      <strong>Checkpointing: compile with checkpointer, config with thread_id</strong> — Two lines change your agent from stateless to fully persistent. The thread_id pattern (same ID = same session) is simple once you see it.
+    </li>
+    <li>
+      <span class="rank">6</span>
+      <strong>interrupt() + replay mechanics</strong> — The key insight: interrupt() does not truly pause; it completes and LangGraph replays from checkpoint on resume. This explains the side-effect trap and is essential for safe HITL design.
+    </li>
+    <li>
+      <span class="rank">7</span>
+      <strong>When NOT to use LangGraph</strong> — The engineering judgment call is as important as the technical knowledge. Linear flow = bare loop. Complex/branching/stateful flow = LangGraph. This decision separates engineers who use tools appropriately from those who over-engineer.
+    </li>
+    <li>
+      <span class="rank">8</span>
+      <strong>Subgraphs (nodes that are agents)</strong> — Once you grasp that a node is any callable, and a compiled LangGraph app is callable, the entire multi-agent pattern emerges naturally. Supervisor + specialists = nested graphs.
+    </li>
+  </ol>
+
+  <h3>Engineering Insights (from the lecture)</h3>
+  <div class="callout story">
+    <strong>Insight 1 — Checkpointing for debugging:</strong> Before and after any suspect node, add checkpoint inspection: <code>app.get_state(config)</code> returns the exact state snapshot. "What changed after this node ran?" is instantly answerable with time travel — no custom logging infrastructure needed.
+  </div>
+  <div class="callout story">
+    <strong>Insight 2 — The interrupt replay trap as an engineering design constraint:</strong> Think of it as a design rule for your graph: "nodes before an interrupt must be idempotent or guarded." This is analogous to idempotency requirements in distributed systems: at-least-once delivery means your handler must be safe to re-run. Treat interrupt-preceding nodes the same way.
+  </div>
+  <div class="callout story">
+    <strong>Insight 3 — Observability with LangSmith is not optional in production:</strong> A multi-step agent that fails silently (e.g. wrong tool called, LLM hallucinated a parameter) is nearly impossible to debug without trace-level visibility. Enabling LangSmith costs two environment variables and gives you a complete trace of every node, every LLM call, every state change. Treat it as a seatbelt, not a luxury.
+  </div>
+  <div class="callout story">
+    <strong>Insight 4 — The graduation heuristic:</strong> Start with a bare loop. When you find yourself adding <code>if</code> branches for routing, a persistence layer to recover from crashes, or a flag to pause for human input — those are the signals to graduate to LangGraph. Don't pre-optimise; let complexity drive the decision.
+  </div>
+
+  <div class="callout analogy">
+    <strong>Final analogy — The driveway vs. the railway:</strong> You do not build a railway to drive from your garage to the street. A driveway (bare loop) is perfect for that. But if you need to move freight across a country, through multiple cities, with scheduled stops, reroutings based on cargo type, and the ability to resume after a signal failure — you build a railway (LangGraph). The engineering wisdom is knowing which problem you have.
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>LangGraph &mdash; Graph-Based Agent Orchestration &mdash; Knowledge Base &middot; Week 21 AI/ML &middot; 6 Jun 2026</p>
+  <p>Related: <a href="From-APIs-to-Agents-Knowledge-Base.html">From APIs to Agents</a> &middot; <a href="Modern-AI-Agents-Part-2-Knowledge-Base.html">Modern AI Agents Part 2</a> &middot; <a href="Harness-Context-Evals-Knowledge-Base.html">Harness, Context &amp; Evals</a> &middot; <a href="Agent-Memory-Knowledge-Base.html">Agent Memory</a></p>
+</footer>
+</body>
+</html>

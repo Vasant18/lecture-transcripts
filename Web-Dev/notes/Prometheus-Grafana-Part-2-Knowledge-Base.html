@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monitoring with Prometheus &amp; Grafana — Part 2: Histograms &amp; Dashboards — Knowledge Base</title>
+<meta name="description" content="Deep-dive knowledge base on Prometheus histograms, PromQL histogram_quantile, and building Grafana dashboards for latency percentiles, request rates, and error rates." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">DevOps Knowledge Base &middot; Week 26 &middot; Prometheus &amp; Grafana Part 2</div>
+  <h1>Monitoring with Prometheus &amp; Grafana<br/>Part 2: Histograms &amp; Dashboards</h1>
+  <p class="sub">Deep-dive into the histogram metric type, cumulative buckets, PromQL <code>histogram_quantile</code>, and building production-grade Grafana dashboards for latency percentiles, request rates, error rates, and the four golden signals.</p>
+  <div class="badges">
+    <span class="badge">Prometheus &amp; Grafana</span>
+    <span class="badge">prom-client (Node.js)</span>
+    <span class="badge">PromQL</span>
+    <span class="badge">Histograms &amp; Dashboards</span>
+    <span class="badge">Date: 25 Jun 2026</span>
+    <span class="badge">Reading time: ~75 min</span>
+    <span class="badge">Note: code samples not runtime-verified</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc">
+  <h2>Overview</h2>
+  <a href="#exec-summary">Executive Summary</a>
+  <a href="#objectives">Learning Objectives</a>
+  <a href="#prerequisites">Prerequisites</a>
+  <a href="#big-picture">Big Picture</a>
+  <a href="#dep-graph">Dependency Graph</a>
+
+  <h2>Core Concepts</h2>
+  <a href="#recap-counter-gauge">Recap: Counters &amp; Gauges</a>
+  <a href="#why-not-enough">Why Counters/Gauges Aren't Enough</a>
+  <a href="#histograms">Histograms — Cumulative Buckets</a>
+  <a href="#querying-histograms">Querying Histograms (PromQL)</a>
+  <a href="#building-dashboards">Building Dashboards (Prometheus &amp; Grafana)</a>
+  <a href="#alerts-best-practices">Alerts &amp; Best Practices</a>
+
+  <h2>Mastery</h2>
+  <a href="#mental-models">Mental Models</a>
+  <a href="#mistakes">Common Mistakes</a>
+  <a href="#confusions">Beginner Confusions</a>
+  <a href="#interview">Interview Questions</a>
+  <a href="#qna">Live Q&amp;A</a>
+  <a href="#commands-tools">Commands &amp; Tools</a>
+  <a href="#action-items">Action Items</a>
+  <a href="#revision">Revision Notes</a>
+  <a href="#cheatsheet">Cheat Sheet</a>
+  <a href="#8020">80/20 Priorities</a>
+</nav>
+
+<main>
+
+<section id="exec-summary">
+<h2>Executive Summary</h2>
+<p class="lead">This knowledge base covers the second part of the Prometheus &amp; Grafana monitoring series. Part 1 introduced counters and gauges — the two simplest metric types. Part 2 introduces the <strong>histogram</strong>, the metric type you need whenever you want to track <em>distributions</em> (like request latencies or response sizes), and then shows how to build production-quality dashboards and alerts in both the Prometheus UI and Grafana.</p>
+
+<div class="callout">
+  <strong>What is covered:</strong> (1) Why counters and gauges fail for distributions. (2) Histogram internals — cumulative buckets, the <code>_bucket</code>/<code>_count</code>/<code>_sum</code> series Prometheus emits, and the information-loss trade-off you consciously accept. (3) Instrumenting a Node.js/Express app with <code>prom-client</code> <code>Histogram</code>. (4) PromQL queries — <code>rate()</code>, <code>sum()</code>, <code>histogram_quantile()</code> for p95/p99 latency. (5) Building Grafana dashboards panel by panel — time-series charts, gauge panels, alert rules, contact points, and notification policies. (6) Alerts and best practices including the four golden signals and bucket selection.
+</div>
+
+<div class="callout warn">
+  <strong>Code note:</strong> All code samples in this document are illustrative and syntactically faithful to the lecture. They have not been executed in the build environment. Treat them as copy-pasteable starting points that require a running Node.js + prom-client + Prometheus + Grafana stack to verify end-to-end.
+</div>
+
+<h3>Key takeaways at a glance</h3>
+<ul>
+  <li>A histogram collapses an infinite-precision measurement (latency in ms) into a small fixed set of cumulative counters — one per bucket boundary.</li>
+  <li>Prometheus histograms are <em>cumulative</em>: bucket <code>le="1"</code> counts every observation ≤ 1 s, not just those between the previous boundary and 1 s.</li>
+  <li><code>histogram_quantile(0.95, rate(metric_bucket[5m]))</code> is the canonical PromQL pattern for p95 latency. It is approximate (interpolated within a bucket), not exact.</li>
+  <li>Grafana connects to Prometheus as a data source and lets you build rich dashboards, gauge panels, and alert rules without writing a single line of configuration code.</li>
+  <li>The four golden signals (latency, traffic, errors, saturation) are the canonical starting point for any production monitoring strategy.</li>
+</ul>
+</section>
+
+<section id="objectives">
+<h2>Learning Objectives</h2>
+<p>After studying this knowledge base you will be able to:</p>
+<ol>
+  <li>Explain what a Prometheus histogram is and why it exists — the problem it solves that counters and gauges cannot.</li>
+  <li>Define "cumulative buckets" and correctly derive the count within any range from the cumulative totals.</li>
+  <li>Instrument a Node.js/Express application with a <code>prom-client</code> <code>Histogram</code> including custom bucket boundaries and label dimensions.</li>
+  <li>Write the three core PromQL patterns: sum of a counter, rate of a counter, and <code>histogram_quantile</code> for latency percentiles.</li>
+  <li>Build a Grafana dashboard from scratch — add a Prometheus data source, create time-series panels, gauge panels, and alert rules.</li>
+  <li>Describe the four golden signals and explain which metric type (counter, gauge, histogram) best captures each one.</li>
+  <li>Choose appropriate histogram bucket boundaries for a given use case and avoid the common pitfalls of high-cardinality labels and poor bucket placement.</li>
+  <li>Configure a Grafana alert rule with an evaluation group, pending period, contact point, and notification policy.</li>
+</ol>
+</section>
+
+<section id="prerequisites">
+<h2>Prerequisites</h2>
+<p>This document is Part 2 of the series. It assumes you have already read or are familiar with:</p>
+<ul>
+  <li><a href="Prometheus-Grafana-Part-1-Knowledge-Base.html">Prometheus &amp; Grafana Part 1 — Counters, Gauges, and the /metrics Endpoint</a> — you must understand what a counter is (only goes up), what a gauge is (up and down), how <code>prom-client</code> registers and exposes metrics on the <code>/metrics</code> HTTP endpoint, and how Prometheus scrapes that endpoint on a configurable interval.</li>
+  <li>Basic Node.js and Express — <code>app.use()</code> middleware, <code>res.on('finish', ...)</code> lifecycle hooks, <code>Date.now()</code>.</li>
+  <li>Docker and Docker Compose — running multi-container stacks, port mapping, volume mounts, named networks. If rusty, revisit the Docker and Kubernetes series (<a href="Kubernetes-Part-6-Knowledge-Base.html">Kubernetes Part 6</a>).</li>
+  <li>Basic YAML syntax — keys, values, arrays (dashes), nested objects.</li>
+  <li>PromQL fundamentals — reading a metric name with label selectors like <code>http_requests_total{route="/metrics"}</code>.</li>
+</ul>
+<div class="callout analogy">
+  <strong>Quick orientation:</strong> If Part 1 was "learn to count and read a thermometer", Part 2 is "build a full hospital vital-signs monitor with alarms". The same prom-client library is extended; the same Prometheus scrape pipeline is used. What is new is the <em>histogram metric type</em> and the full Grafana dashboard-building workflow.
+</div>
+</section>
+
+<section id="big-picture">
+<h2>Big Picture</h2>
+<p>The complete monitoring stack covered across Parts 1 and 2 looks like this:</p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  A["Node.js / Express App<br/>(prom-client instrumented)"] -- "GET /metrics<br/>(every 15 s)" --> B["Prometheus Server<br/>(time-series store)"]
+  B -- "PromQL queries" --> C["Prometheus UI<br/>(quick graphs)"]
+  B -- "PromQL queries" --> D["Grafana<br/>(dashboards + alerts)"]
+  D -- "alert fires" --> E["Contact Points<br/>(email / Slack / PagerDuty)"]
+  F["prometheus.yaml<br/>(scrape config)"] -. "configures" .-> B
+  G["docker-compose.yml"] -. "starts all three<br/>containers" .-> A
+  G -. "starts" .-> B
+  G -. "starts" .-> D
+</div>
+<figcaption>Figure 1 — The full Prometheus + Grafana monitoring stack. The Node.js app exposes <code>/metrics</code>; Prometheus scrapes it on a 15-second interval and stores time-series data; Grafana queries Prometheus via PromQL and renders dashboards plus fires alerts to contact points.</figcaption>
+</figure>
+
+<h3>What each component does</h3>
+<table>
+  <thead><tr><th>Component</th><th>Role</th><th>Runs on</th></tr></thead>
+  <tbody>
+    <tr><td>Node.js app + prom-client</td><td>Instruments code; publishes metrics at <code>/metrics</code></td><td>Container / port 3000</td></tr>
+    <tr><td>Prometheus</td><td>Scrapes <code>/metrics</code>, stores time-series in its TSDB, exposes query API</td><td>Container / port 9090</td></tr>
+    <tr><td>Prometheus UI</td><td>Built-in web UI for ad-hoc PromQL queries and graph exploration</td><td>http://localhost:9090</td></tr>
+    <tr><td>Grafana</td><td>Rich dashboard builder; connects to Prometheus as data source; sends alerts</td><td>Container / port 3001</td></tr>
+    <tr><td>prometheus.yaml</td><td>Configures scrape targets — which hosts/ports to pull, at what interval</td><td>Bind-mounted into Prometheus container</td></tr>
+    <tr><td>docker-compose.yml</td><td>Starts all three containers on a shared Docker network so they can find each other by service name</td><td>Your machine</td></tr>
+  </tbody>
+</table>
+
+<div class="callout analogy">
+  <strong>Analogy — the hospital monitoring ward:</strong> The Node.js app is the patient wearing sensors. The <code>/metrics</code> endpoint is the nurse's chart updated every 15 seconds. Prometheus is the hospital's central monitoring room that archives every vital reading. The Prometheus UI is a basic terminal in that room. Grafana is the full colour wall of screens the ICU uses, with alarms that page the on-call doctor the moment a vital crosses a threshold.
+</div>
+
+<h3>Part 2 focus area</h3>
+<p>Part 1 built the left side — the app instrumentation with counters and gauges, and started Prometheus. Part 2 extends the instrumentation to include <strong>histograms</strong>, then builds out the right side — PromQL percentile queries, and the full Grafana dashboard and alerting workflow.</p>
+</section>
+
+<section id="dep-graph">
+<h2>Dependency Graph</h2>
+<p>The conceptual dependencies in this lecture build on each other in a strict order. Understanding each node is required before the next makes sense.</p>
+
+<figure>
+<div class="mermaid">
+flowchart TD
+  A["Counter &amp; Gauge<br/>(Part 1)"] --> B["The distribution problem<br/>(why counters fail for latency)"]
+  B --> C["Histogram concept<br/>(buckets, cumulative, _bucket/_count/_sum)"]
+  C --> D["prom-client Histogram<br/>(code: define + observe)"]
+  D --> E["Prometheus scrapes histogram metrics"]
+  E --> F["PromQL: rate() over _count"]
+  E --> G["PromQL: histogram_quantile()"]
+  F --> H["Grafana: request-rate panel"]
+  G --> I["Grafana: p95-latency panel"]
+  H --> J["Grafana alert rules"]
+  I --> J
+  J --> K["Contact points &amp; notification policies"]
+</div>
+<figcaption>Figure 2 — Concept dependency graph. Each node depends on all nodes above it. If you are confused at any step, the source of confusion almost always lives one or two nodes higher.</figcaption>
+</figure>
+
+<details>
+<summary>PlantUML companion — Component diagram of the monitoring stack</summary>
+<pre><code>@startuml
+package "Developer Machine" {
+  component [Node.js App\n(prom-client)] as APP
+  component [prometheus.yaml] as YAML
+  component [docker-compose.yml] as DC
+}
+
+package "Docker Network: monitoring" {
+  component [Prometheus\n:9090] as PROM
+  component [Grafana\n:3001] as GRAF
+}
+
+APP -right-> PROM : "GET /metrics\n(scrape every 15s)"
+YAML .down.> PROM : "scrape config\n(bind mount)"
+DC .down.> APP : "builds + starts"
+DC .down.> PROM : "starts"
+DC .down.> GRAF : "starts"
+PROM -right-> GRAF : "PromQL data source"
+GRAF -down-> [Alert Contact Points\n(email/Slack/PagerDuty)] : "alert notifications"
+@enduml</code></pre>
+<p class="muted">This PlantUML component diagram shows the three containers, how they are started by docker-compose, and the data-flow arrows: the app publishes metrics, Prometheus scrapes them, and Grafana queries Prometheus to power dashboards and alerts.</p>
+</details>
+</section>
+
+<section id="recap-counter-gauge">
+<h2>Recap: Counters &amp; Gauges</h2>
+<p>Part 1 covered the first two Prometheus metric types in depth. Here is the condensed reference so Part 2 is self-contained.</p>
+
+<div class="grid2">
+  <article class="concept">
+    <h3>Counter</h3>
+    <p>A value that can only go up (or reset to zero on process restart). It is always an integer. You never decrement it.</p>
+    <p><strong>Key examples:</strong> total number of HTTP requests received, total number of errors thrown, total bytes sent.</p>
+    <p><strong>prom-client:</strong> <code>new client.Counter({ name: 'http_requests_total', help: '...' })</code>, then <code>counter.inc()</code> on each request.</p>
+    <p><strong>PromQL pattern:</strong> Wrap in <code>rate(...[5m])</code> to get the per-second rate; raw counter is monotonically increasing and not useful as a graph on its own.</p>
+  </article>
+  <article class="concept">
+    <h3>Gauge</h3>
+    <p>A value that can go up <em>and</em> down. Still an integer in practice. Represents a current snapshot.</p>
+    <p><strong>Key examples:</strong> number of currently active requests, current CPU usage, current queue depth.</p>
+    <p><strong>prom-client:</strong> <code>new client.Gauge({ ... })</code>, then <code>gauge.inc()</code> on request start and <code>gauge.dec()</code> on request finish.</p>
+    <p><strong>PromQL pattern:</strong> Query the raw value directly — <code>active_requests</code> gives you the current count without needing <code>rate()</code>.</p>
+  </article>
+</div>
+
+<div class="callout">
+  <strong>The shared limitation of both:</strong> Counters and gauges hold a single number at any moment. They are excellent for counting things that are inherently integers — "50 requests happened", "7 users are active". But what if the thing you want to measure is <em>not</em> an integer and can take infinitely many distinct values? That is the problem histograms solve, and it is covered in the very next section.
+</div>
+
+<div class="callout analogy">
+  <strong>One-line mental model:</strong> Counter = a car odometer (only ever goes up). Gauge = the car's current speed (up and down in real time). Histogram = a speed camera that sorts every passing car into "0–30 mph", "30–60 mph", "60–90 mph" bins — you do not record the exact speed of each car, but you do know the distribution.
+</div>
+
+<h3>What Part 2 adds</h3>
+<p>Today's lecture introduces the third metric type — the <strong>histogram</strong> — and then shows how to query all three types meaningfully in Grafana dashboards with alerting on top. The instructor summarises this as: <em>"We have learned about counters. We have heard about gauges. Today is the third metric type plus dashboards."</em></p>
+</section>
+
+<section id="why-not-enough">
+<h2>Why Counters/Gauges Aren't Enough for Distributions</h2>
+<p>To understand why histograms exist, you must first feel the pain of trying to track a continuous measurement with the tools you already have.</p>
+
+<h3>The motivating problem: request latency</h3>
+<p>Suppose you want to answer the question: <em>how long did it take for each HTTP request to be handled?</em></p>
+<p>Request latency (or response time) is a floating-point number. It can be <code>0.1 ms</code>, <code>0.11 ms</code>, <code>0.1132 ms</code>, <code>1.5 s</code>. Every single request can produce a distinct value. There is no upper bound on precision.</p>
+
+<h3>The naive approach: one counter per exact value</h3>
+<p>You could create a counter called "number of requests that took exactly X milliseconds" for every possible X:</p>
+
+<pre class="art">
+Counter: requests_duration_0.1000ms    = 1
+Counter: requests_duration_0.1100ms    = 1
+Counter: requests_duration_0.1132ms    = 1
+Counter: requests_duration_0.2222ms    = 1
+Counter: requests_duration_1500.0000ms = 1
+...  (potentially millions of rows)
+</pre>
+
+<p>As the instructor explains: <em>"You can use a counter here, but the problem with the counter is you will have too many rows. The thing on the left can be infinite. You can have a request that took 0.1 second, you can have a request that took 0.11 second, and this will keep on going. So you can't really create infinite number of counters."</em></p>
+
+<div class="callout danger">
+  <strong>Series explosion (cardinality problem):</strong> Prometheus stores every unique label combination as a separate time series. If you encoded the exact duration as a label value, you would generate one new time series per request. With thousands of requests per second, your Prometheus instance would run out of memory within minutes. This is known as <strong>high cardinality</strong> and is the cardinal sin of Prometheus instrumentation.
+</div>
+
+<h3>Why not just store an average?</h3>
+<p>You could store <em>sum of all durations</em> (a counter) and <em>count of all requests</em> (another counter), and divide them to get an average. Prometheus actually gives you this automatically as part of the histogram type. But an average hides the distribution:</p>
+
+<div class="callout warn">
+  <strong>The averaging fallacy:</strong> Suppose 90% of your requests complete in 1 ms, and 10% take 100 ms. The average is about 10.9 ms. That number does not tell you that 1 in 10 users is having a terrible experience. A p99 latency metric would immediately surface the 100 ms tail. Averages are comfortable lies; percentiles are uncomfortable truths.
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — exam score averaging:</strong> If a class of 30 students has 27 students scoring 95/100 and 3 students scoring 20/100, the class average is about 84. A teacher who only looks at the average does not know that 3 students are about to fail. Percentile-based analysis (e.g. "the bottom 10% scored below 25") reveals the problem immediately. Histograms give you the data to compute those percentiles.
+</div>
+
+<h3>The bucket insight</h3>
+<p>The solution is to <em>group</em> observations into ranges (buckets) instead of recording every exact value. You decide in advance: "I care about five questions —</p>
+<ol>
+  <li>How many requests took less than 0.1 ms? (blazing fast)</li>
+  <li>How many took less than 1 ms? (fast)</li>
+  <li>How many took less than 5 ms? (acceptable)</li>
+  <li>How many took less than 100 ms? (slow)</li>
+  <li>How many took any amount of time at all? (+Inf)</li>
+</ol>
+<p>Now you have exactly five counters regardless of how many billions of requests come in. You accept a controlled amount of <strong>information loss</strong> (you no longer know that a specific request took 0.1132 ms vs 0.0987 ms), but you gain the ability to answer distribution-level questions at scale.</p>
+
+<div class="callout analogy">
+  <strong>Analogy — the tally-sheet problem:</strong> Imagine tracking every person's exact height in centimetres on a tally sheet — you'd need a separate row for every millimetre from 140 cm to 220 cm, and most rows would have zeros. Instead, biologists group heights into bins (140–150, 150–160, etc.) and record how many people fall in each bin. The distribution is preserved; the useless precision is discarded.
+</div>
+</section>
+
+<section id="histograms">
+<h2>Histograms — Cumulative Buckets</h2>
+
+<h3>Beginner definition</h3>
+<p>A <strong>Prometheus histogram</strong> is a metric that groups observations into a set of pre-defined boundaries (called buckets). For each boundary, it keeps a running counter of how many observations fell at or below that value. It also tracks the total count and total sum of all observations so you can compute averages.</p>
+
+<h3>The critical detail: cumulative, not range-based</h3>
+<p>This is the most important thing to get right, and it is the most common source of confusion. Prometheus histograms store <em>cumulative</em> counts — each bucket's value is the total number of observations that were less than or equal to that bucket's upper boundary, counting from zero, not from the previous boundary.</p>
+
+<div class="formula">
+bucket[le="X"] = count of all observations where value ≤ X
+</div>
+
+<p>This means if you want to know "how many observations fell between boundary A and boundary B", you must subtract:</p>
+
+<div class="formula">
+count(A &lt; value ≤ B) = bucket[le="B"] − bucket[le="A"]
+</div>
+
+<div class="callout analogy">
+  <strong>Analogy — cumulative exam grades:</strong> Imagine a teacher reporting grades as "how many students scored ≤ 90", "how many scored ≤ 80", "how many scored ≤ 70" rather than "how many scored between 80 and 90". The second number (≤ 80) already includes everyone who scored ≤ 90 (wait — no, ≤ 80 is a subset of ≤ 90, which is the point). To find how many scored exactly in the 80–90 range, you subtract the ≤ 80 count from the ≤ 90 count. Prometheus histograms work the same way.
+</div>
+
+<h3>A concrete worked example from the lecture</h3>
+<p>The instructor walks through this exact calculation live. Suppose 5 requests arrive and their latencies (in ms) are: <code>0.009, 0.3, 1.2, 2.5, 4.1</code>. With buckets at 0.1 ms, 1 ms, 5 ms, 10 ms, the histogram produces:</p>
+
+<pre class="art">
+Bucket boundary (le=)  | Cumulative count | Range interpretation
+-----------------------+------------------+------------------------------------------
+0.1  ms                | 1                | 1 request took ≤ 0.1 ms
+1    ms                | 2                | 2 requests took ≤ 1 ms  (1 new in 0.1–1)
+5    ms                | 5                | 5 requests took ≤ 5 ms  (3 new in 1–5)
+10   ms                | 5                | same 5; none between 5–10
++Inf                   | 5                | all 5 (sanity check)
+</pre>
+
+<p>As the instructor says: <em>"If I do a bucket of 50 minus 10, I get 40 requests that took between 0.1 and 5 milliseconds. The cumulative value stored here equals 50. 50 is not between this and this. 50 is between 0 and this."</em></p>
+
+<figure>
+<div class="mermaid">
+flowchart LR
+  subgraph obs["Incoming observations (ms)"]
+    O1["0.009 ms"]
+    O2["0.300 ms"]
+    O3["1.200 ms"]
+    O4["2.500 ms"]
+    O5["4.100 ms"]
+  end
+  subgraph buckets["Histogram buckets (cumulative)"]
+    B1["le=0.1 → 1"]
+    B2["le=1   → 2"]
+    B3["le=5   → 5"]
+    B4["le=10  → 5"]
+    B5["le=+Inf → 5"]
+  end
+  O1 --> B1
+  O1 --> B2
+  O1 --> B3
+  O1 --> B4
+  O1 --> B5
+  O2 --> B2
+  O2 --> B3
+  O2 --> B4
+  O2 --> B5
+  O3 --> B3
+  O3 --> B4
+  O3 --> B5
+  O4 --> B3
+  O4 --> B4
+  O4 --> B5
+  O5 --> B3
+  O5 --> B4
+  O5 --> B5
+</div>
+<figcaption>Figure 3 — Each observation is counted in every bucket whose upper boundary is greater than or equal to the observation's value. This is why the values are strictly non-decreasing as you go from smaller to larger boundaries.</figcaption>
+</figure>
+
+<h3>The three series Prometheus creates automatically</h3>
+<p>When you create a <code>Histogram</code> named <code>http_request_duration_ms</code>, Prometheus automatically creates <strong>three families of metrics</strong> on your <code>/metrics</code> endpoint:</p>
+
+<table>
+  <thead><tr><th>Series name</th><th>What it stores</th><th>Example value</th></tr></thead>
+  <tbody>
+    <tr><td><code>http_request_duration_ms_bucket{le="1"}</code></td><td>Cumulative count of observations ≤ 1 ms</td><td>2</td></tr>
+    <tr><td><code>http_request_duration_ms_count</code></td><td>Total number of observations (= <code>le="+Inf"</code> bucket)</td><td>5</td></tr>
+    <tr><td><code>http_request_duration_ms_sum</code></td><td>Sum of all observation values</td><td>8.109 (0.009+0.3+1.2+2.5+4.1)</td></tr>
+  </tbody>
+</table>
+
+<p>Average latency = <code>http_request_duration_ms_sum / http_request_duration_ms_count</code>. The instructor demonstrates this calculation live and notes the average is about 2 ms in their example.</p>
+
+<h3>Defining a Histogram with prom-client (Node.js)</h3>
+<p>Here is the complete instrumentation as shown in the lecture — a middleware that times every Express request and records the duration in a histogram with custom buckets and label dimensions.</p>
+
+<pre><code>// metrics/middleware/index.ts
+import client from 'prom-client';
+
+// --- Define the histogram ---
+// Name must end in a unit suffix by convention (_ms here for milliseconds).
+const requestDuration = new client.Histogram({
+  name: 'http_request_duration_ms',
+  help: 'Duration of HTTP requests in milliseconds',
+  labelNames: ['method', 'route', 'code'],  // three dimensions
+  // Bucket boundaries: choose them to span your expected latency range.
+  // Requests that take longer than the last explicit boundary go into +Inf.
+  buckets: [0.1, 1, 5, 10, 100, 1000, 3000],
+});
+
+// --- Middleware: attach to every request ---
+export function metricsMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const startTime = Date.now(); // wall-clock ms when request arrived
+
+  res.on('finish', () => {
+    // res.on('finish') fires after the response headers + body are flushed.
+    // At this point we know the final status code and the elapsed time.
+    const endTime = Date.now();
+    const durationMs = endTime - startTime;
+
+    // Observe records the measurement in whichever buckets it falls into.
+    // First arg: label values matching labelNames above.
+    // Second arg: the numeric observation value.
+    requestDuration.observe(
+      {
+        method: req.method,               // e.g. 'GET'
+        route:  req.route?.path ?? 'unknown', // e.g. '/users'
+        code:   res.statusCode.toString(), // e.g. '200'
+      },
+      durationMs,
+    );
+  });
+
+  next(); // pass control to the next middleware / route handler
+}</code></pre>
+
+<details>
+<summary>Walkthrough — how the middleware works line by line</summary>
+<ol>
+  <li><strong>Histogram definition:</strong> <code>new client.Histogram({...})</code> registers the metric with the default prom-client registry. Once registered, calling <code>prom-client.register.metrics()</code> will include the three auto-generated series (<code>_bucket</code>, <code>_count</code>, <code>_sum</code>).</li>
+  <li><strong>labelNames:</strong> <code>['method', 'route', 'code']</code> means each bucket line in the output will be qualified by these three labels, e.g. <code>http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="5"}</code>. This allows you to filter Grafana panels by route or method.</li>
+  <li><strong>buckets:</strong> The array <code>[0.1, 1, 5, 10, 100, 1000, 3000]</code> defines 7 explicit boundaries. Prometheus adds <code>+Inf</code> automatically for a total of 8 buckets. Every observation is placed into every bucket whose <code>le</code> boundary is ≥ the observation value.</li>
+  <li><strong>startTime:</strong> Captured before calling <code>next()</code>, so it includes all processing time including async I/O inside the route handler.</li>
+  <li><strong>res.on('finish', ...):</strong> This event fires after the full response is sent to the client — the correct point to measure end-to-end latency from the application's perspective.</li>
+  <li><strong>requestDuration.observe(labels, value):</strong> The first argument is the label set; the second is the duration. prom-client internally loops over all bucket boundaries and increments each one where <code>le &gt;= durationMs</code>.</li>
+  <li><strong>next():</strong> Must be called to continue the Express middleware chain. If you forget this, all requests hang.</li>
+</ol>
+</details>
+
+<div class="callout warn">
+  <strong>Minimal version (no labels):</strong> The lecture first shows a version with no labels for clarity. In that case the first argument to <code>observe</code> is omitted — you call <code>requestDuration.observe(durationMs)</code> directly. The production version adds the three dimensions so you can break down latency by route, method, and status code in Grafana.
+</div>
+
+<h3>What the /metrics output looks like</h3>
+<p>After a few requests, the <code>/metrics</code> endpoint produces output like this (abridged):</p>
+
+<pre><code># HELP http_request_duration_ms Duration of HTTP requests in milliseconds
+# TYPE http_request_duration_ms histogram
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="0.1"}  1
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="1"}    2
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="5"}    5
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="10"}   5
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="100"}  5
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="1000"} 5
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="3000"} 5
+http_request_duration_ms_bucket{method="GET",route="/users",code="200",le="+Inf"} 5
+http_request_duration_ms_count{method="GET",route="/users",code="200"}            5
+http_request_duration_ms_sum{method="GET",route="/users",code="200"}              8.109</code></pre>
+
+<details>
+<summary>Reading the output: derive range counts from cumulative totals</summary>
+<ol>
+  <li><code>le="0.1"</code> = 1 means exactly one request completed in ≤ 0.1 ms.</li>
+  <li><code>le="1"</code> = 2 means two requests completed in ≤ 1 ms. Therefore one request took between 0.1 ms and 1 ms (2 − 1 = 1).</li>
+  <li><code>le="5"</code> = 5 means all five requests completed in ≤ 5 ms. Three new requests fell in the 1–5 ms range (5 − 2 = 3).</li>
+  <li><code>le="10"</code> = 5 — same as le="5". Zero requests fell in the 5–10 ms range (5 − 5 = 0).</li>
+  <li><code>_count</code> = 5 is the total. It always equals the <code>le="+Inf"</code> bucket.</li>
+  <li><code>_sum</code> = 8.109 is the sum of all observation values. Average = 8.109 / 5 = 1.62 ms.</li>
+</ol>
+</details>
+
+<h3>Setting up Prometheus to scrape it (prometheus.yaml)</h3>
+<pre><code># prometheus.yaml
+global:
+  scrape_interval: 15s  # Pull every 15 seconds
+
+scrape_configs:
+  - job_name: 'node-app'
+    static_configs:
+      - targets: ['node-app:3000']  # service name inside Docker network
+        # Note: NOT localhost:3000 — Prometheus runs in its own container.
+        # Use the Docker Compose service name so the containers can resolve each other.</code></pre>
+
+<h3>Starting everything with Docker Compose</h3>
+<pre><code># docker-compose.yml
+version: '3.8'
+services:
+  node-app:
+    build: ./          # uses the Dockerfile in the current directory
+    ports:
+      - '3000:3000'
+    networks:
+      - monitoring
+
+  prometheus:
+    image: prom/prometheus
+    ports:
+      - '9090:9090'
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yaml
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana
+    ports:
+      - '3001:3000'    # Grafana's internal port is 3000; map to 3001 on host
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge</code></pre>
+
+<details>
+<summary>Walkthrough — why the network matters</summary>
+<ol>
+  <li>All three containers join the <code>monitoring</code> Docker bridge network.</li>
+  <li>On a Docker network, containers can reach each other by their <strong>service name</strong> (e.g. <code>prometheus</code>, <code>node-app</code>, <code>grafana</code>) instead of IP addresses.</li>
+  <li>The Prometheus config targets <code>node-app:3000</code> — this resolves to the Node.js container's port 3000 <em>inside the Docker network</em>, not to your laptop's port 3000. Writing <code>localhost:3000</code> would fail because it would resolve to the Prometheus container's own loopback, where nothing is listening on port 3000.</li>
+  <li>Similarly, when adding Grafana's data source, you enter <code>http://prometheus:9090</code>, not <code>http://localhost:9090</code>.</li>
+</ol>
+</details>
+
+<h3>A brief note on Summaries</h3>
+<p>Prometheus also has a <strong>Summary</strong> metric type, which is the sibling of Histogram. A Summary pre-computes quantiles (e.g. p50, p95) inside the instrumented application itself. The key tradeoff: Summaries give exact quantiles for a single instance but cannot be aggregated across multiple instances. Histograms give approximate quantiles (via <code>histogram_quantile</code>) but can be aggregated across many application replicas — which is almost always what you want in production. <strong>The general recommendation is to use Histograms for new code.</strong></p>
+</section>
+
+<section id="querying-histograms">
+<h2>Querying Histograms (PromQL)</h2>
+<p>The histogram metric on its own is just raw numbers. To make it useful in a dashboard you need to query it with PromQL. There are three patterns you will use repeatedly.</p>
+
+<h3>Pattern 1 — Request rate (requests per second)</h3>
+<p>Use <code>rate()</code> over the <code>_count</code> series to compute requests per second over a rolling time window.</p>
+
+<pre><code># Requests per second, broken down by route, method, and status code
+rate(http_request_duration_ms_count[5m])
+
+# Aggregate across all labels — total requests/sec for the whole app
+sum(rate(http_request_duration_ms_count[5m]))</code></pre>
+
+<div class="callout">
+  <strong>What the <code>[5m]</code> window means:</strong> Prometheus takes all scrape samples within the last 5 minutes, computes the difference between the first and last observed values, and divides by the total elapsed seconds (300). The result is the per-second rate averaged over that 5-minute window. Shorter windows (e.g. <code>[1m]</code>) react faster to spikes; longer windows (e.g. <code>[15m]</code>) are smoother. The instructor uses Grafana's built-in <code>$__rate_interval</code> variable which automatically picks an appropriate window for the zoom level.
+</div>
+
+<div class="callout analogy">
+  <strong>Rate vs raw counter:</strong> The raw counter is like the odometer reading on your car — it only ever goes up. <code>rate()</code> is like the speedometer — it tells you the current speed (requests per second). You can have a high odometer reading and a zero speedometer if the car is parked (traffic dropped to zero after a burst).
+</div>
+
+<h3>Pattern 2 — Average latency</h3>
+<p>Divide the <code>_sum</code> by the <code>_count</code> to get mean latency. This is the same calculation Prometheus does manually in the lecture.</p>
+
+<pre><code># Average request duration over 5-minute intervals
+rate(http_request_duration_ms_sum[5m])
+/
+rate(http_request_duration_ms_count[5m])</code></pre>
+
+<p>This gives the average in milliseconds. Use this with caution — as discussed in the "why not enough" section, the average hides tail latency. Prefer percentile queries for SLO tracking.</p>
+
+<h3>Pattern 3 — Latency percentiles with histogram_quantile</h3>
+<p>This is the most powerful — and most misunderstood — PromQL expression. It approximates the Nth percentile latency from the histogram buckets.</p>
+
+<pre><code># p95 latency — 95% of requests completed in less than this many ms
+histogram_quantile(
+  0.95,
+  rate(http_request_duration_ms_bucket[5m])
+)
+
+# p99 latency
+histogram_quantile(
+  0.99,
+  rate(http_request_duration_ms_bucket[5m])
+)
+
+# p50 (median) latency
+histogram_quantile(
+  0.50,
+  rate(http_request_duration_ms_bucket[5m])
+)</code></pre>
+
+<details>
+<summary>Walkthrough — how histogram_quantile works internally</summary>
+<ol>
+  <li><strong><code>rate(http_request_duration_ms_bucket[5m])</code></strong> first computes the per-second rate of increase for each bucket separately. So you get a rate value for <code>le="0.1"</code>, a rate value for <code>le="1"</code>, etc.</li>
+  <li><strong>Prometheus then interpolates.</strong> For p95, it finds the two buckets that straddle the 95th percentile count (i.e. the bucket below 95% and the bucket above 95%), then does linear interpolation within that bucket to estimate the exact value at the 95th percentile.</li>
+  <li><strong>This is an approximation.</strong> The estimate is only as good as your bucket placement. If most of your traffic falls in the bucket <code>le="5"</code> to <code>le="100"</code> and you have nothing in between, the interpolation will be coarse. Choose buckets that are dense near the values you care about.</li>
+  <li><strong>The <code>le</code> label must not be stripped.</strong> If you apply <code>sum(...) by (route)</code> before <code>histogram_quantile</code>, always keep <code>le</code> in the <code>by</code> clause: <code>sum(rate(...bucket[5m])) by (route, le)</code>, otherwise the buckets collapse and the calculation is wrong.</li>
+</ol>
+</details>
+
+<div class="callout">
+  <strong>What p95 means in plain English:</strong> If <code>histogram_quantile(0.95, ...)</code> returns 4.2 ms, it means 95% of your requests completed in 4.2 ms or less. The remaining 5% took longer. This is the number you put in your SLO: "95% of requests must complete in under 200 ms". A p99 of 50 ms means 99 out of every 100 users got a response in ≤ 50 ms.
+</div>
+
+<div class="callout analogy">
+  <strong>The marathon analogy:</strong> In a marathon of 1000 runners, p95 finish time is the time at which 950 runners have crossed the line. The last 50 are still running. You do not care about the exact time of each of those 50 — what matters is that the bulk of your field is done. Similarly, p95 latency is the "finish line" for 95% of your users.
+</div>
+
+<h3>Combining patterns in Grafana — the three canonical panels</h3>
+<p>From the lecture, the three most useful dashboard panels for a latency histogram are:</p>
+
+<table>
+  <thead><tr><th>Panel</th><th>PromQL query</th><th>Why it matters</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Request rate (req/s)</td>
+      <td><code>sum(rate(http_request_duration_ms_count[5m]))</code></td>
+      <td>Traffic signal — are we getting more or fewer requests? Spike = potential incident or DDoS.</td>
+    </tr>
+    <tr>
+      <td>p95 latency</td>
+      <td><code>histogram_quantile(0.95, sum(rate(http_request_duration_ms_bucket[5m])) by (le))</code></td>
+      <td>SLO compliance — is the service responding fast enough for 95% of users?</td>
+    </tr>
+    <tr>
+      <td>Error rate</td>
+      <td><code>sum(rate(http_request_duration_ms_count{code=~"5.."}[5m])) / sum(rate(http_request_duration_ms_count[5m]))</code></td>
+      <td>Reliability — what fraction of requests are failing? Use regex <code>5..</code> to match all 5xx codes.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <strong>Histogram vs counter for error rate:</strong> You can use either the histogram <code>_count</code> series or a dedicated error counter for the error rate calculation. The histogram approach is convenient because you already have the <code>code</code> label. The dedicated counter approach is slightly more explicit. Either works; pick one and be consistent.
+</div>
+
+<h3>Practical PromQL examples the instructor ran live</h3>
+<pre><code># 1. Total requests ever to /metrics endpoint
+http_requests_total{route="/metrics"}
+
+# 2. Sum all label combinations to see total requests app-wide
+sum(http_requests_total)
+
+# 3. Rate of requests per second (5-minute smoothing window)
+sum(rate(http_requests_total[5m]))
+
+# 4. Average time to serve /metrics endpoint (in ms)
+rate(http_request_duration_ms_sum{route="/metrics"}[5m])
+/
+rate(http_request_duration_ms_count{route="/metrics"}[5m])
+
+# 5. p95 latency for GET /users
+histogram_quantile(
+  0.95,
+  rate(http_request_duration_ms_bucket{method="GET",route="/users"}[5m])
+)</code></pre>
+
+<div class="callout">
+  <strong>Why the rate was 0.066 req/s in the lecture:</strong> The instructor observed the Prometheus scrape endpoint had a request rate of about 0.066 req/s and explained the maths: Prometheus scrapes every 15 seconds = 1 request per 15 s = 1/15 = 0.0667 req/s. When a second Prometheus instance (Grafana querying the production Prometheus) was added, the rate doubled to 0.133 req/s. This is a real-world example of observability infrastructure creating its own load.
+</div>
+</section>
+
+<section id="building-dashboards">
+<h2>Building Dashboards in Prometheus &amp; Grafana</h2>
+
+<h3>Step 1 — The Prometheus UI (quick exploration)</h3>
+<p>When you start Prometheus (via <code>docker compose up</code>), the Prometheus UI is available at <code>http://localhost:9090</code>. It is a built-in query interface intended for ad-hoc exploration, not permanent dashboards. Use it to:</p>
+<ul>
+  <li>Verify your scrape targets are healthy (<code>Status → Targets</code>).</li>
+  <li>Prototype PromQL expressions before adding them to Grafana.</li>
+  <li>Debug metric names and label values that prom-client is actually emitting.</li>
+</ul>
+
+<div class="callout warn">
+  <strong>Prometheus UI limitation:</strong> It does not support persistent dashboards, user management, multiple data sources, or alert routing. For production observability, use Grafana.
+</div>
+
+<h3>Step 2 — Add Prometheus as a Grafana data source</h3>
+<p>Grafana is a generic dashboard tool — it can talk to dozens of data sources (Prometheus, InfluxDB, Google Analytics, Elasticsearch, etc.). You must tell it where your Prometheus is before you can create panels.</p>
+
+<ol class="flow">
+  <li>Go to <code>http://localhost:3001</code> and log in (default: admin / admin).</li>
+  <li>Navigate to <strong>Connections → Data sources → Add new data source</strong>.</li>
+  <li>Select <strong>Prometheus</strong> from the list.</li>
+  <li>In the URL field, enter <code>http://prometheus:9090</code> — <em>not</em> <code>http://localhost:9090</code>. Grafana is a Docker container and must refer to Prometheus by its Docker Compose service name.</li>
+  <li>Click <strong>Save &amp; test</strong>. You should see "Successfully queried the Prometheus API".</li>
+</ol>
+
+<div class="callout analogy">
+  <strong>Why not localhost?</strong> Think of each Docker container as a separate apartment in a building. Saying "go to apartment 9090 on this floor" (localhost) points to the Grafana container's own port 9090 — where nothing is running. To reach Prometheus (in apartment <em>prometheus</em>), you use its name: <code>http://prometheus:9090</code>. Docker networking acts as the building's intercom system, resolving service names to internal IP addresses.
+</div>
+
+<h3>Step 3 — Create a new dashboard</h3>
+<p>Navigate to <strong>Dashboards → New dashboard → Add visualisation</strong>. Grafana opens the panel editor. The interface has three main sections: the chart preview at the top, the query builder in the middle (where you write PromQL), and visualization options on the right.</p>
+
+<h3>Panel 1 — Total requests counter</h3>
+<p>This panel shows the raw cumulative request count — a monotonically increasing line that tells you how many requests have ever hit an endpoint.</p>
+
+<pre><code># In the query editor (metric A):
+http_requests_total{route="/metrics"}</code></pre>
+
+<p>Set the visualization type to <strong>Time series</strong>. The graph will show a steadily rising line. Change the time range to "Last 2 days" to see historical data.</p>
+
+<h3>Panel 2 — Request rate (req/s)</h3>
+<p>This is the more operationally useful view — it shows the current traffic rate rather than the accumulated total. Grafana even prompts you: <em>"Selected metric is a counter. Consider calculating the rate."</em></p>
+
+<pre><code># Using Grafana's dynamic rate interval variable (recommended):
+rate(http_requests_total{route="/metrics"}[$__rate_interval])
+
+# Or hard-coded window (simpler for learning):
+rate(http_requests_total{route="/metrics"}[5m])</code></pre>
+
+<div class="callout">
+  <strong><code>$__rate_interval</code> explained:</strong> This is a Grafana template variable that automatically adjusts to match the zoom level of your time range. If you're viewing 15 minutes, it might be 30s; if viewing 3 days, it might be 1h. Using it means your panel always shows a smooth, appropriately-sampled rate without you having to manually tune the window whenever you change the time range.
+</div>
+
+<h3>Panel 3 — p95 latency time series</h3>
+<p>This is the most important panel for a latency SLO. It answers: "Is our service fast enough for 95% of users, right now?"</p>
+
+<pre><code>histogram_quantile(
+  0.95,
+  sum(rate(http_request_duration_ms_bucket[5m])) by (le)
+)</code></pre>
+
+<p>To break down by route (see per-endpoint p95):</p>
+<pre><code>histogram_quantile(
+  0.95,
+  sum(rate(http_request_duration_ms_bucket[5m])) by (le, route)
+)</code></pre>
+
+<h3>Panel 4 — Active requests (gauge panel)</h3>
+<p>For a metric like <code>active_requests</code> (a gauge that goes up when a request arrives and down when it completes), use a Grafana <strong>Gauge</strong> visualization instead of Time series. It shows a single current value with a coloured needle, similar to a car's speedometer.</p>
+
+<pre><code>active_requests</code></pre>
+
+<p>The instructor demonstrates this panel and notes that their implementation had a bug — the gauge was not decrementing — resulting in the counter stuck at 7 instead of fluctuating. This is a good example of how dashboards catch instrumentation bugs immediately.</p>
+
+<h3>Grafana dashboard layout diagram</h3>
+<figure>
+<div class="mermaid">
+flowchart TD
+  subgraph dash["Grafana Dashboard: API Health"]
+    P1["Time Series Panel<br/>Total requests to /metrics<br/>http_requests_total{route='/metrics'}"]
+    P2["Time Series Panel<br/>Request rate (req/s)<br/>rate(http_requests_total 5m window)"]
+    P3["Time Series Panel<br/>p95 latency (ms)<br/>histogram_quantile(0.95,...)"]
+    P4["Gauge Panel<br/>Active requests (live)<br/>active_requests"]
+  end
+  DS["Prometheus data source<br/>http://prometheus:9090"] -. "PromQL" .-> P1
+  DS -. "PromQL" .-> P2
+  DS -. "PromQL" .-> P3
+  DS -. "PromQL" .-> P4
+</div>
+<figcaption>Figure 4 — A sample four-panel Grafana dashboard. Each panel runs an independent PromQL query against the Prometheus data source. Panels can be resized, rearranged, and combined on a single screen.</figcaption>
+</figure>
+
+<h3>Saving and sharing</h3>
+<p>Press <strong>Ctrl + S</strong> (or Cmd + S on macOS) to save a dashboard. Give each save a meaningful description (e.g. "Added p95 latency panel"). Dashboards can be exported as JSON and checked into version control — this is standard practice in production engineering teams so the dashboard definition lives alongside the application code.</p>
+
+<h3>A note on the production vs localhost tradeoff</h3>
+<p>The instructor connects Grafana to their production Prometheus instance (<code>prom.hundexefs.com</code>) midway through the demo because it has more historical data (7+ days vs seconds). In your own work, the same pattern applies: connect Grafana to whichever Prometheus has the most meaningful data for the queries you are building.</p>
+</section>
+
+<section id="alerts-best-practices">
+<h2>Alerts &amp; Best Practices</h2>
+
+<h3>The Grafana alerting model</h3>
+<p>Grafana alerting has three layers that must be configured together:</p>
+
+<div class="grid2">
+  <div class="card">
+    <h4>1. Alert Rules</h4>
+    <p>Define the <em>condition</em> that triggers the alert — a PromQL query plus a threshold. Example: "if <code>sum(rate(http_requests_total[5m]))</code> exceeds 200 req/s, alert."</p>
+    <p>Each rule also has an <strong>evaluation group</strong> (how often the rule is checked, e.g. every 1 minute) and a <strong>pending period</strong> (how long the condition must be continuously true before the alert actually fires).</p>
+  </div>
+  <div class="card">
+    <h4>2. Contact Points</h4>
+    <p>Define <em>who</em> gets notified and <em>how</em>. Grafana supports email, Slack, PagerDuty, Discord, webhooks, and more. You name a contact point (e.g. "Backend Team") and add one or more notification channels to it.</p>
+    <p>For email, you need SMTP credentials configured in Grafana. For Slack, you need a Slack webhook URL or bot token.</p>
+  </div>
+</div>
+<div class="card" style="margin-top:12px">
+  <h4>3. Notification Policies</h4>
+  <p>Define <em>which alert rules</em> route to <em>which contact points</em>. Labels are the routing key. Example: alerts labelled <code>team=backend</code> route to the Backend contact point; alerts labelled <code>severity=critical</code> also route to the CTO contact point.</p>
+</div>
+
+<h3>Creating an alert rule — walkthrough from the lecture</h3>
+<pre><code>Alert rule name: alert-high-request-rate
+Data source:     Prometheus
+PromQL (query A): sum(rate(http_requests_total[5m]))
+Condition:       A IS ABOVE 0.22  (replace with 200 in production)
+Evaluation group: slow-evaluations  (every 1 minute)
+Pending period:  5 minutes
+Labels:
+  team     = backend
+  severity = warning</code></pre>
+
+<details>
+<summary>Walkthrough — what each field does</summary>
+<ol>
+  <li><strong>PromQL query A:</strong> Prometheus evaluates this expression. The result (0.133 in the demo) is stored as variable A.</li>
+  <li><strong>Condition: A IS ABOVE 0.22:</strong> If A &gt; 0.22, the alert moves to <em>Pending</em>. If A drops below 0.22, it returns to <em>Normal</em>.</li>
+  <li><strong>Evaluation group / 1 minute:</strong> Grafana checks this rule once per minute. All rules in the same evaluation group share the same interval. If you set this too low (e.g. every 5 seconds), it creates unnecessary load. 1–5 minutes is typical.</li>
+  <li><strong>Pending period / 5 minutes:</strong> A transient spike that resolves in 2 minutes will <em>not</em> page anyone — the condition must be continuously above the threshold for 5 consecutive evaluation cycles. This dramatically reduces alert noise. The instructor calls this "so you don't wake up an engineer for a random spike".</li>
+  <li><strong>Labels (team, severity):</strong> These are arbitrary key-value pairs. Notification policies match alerts to contact points using these labels. Think of them as routing tags for your alert routing tree.</li>
+</ol>
+</details>
+
+<h3>Alert lifecycle states</h3>
+<table>
+  <thead><tr><th>State</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>Normal</td><td>Condition is not met. No action needed.</td></tr>
+    <tr><td>Pending</td><td>Condition is met but the pending period has not elapsed. Watching and waiting.</td></tr>
+    <tr><td>Firing</td><td>Condition has been continuously met for longer than the pending period. Contact points are notified.</td></tr>
+    <tr><td>Resolved</td><td>Condition returned to normal after having been Firing. A resolution notification is sent.</td></tr>
+  </tbody>
+</table>
+
+<h3>The four golden signals — what to alert on</h3>
+<p>Google's Site Reliability Engineering book defines four signals that, together, give you a complete picture of a service's health. Every production monitoring setup should have at least one alert per signal:</p>
+
+<div class="callout analogy">
+  <strong>Analogy — the doctor's core vitals:</strong> When you go to the emergency room, the nurse immediately checks your pulse (traffic), blood pressure (saturation), temperature (errors/inflammation), and how long you've been symptomatic (latency). These four readings are enough to triage almost any condition. The four golden signals are exactly the same idea for software services.
+</div>
+
+<table>
+  <thead><tr><th>Signal</th><th>What it measures</th><th>Metric type</th><th>Example query</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Latency</strong></td>
+      <td>How long requests take — especially the tail (p99). Distinguish successful vs failed requests (failed requests can be fast, masking slow successful ones).</td>
+      <td>Histogram → histogram_quantile</td>
+      <td><code>histogram_quantile(0.99, rate(http_request_duration_ms_bucket[5m]))</code></td>
+    </tr>
+    <tr>
+      <td><strong>Traffic</strong></td>
+      <td>How much demand is placed on the service. Requests per second is the standard measure. A sudden spike or drop is equally alarming.</td>
+      <td>Counter → rate</td>
+      <td><code>sum(rate(http_requests_total[5m]))</code></td>
+    </tr>
+    <tr>
+      <td><strong>Errors</strong></td>
+      <td>Rate of failed requests — explicitly as HTTP 5xx codes, or implicitly as timeouts or wrong responses. Usually expressed as a percentage.</td>
+      <td>Counter → rate ratio</td>
+      <td><code>rate(http_requests_total{code=~"5.."}[5m]) / rate(http_requests_total[5m])</code></td>
+    </tr>
+    <tr>
+      <td><strong>Saturation</strong></td>
+      <td>How full the service is — CPU %, memory %, queue depth, connection pool usage. Saturation predicts imminent failure before latency degrades.</td>
+      <td>Gauge</td>
+      <td><code>active_requests</code>, <code>process_cpu_seconds_total</code>, <code>nodejs_heap_used_bytes</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Best practices for choosing histogram buckets</h3>
+<p>Bucket selection is an engineering judgment call that has a large impact on the usefulness of your percentile estimates.</p>
+
+<ul>
+  <li><strong>Cover your expected range:</strong> If your SLO is "p99 &lt; 500 ms", you must have bucket boundaries around 500 ms — e.g. 200, 300, 500, 1000. If all observations cluster in the same bucket, <code>histogram_quantile</code> can only give you the bucket boundary, not a useful interpolation.</li>
+  <li><strong>Use logarithmic spacing for wide ranges:</strong> The default prom-client exponential buckets (<code>client.exponentialBuckets(0.1, 2, 10)</code>) double the boundary each time: 0.1, 0.2, 0.4, 0.8, 1.6, ... ms. This gives good resolution at small values and coarser resolution at large values, which matches most latency distributions.</li>
+  <li><strong>Avoid too many buckets:</strong> More buckets = more time series = more Prometheus memory and storage. The default prom-client buckets (<code>client.defaultBuckets</code>) — [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10] in seconds — are a good starting point for HTTP APIs.</li>
+  <li><strong>Avoid high-cardinality label combinations:</strong> If you add a label like <code>user_id</code> to a histogram, you create one full set of bucket series per user — potentially millions of series. Only use labels with a small, bounded number of values (status code, method, route, service name).</li>
+</ul>
+
+<div class="callout danger">
+  <strong>The cardinality time-bomb:</strong> A histogram with 8 buckets × 4 methods × 10 routes × 3 status codes creates 8 × 4 × 10 × 3 = 960 time series. Add a <code>user_id</code> label for 100,000 users and you suddenly have 96,000,000 time series. This will crash Prometheus. Never use unbounded values as histogram label dimensions.
+</div>
+
+<h3>SLOs and alerting on percentiles</h3>
+<p>A Service Level Objective (SLO) is a target you agree to with your stakeholders — e.g. "99% of requests will complete in under 300 ms". The histogram gives you the data to track and alert on SLO compliance:</p>
+
+<pre><code># Alert: p99 latency exceeded SLO threshold
+# Fire if the p99 latency over the last 5 minutes exceeds 300 ms
+histogram_quantile(0.99, rate(http_request_duration_ms_bucket[5m])) &gt; 300
+
+# Alert: error rate exceeded 1%
+sum(rate(http_requests_total{code=~"5.."}[5m]))
+/
+sum(rate(http_requests_total[5m]))
+&gt; 0.01</code></pre>
+
+<div class="callout warn">
+  <strong>Alert on percentiles, never on averages:</strong> An average of 50 ms can hide a p99 of 5000 ms. SLOs written as averages will systematically mask tail latency. Always write SLO alerts as percentile conditions.
+</div>
+</section>
+
+<section id="mental-models">
+<h2>Mental Models</h2>
+
+<article class="concept">
+  <h3>Mental Model 1 — The Grade-Band Histogram</h3>
+  <p>Imagine a teacher who, instead of recording each student's exact test score (93.4, 87.2, 91.1 ...), sorts them into grade bands: A (90–100), B (80–90), C (70–80), D (60–70), F (below 60). The grade band is the bucket. The teacher loses the exact score but gains a distribution view that answers the important question: "How is the class doing overall?"</p>
+  <p><strong>Mapping to Prometheus:</strong> Exact test score = exact request latency (unmanageable to store). Grade band = histogram bucket boundary (e.g. ≤ 100 ms). Grade count = bucket value. "How is the class doing?" = "What is our p95 latency?"</p>
+  <p>The crucial Prometheus twist: buckets are <em>cumulative</em>. The teacher reports "how many students scored ≤ 90", "how many ≤ 80", "how many ≤ 70". To find how many scored in the 80–90 range, you subtract consecutive cumulative totals.</p>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 2 — The One-Way Ratchet + The Slope</h3>
+  <p>A <strong>counter</strong> is a one-way ratchet — it clicks up, never back. Raw counters are rarely useful to graph directly because they only ever rise. What you care about is the <em>slope</em> of the ratchet — how fast it is clicking.</p>
+  <p><code>rate(counter[5m])</code> computes the slope. A steep slope = lots of events per second. A flat slope = events have stopped. A negative slope is impossible for a counter (it can only happen if the process restarted and the counter was reset to 0, which Prometheus handles by using "increased delta" calculations).</p>
+  <p>Histogram buckets are also counters (one-way ratchets). The <code>histogram_quantile()</code> function works on the slopes of those ratchets, which is why you always wrap it with <code>rate(...)</code> on the <code>_bucket</code> series.</p>
+</article>
+
+<article class="concept">
+  <h3>Mental Model 3 — Grafana as the Mission Control Room</h3>
+  <p>Prometheus is like a data logger — it faithfully records everything but has a minimal display. Grafana is the full mission control room: multiple screens, configurable panels, colour-coded thresholds, and an alarm system that pages engineers when something goes wrong.</p>
+  <p>The "data source" configuration in Grafana is the cable that connects the screens to the data logger. Everything else in Grafana — panels, dashboards, alerts, contact points — is wiring up the displays and alarms to that single cable.</p>
+  <p>The three-layer alert model (rule → contact point → notification policy) maps directly to: "What is the alarm condition?" → "Which team's phone does it ring?" → "Under what routing rules?"</p>
+</article>
+</section>
+
+<section id="mistakes">
+<h2>Common Mistakes</h2>
+
+<article class="concept">
+  <h3>Mistake 1 — Tracking distributions with one counter per exact value (series explosion)</h3>
+  <p><strong>Wrong approach:</strong> Creating a separate counter for every distinct observed value: <code>requests_latency_0.1ms</code>, <code>requests_latency_0.11ms</code>, <code>requests_latency_0.1132ms</code>...</p>
+  <p><strong>Why it breaks:</strong> Continuous measurements like latency can take millions of distinct values. Each distinct label combination becomes a new time series in Prometheus. With thousands of requests per second, you will exhaust Prometheus memory in minutes. This is called <em>cardinality explosion</em>.</p>
+  <p><strong>Fix:</strong> Use a Histogram with a fixed set of bucket boundaries. Accept the controlled information loss (exact value → bucket range) in exchange for a bounded, manageable number of time series.</p>
+</article>
+
+<article class="concept">
+  <h3>Mistake 2 — Poorly chosen bucket boundaries (all observations in one bucket)</h3>
+  <p><strong>Wrong approach:</strong> Using default or arbitrary buckets that do not match your actual latency distribution. For example, buckets at [1 s, 10 s, 100 s] for a service that consistently responds in 5–50 ms — all observations end up in the first bucket.</p>
+  <p><strong>Why it breaks:</strong> When all observations cluster in one bucket, <code>histogram_quantile</code> cannot interpolate meaningfully. It returns the bucket boundary itself for all percentiles, giving you a useless flat line on your dashboard.</p>
+  <p><strong>Fix:</strong> Choose buckets that are dense around the values you care about. Use <code>client.exponentialBuckets(0.005, 2, 12)</code> as a starting point for HTTP APIs (0.005 s doubling up to about 20 s). After deploying, look at the distribution in Prometheus and refine. The rule: at least two or three buckets should contain a significant number of observations.</p>
+</article>
+
+<article class="concept">
+  <h3>Mistake 3 — Alerting on average latency instead of percentiles</h3>
+  <p><strong>Wrong approach:</strong> Alert condition: <code>rate(http_request_duration_ms_sum[5m]) / rate(http_request_duration_ms_count[5m]) &gt; 0.5</code>.</p>
+  <p><strong>Why it breaks:</strong> If 99% of requests complete in 10 ms and 1% take 5 seconds, the average might be around 60 ms — well below a 500 ms threshold. The alert never fires, even though 1 in 100 users is experiencing catastrophic latency. Averages mathematically suppress outliers.</p>
+  <p><strong>Fix:</strong> Alert on <code>histogram_quantile(0.99, rate(...bucket[5m])) &gt; 0.5</code>. The p99 will immediately catch the 5-second tail, even if the average looks healthy.</p>
+</article>
+
+<article class="concept">
+  <h3>Mistake 4 — High-cardinality labels on histograms</h3>
+  <p><strong>Wrong approach:</strong> Adding labels with many distinct values to a histogram — for example, <code>labelNames: ['user_id', 'request_id', 'ip_address']</code>.</p>
+  <p><strong>Why it breaks:</strong> A histogram with 8 buckets times 100,000 user IDs creates 800,000 time series for that one metric alone. This causes Prometheus to consume gigabytes of RAM, significantly slows down queries, and can cause Prometheus to crash or OOM-kill.</p>
+  <p><strong>Fix:</strong> Only use labels that have a small, bounded cardinality: HTTP method (4 values), route (10–50 values), status code class (5 values). A rough rule: no single label should have more than a few hundred distinct values in your application.</p>
+</article>
+
+<article class="concept">
+  <h3>Mistake 5 — Setting <code>localhost</code> as the Prometheus host in Grafana</h3>
+  <p><strong>Wrong approach:</strong> When adding the Prometheus data source in Grafana, entering <code>http://localhost:9090</code>.</p>
+  <p><strong>Why it breaks:</strong> Grafana is running inside a Docker container. "localhost" inside the Grafana container refers to the Grafana container's own loopback interface, where nothing is running on port 9090. Prometheus is running in a separate container.</p>
+  <p><strong>Fix:</strong> Use the Docker Compose service name: <code>http://prometheus:9090</code>. Docker's internal DNS resolves the service name to the correct container IP on the shared network.</p>
+</article>
+</section>
+
+<section id="confusions">
+<h2>Beginner Confusions</h2>
+
+<article class="concept">
+  <h3>Confusion 1 — Counter vs Gauge vs Histogram vs Summary</h3>
+  <p>These four types are often conflated. The decision tree:</p>
+  <ul>
+    <li><strong>Is the value always an integer that can only go up?</strong> → Counter. (Total requests, total errors, total bytes sent.)</li>
+    <li><strong>Is the value a snapshot that can go up and down?</strong> → Gauge. (Active connections, current memory usage, queue depth.)</li>
+    <li><strong>Do you need to compute percentiles across many requests?</strong> → Histogram. (Request latency, response size.)</li>
+    <li><strong>Do you need exact percentiles for a single application instance?</strong> → Summary. (Rarely needed; prefer Histogram for multi-instance aggregation.)</li>
+  </ul>
+  <p>The most common mistake: using a gauge for cumulative counts (it will reset to 0 if the process restarts) or trying to use a counter for a value that goes both up and down.</p>
+</article>
+
+<article class="concept">
+  <h3>Confusion 2 — Cumulative vs range-based bucket counts</h3>
+  <p>Students often read <code>http_request_duration_ms_bucket{le="5"} = 50</code> and interpret it as "50 requests took between 0 and 5 ms". This is correct but misleading. The number 50 includes all requests that took ≤ 5 ms — including those counted in the smaller buckets too.</p>
+  <p>The correct phrasing: "50 requests took at most 5 ms." To find how many took between 1 ms and 5 ms, you must compute 50 minus the value in the <code>le="1"</code> bucket. The word "cumulative" in "cumulative histogram" is exactly this: each bucket's value is cumulative from zero up to that boundary, not just the slice between two adjacent boundaries.</p>
+</article>
+
+<article class="concept">
+  <h3>Confusion 3 — <code>histogram_quantile</code> vs a "real" percentile</h3>
+  <p><code>histogram_quantile(0.95, ...)</code> returns an <em>estimated</em> percentile by linear interpolation within the bucket that contains the 95th percentile observation. It is not computed from the individual raw measurements (which Prometheus does not store).</p>
+  <p>The accuracy depends entirely on bucket placement. If your 95th percentile latency is, say, 80 ms and your buckets are at 50 ms and 100 ms, Prometheus interpolates within the 50–100 ms range. The estimate could be anywhere between 50 ms and 100 ms. With buckets at 70 ms, 80 ms, and 90 ms, the estimate would be much more precise.</p>
+</article>
+
+<article class="concept">
+  <h3>Confusion 4 — The three auto-generated series (_bucket / _count / _sum)</h3>
+  <p>When you create a histogram named <code>http_request_duration_ms</code> in prom-client, you do not see a single metric on the <code>/metrics</code> endpoint. You see <em>three families</em> of series:</p>
+  <ul>
+    <li><code>http_request_duration_ms_bucket{...,le="X"}</code> — one series per bucket boundary per label combination</li>
+    <li><code>http_request_duration_ms_count{...}</code> — total observation count (= the <code>le="+Inf"</code> bucket)</li>
+    <li><code>http_request_duration_ms_sum{...}</code> — sum of all observed values (for computing averages)</li>
+  </ul>
+  <p>You never query <code>http_request_duration_ms</code> directly — that name does not exist as a queryable metric. You always query one of the three suffix variants. The most common: wrap <code>_bucket</code> with <code>rate(...)</code> and pass to <code>histogram_quantile()</code>; wrap <code>_count</code> with <code>rate(...)</code> for request rate.</p>
+</article>
+</section>
+
+<section id="interview">
+<h2>Interview Questions</h2>
+
+<h3><span class="tag beg">Beginner</span></h3>
+
+<div class="qa">
+  <p class="q">What is a Prometheus histogram and how is it different from a counter?</p>
+  <p class="a">A counter tracks a single cumulative integer (only ever goes up). A histogram tracks a <em>distribution</em> of observations by sorting them into pre-defined cumulative buckets. A counter answers "how many?"; a histogram answers "how is the distribution shaped?" — enabling percentile (p50, p95, p99) calculations that a counter cannot support.</p>
+</div>
+
+<div class="qa">
+  <p class="q">What are the three metric series that a Prometheus histogram automatically creates?</p>
+  <p class="a"><code>_bucket</code> (one per bucket boundary, cumulative count), <code>_count</code> (total number of observations), and <code>_sum</code> (sum of all observation values). Average = <code>_sum / _count</code>. Percentiles come from <code>histogram_quantile()</code> over the <code>_bucket</code> series.</p>
+</div>
+
+<div class="qa">
+  <p class="q">What does "cumulative" mean in the context of Prometheus histograms?</p>
+  <p class="a">Each bucket's value counts all observations from zero up to that boundary — not just the slice between two adjacent boundaries. Bucket <code>le="5"</code> = count of observations ≤ 5. To find how many observations fell between bucket A and bucket B, subtract: count(A &lt; x ≤ B) = bucket[le=B] − bucket[le=A].</p>
+</div>
+
+<h3><span class="tag tech">Intermediate</span></h3>
+
+<div class="qa">
+  <p class="q">How do you measure p99 latency using Prometheus?</p>
+  <p class="a">Instrument with a prom-client <code>Histogram</code> that has bucket boundaries covering your expected latency range. Then query: <code>histogram_quantile(0.99, rate(http_request_duration_ms_bucket[5m]))</code>. The <code>rate()</code> converts cumulative counters into per-second rates; <code>histogram_quantile(0.99, ...)</code> interpolates within the bucket that contains the 99th percentile to estimate the p99 value. The result is approximate — accuracy depends on bucket resolution.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Why should you never use <code>localhost</code> as the Prometheus URL in Grafana when both run in Docker?</p>
+  <p class="a">Each Docker container has its own network namespace. <code>localhost</code> inside the Grafana container resolves to the Grafana container's loopback interface (127.0.0.1), not the host machine. Prometheus runs in a separate container. The correct URL is the Docker Compose service name: <code>http://prometheus:9090</code>. Docker's internal DNS resolves service names to container IPs on the shared network.</p>
+</div>
+
+<div class="qa">
+  <p class="q">What is the difference between a Prometheus Summary and a Histogram, and when should you use each?</p>
+  <p class="a">A Summary computes quantiles client-side (inside the instrumented app) and does not store raw bucket data. It gives exact quantiles for a single instance but <em>cannot be aggregated</em> across multiple replicas. A Histogram stores bucket counts server-side and can be aggregated across replicas with <code>sum(rate(...)) by (le)</code>. In microservices / multi-instance deployments, always prefer Histogram. Summary is only appropriate for single-instance apps where exact percentiles matter more than aggregation.</p>
+</div>
+
+<h3><span class="tag adv">Advanced</span></h3>
+
+<div class="qa">
+  <p class="q">What is the cardinality problem and how does it apply to histograms?</p>
+  <p class="a">Cardinality is the number of unique time series in Prometheus. A histogram with N buckets × L label combinations produces N × L time series. If labels include high-cardinality values (user IDs, IP addresses, trace IDs), the number of series can grow to millions, consuming gigabytes of RAM and degrading query performance. The fix: only label on dimensions with a small, bounded set of values (HTTP method, route pattern, status code class). Never encode continuous values or per-request IDs in histogram labels.</p>
+</div>
+
+<div class="qa">
+  <p class="q">How does the <code>histogram_quantile</code> function work under the hood?</p>
+  <p class="a">It takes the set of (bucket boundary, cumulative count) pairs and finds the bucket that contains the target percentile. It then performs linear interpolation within that bucket. Formally, if the target count is C, and it falls in the bucket between boundaries L (lower) and U (upper) with cumulative counts CL and CU, the estimate is: L + (C − CL) / (CU − CL) × (U − L). This means the estimate is exact only if observations are uniformly distributed within the bucket — a reasonable approximation but not mathematically precise.</p>
+</div>
+
+<h3><span class="tag adv">System Design</span></h3>
+
+<div class="qa">
+  <p class="q">Design a complete monitoring stack for a high-traffic Node.js API. What metrics would you instrument, what SLOs would you set, and how would you alert?</p>
+  <p class="a">
+    <strong>Instrumentation:</strong> (1) A <code>Counter</code> for total HTTP requests with labels method/route/status_code. (2) A <code>Histogram</code> for request latency in ms with exponential buckets and the same labels. (3) A <code>Gauge</code> for active connections. (4) Node.js default metrics (heap, CPU) via <code>client.collectDefaultMetrics()</code>.<br/>
+    <strong>SLOs (example):</strong> p99 latency &lt; 300 ms; error rate &lt; 0.1%; availability &gt; 99.9%.<br/>
+    <strong>Alert rules:</strong> (1) <code>histogram_quantile(0.99, rate(_bucket[5m])) &gt; 0.3</code> — p99 breach. (2) <code>rate(requests{code=~"5.."}[5m]) / rate(requests[5m]) &gt; 0.001</code> — error rate. (3) Heap &gt; 80% of limit — saturation. Pending period: 5 minutes to avoid noise. Routing: warning → slack backend channel; critical → PagerDuty on-call rotation. Dashboard: four golden signals panels in Grafana.
+  </p>
+</div>
+
+<div class="qa">
+  <p class="q">An engineer asks: "why is my <code>histogram_quantile</code> returning the same value regardless of load?" What is the most likely cause and how do you debug it?</p>
+  <p class="a">The most likely cause is poor bucket placement — all observations are falling into a single bucket (usually the last explicit bucket or <code>+Inf</code>). Prometheus interpolates within a bucket, but if 100% of observations are in one bucket, all percentiles map to that bucket's boundary. Debug steps: (1) Go to the Prometheus UI and inspect the raw <code>_bucket</code> series — look for one bucket with all the counts and the rest with zeros. (2) Compare bucket boundaries to actual latency values using the <code>_sum / _count</code> average as a rough guide. (3) Redesign buckets to be dense in the observed range.</p>
+</div>
+</section>
+
+<section id="qna">
+<h2>Live Q&amp;A</h2>
+<p class="muted">The following questions were asked live during the lecture. They are cleaned and grouped by theme.</p>
+
+<h3>Theme: Understanding buckets and cumulative counting</h3>
+
+<div class="qa">
+  <p class="q">Q: Is the value stored in each bucket the count for that bucket only, or including previous buckets?</p>
+  <p class="a">A: Including all previous buckets — it is cumulative from zero up to that boundary. If bucket <code>le="5"</code> shows 50, that 50 includes every observation that also fell in <code>le="0.1"</code>, <code>le="1"</code>, etc. To find how many observations fell strictly between <code>le="1"</code> and <code>le="5"</code>, you compute 50 minus the value at <code>le="1"</code>.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q: If I have 600 total requests, will the +Inf bucket always show 600?</p>
+  <p class="a">A: Yes, always. The <code>le="+Inf"</code> bucket counts all observations that took any amount of time — which is all of them. It is equal to <code>_count</code> by definition. This is a useful sanity check: if <code>le="+Inf"</code> &ne; <code>_count</code>, something is wrong with your instrumentation.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q: Why does the number in each bucket only go up? Can it go down?</p>
+  <p class="a">A: Each bucket is implemented as a counter internally — it can only increment. Values never decrease during a process's lifetime. They reset to 0 only if the process restarts. This monotonically increasing property is what lets you safely apply <code>rate()</code> without getting negative slopes.</p>
+</div>
+
+<h3>Theme: Prometheus setup and Docker networking</h3>
+
+<div class="qa">
+  <p class="q">Q: Why does the Prometheus UI show the scrape target as "down" even though /metrics works in my browser?</p>
+  <p class="a">A: Classic Docker networking issue. Your browser accesses <code>localhost:3000/metrics</code> via your Mac's network. Prometheus runs inside a Docker container and tries to reach <code>localhost:3000</code> on the container's own loopback — where nothing is listening. Fix: containerise your Node.js app and connect both to the same Docker network; set the Prometheus scrape target to <code>node-app:3000</code> (the Docker service name).</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q: Can Prometheus scrape multiple Node.js processes at once?</p>
+  <p class="a">A: Yes. Add multiple entries to the <code>scrape_configs</code> array in <code>prometheus.yaml</code>, or add multiple targets under a single <code>job_name</code>. Each will be scraped independently and stored as separate time series. You can then aggregate across all instances with <code>sum(rate(...))</code> in PromQL.</p>
+</div>
+
+<h3>Theme: Grafana and alerting</h3>
+
+<div class="qa">
+  <p class="q">Q: Why do alerts have a "pending" state before they fire?</p>
+  <p class="a">A: To reduce alert noise from transient spikes. A brief traffic burst might exceed your threshold for 30 seconds and then recover. Without a pending period, that would page an engineer unnecessarily. The pending period (typically 5 minutes) means the condition must be <em>continuously</em> true for that duration before a notification is sent. This filters out the random spikes and only surfaces sustained problems worth waking someone up for.</p>
+</div>
+
+<div class="qa">
+  <p class="q">Q: What is the difference between a contact point and a notification policy in Grafana?</p>
+  <p class="a">A: A contact point is a <em>destination</em> — "the backend team's email list", "the on-call Slack channel", "the CTO's PagerDuty". A notification policy is a <em>routing rule</em> — "if an alert has the label <code>team=backend</code>, route it to the backend contact point; if the label is <code>severity=critical</code>, also route it to the CTO's PagerDuty". You can have many contact points and use policies to selectively decide which alerts go where.</p>
+</div>
+</section>
+
+<section id="commands-tools">
+<h2>Commands &amp; Tools</h2>
+
+<table>
+  <thead>
+    <tr><th>Name</th><th>Purpose</th><th>Syntax / Example</th><th>Common Errors</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>new client.Histogram()</code></td>
+      <td>Define a histogram metric in prom-client (Node.js)</td>
+      <td><pre><code>new client.Histogram({
+  name: 'http_request_duration_ms',
+  help: 'Request duration in ms',
+  labelNames: ['method','route','code'],
+  buckets: [0.1, 1, 5, 10, 100, 1000]
+})</code></pre></td>
+      <td><code>"Value is not included in the initial label set"</code> — you passed a label key in <code>observe()</code> that was not listed in <code>labelNames</code>. Check spelling carefully.</td>
+    </tr>
+    <tr>
+      <td><code>histogram.observe(labels, value)</code></td>
+      <td>Record one observation into the histogram</td>
+      <td><pre><code>histogram.observe(
+  { method: 'GET', route: '/users', code: '200' },
+  Date.now() - startTime
+)</code></pre></td>
+      <td>If no labels: call <code>histogram.observe(value)</code> directly (omit the first argument). Passing an empty object as first arg also works.</td>
+    </tr>
+    <tr>
+      <td><code>rate(metric[window])</code></td>
+      <td>PromQL — compute per-second rate of increase of a counter over a time window</td>
+      <td><pre><code>rate(http_requests_total[5m])
+# Aggregate: sum(rate(http_requests_total[5m]))</code></pre></td>
+      <td>Using <code>rate()</code> on a gauge is usually wrong (gauges already represent a current value). Only use <code>rate()</code> on counters and histogram <code>_bucket</code> / <code>_count</code> / <code>_sum</code> series.</td>
+    </tr>
+    <tr>
+      <td><code>histogram_quantile(q, buckets)</code></td>
+      <td>PromQL — compute an estimated quantile from histogram bucket data</td>
+      <td><pre><code>histogram_quantile(
+  0.95,
+  sum(rate(http_request_duration_ms_bucket[5m]))
+  by (le, route)
+)</code></pre></td>
+      <td>(1) Forgetting to keep <code>le</code> in the <code>by</code> clause of the inner <code>sum</code> — causes all buckets to collapse. (2) Buckets too coarse — all values map to one bucket boundary. (3) Using <code>sum()</code> without <code>by (le)</code> before passing to <code>histogram_quantile</code>.</td>
+    </tr>
+    <tr>
+      <td><code>docker compose up</code></td>
+      <td>Start all services defined in <code>docker-compose.yml</code> (Node.js app + Prometheus + Grafana)</td>
+      <td><pre><code>docker compose up
+docker compose up --build   # rebuild images first
+docker compose up -d        # run in background</code></pre></td>
+      <td><code>port is already allocated</code> — another process is using port 3000, 9090, or 3001. Stop it or change the port mapping.</td>
+    </tr>
+    <tr>
+      <td>Grafana Data Source</td>
+      <td>Connect Grafana to a Prometheus instance so panels can query it</td>
+      <td>Connections → Data Sources → Add → Prometheus → URL: <code>http://prometheus:9090</code> → Save &amp; test</td>
+      <td>Using <code>http://localhost:9090</code> instead of the Docker service name — connection will fail with "connection refused".</td>
+    </tr>
+    <tr>
+      <td>Grafana Alert Rule</td>
+      <td>Define a threshold condition that fires when a PromQL expression exceeds a value</td>
+      <td>Alerting → Alert rules → New → select data source → write PromQL → set threshold → assign evaluation group + pending period → add labels → Save</td>
+      <td>Missing evaluation group — you must create or select one (defines how often the rule is checked). Missing folder — rules must be placed in a folder.</td>
+    </tr>
+    <tr>
+      <td><code>client.exponentialBuckets(start, factor, count)</code></td>
+      <td>Generate exponentially-spaced bucket boundaries — useful for latency histograms</td>
+      <td><pre><code>// Generates: 0.005, 0.01, 0.02, 0.04, 0.08 ... (10 buckets)
+client.exponentialBuckets(0.005, 2, 10)</code></pre></td>
+      <td>None common, but ensure <code>start</code> is below your minimum expected latency so the first bucket is not always empty.</td>
+    </tr>
+  </tbody>
+</table>
+</section>
+
+<section id="action-items">
+<h2>Action Items</h2>
+<p>These tasks build incrementally on each other. Complete them in order for maximum learning.</p>
+
+<ol class="flow">
+  <li>
+    <strong>Add a latency Histogram to your Express app.</strong><br/>
+    Define a histogram named <code>http_request_duration_ms</code> in your prom-client setup with buckets <code>[0.1, 1, 5, 10, 100, 500, 1000, 3000]</code> and labels <code>method</code>, <code>route</code>, <code>code</code>. Attach the middleware that captures <code>Date.now()</code> at request start and calls <code>histogram.observe()</code> in the <code>res.on('finish')</code> handler. Visit <code>/metrics</code> and confirm you see the three histogram series (<code>_bucket</code>, <code>_count</code>, <code>_sum</code>).
+  </li>
+  <li>
+    <strong>Start the full docker-compose stack (app + Prometheus + Grafana).</strong><br/>
+    Create a <code>prometheus.yaml</code> targeting <code>node-app:3000</code>, and a <code>docker-compose.yml</code> with all three services on a shared <code>monitoring</code> network. Run <code>docker compose up</code>. Verify in Prometheus UI (<code>localhost:9090/targets</code>) that your Node app is listed as UP.
+  </li>
+  <li>
+    <strong>Run PromQL queries in the Prometheus UI.</strong><br/>
+    Query: (a) raw counter <code>http_requests_total</code>, (b) rate <code>sum(rate(http_requests_total[5m]))</code>, (c) p95 latency <code>histogram_quantile(0.95, rate(http_request_duration_ms_bucket[5m]))</code>. Send 20–30 requests to your app and watch the graphs update.
+  </li>
+  <li>
+    <strong>Build a Grafana dashboard with four panels.</strong><br/>
+    Panel 1: total requests (counter). Panel 2: request rate in req/s. Panel 3: p95 latency time series. Panel 4: p99 latency. Add meaningful panel titles and save the dashboard as "API Health Dashboard".
+  </li>
+  <li>
+    <strong>Create an alert rule, contact point, and notification policy.</strong><br/>
+    Alert rule: fire when error rate exceeds 1% (query: <code>rate(http_requests_total{code=~"5.."}[5m]) / rate(http_requests_total[5m]) &gt; 0.01</code>). Evaluation every 1 minute, pending period 5 minutes. Label: <code>team=backend, severity=warning</code>. Contact point: your email (even without SMTP configured, verify the UI accepts it). Notification policy: route <code>team=backend</code> to the backend contact point.
+  </li>
+  <li>
+    <strong>Export the Grafana dashboard as JSON and commit to version control.</strong><br/>
+    Dashboard → Share → Export → Save to file. Add the JSON file to your project repository alongside the <code>prometheus.yaml</code> and <code>docker-compose.yml</code>. This makes your monitoring infrastructure reproducible.
+  </li>
+</ol>
+</section>
+
+<section id="revision">
+<h2>Revision Notes</h2>
+
+<h3>One-sentence summaries of every major concept</h3>
+<ul>
+  <li><strong>Counter</strong> — monotonically increasing integer; wrap in <code>rate()</code> for dashboards.</li>
+  <li><strong>Gauge</strong> — snapshot value that can go up and down; query raw value.</li>
+  <li><strong>Histogram</strong> — collapses a continuous distribution into a fixed set of cumulative bucket counters; use <code>histogram_quantile()</code> for percentiles.</li>
+  <li><strong>Cumulative bucket</strong> — <code>le="X"</code> counts all observations ≤ X, not just those in the X-to-previous range. Subtract adjacent buckets to get range counts.</li>
+  <li><strong><code>histogram_quantile(q, rate(_bucket[w]))</code></strong> — the canonical PromQL expression for pN latency; approximate (interpolated within a bucket).</li>
+  <li><strong>rate(counter[window])</strong> — slope of the counter; gives per-second rate averaged over the window.</li>
+  <li><strong>Prometheus</strong> — scrapes <code>/metrics</code> every N seconds, stores time-series data, exposes PromQL query API.</li>
+  <li><strong>Grafana</strong> — multi-source dashboard tool; connects to Prometheus via data source; sends alerts via contact points + notification policies.</li>
+  <li><strong>Four golden signals</strong> — Latency, Traffic, Errors, Saturation. Every production service should have at least one alert per signal.</li>
+  <li><strong>Alert pending period</strong> — condition must be continuously true for this duration before a notification fires; prevents noise from transient spikes.</li>
+  <li><strong>High cardinality</strong> — using label values with many distinct options (user IDs, IPs) multiplies time series exponentially and can crash Prometheus.</li>
+  <li><strong>Docker service name vs localhost</strong> — inside a Docker network, containers reach each other by service name; <code>localhost</code> points to the container itself.</li>
+</ul>
+
+<h3>The PromQL cheat expressions</h3>
+<pre><code># Request rate (req/s):
+sum(rate(http_requests_total[5m]))
+
+# Error rate (fraction):
+sum(rate(http_requests_total{code=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))
+
+# p95 latency:
+histogram_quantile(0.95, sum(rate(http_request_duration_ms_bucket[5m])) by (le))
+
+# Average latency:
+rate(http_request_duration_ms_sum[5m]) / rate(http_request_duration_ms_count[5m])</code></pre>
+</section>
+
+<section id="cheatsheet">
+<h2>Cheat Sheet</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Part 1 — Key Concepts</h4>
+    <ul>
+      <li><strong>Counter</strong> — only up; use <code>rate()</code></li>
+      <li><strong>Gauge</strong> — up and down; query raw</li>
+      <li><strong>Histogram</strong> — distribution; cumulative buckets; <code>_bucket</code>, <code>_count</code>, <code>_sum</code></li>
+      <li><strong>Summary</strong> — pre-computed quantiles; no cross-instance aggregation</li>
+      <li><strong>Cumulative</strong> — each bucket = count of observations ≤ boundary</li>
+      <li><strong>Cardinality</strong> — unique time series count; high cardinality = Prometheus crash</li>
+      <li><strong>Four golden signals</strong> — Latency, Traffic, Errors, Saturation</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Part 2 — Key PromQL Patterns</h4>
+    <ul>
+      <li><code>rate(counter[5m])</code> — per-second rate</li>
+      <li><code>sum(rate(counter[5m]))</code> — aggregate rate</li>
+      <li><code>histogram_quantile(0.95, rate(_bucket[5m]))</code> — p95</li>
+      <li><code>_sum / _count</code> — average (misleading, use with caution)</li>
+      <li><code>rate({code=~"5.."}[5m]) / rate(total[5m])</code> — error rate</li>
+      <li><code>sum(...) by (le)</code> — keep <code>le</code> label for <code>histogram_quantile</code></li>
+      <li><code>$__rate_interval</code> — Grafana dynamic window variable</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Part 3 — Key Definitions</h4>
+    <ul>
+      <li><strong>Scrape interval</strong> — how often Prometheus pulls <code>/metrics</code> (default 15 s)</li>
+      <li><strong>Evaluation group</strong> — how often Grafana checks an alert rule</li>
+      <li><strong>Pending period</strong> — condition must hold this long before alert fires</li>
+      <li><strong>Contact point</strong> — who/where to notify (email, Slack, PagerDuty)</li>
+      <li><strong>Notification policy</strong> — routing rules: which alerts → which contact points</li>
+      <li><strong>SLO</strong> — Service Level Objective (e.g. p99 latency &lt; 300 ms)</li>
+      <li><strong>TSDB</strong> — time-series database (Prometheus's storage engine)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Part 4 — Key Setup Commands</h4>
+    <ul>
+      <li><code>docker compose up</code> — start all containers</li>
+      <li><code>docker compose up --build</code> — rebuild Node.js image first</li>
+      <li>Prometheus UI: <code>http://localhost:9090</code></li>
+      <li>Grafana: <code>http://localhost:3001</code> (admin/admin)</li>
+      <li>Add Prometheus data source URL: <code>http://prometheus:9090</code></li>
+      <li>Check scrape targets: <code>localhost:9090/status/targets</code></li>
+      <li>Default prom-client metrics: <code>client.collectDefaultMetrics()</code></li>
+    </ul>
+  </div>
+</div>
+
+<h3>Histogram bucket selection quick reference</h3>
+<table>
+  <thead><tr><th>Use case</th><th>Recommended buckets</th></tr></thead>
+  <tbody>
+    <tr><td>HTTP API latency (fast app, ms)</td><td><code>[0.1, 1, 5, 10, 50, 100, 300, 500, 1000]</code> ms</td></tr>
+    <tr><td>HTTP API latency (prom-client default, seconds)</td><td><code>[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]</code> s</td></tr>
+    <tr><td>Exponential (prom-client helper)</td><td><code>client.exponentialBuckets(0.005, 2, 12)</code></td></tr>
+    <tr><td>Response size (bytes)</td><td><code>[100, 500, 1000, 5000, 10000, 50000, 100000]</code></td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="8020">
+<h2>80/20 Priorities</h2>
+<p>If you have limited time, master these concepts in order. The first three items alone will make you productive with Prometheus histograms in a real codebase.</p>
+
+<ol>
+  <li>
+    <span class="rank">#1</span>
+    <strong>Understand cumulative histograms and the subtract-to-get-range formula.</strong>
+    This is the mental unlock. Once you truly understand that <code>le="5"</code> = count of ALL observations ≤ 5, everything else follows. Every confusion, every misread dashboard, traces back to this one concept.
+  </li>
+  <li>
+    <span class="rank">#2</span>
+    <strong>Memorise the <code>histogram_quantile(0.95, rate(_bucket[5m]))</code> pattern.</strong>
+    This single PromQL expression is the workhorse of latency monitoring. Use it for p50, p95, p99 — just change the first argument. Add <code>by (le, route)</code> to break down by endpoint.
+  </li>
+  <li>
+    <span class="rank">#3</span>
+    <strong>Learn the four golden signals and map a metric type to each.</strong>
+    Latency → Histogram. Traffic → Counter. Errors → Counter ratio. Saturation → Gauge. This framework will guide every monitoring decision in your career.
+  </li>
+  <li>
+    <span class="rank">#4</span>
+    <strong>Never use localhost when containers talk to each other — use service names.</strong>
+    This trips up every engineer the first time. The fix is one word: replace <code>localhost</code> with the Docker Compose service name. It applies to Prometheus finding your app, Grafana finding Prometheus, and any other inter-container communication.
+  </li>
+  <li>
+    <span class="rank">#5</span>
+    <strong>Choose histogram buckets to match your actual latency distribution.</strong>
+    Buckets placed in the wrong range make <code>histogram_quantile</code> useless. Default exponential buckets are a good starting point; always inspect the raw bucket counts after deploying and refine.
+  </li>
+  <li>
+    <span class="rank">#6</span>
+    <strong>Set meaningful alert pending periods (≥ 5 minutes) to reduce noise.</strong>
+    Instant-firing alerts on every threshold breach will desensitise your team. The pending period separates signal from noise and is one of the most impactful operational decisions you can make.
+  </li>
+  <li>
+    <span class="rank">#7</span>
+    <strong>Avoid high-cardinality labels.</strong>
+    This is a silent time-bomb. A user_id label on a histogram silently adds millions of time series and will eventually crash Prometheus. Only use labels with &lt; 100 distinct values.
+  </li>
+  <li>
+    <span class="rank">#8</span>
+    <strong>Export Grafana dashboards as JSON and version-control them.</strong>
+    A dashboard that lives only in Grafana's database will be lost the next time the container is recreated. Dashboard-as-code (JSON in git) makes monitoring reproducible.
+  </li>
+</ol>
+
+<h3>Engineering Insights</h3>
+
+<article class="concept">
+  <h4>Native Histograms (Prometheus 2.40+)</h4>
+  <p>Traditional histograms require pre-defined bucket boundaries at instrumentation time. Prometheus 2.40 introduced <strong>native histograms</strong> (formerly called "sparse histograms") which use a schema-based bucket system that adapts automatically. Native histograms use significantly less storage and provide higher-resolution percentile estimates without requiring you to predict your latency distribution in advance. If you are on a recent Prometheus version, consider evaluating native histograms for new metrics. prom-client added support in v15+.</p>
+</article>
+
+<article class="concept">
+  <h4>SLOs and Error Budgets</h4>
+  <p>A Service Level Objective (SLO) is a quantitative commitment: "99% of requests will complete in under 300 ms, 99.9% of the time over a 30-day window." The gap between your SLO and 100% is your <strong>error budget</strong>. Spending error budget on planned maintenance (deploys, experiments) is fine; burning it unplanned (incidents) triggers a reliability freeze. Histograms are the data foundation for SLO tracking because they give you the percentile measurements needed to compute budget consumption.</p>
+</article>
+
+<article class="concept">
+  <h4>The rate() function and counter resets</h4>
+  <p>When a process restarts, counters reset to zero. This would normally cause a large negative spike in a rate graph. Prometheus <code>rate()</code> is reset-aware: it detects when a counter value decreases and correctly computes the rate across the reset boundary by adding the counter value before and after the reset. This is one reason counters are strongly preferred over gauges for accumulating totals — it makes reset handling automatic.</p>
+</article>
+
+<article class="concept">
+  <h4>The Prometheus + Grafana stack vs hosted alternatives</h4>
+  <p>Self-hosted Prometheus + Grafana gives you full control and no per-metric cost. The tradeoff is operational burden: you must run, scale, and back up the monitoring infrastructure. Managed alternatives (AWS CloudWatch, Google Cloud Monitoring, Datadog, New Relic, Grafana Cloud) handle the infrastructure for you at a cost per metric / per GB ingested. For early-stage startups, self-hosted is fine. For large-scale production, many teams adopt Thanos or Cortex (horizontally scalable Prometheus-compatible layers) or migrate to a managed service.</p>
+</article>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <p>Monitoring with Prometheus &amp; Grafana — Part 2: Histograms &amp; Dashboards — Knowledge Base &middot; DevOps Series &middot; 2026</p>
+  <p>Related: <a href="Prometheus-Grafana-Part-1-Knowledge-Base.html">Part 1: Counters &amp; Gauges</a> &middot; <a href="Kubernetes-Part-6-Knowledge-Base.html">Kubernetes Part 6</a></p>
+</footer>
+
+</body>
+</html>

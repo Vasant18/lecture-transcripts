@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sets &amp; Maps in Action: Two-Sum &amp; Subarray Sums — Engineering Knowledge Base</title>
+<meta name="description" content="The applied half of Sets &amp; Maps: solving Two-Sum and pair-counting with complement search, and the subarray-sum family (sum zero, sum X, count subarrays with sum X) using prefix sums combined with a hash set/map — turning O(n²)/O(n³) brute force into O(n)." />
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    flowchart: { htmlLabels: true, useMaxWidth: true, padding: 12, nodeSpacing: 55, rankSpacing: 55 },
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    themeVariables: {
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px',
+      primaryColor: '#e7e8ea', primaryTextColor: '#15203a', primaryBorderColor: '#7e848c',
+      lineColor: '#6a6f77', secondaryColor: '#dddfe2', tertiaryColor: '#f3f4f6',
+      noteBkgColor: '#fff3d6', noteTextColor: '#3a2f12', noteBorderColor: '#caa84a',
+      actorBkg: '#e7e8ea', actorTextColor: '#15203a', actorBorder: '#7e848c',
+      clusterBkg: '#eef0f2', clusterBorder: '#a0a4aa'
+    }
+  });
+</script>
+<style>
+  :root{--bg:#0f1320;--panel:#161c2e;--panel-2:#1d2540;--ink:#e8ecf5;--muted:#9aa6c4;--accent:#7c5cff;--accent-2:#22d3a6;--warn:#ffb454;--danger:#ff6b81;--line:#2a3354;--code-bg:#0b0f1a;--max:1100px;}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c1020,#0f1320 40%);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  header.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(1200px 400px at 50% -10%,rgba(255,107,129,.18),transparent 60%);border-bottom:1px solid var(--line);}
+  header.hero .eyebrow{letter-spacing:.25em;text-transform:uppercase;color:var(--accent-2);font-size:.75rem;font-weight:700}
+  header.hero h1{font-size:clamp(1.9rem,4vw,3rem);margin:.3em 0 .2em;line-height:1.1}
+  header.hero p.sub{color:var(--muted);max-width:790px;margin:0 auto;font-size:1.05rem}
+  .badges{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .badge{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);padding:4px 12px;border-radius:999px;font-size:.8rem}
+  .layout{display:grid;grid-template-columns:260px 1fr;gap:32px;align-items:start;max-width:1320px;margin:0 auto;padding:0 22px}
+  nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:28px 10px 60px;border-right:1px solid var(--line);font-size:.9rem;}
+  nav.toc h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin:18px 8px 6px}
+  nav.toc a{display:block;color:var(--muted);padding:5px 10px;border-radius:8px;border-left:2px solid transparent}
+  nav.toc a:hover{background:var(--panel);color:var(--ink);text-decoration:none;border-left-color:var(--accent)}
+  main{padding:34px 0 80px;min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:18px}
+  section>h2{font-size:1.7rem;margin:0 0 .5em;padding-bottom:.3em;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:.5em;}
+  h3{font-size:1.25rem;margin:1.6em 0 .4em;color:#fff}
+  h4{font-size:1.02rem;margin:1.2em 0 .3em;color:var(--accent-2);text-transform:uppercase;letter-spacing:.04em}
+  p,li{color:var(--ink)}.muted{color:var(--muted)}
+  article.concept{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:22px 0}
+  article.concept>h3:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav.toc{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .callout{border-left:4px solid var(--accent);background:var(--panel-2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.analogy{border-left-color:var(--accent-2)}.callout.warn{border-left-color:var(--warn)}.callout.danger{border-left-color:var(--danger)}.callout.story{border-left-color:#5ec2ff}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+  .tag.beg{background:rgba(34,211,166,.15);color:var(--accent-2)}.tag.tech{background:rgba(124,92,255,.18);color:#b9a6ff}.tag.adv{background:rgba(255,107,129,.15);color:var(--danger)}
+  code{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.86em;color:#ffd9a0}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:.85rem;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:#d7e0f5}
+  pre.art{color:#ffd9a0;font-size:.95rem;line-height:1.4;letter-spacing:.04em}
+  pre.mermaid{background:#f7f8fc;color:#111;text-align:center}
+  .mermaid svg text,.mermaid text{fill:#15203a !important}
+  .mermaid .nodeLabel,.mermaid .edgeLabel,.mermaid .label,.mermaid span,.mermaid p,.mermaid div,.mermaid foreignObject *{color:#15203a !important;fill:#15203a !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p{background:#f3f5fc !important}
+  .mermaid .cluster-label .nodeLabel,.mermaid .cluster-label p,.mermaid .cluster span,.mermaid .cluster p{color:#3c4046 !important}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92rem;overflow:hidden;border-radius:10px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel-2);color:#fff}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  details{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:12px 0}
+  details summary{cursor:pointer;font-weight:600;color:var(--accent-2);padding:6px 0}
+  details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px;font-style:italic}
+  .qa{margin:10px 0}.qa .q{font-weight:600}.qa .a{color:var(--muted);margin:2px 0 0}
+  ol.flow{counter-reset:step;list-style:none;padding-left:0}
+  ol.flow>li{counter-increment:step;position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line)}
+  ol.flow>li::before{content:counter(step);position:absolute;left:0;top:8px;width:34px;height:34px;background:var(--accent);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .rank{font-weight:800;color:var(--accent);margin-right:6px}
+  footer{border-top:1px solid var(--line);padding:30px 22px;text-align:center;color:var(--muted);font-size:.88rem}
+  .lead{font-size:1.08rem}
+  .formula{background:var(--code-bg);border:1px dashed var(--accent);border-radius:10px;padding:12px 16px;font-family:monospace;color:#ffd9a0;text-align:center;margin:14px 0}
+
+
+
+  /* KB-THEME START */
+  /* Graphite (neutral grey) */
+  :root{--bg:#1a1b1d;--panel:#232427;--panel-2:#2c2e31;--ink:#e9eaec;--muted:#9a9ca0;--accent:#8b9096;--accent-2:#b9bdc2;--warn:#d6a96a;--danger:#d98a8a;--line:#3a3c40;--code-bg:#141517;}
+  body{background:linear-gradient(180deg,var(--bg),var(--bg))}
+  header.hero{background:radial-gradient(1100px 400px at 50% -10%,rgba(150,156,164,.18),transparent 60%)}
+  h3,.parthead{color:var(--ink)}
+  th{color:var(--ink)}
+  .tag.tech{background:rgba(185,189,194,.16);color:var(--accent-2)}
+  ol.flow>li::before{color:#141517}
+  /* KB-THEME END */
+  /* prevent node/edge label clipping: let labels show fully even if Mermaid mis-measures the box */
+  .mermaid foreignObject{overflow:visible !important}
+  .mermaid .nodeLabel,.mermaid .label,.mermaid foreignObject>div,.mermaid foreignObject span,.mermaid foreignObject p{white-space:nowrap !important;overflow:visible !important}
+  .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span{white-space:nowrap !important;overflow:visible !important;padding:1px 4px}
+  .mermaid svg{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">DSA Knowledge Base · Class 10.1 (Sets &amp; Maps — Applied Problems)</div>
+  <h1>Sets &amp; Maps in Action</h1>
+  <p class="sub">The continuation of Sets &amp; Maps: the interview-favourite problems they unlock. Find a pair that sums to a target with <strong>complement search</strong>, and crack the whole <strong>subarray-sum</strong> family by combining <strong>prefix sums</strong> with a hash set/map — collapsing O(n²)/O(n³) brute force down to a single O(n) pass.</p>
+  <div class="badges">
+    <span class="badge">Audience: beginners → juniors</span>
+    <span class="badge">Language-agnostic (pseudocode)</span>
+    <span class="badge">Builds on: Sets &amp; Maps + Prefix Sums</span>
+    <span class="badge">Reading time: ~45 min</span>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc">
+    <h2>Foundations</h2>
+    <a href="#summary">Executive Summary</a>
+    <a href="#objectives">Learning Objectives</a>
+    <a href="#prereqs">Prerequisites</a>
+    <a href="#bigpicture">Big Picture</a>
+    <a href="#depgraph">Concept Dependency Graph</a>
+    <a href="#patterns">★ The Two Master Patterns</a>
+    <h2>Pair Sums</h2>
+    <a href="#twosum">1 · Two-Sum (exists?)</a>
+    <a href="#countpairs">2 · Count Pairs = Target</a>
+    <h2>Subarray Sums</h2>
+    <a href="#prefixhash">3 · Prefix + Hash idea</a>
+    <a href="#zerosum">4 · Subarray Sum 0 (exists?)</a>
+    <a href="#sumx">5 · Subarray Sum X (exists?)</a>
+    <a href="#countx">6 · Count Subarrays Sum X</a>
+    <h2>Engineering</h2>
+    <a href="#mentalmodels">Mental Models</a>
+    <a href="#mistakes">Common Mistakes</a>
+    <a href="#confusions">Beginner Confusions</a>
+    <a href="#interview">Interview Questions</a>
+    <a href="#qa">Live Lecture Notes</a>
+    <h2>Wrap-up</h2>
+    <a href="#actions">Action Items</a>
+    <a href="#revision">Revision Guide</a>
+    <a href="#cheat">Cheat Sheet</a>
+    <a href="#pareto">80/20 Analysis</a>
+  </nav>
+
+  <main>
+
+  <!-- EXEC SUMMARY -->
+  <section id="summary">
+    <h2>Executive Summary</h2>
+    <p class="lead">Class 10 taught <em>what</em> sets and maps are. This continuation shows <em>what they unlock</em>: a handful of problems that look hard but fall to two reusable ideas — <strong>"search for the complement"</strong> and <strong>"prefix sum + remember what you've seen."</strong></p>
+    <div class="grid2">
+      <div class="card">
+        <h4>What this is</h4>
+        <p>Five worked problems: Two-Sum (does a pair hit the target?), counting all such pairs, and three subarray-sum problems (is there a subarray summing to 0? to X? how many?). Each is shown brute-force first, then optimized with a set or map to O(n).</p>
+      </div>
+      <div class="card">
+        <h4>Why it matters</h4>
+        <p>These are some of the most-asked patterns in coding interviews and contests. The <em>complement search</em> (Two-Sum) and <em>prefix-sum-plus-hashing</em> (subarray sums) techniques generalize to dozens of problems.</p>
+      </div>
+      <div class="card">
+        <h4>The throughline</h4>
+        <p>Every problem starts O(n²) or O(n³) and TLEs at n=10⁵. Replacing an inner loop with one O(1) hash lookup gives O(n). Same reflex as Class 10 — now applied to richer problems.</p>
+      </div>
+      <div class="card">
+        <h4>What you'll be able to do</h4>
+        <p>Spot "find a pair / find a subarray with sum S", reach for a set (existence) or map (counts), and write the O(n) solution — including the subtle "don't reuse an element" and "L=0" edge cases.</p>
+      </div>
+    </div>
+    <div class="callout"><strong>Two lines to remember:</strong> <em>Pair sum → for each x, ask the structure for <code>target − x</code>. Subarray sum → walk the prefix sum and ask the structure whether the needed earlier prefix was seen.</em></div>
+  </section>
+
+  <!-- OBJECTIVES -->
+  <section id="objectives">
+    <h2>Learning Objectives</h2>
+    <ul>
+      <li>Solve <strong>Two-Sum (existence)</strong> in O(n) by searching a set for each element's complement <code>target − a[i]</code>.</li>
+      <li>Explain why inserting <em>after</em> checking prevents pairing an element with itself.</li>
+      <li><strong>Count</strong> all pairs summing to a target in O(n) with a frequency <em>map</em>.</li>
+      <li>Recognise the <strong>subarray-sum</strong> pattern and recall its O(n³) → O(n²) → O(n) ladder.</li>
+      <li>Use the key insight: <strong>two equal prefix sums ⇒ the segment between them sums to 0</strong>.</li>
+      <li>Detect a subarray with sum 0 (and sum X) in O(n) with prefix sum + a set.</li>
+      <li><strong>Count</strong> subarrays with sum X in O(n) with prefix sum + a map.</li>
+      <li>Handle the <code>L = 0</code> case (prefix itself equals the target) correctly.</li>
+    </ul>
+  </section>
+
+  <!-- PREREQS -->
+  <section id="prereqs">
+    <h2>Prerequisites</h2>
+    <table>
+      <thead><tr><th>You should know…</th><th>Refresher</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Sets &amp; maps</strong></td><td>Unique-key membership (set) and key→value (map), both O(1) average. (See the <em>Sets &amp; Maps</em> class — this is its direct sequel.)</td></tr>
+        <tr><td><strong>Prefix sums</strong></td><td><code>P[i] = a[0]+…+a[i]</code>; <code>sum(L..R) = P[R] − P[L−1]</code> (or <code>P[R]</code> when L=0). (See the <em>Array Techniques</em> class.)</td></tr>
+        <tr><td><strong>Subarrays</strong></td><td>A contiguous slice (L, R). There are n(n+1)/2 of them; iterating all is O(n²) just to enumerate.</td></tr>
+        <tr><td><strong>Big-O &amp; the 10⁸ budget</strong></td><td>Why O(n²) TLEs at n=10⁵ and O(n) passes.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- BIG PICTURE -->
+  <section id="bigpicture">
+    <h2>Big Picture</h2>
+    <p>Brute force on pairs and subarrays means "try every pair / every subarray", which is quadratic or cubic. The escape is the same each time: instead of <em>searching</em> for the matching partner with a loop, <strong>remember everything you've seen so far in a hash structure and look the partner up in O(1)</strong>.</p>
+    <ul>
+      <li><strong>Pair sum:</strong> the partner of <code>x</code> is <code>target − x</code> (its <em>complement</em>). Keep a set/map of elements seen; ask it for the complement.</li>
+      <li><strong>Subarray sum:</strong> a subarray's sum is a difference of two prefix sums. So "is there a subarray with sum S?" becomes "have I seen the right earlier prefix?" — a hash lookup.</li>
+    </ul>
+    <div class="callout story"><strong>The instructor's tell:</strong> <em>"Whenever you hear the term <strong>subarray sum</strong>, the first thing to think is — can I use prefix sum here?"</em> Pair it with a set/map and the quadratic melts to linear.</div>
+  </section>
+
+  <!-- DEP GRAPH -->
+  <section id="depgraph">
+    <h2>Concept Dependency Graph</h2>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+  S["Sets &amp; Maps (O(1) lookup)"] --> CS["Complement search"]
+  CS --> T1["Two-Sum: exists? (set)"]
+  CS --> T2["Count pairs = target (map)"]
+  P["Prefix sums"] --> PH["Prefix + hash"]
+  S --> PH
+  PH --> Z["Subarray sum 0: exists? (set)"]
+  Z --> X["Subarray sum X: exists? (set)"]
+  X --> CX["Count subarrays sum X (map)"]
+  Z -. key insight .-> EQ["Two equal prefixes ⇒ zero segment"]
+      </pre>
+      <figcaption>Two engines: complement search (pairs) and prefix-plus-hash (subarrays). "Exists?" uses a set; "how many?" uses a map.</figcaption>
+    </figure>
+  </section>
+
+  <!-- PATTERNS -->
+  <section id="patterns">
+    <h2>★ The Two Master Patterns</h2>
+    <div class="grid2">
+      <article class="concept">
+        <h3>Pattern A — Complement search</h3>
+        <span class="tag tech">Pairs</span>
+        <p>You want two elements summing to <code>target</code>. For the current element <code>x</code>, the only partner that works is <code>target − x</code>. So as you scan, keep a structure of elements seen <em>before</em> <code>x</code> and ask it for the complement.</p>
+        <pre><code>for x in array:
+    need = target - x
+    if structure has `need`:  ✅ pair found
+    add x to structure        // for future elements</code></pre>
+        <p>Use a <strong>set</strong> if you only need existence; a <strong>map</strong> (value = frequency) if you need to <em>count</em> pairs.</p>
+      </article>
+      <article class="concept">
+        <h3>Pattern B — Prefix sum + hash</h3>
+        <span class="tag tech">Subarrays</span>
+        <p>A subarray sum is <code>P[R] − P[L−1]</code>. Wanting that to equal <code>S</code> means <code>P[L−1] = P[R] − S</code>. So as you compute the running prefix, ask a structure whether the required earlier prefix <code>(P[R] − S)</code> was seen.</p>
+        <pre><code>pre = 0
+for i in array:
+    pre += a[i]
+    if pre == S:               ✅ subarray from index 0
+    if structure has (pre - S): ✅ subarray ending at i
+    add pre to structure</code></pre>
+        <p>Set for existence, map (prefix→count) for counting.</p>
+      </article>
+    </div>
+    <div class="callout"><strong>Same skeleton, both patterns:</strong> compute what you <em>need</em>, ask the hash structure if it's there, then record the current item for future queries. The order — <em>check, then insert</em> — is what keeps pairs/subarrays valid.</div>
+  </section>
+
+  <!-- 1. TWO SUM -->
+  <section id="twosum">
+    <h2>1 · Two-Sum — does a pair hit the target?</h2>
+    <article class="concept">
+      <h3>From O(n²) nested loops to O(n) complement search</h3>
+      <span class="tag tech">Technical</span>
+      <p><strong>Problem:</strong> given an array and a <code>target</code>, is there a pair of (distinct-position) elements that sums to <code>target</code>? For <code>[1,7,6,5,2,9,11,6,5]</code>, target 11 → <strong>yes</strong> (e.g. 6+5). Target 100 → <strong>no</strong>.</p>
+      <h4>Brute force — O(n²)</h4>
+      <pre><code>for (i = 0; i &lt; n; i++)
+    for (j = i + 1; j &lt; n; j++)
+        if (a[i] + a[j] == target) return true;
+return false;</code></pre>
+      <details>
+        <summary>Line-by-line walkthrough</summary>
+        <ol>
+          <li><code>for (i = 0; i &lt; n; i++)</code> — outer loop: pick the first element of the pair, one at a time from left to right.</li>
+          <li><code>for (j = i + 1; j &lt; n; j++)</code> — inner loop: pair it with every subsequent element; starting at <code>i + 1</code> ensures we never use the same index twice.</li>
+          <li><code>if (a[i] + a[j] == target) return true;</code> — if the two selected elements add up to the target, a valid pair exists — report found immediately.</li>
+          <li><code>return false;</code> — all O(n²) distinct pairs were checked without a match; the pair doesn't exist.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Full runnable C++</summary>
+<pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    // Lecture example: [1,7,6,5,2,9,11,6,5], target=11 → true (e.g. 6+5)
+    vector&lt;int&gt; a = {1, 7, 6, 5, 2, 9, 11, 6, 5};
+    int n = a.size();
+
+    auto bruteForce = [&](int target) -&gt; bool {
+        for (int i = 0; i &lt; n; i++)
+            for (int j = i + 1; j &lt; n; j++)
+                if (a[i] + a[j] == target) return true;
+        return false;
+    };
+
+    cout &lt;&lt; "target=11: " &lt;&lt; (bruteForce(11) ? "true" : "false") &lt;&lt; endl;   // expected: true
+    cout &lt;&lt; "target=100: " &lt;&lt; (bruteForce(100) ? "true" : "false") &lt;&lt; endl; // expected: false
+    return 0;
+}
+// Output:
+// target=11: true
+// target=100: false</code></pre>
+      </details>
+      <p>Correct, O(n²) time, O(1) space — but TLEs at n=10⁵.</p>
+      <h4>Optimized — set complement search, O(n)</h4>
+      <pre><code>set&lt;int&gt; seen;
+for (i = 0; i &lt; n; i++) {
+    int need = target - a[i];     // the only partner that works
+    if (seen.contains(need))      // was it seen earlier?
+        return true;
+    seen.insert(a[i]);            // record for future elements
+}
+return false;</code></pre>
+      <details>
+        <summary>Line-by-line walkthrough</summary>
+        <ol>
+          <li><code>set&lt;int&gt; seen;</code> — create an empty hash set to remember which values have been processed so far.</li>
+          <li><code>for (i = 0; i &lt; n; i++)</code> — scan the array from left to right, processing one element at a time.</li>
+          <li><code>int need = target - a[i];</code> — compute the one-and-only complement that would pair with <code>a[i]</code> to reach the target; there is no other candidate.</li>
+          <li><code>if (seen.contains(need))</code> — check in O(1) whether this complement appeared at some earlier index; if yes, we have a valid pair at two distinct positions.</li>
+          <li><code>return true;</code> — pair found; exit immediately.</li>
+          <li><code>seen.insert(a[i]);</code> — insert <strong>after</strong> checking: this is the key safety rule — it prevents <code>a[i]</code> from pairing with itself when <code>need == a[i]</code>.</li>
+          <li><code>return false;</code> — we processed all elements without finding a complementary pair; no pair exists.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Full runnable C++</summary>
+<pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;unordered_set&gt;
+using namespace std;
+
+int main() {
+    // Lecture example: [1,7,6,5,2,9,11,6,5], target=11 → true (e.g. 6+5)
+    vector&lt;int&gt; a = {1, 7, 6, 5, 2, 9, 11, 6, 5};
+    int n = a.size();
+
+    auto twoSumExists = [&](int target) -&gt; bool {
+        unordered_set&lt;int&gt; seen;
+        for (int i = 0; i &lt; n; i++) {
+            int need = target - a[i];   // the only partner that works
+            if (seen.count(need))       // was it seen earlier?
+                return true;
+            seen.insert(a[i]);          // record for future elements (insert AFTER checking)
+        }
+        return false;
+    };
+
+    cout &lt;&lt; "target=11: " &lt;&lt; (twoSumExists(11) ? "true" : "false") &lt;&lt; endl;   // expected: true
+    cout &lt;&lt; "target=100: " &lt;&lt; (twoSumExists(100) ? "true" : "false") &lt;&lt; endl; // expected: false
+    // Self-pair check: single 8, target=16 → false (cannot reuse same index)
+    vector&lt;int&gt; b = {8};
+    int nb = b.size();
+    unordered_set&lt;int&gt; seen2;
+    bool found = false;
+    for (int i = 0; i &lt; nb; i++) {
+        if (seen2.count(16 - b[i])) { found = true; break; }
+        seen2.insert(b[i]);
+    }
+    cout &lt;&lt; "single-8 target=16: " &lt;&lt; (found ? "true" : "false") &lt;&lt; endl;    // expected: false
+    return 0;
+}
+// Output:
+// target=11: true
+// target=100: false
+// single-8 target=16: false</code></pre>
+      </details>
+      <figure>
+        <pre class="mermaid">
+flowchart LR
+  A["x = a[i]"] --> B["need = target - x"]
+  B --> Q{"seen.contains(need) ?"}
+  Q -- yes --> R(["return true"])
+  Q -- no --> I["seen.insert(x)"]
+  I --> N["next i"]
+  N --> A
+        </pre>
+        <figcaption>Each element asks the set one O(1) question — "is my complement here?" — replacing the entire inner loop.</figcaption>
+      </figure>
+      <div class="callout warn"><strong>Why insert <em>after</em> checking?</strong> If you inserted <code>a[i]</code> first and then searched for <code>target − a[i]</code>, an element could match <em>itself</em> (e.g. target 16, value 8, with only one 8). Checking against the set of <em>earlier</em> elements guarantees the partner is a different position. (If a second 8 existed later, it would correctly find the first.)</div>
+      <p><strong>O(n)</strong> time, <strong>O(n)</strong> space — Accepted at n=10⁵.</p>
+    </article>
+  </section>
+
+  <!-- 2. COUNT PAIRS -->
+  <section id="countpairs">
+    <h2>2 · Count All Pairs Summing to Target</h2>
+    <article class="concept">
+      <h3>Swap the set for a frequency map</h3>
+      <span class="tag tech">Technical</span>
+      <p><strong>Problem:</strong> instead of yes/no, count how many index-pairs <code>(i, j)</code> have <code>a[i] + a[j] = target</code>. For <code>[1,7,6,5,2,9,11,6,5]</code>, target 11 → <strong>5</strong> pairs.</p>
+      <p>An element <code>x</code> can pair with <em>every</em> earlier copy of its complement — so we need the complement's <strong>count</strong>, not just its presence. Use a map <code>value → frequency</code>: add the complement's count to the answer, then record <code>x</code>.</p>
+      <pre><code>map&lt;int,int&gt; freq;
+long long ans = 0;
+for (i = 0; i &lt; n; i++) {
+    int need = target - a[i];
+    if (freq.contains(need))
+        ans += freq[need];        // pair with each earlier 'need'
+    freq[a[i]]++;                 // record current element
+}
+return ans;</code></pre>
+      <details>
+        <summary>Line-by-line walkthrough</summary>
+        <ol>
+          <li><code>map&lt;int,int&gt; freq;</code> — create a frequency map: <code>freq[v]</code> stores how many times value <code>v</code> has been seen so far (in elements processed before the current index).</li>
+          <li><code>long long ans = 0;</code> — use <code>long long</code> because the number of pairs can reach O(n²) which overflows <code>int</code> for large inputs.</li>
+          <li><code>for (i = 0; i &lt; n; i++)</code> — process each element in order; at this point the map holds only elements strictly to the left of index <code>i</code>.</li>
+          <li><code>int need = target - a[i];</code> — compute the complement: the only value that, paired with <code>a[i]</code>, reaches the target.</li>
+          <li><code>if (freq.contains(need))</code> — check whether the complement was seen earlier.</li>
+          <li><code>ans += freq[need];</code> — each earlier occurrence of <code>need</code> forms a separate valid pair with the current element; add all of them at once. This is what makes counting work while still counting each unordered pair exactly once.</li>
+          <li><code>freq[a[i]]++;</code> — record the current element in the map so future elements can count it as a complement. Insert after counting, for the same "no self-pairing" reason as Two-Sum.</li>
+          <li><code>return ans;</code> — total count of valid index-pairs <code>(i, j)</code> with <code>i &lt; j</code> and <code>a[i] + a[j] == target</code>.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Full runnable C++</summary>
+<pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;unordered_map&gt;
+using namespace std;
+
+int main() {
+    // Lecture example: [1,7,6,5,2,9,11,6,5], target=11 → 5 pairs
+    // Pairs: (6,5) at (2,3), (2,9) at (4,5), (6,5) at (2,8 or 7,3), (6,5) at (7,8)
+    vector&lt;int&gt; a = {1, 7, 6, 5, 2, 9, 11, 6, 5};
+    int n = a.size();
+    int target = 11;
+
+    unordered_map&lt;int,int&gt; freq;
+    long long ans = 0;
+    for (int i = 0; i &lt; n; i++) {
+        int need = target - a[i];
+        if (freq.count(need))
+            ans += freq[need];   // pair with each earlier occurrence of 'need'
+        freq[a[i]]++;            // record current element (insert AFTER counting)
+    }
+    cout &lt;&lt; "Count of pairs summing to 11: " &lt;&lt; ans &lt;&lt; endl;  // expected: 5
+    return 0;
+}
+// Output:
+// Count of pairs summing to 11: 5</code></pre>
+      </details>
+      <h4>Dry run — target 11</h4>
+      <table>
+        <thead><tr><th>x</th><th>need=11−x</th><th>freq[need]</th><th>ans</th><th>map after</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>10</td><td>0</td><td>0</td><td>{1:1}</td></tr>
+          <tr><td>7</td><td>4</td><td>0</td><td>0</td><td>{1,7}</td></tr>
+          <tr><td>6</td><td>5</td><td>0</td><td>0</td><td>{1,7,6}</td></tr>
+          <tr><td>5</td><td>6</td><td>1</td><td><strong>1</strong></td><td>{…,5:1}</td></tr>
+          <tr><td>2</td><td>9</td><td>0</td><td>1</td><td>{…,2}</td></tr>
+          <tr><td>9</td><td>2</td><td>1</td><td><strong>2</strong></td><td>{…,9}</td></tr>
+          <tr><td>11</td><td>0</td><td>0</td><td>2</td><td>{…,11}</td></tr>
+          <tr><td>6</td><td>5</td><td>1</td><td><strong>3</strong></td><td>{…,6:2}</td></tr>
+          <tr><td>5</td><td>6</td><td>2</td><td><strong>5</strong></td><td>{…,5:2}</td></tr>
+        </tbody>
+      </table>
+      <div class="callout"><strong>Why counting <em>earlier</em> complements avoids double-counting:</strong> each unordered pair is tallied exactly once — at the moment its <em>second</em> element is processed. The last <code>5</code> sees two earlier <code>6</code>s and adds 2, giving the final <strong>5</strong>. <strong>O(n)</strong> time and space.</div>
+    </article>
+  </section>
+
+  <!-- 3. PREFIX + HASH -->
+  <section id="prefixhash">
+    <h2>3 · The Prefix + Hash Idea (for subarray sums)</h2>
+    <article class="concept">
+      <h3>Two equal prefix sums fence off a zero-sum segment</h3>
+      <span class="tag tech">Technical · the key insight</span>
+      <p>Walk the array accumulating a running prefix <code>pre</code>. The sum of the subarray <code>(L..R)</code> is <code>pre[R] − pre[L−1]</code>. Two consequences power everything below:</p>
+      <ul>
+        <li>If <code>pre</code> ever equals the target <code>S</code>, the subarray from index 0 to here sums to <code>S</code> (the <code>L = 0</code> case).</li>
+        <li>If the same prefix value appears twice, the segment <em>between</em> those two positions sums to <strong>0</strong> — because nothing net was added between them.</li>
+      </ul>
+      <pre class="art">
+ array:   7   3   4   6  -10  -10   7   8   1  -16
+ prefix:  7  10  14  20   10    0   7  15  16    0
+              └──────────┘        └──────────────┘
+        pre=10 seen twice      pre=0 ⇒ subarray from
+        ⇒ middle segment        start sums to 0
+        sums to 0</pre>
+      <div class="callout"><strong>Generalising from 0 to X:</strong> wanting <code>sum(L..R) = X</code> means <code>pre[R] − pre[L−1] = X</code>, i.e. <code>pre[L−1] = pre[R] − X</code>. So at each step you look up whether <code>pre − X</code> was seen. (For 0, that's just "<code>pre</code> seen before".) A hash set/map makes that lookup O(1).</div>
+    </article>
+  </section>
+
+  <!-- 4. ZERO SUM -->
+  <section id="zerosum">
+    <h2>4 · Subarray with Sum 0 — does one exist?</h2>
+    <article class="concept">
+      <h3>Prefix sum + a set</h3>
+      <span class="tag tech">Technical</span>
+      <p><strong>The ladder:</strong> enumerate all subarrays and sum each → O(n³); add prefix sums to get each range sum in O(1) → O(n²); but both TLE at n=10⁵. The O(n) solution uses prefix + set.</p>
+      <pre><code>set&lt;int&gt; seen;
+int pre = 0;
+for (i = 0; i &lt; n; i++) {
+    pre += a[i];
+    if (pre == 0) return true;        // subarray from index 0
+    if (seen.contains(pre)) return true; // equal prefix ⇒ zero segment
+    seen.insert(pre);
+}
+return false;</code></pre>
+      <details>
+        <summary>Line-by-line walkthrough</summary>
+        <ol>
+          <li><code>set&lt;int&gt; seen;</code> — create an empty hash set to remember every prefix-sum value encountered so far.</li>
+          <li><code>int pre = 0;</code> — the running prefix sum; starts at 0 (before the first element).</li>
+          <li><code>for (i = 0; i &lt; n; i++)</code> — walk the array from left to right, one element at a time.</li>
+          <li><code>pre += a[i];</code> — extend the prefix sum to include the current element: <code>pre</code> is now the sum of <code>a[0..i]</code>.</li>
+          <li><code>if (pre == 0) return true;</code> — the subarray from index 0 to <code>i</code> sums to 0; this is the "L = 0" case. Report found immediately.</li>
+          <li><code>if (seen.contains(pre)) return true;</code> — the same prefix value was seen at some earlier index <code>k</code>; since <code>P[i] − P[k] = 0</code>, the subarray <code>(k+1 .. i)</code> sums to 0. Report found.</li>
+          <li><code>seen.insert(pre);</code> — store this prefix value so future iterations can detect a repeat.</li>
+          <li><code>return false;</code> — the entire array was scanned with no repeated prefix and no zero prefix; no zero-sum subarray exists.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Full runnable C++</summary>
+<pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;unordered_set&gt;
+using namespace std;
+
+int main() {
+    // Lecture example from the art block:
+    //   array:  7  3  4  6 -10 -10  7  8  1 -16
+    //   prefix: 7 10 14 20  10   0  7 15 16   0
+    //   prefix=10 appears at indices 1 and 4 → subarray [2..4] (4 6 -10) sums to 0
+    //   prefix=0 at index 5 → subarray [0..5] (7 3 4 6 -10 -10) sums to 0
+    vector&lt;int&gt; a = {7, 3, 4, 6, -10, -10, 7, 8, 1, -16};
+    int n = a.size();
+
+    auto hasZeroSum = [&](vector&lt;int&gt;&amp; arr) -&gt; bool {
+        unordered_set&lt;int&gt; seen;
+        int pre = 0;
+        for (int i = 0; i &lt; (int)arr.size(); i++) {
+            pre += arr[i];
+            if (pre == 0) return true;         // subarray from index 0
+            if (seen.count(pre)) return true;  // equal prefix =&gt; zero segment
+            seen.insert(pre);
+        }
+        return false;
+    };
+
+    cout &lt;&lt; "Subarray sum 0 in lecture array: " &lt;&lt; (hasZeroSum(a) ? "true" : "false") &lt;&lt; endl;  // expected: true
+
+    vector&lt;int&gt; b = {1, 2, 3};
+    cout &lt;&lt; "Subarray sum 0 in [1,2,3]: " &lt;&lt; (hasZeroSum(b) ? "true" : "false") &lt;&lt; endl;        // expected: false
+    return 0;
+}
+// Output:
+// Subarray sum 0 in lecture array: true
+// Subarray sum 0 in [1,2,3]: false</code></pre>
+      </details>
+      <figure>
+        <pre class="mermaid">
+flowchart TD
+  A["pre += a[i]"] --> B{"pre == 0 ?"}
+  B -- yes --> R1(["return true (L = 0)"])
+  B -- no --> C{"seen.contains(pre) ?"}
+  C -- yes --> R2(["return true (equal prefix)"])
+  C -- no --> D["seen.insert(pre)"]
+  D --> N["next i"]
+  N --> A
+        </pre>
+        <figcaption>Two ways to win: the running prefix hits 0, or it repeats a value seen earlier (meaning a zero-sum segment lies between).</figcaption>
+      </figure>
+      <div class="callout warn"><strong>Don't store the whole prefix array and re-scan it</strong> — that search would be O(n) per step (back to O(n²)). The set makes "have I seen this prefix?" O(1). <strong>O(n)</strong> time and space.</div>
+    </article>
+  </section>
+
+  <!-- 5. SUM X -->
+  <section id="sumx">
+    <h2>5 · Subarray with Sum X — does one exist?</h2>
+    <article class="concept">
+      <h3>Two tiny edits to the zero-sum code</h3>
+      <span class="tag tech">Technical</span>
+      <p>Generalise from 0 to any <code>X</code>: the "from index 0" check becomes <code>pre == X</code>, and the "seen before" check becomes <code>pre − X</code> seen.</p>
+      <pre><code>set&lt;int&gt; seen;
+int pre = 0;
+for (i = 0; i &lt; n; i++) {
+    pre += a[i];
+    if (pre == X) return true;            // subarray from index 0
+    if (seen.contains(pre - X)) return true; // pre[L-1] = pre - X existed
+    seen.insert(pre);
+}
+return false;</code></pre>
+      <details>
+        <summary>Line-by-line walkthrough</summary>
+        <ol>
+          <li><code>set&lt;int&gt; seen;</code> — empty hash set to remember all prefix-sum values seen so far.</li>
+          <li><code>int pre = 0;</code> — running prefix sum, starting before the first element.</li>
+          <li><code>for (i = 0; i &lt; n; i++)</code> — scan each element in order.</li>
+          <li><code>pre += a[i];</code> — update the prefix sum to include <code>a[i]</code>; now <code>pre = a[0] + … + a[i]</code>.</li>
+          <li><code>if (pre == X) return true;</code> — the entire prefix from index 0 to <code>i</code> equals <code>X</code>; that subarray is the answer (the "L = 0" case).</li>
+          <li><code>if (seen.contains(pre - X)) return true;</code> — we want <code>P[i] − P[L−1] = X</code>, so <code>P[L−1] = pre − X</code>. If that earlier prefix was stored in <code>seen</code>, the subarray <code>(L..i)</code> sums to <code>X</code>.</li>
+          <li><code>seen.insert(pre);</code> — store this prefix for future iterations. Inserting after checking preserves the "no zero-length subarray of length 0" correctness.</li>
+          <li><code>return false;</code> — no such subarray found.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Full runnable C++</summary>
+<pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;unordered_set&gt;
+using namespace std;
+
+int main() {
+    // Example: [7,5,6,5,1,6] — check X=12 (yes: 7+5 = 12), X=100 (no)
+    vector&lt;int&gt; a = {7, 5, 6, 5, 1, 6};
+    int n = a.size();
+
+    auto existsSumX = [&](int X) -&gt; bool {
+        unordered_set&lt;int&gt; seen;
+        int pre = 0;
+        for (int i = 0; i &lt; n; i++) {
+            pre += a[i];
+            if (pre == X) return true;              // subarray from index 0
+            if (seen.count(pre - X)) return true;   // pre[L-1] = pre - X existed
+            seen.insert(pre);
+        }
+        return false;
+    };
+
+    cout &lt;&lt; "Sum X=12 exists: " &lt;&lt; (existsSumX(12) ? "true" : "false") &lt;&lt; endl;   // expected: true
+    cout &lt;&lt; "Sum X=100 exists: " &lt;&lt; (existsSumX(100) ? "true" : "false") &lt;&lt; endl; // expected: false
+    return 0;
+}
+// Output:
+// Sum X=12 exists: true
+// Sum X=100 exists: false</code></pre>
+      </details>
+      <p>That's it — only the two highlighted values changed (<code>0 → X</code> and <code>pre → pre − X</code>).</p>
+      <div class="callout"><strong>Want the actual subarray, not just yes/no?</strong> Store each prefix value <em>with the index where it occurred</em> (use a map prefix→index). When <code>pre − X</code> is found at index <code>k</code>, the answer subarray is <code>[k+1 … i]</code>.</div>
+    </article>
+  </section>
+
+  <!-- 6. COUNT X -->
+  <section id="countx">
+    <h2>6 · Count Subarrays with Sum X</h2>
+    <article class="concept">
+      <h3>Prefix sum + a frequency map</h3>
+      <span class="tag adv">Advanced · the capstone</span>
+      <p>To <em>count</em> (not just detect), swap the set for a map <code>prefix → how many times seen</code>. Each step adds the count of the required earlier prefix.</p>
+      <pre><code>map&lt;int,int&gt; seen;
+long long ans = 0;
+int pre = 0;
+for (i = 0; i &lt; n; i++) {
+    pre += a[i];
+    if (pre == X) ans++;              // subarray from index 0
+    if (seen.contains(pre - X))
+        ans += seen[pre - X];         // each earlier (pre - X) is a subarray
+    seen[pre]++;                      // record this prefix
+}
+return ans;</code></pre>
+      <details>
+        <summary>Line-by-line walkthrough</summary>
+        <ol>
+          <li><code>map&lt;int,int&gt; seen;</code> — frequency map: <code>seen[v]</code> counts how many times prefix-sum value <code>v</code> has appeared so far (in all positions before the current index).</li>
+          <li><code>long long ans = 0;</code> — use <code>long long</code>; the count of subarrays can be up to O(n²), which overflows <code>int</code> for n = 10⁵.</li>
+          <li><code>int pre = 0;</code> — running prefix sum, initialised before the array starts.</li>
+          <li><code>for (i = 0; i &lt; n; i++)</code> — walk each element in order.</li>
+          <li><code>pre += a[i];</code> — extend the prefix to include <code>a[i]</code>.</li>
+          <li><code>if (pre == X) ans++;</code> — the subarray from index 0 to <code>i</code> sums to <code>X</code>; count it. This is the "L = 0" case.</li>
+          <li><code>if (seen.contains(pre - X))</code> — look up the required earlier prefix: we want <code>P[L−1] = pre − X</code>. If it exists in the map, there are valid subarrays ending at <code>i</code>.</li>
+          <li><code>ans += seen[pre - X];</code> — each past occurrence of <code>pre − X</code> corresponds to a distinct starting index; add all of them to the answer in O(1).</li>
+          <li><code>seen[pre]++;</code> — record the current prefix sum so future steps can use it as an earlier boundary.</li>
+          <li><code>return ans;</code> — total count of subarrays with sum exactly <code>X</code>.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Full runnable C++</summary>
+<pre><code>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;unordered_map&gt;
+using namespace std;
+
+int main() {
+    // Lecture dry-run: [7,5,6,5,1,6], X=12 → answer 3
+    // Subarrays: [7,5]=12, [6,5,1]=12, [5,1,6]=12
+    vector&lt;int&gt; a = {7, 5, 6, 5, 1, 6};
+    int n = a.size();
+    int X = 12;
+
+    unordered_map&lt;int,int&gt; seen;
+    long long ans = 0;
+    int pre = 0;
+    for (int i = 0; i &lt; n; i++) {
+        pre += a[i];
+        if (pre == X) ans++;               // subarray from index 0
+        if (seen.count(pre - X))
+            ans += seen[pre - X];          // each earlier (pre - X) is a subarray
+        seen[pre]++;                       // record this prefix
+    }
+    cout &lt;&lt; "Count subarrays sum 12: " &lt;&lt; ans &lt;&lt; endl;  // expected: 3
+    return 0;
+}
+// Output:
+// Count subarrays sum 12: 3</code></pre>
+      </details>
+      <h4>Dry run — <code>[7,5,6,5,1,6]</code>, X = 12</h4>
+      <table>
+        <thead><tr><th>i</th><th>pre</th><th>pre==12?</th><th>seen[pre−12]</th><th>ans</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>7</td><td>no</td><td>seen[−5]=0</td><td>0</td></tr>
+          <tr><td>1</td><td>12</td><td><strong>yes</strong> → +1</td><td>seen[0]=0</td><td><strong>1</strong></td></tr>
+          <tr><td>2</td><td>18</td><td>no</td><td>seen[6]=0</td><td>1</td></tr>
+          <tr><td>3</td><td>23</td><td>no</td><td>seen[11]=0</td><td>1</td></tr>
+          <tr><td>4</td><td>24</td><td>no</td><td>seen[12]=1 → +1</td><td><strong>2</strong></td></tr>
+          <tr><td>5</td><td>30</td><td>no</td><td>seen[18]=1 → +1</td><td><strong>3</strong></td></tr>
+        </tbody>
+      </table>
+      <p>Answer <strong>3</strong> — the subarrays <code>[7,5]</code>, <code>[6,5,1]</code>, <code>[5,1,6]</code>. <strong>O(n)</strong> time and space.</p>
+      <div class="callout"><strong>Cleaner equivalent (worth knowing):</strong> seed the map with <code>seen[0] = 1</code> <em>before</em> the loop, then the special <code>pre == X</code> branch disappears — <code>ans += seen[pre − X]</code> alone handles the <code>L = 0</code> case (since <code>pre − X = 0</code> matches the seeded entry). The instructor's two-branch version and this one-liner are equivalent; the seeded form is the common interview idiom.</div>
+    </article>
+  </section>
+
+  <!-- MENTAL MODELS -->
+  <section id="mentalmodels">
+    <h2>Mental Models</h2>
+    <table>
+      <thead><tr><th>Model</th><th>What it says</th><th>How to remember</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Search the complement</strong></td><td>The partner of <code>x</code> for a target sum is <code>target − x</code>.</td><td>"Ask for what's missing."</td></tr>
+        <tr><td><strong>Check, then insert</strong></td><td>Query the structure before adding the current item.</td><td>"Don't let an element pair with itself."</td></tr>
+        <tr><td><strong>Subarray sum ⇒ prefix sum</strong></td><td>Any range sum is a difference of two prefixes.</td><td>"Hear 'subarray sum'? Think prefix."</td></tr>
+        <tr><td><strong>Equal prefixes ⇒ zero segment</strong></td><td>Same prefix twice means the middle sums to 0.</td><td>"Nothing net was added between them."</td></tr>
+        <tr><td><strong>Need P[R] − X earlier</strong></td><td>For sum X ending at R, look up <code>pre − X</code>.</td><td>"Rearrange the prefix formula."</td></tr>
+        <tr><td><strong>Set = exists, Map = count</strong></td><td>Existence needs a set; counting needs frequencies.</td><td>"Yes/no → set. How many → map."</td></tr>
+        <tr><td><strong>L = 0 is special</strong></td><td>A prefix that equals the target is a valid subarray from the start.</td><td>"Or seed map[0]=1 to fold it in."</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- MISTAKES -->
+  <section id="mistakes">
+    <h2>Common Mistakes</h2>
+    <div class="grid2">
+      <div class="card"><h4>Inserting before checking</h4><p><strong>Why:</strong> lets an element pair with itself in Two-Sum. <strong>Avoid:</strong> check the structure first, then insert.</p></div>
+      <div class="card"><h4>Counting pairs twice</h4><p><strong>Why:</strong> counting both (i,j) and (j,i). <strong>Avoid:</strong> only count complements seen <em>before</em> the current element.</p></div>
+      <div class="card"><h4>Forgetting the L=0 case</h4><p><strong>Why:</strong> missing subarrays starting at index 0. <strong>Avoid:</strong> check <code>pre == X</code> (or seed <code>map[0]=1</code>).</p></div>
+      <div class="card"><h4>Re-scanning the prefix array</h4><p><strong>Why:</strong> searching it is O(n) per step → O(n²). <strong>Avoid:</strong> use a set/map for O(1) lookup.</p></div>
+      <div class="card"><h4>Wrong rearrangement</h4><p><strong>Why:</strong> looking up <code>pre + X</code> instead of <code>pre − X</code>. <strong>Avoid:</strong> derive from <code>P[L−1] = P[R] − X</code>.</p></div>
+      <div class="card"><h4>Set when you need counts</h4><p><strong>Why:</strong> a set can't tally multiplicities. <strong>Avoid:</strong> use a map (frequency) for counting problems.</p></div>
+      <div class="card"><h4>Overflow on sums</h4><p><strong>Why:</strong> prefix sums / pair counts can exceed <code>int</code>. <strong>Avoid:</strong> use <code>long long</code> for sums and the answer.</p></div>
+      <div class="card"><h4>Assuming positives only</h4><p><strong>Why:</strong> sliding-window tricks fail with negatives; these arrays have negatives. <strong>Avoid:</strong> the prefix+hash method handles negatives correctly.</p></div>
+    </div>
+  </section>
+
+  <!-- CONFUSIONS -->
+  <section id="confusions">
+    <h2>Common Beginner Confusions</h2>
+    <div class="qa"><p class="q">Q: In Two-Sum, what stops an element from pairing with itself?</p><p class="a">A: You search the set of elements seen <em>before</em> the current one (you insert only after checking). So the complement, if found, is always at a different index.</p></div>
+    <div class="qa"><p class="q">Q: Why does counting use a map but existence uses a set?</p><p class="a">A: Existence only needs "is it there?" (a set). Counting needs "how many copies of the complement / prefix were there?" — that's the value a map stores.</p></div>
+    <div class="qa"><p class="q">Q: Why does seeing the same prefix sum twice mean a zero-sum subarray?</p><p class="a">A: If <code>pre</code> at position L−1 equals <code>pre</code> at position R, then <code>P[R] − P[L−1] = 0</code> — exactly the sum of the segment <code>[L..R]</code>.</p></div>
+    <div class="qa"><p class="q">Q: Why look up <code>pre − X</code> and not <code>pre + X</code>?</p><p class="a">A: We want <code>P[R] − P[L−1] = X</code>, so <code>P[L−1] = P[R] − X = pre − X</code>. We're hunting the earlier prefix that makes the difference equal X.</p></div>
+    <div class="qa"><p class="q">Q: Do these work with negative numbers?</p><p class="a">A: Yes. Prefix sums + hashing don't assume positivity (unlike a sliding window), so negatives are fine.</p></div>
+  </section>
+
+  <!-- INTERVIEW -->
+  <section id="interview">
+    <h2>Interview Questions</h2>
+    <h3>Beginner</h3>
+    <details><summary>Solve Two-Sum (existence) in O(n).</summary><p>For each <code>x</code>, check a set for <code>target − x</code>; if present, return true; else insert <code>x</code>. Insert after checking. O(n)/O(n).</p></details>
+    <details><summary>What's the complement of <code>x</code> for target <code>T</code>?</summary><p><code>T − x</code> — the only value that completes the pair.</p></details>
+    <details><summary>Set or map for "count pairs summing to T"?</summary><p>Map (value→frequency), because you add the <em>count</em> of complements seen so far.</p></details>
+
+    <h3>Intermediate</h3>
+    <details><summary>Detect a subarray with sum 0 in O(n).</summary><p>Running prefix; return true if <code>pre == 0</code> or <code>pre</code> was seen before (set). Equal prefixes ⇒ zero segment.</p></details>
+    <details><summary>Generalise to sum X.</summary><p>Return true if <code>pre == X</code> or the set contains <code>pre − X</code>.</p></details>
+    <details><summary>Why is the brute force for subarray-sum O(n³), and how does prefix sum help?</summary><p>Enumerating all O(n²) subarrays and summing each (O(n)) is O(n³). Prefix sums make each range sum O(1) → O(n²); prefix+hash → O(n).</p></details>
+
+    <h3>Advanced</h3>
+    <details><summary>Count subarrays with sum exactly K (with negatives).</summary><p>Map prefix→count, seed <code>map[0]=1</code>; for each prefix add <code>map[pre − K]</code>, then <code>map[pre]++</code>. O(n)/O(n).</p></details>
+    <details><summary>Return the actual indices of a subarray with sum X.</summary><p>Store prefix→index in a map; when <code>pre − X</code> is found at index k, answer is <code>[k+1 … i]</code>.</p></details>
+    <details><summary>Why does the prefix+hash approach beat a sliding window here?</summary><p>Sliding window needs monotonic sums (non-negative values). With negatives the window can't safely shrink/grow, but prefix+hash still works.</p></details>
+  </section>
+
+  <!-- LIVE NOTES -->
+  <section id="qa">
+    <h2>Live Lecture Notes</h2>
+    <p class="muted">This continuation was mostly a guided walkthrough (heavy on dry runs) rather than open Q&amp;A. The recurring teaching signals worth keeping:</p>
+    <details><summary>"Whenever you hear <em>subarray sum</em>, first think: can I use prefix sum?"</summary><p>The instructor's headline heuristic. Every subarray-sum problem in this set reduces to prefix sums plus a hash lookup.</p></details>
+    <details><summary>"We cannot pick the same element twice."</summary><p>Stressed during Two-Sum: the check-then-insert order enforces it — a single <code>8</code> can't form <code>8 + 8</code>, but two <code>8</code>s would.</p></details>
+    <details><summary>"Existence vs counting is just set vs map."</summary><p>The same algorithm skeleton answers both; only the structure (and whether you add 1 or a frequency) changes.</p></details>
+    <details><summary>Closing</summary><p>The instructor invited remaining doubts on Discord and wrapped up — pointing toward the next class. (The standalone <em>Sets &amp; Maps</em> KB covers the fundamentals these problems build on.)</p></details>
+  </section>
+
+  <!-- ACTION ITEMS -->
+  <section id="actions">
+    <h2>Action Items &amp; Exercises</h2>
+    <h3>Warm-up</h3>
+    <ul>
+      <li>Implement Two-Sum (existence) and confirm a lone <code>8</code> with target 16 returns false, but two <code>8</code>s return true.</li>
+      <li>Count pairs summing to a target; verify against a brute-force O(n²) count.</li>
+      <li>Detect a subarray with sum 0 using prefix + set on an array with negatives.</li>
+    </ul>
+    <h3>Core practice</h3>
+    <ul>
+      <li>Generalise the subarray detector to an arbitrary <code>X</code>; then make it <em>return the indices</em> (store prefix→index).</li>
+      <li>Count subarrays with sum <code>X</code> both ways — the two-branch version and the seeded <code>map[0]=1</code> version — and confirm they agree.</li>
+    </ul>
+    <h3>Stretch (where this leads)</h3>
+    <ul>
+      <li><strong>Two-Sum: return the indices/values</strong> (use a map value→index).</li>
+      <li><strong>Longest subarray with sum K</strong> (store the <em>earliest</em> index per prefix).</li>
+      <li><strong>Subarray sum divisible by K</strong> / <strong>count subarrays with equal 0s and 1s</strong> — same prefix+hash idea, different key.</li>
+    </ul>
+  </section>
+
+  <!-- REVISION -->
+  <section id="revision">
+    <h2>Revision Guide</h2>
+    <div class="grid2">
+      <div class="card"><h4>Key Patterns</h4><ul>
+        <li>Pair sum → search complement <code>T − x</code>.</li>
+        <li>Subarray sum → prefix + look up <code>pre − X</code>.</li>
+        <li>Exists → set; count → map.</li>
+        <li>Check before insert.</li>
+      </ul></div>
+      <div class="card"><h4>Key Insight</h4><ul>
+        <li>Equal prefixes ⇒ zero-sum segment.</li>
+        <li><code>P[L−1] = P[R] − X</code>.</li>
+        <li><code>pre == X</code> covers L=0.</li>
+      </ul></div>
+      <div class="card"><h4>Complexities</h4><ul>
+        <li>All four problems: O(n) time, O(n) space.</li>
+        <li>Brute forces: pairs O(n²), subarrays O(n³)/O(n²).</li>
+      </ul></div>
+      <div class="card"><h4>Gotchas</h4><ul>
+        <li>Self-pairing (insert order).</li>
+        <li>Double-counting pairs.</li>
+        <li>L=0 case / seed map[0]=1.</li>
+        <li><code>long long</code> for sums/answers.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- CHEAT SHEET -->
+  <section id="cheat">
+    <h2>One-Page Cheat Sheet</h2>
+    <div class="card">
+      <p><strong>Two-Sum (exists):</strong> <code>for x: if seen.has(T−x) return true; seen.insert(x);</code> → O(n)/O(n). Check before insert.</p>
+      <p><strong>Count pairs = T:</strong> <code>for x: ans += freq[T−x]; freq[x]++;</code> → O(n)/O(n).</p>
+      <p><strong>Subarray sum idea:</strong> <code>sum(L..R)=P[R]−P[L−1]</code>. Want X ⇒ need earlier prefix <code>pre−X</code>. Equal prefixes ⇒ sum 0 between.</p>
+      <p><strong>Subarray sum 0 (exists):</strong> <code>pre+=a[i]; if(pre==0||seen.has(pre)) true; seen.insert(pre);</code></p>
+      <p><strong>Subarray sum X (exists):</strong> <code>if(pre==X||seen.has(pre−X)) true; seen.insert(pre);</code></p>
+      <p><strong>Count subarrays sum X:</strong> seed <code>map[0]=1</code>; <code>pre+=a[i]; ans+=map[pre−X]; map[pre]++;</code></p>
+      <p><strong>Return indices:</strong> store prefix→index; subarray is <code>[k+1 … i]</code> where <code>pre−X</code> sat at k.</p>
+      <p><strong>Rules:</strong> set = exists, map = count · check-then-insert · handle L=0 · <code>long long</code> · works with negatives.</p>
+    </div>
+  </section>
+
+  <!-- 80/20 -->
+  <section id="pareto">
+    <h2>80/20 Analysis</h2>
+    <table>
+      <thead><tr><th>Rank</th><th>Topic</th><th>Why high-ROI</th><th>Exam?</th></tr></thead>
+      <tbody>
+        <tr><td><span class="rank">1</span></td><td>Two-Sum complement search</td><td>The canonical hash-map interview question; pattern reused everywhere.</td><td>★★★★★</td></tr>
+        <tr><td><span class="rank">2</span></td><td>Prefix + hash for subarray sums</td><td>Unlocks an entire family (sum K, divisible by K, 0/1 balance…).</td><td>★★★★★</td></tr>
+        <tr><td><span class="rank">3</span></td><td>Count subarrays with sum X</td><td>Extremely common; the seeded <code>map[0]=1</code> idiom is a must-know.</td><td>★★★★★</td></tr>
+        <tr><td><span class="rank">4</span></td><td>Equal-prefix ⇒ zero-sum insight</td><td>The "aha" that makes subarray-sum problems click.</td><td>★★★★☆</td></tr>
+        <tr><td><span class="rank">5</span></td><td>Check-then-insert ordering</td><td>The subtle correctness detail interviewers probe.</td><td>★★★★☆</td></tr>
+        <tr><td><span class="rank">6</span></td><td>Count pairs with a frequency map</td><td>Teaches "count complements seen so far".</td><td>★★★★☆</td></tr>
+        <tr><td><span class="rank">7</span></td><td>Returning indices, not just yes/no</td><td>Frequent follow-up; store prefix→index.</td><td>★★★☆☆</td></tr>
+        <tr><td><span class="rank">8</span></td><td>Negatives break sliding windows</td><td>Explains why prefix+hash is the right tool.</td><td>★★★☆☆</td></tr>
+      </tbody>
+    </table>
+    <p class="muted"><strong>Most practical:</strong> drill Two-Sum and "count subarrays with sum K" until reflexive. <strong>Highest leverage:</strong> internalise "subarray sum → prefix sum → hash the earlier prefix."</p>
+  </section>
+
+  </main>
+</div>
+
+<footer>
+  <p>Generated from the lecture transcript — <em>DSA Class 10.1: Sets &amp; Maps in Action (Two-Sum &amp; Subarray Sums)</em> — following the “Transcript → Engineering Knowledge Base Generator” spec. This is the applied continuation of the <em>Sets &amp; Maps (Class 10)</em> fundamentals.</p>
+  <p>Diagrams render via Mermaid (CDN); the page is fully readable as static HTML even offline. Next on the roadmap: two pointers / sliding window and the dedicated interview-problems block.</p>
+</footer>
+
+</body>
+</html>
